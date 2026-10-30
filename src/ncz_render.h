@@ -1,0 +1,231 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* ncz_render.h - render-resolution policy shared by all GLES3 hacks.
+ *
+ * The harness renders into a Wayland buffer that may be smaller than the
+ * surface; wp_viewport upscales it in the compositor, so a 4K panel can run a
+ * shader at 1080p with no extra GPU pass. This file holds the pure math.
+ */
+#ifndef NCZ_RENDER_H
+#define NCZ_RENDER_H
+
+/* Effective render size: native size times scale (clamped 0.25..1), then
+ * height clamped to max_h (0 = unlimited) preserving aspect ratio, rounded to
+ * even sizes, never larger than native. Returns 1 when the result is smaller
+ * than native in either dimension, else 0 (and rw/rh equal native). */
+int ncz_render_size(int nw, int nh, double scale, int max_h, int *rw, int *rh);
+
+/* Default max render height by GPU class, from GL_RENDERER and the native
+ * height: Mali (Sky1) always caps at 1080; integrated Intel caps at 1080 when
+ * the native height exceeds 1440; everything else is unlimited (0). */
+int ncz_render_platform_cap(const char *gl_renderer, int native_h);
+
+/* GPU class for default quality: "weak", "mid" or "strong". NCZ_GPU_CLASS
+ * (set by the launcher from its calibration) wins when valid; otherwise it is
+ * inferred from GL_RENDERER: Intel and CPU renderers are weak, Mali is mid,
+ * everything else strong. */
+const char *ncz_gpu_class(const char *gl_renderer, const char *env_override);
+
+/* The harness records GL_RENDERER at startup so hacks can ask for the class. */
+void ncz_render_set_renderer(const char *gl_renderer);
+const char *ncz_gpu_class_current(void);
+
+/* ---------------------------------------------------------------------------
+ * Continuous render-scale controller.
+ *
+ * The discrete ladder (1.0 -> 0.75 -> 0.5 -> 0.35) is gone. The harness now
+ * measures the frame time of every presented frame and moves a CONTINUOUS
+ * scale inside [min, max] towards the pacer target:
+ *
+ *   - the frame time is smoothed with an exponential moving average, so one
+ *     slow frame (a shader compile, a compositor hiccup) cannot move the
+ *     resolution;
+ *   - the controller only acts outside a dead band around the target
+ *     (ratio > 1.10 to shrink, ratio < 0.85 to grow), which is the
+ *     hysteresis that keeps it from oscillating;
+ *   - a shrink step is at most 1/8 of the scale, a grow step at most 1/32,
+ *     and the result is quantised to the 1/32 grid, so the render target is
+ *     only reallocated on a coarse grid;
+ *   - the applied scale changes at most once every NCZ_RENDER_REALLOC_FRAMES
+ *     frames, because every change reallocates the render target.
+ *
+ * The pixel count grows with the square of the scale, so the desired scale is
+ * scale / sqrt(frame_time / target).
+ *
+ * This is pure math: no GL, no clock, no allocation. The unit test in
+ * tests/test_render_scale.c drives it with synthetic frame times.
+ * ------------------------------------------------------------------------- */
+
+/* Grid the scale is quantised to: 1/32 steps (0.03125). */
+#define NCZ_RENDER_SCALE_STEP (1.0 / 32.0)
+/* Old ladder floor (0.35) rounded down onto the 1/32 grid: 11/32. */
+#define NCZ_RENDER_SCALE_MIN (11.0 / 32.0)
+/* Upper bound of the controlled range. */
+#define NCZ_RENDER_SCALE_MAX 1.0
+/* Pacer target: a frame longer than this means the saver is not keeping up
+ * with the display. 40 ms is the threshold the old ladder used (25 fps) and
+ * stays above the 30 fps feed cadence (33.3 ms) so a deliberately capped
+ * saver is not scaled down for doing exactly what it was told. */
+#define NCZ_RENDER_TARGET_MS 40.0
+/* Minimum number of frames between two render-target reallocations. */
+#define NCZ_RENDER_REALLOC_FRAMES 30
+/* Frames ignored before the controller starts reacting (shader compile,
+ * pipeline warm-up, first frames after a resize). */
+#define NCZ_RENDER_WARMUP_FRAMES 120
+
+typedef struct {
+    double scale;        /* applied scale (what the render target uses)     */
+    double pending;      /* scale we want, waiting for the realloc window  */
+    double min_scale;    /* never below                                      */
+    double max_scale;    /* never above (the configured scale)              */
+    double target_ms;    /* pacer target frame time                         */
+    double smoothed_ms;  /* EMA of the measured frame time                  */
+    int have_sample;     /* the EMA has at least one sample                 */
+    int down_streak;     /* consecutive samples above the target            */
+    int up_streak;       /* consecutive samples below the target            */
+    unsigned long frame; /* last frame number seen                          */
+    unsigned long last_realloc_frame; /* frame of the last applied change */
+    unsigned long realloc_frames;     /* frames between two reallocations */
+    unsigned long warmup_frames;      /* frames ignored at the start      */
+} NczRenderScale;
+
+/* Initialise the controller. `scale` is the configured scale (the starting
+ * point and, deliberately, the upper bound: the controller never renders
+ * above what was configured). min_scale/max_scale are clamped into
+ * [NCZ_RENDER_SCALE_MIN, NCZ_RENDER_SCALE_MAX]. */
+void ncz_render_scale_init(NczRenderScale *c, double scale, double min_scale,
+                            double max_scale, double target_ms,
+                            unsigned long realloc_frames, unsigned long warmup_frames);
+
+/* Feed one measured frame time (milliseconds). Returns 1 when the applied
+ * scale changed and the render target has to be reallocated, else 0. */
+int ncz_render_scale_update(NczRenderScale *c, double dt_ms, unsigned long frame);
+
+/* The scale that is currently applied. */
+double ncz_render_scale_value(const NczRenderScale *c);
+
+/* The smoothed frame time the controller is acting on (ms). */
+double ncz_render_scale_smoothed_ms(const NczRenderScale *c);
+
+/* ---------------------------------------------------------------------------
+ * Uniform-location cache.
+ *
+ * glGetUniformLocation is a synchronous driver query that walks the program's
+ * active-uniform list; a saver that calls it for every uniform of every
+ * program on every frame pays it N times a frame for locations that only
+ * change when the program is relinked. This cache resolves each
+ * (program, name) pair once and remembers it:
+ *
+ *   - lookups are keyed by program name AND uniform name, so a location is
+ *     never handed out for another program or another uniform of the same
+ *     program (the classic cache bug: a cleared slot in a fixed table read as
+ *     location 0, which is a valid location);
+ *   - a name the linked program does not use is remembered as "absent" and
+ *     answered -1 without a driver round-trip, exactly like
+ *     glGetUniformLocation would;
+ *   - the table evicts the least-recently-used entry, and the statistics
+ *     (misses) count driver queries so a caller can see the amortisation;
+ *   - invalidation is explicit: ncz_uniform_invalidate() for a relinked
+ *     program and ncz_uniform_invalidate_all() for context loss (a fresh
+ *     context hands out new program names).
+ *
+ * Each cache OWNS its table: the storage is embedded in NczUniformCache, so
+ * two caches never share slots. This matters because a saver can hold more
+ * than one cache at a time -- cs_post (in cs_post.h) is embedded in every
+ * classic saver that uses post-processing, and both are live across every
+ * frame. A shared default table would let cs_post_init() wipe the locations
+ * the saver had already resolved, and the two programs' "uTex"/"uRes" entries
+ * would overwrite each other's slots.
+ *
+ * The GL query itself is a hook (NczUniformLookupFn) so the cache is pure
+ * data plus policy and the unit test in tests/test_uniform_cache.c can drive
+ * it without a context. The header stays GL-free.
+ *
+ * This is pure math/state: no GL, no clock. A hack must hold a current
+ * context and call glUseProgram() itself; the cache never binds.
+ * ------------------------------------------------------------------------- */
+
+/* Number of cached (program, name) entries in NczUniformCache's own table. A
+ * saver has a handful of programs and at most a few dozen uniforms each; cs_post
+ * needs 11 and the largest saver here resolves 35, so 128 covers every saver in
+ * the tree with room to spare. The table is ~88 bytes an entry, so a cache is
+ * ~11 KiB; it is embedded in the cache (never heap), and a saver holds at most
+ * two of them (its own plus cs_post's), so a saver cannot fail to start because
+ * the cache could not allocate. Callers that need a different size pass their
+ * own table (ncz_uniform_init's entries/capacity). */
+#define NCZ_UNIFORM_CACHE_MAX 128
+
+/* Longest uniform name the cache keeps. A longer name is looked up directly
+ * (not cached), so an over-long name can never be truncated into a collision
+ * with a shorter one that shares the prefix. */
+#define NCZ_UNIFORM_NAME_MAX 64
+
+/* The driver query. `prog` has been linked successfully and a context is
+ * current; the hook returns the location or -1 when the program does not use
+ * `name`. `ctx` is the cookie passed to ncz_uniform_init(). */
+typedef int (*NczUniformLookupFn)(void *ctx, unsigned int prog, const char *name);
+
+typedef struct {
+    unsigned int prog;
+    int used;                       /* slot holds a live entry                */
+    int location;                   /* cached location, -1 when absent        */
+    unsigned long used_seq;         /* 0 = never read: LRU victim preference  */
+    char name[NCZ_UNIFORM_NAME_MAX];
+} NczUniformEntry;
+
+typedef struct {
+    NczUniformLookupFn lookup;      /* NULL: ncz_uniform() returns -1          */
+    void *ctx;
+    NczUniformEntry *entries;       /* the table this cache reads and writes   */
+    int capacity;                   /* > 0                                     */
+    int count;                      /* slots in use                            */
+    unsigned long seq;              /* monotonic "last read" stamp             */
+    unsigned long hits;             /* lookups answered from the table         */
+    unsigned long misses;           /* driver queries actually issued          */
+    unsigned long invalidations;    /* programs dropped by ncz_uniform_invalidate() */
+    /* This cache's own table, used when ncz_uniform_init() is given
+     * entries == NULL. Embedded rather than static so no two caches alias.
+     * It is a member of this struct (own[], not a global), and every field
+     * above is declared here too -- keep this block and ncz_uniform_init()
+     * in step: the initialiser assigns lookup, ctx, entries, capacity,
+     * count, seq, hits, misses and invalidations, all of which are
+     * members of NczUniformCache. */
+    NczUniformEntry own[NCZ_UNIFORM_CACHE_MAX];
+} NczUniformCache;
+
+/* The initialiser must be handed storage it can own: either the caller's
+ * table, or the cache's own embedded one. There is deliberately no global
+ * fallback table -- a process-wide table would leak one saver's cached
+ * (program, name) pairs into another saver's cache. */
+_Static_assert(sizeof(((NczUniformCache *)0)->own) ==
+                   sizeof(NczUniformEntry) * NCZ_UNIFORM_CACHE_MAX,
+               "own[] must be exactly NCZ_UNIFORM_CACHE_MAX entries");
+
+/* Choose the query hook and the table. `entries`/`capacity` may be NULL/0 to
+ * use the cache's own embedded table (NCZ_UNIFORM_CACHE_MAX entries); a
+ * caller-supplied table must outlive the cache. Resets all state and
+ * statistics. Safe to call on a cache that is already in use: it drops every
+ * cached location (call it after a context loss) and never touches another
+ * cache's table. */
+void ncz_uniform_init(NczUniformCache *c, NczUniformLookupFn lookup, void *ctx,
+                      NczUniformEntry *entries, int capacity);
+
+/* Location of `name` in `prog`, resolved through the hook on the first call
+ * and cached afterwards. Returns -1 for a NULL cache/program/name, a name
+ * longer than NCZ_UNIFORM_NAME_MAX-1, a cache with no hook, or a uniform the
+ * program does not use (remembered as absent, so it is not re-queried).
+ * Never binds a program: the caller does that. */
+int ncz_uniform(NczUniformCache *c, unsigned int prog, const char *name);
+
+/* Drop every entry for `prog` (program relinked, or its shader replaced).
+ * Returns the number of entries dropped. */
+int ncz_uniform_invalidate(NczUniformCache *c, unsigned int prog);
+
+/* Drop every entry (context loss: program names are no longer valid). */
+void ncz_uniform_invalidate_all(NczUniformCache *c);
+
+/* slots in use / driver queries issued / lookups served from the table. */
+int ncz_uniform_cache_count(const NczUniformCache *c);
+unsigned long ncz_uniform_cache_misses(const NczUniformCache *c);
+unsigned long ncz_uniform_cache_hits(const NczUniformCache *c);
+
+#endif

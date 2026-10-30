@@ -1,0 +1,76 @@
+# Generated from meson.build (ncz_ship_bins) by tools/generate-catalog.py
+# id	title	category	group	audio
+blackhole_gles3	Black Hole	Black Hole Simulation	Black Hole Simulation	1
+hyprsaver_arccoil_gles3	Arc Coil	hyprsaver	hyprsaver	0
+hyprsaver_attitude_gles3	Attitude	hyprsaver	hyprsaver	0
+hyprsaver_aurora_gles3	Aurora	hyprsaver	hyprsaver	1
+hyprsaver_bezier_gles3	Bezier	hyprsaver	hyprsaver	0
+hyprsaver_blob_gles3	Blob	hyprsaver	hyprsaver	0
+hyprsaver_caustics_gles3	Caustics	hyprsaver	hyprsaver	0
+hyprsaver_circuit_gles3	Circuit	hyprsaver	hyprsaver	0
+hyprsaver_clouds_gles3	Clouds	hyprsaver	hyprsaver	0
+hyprsaver_digitalrain_gles3	Digital Rain	hyprsaver	hyprsaver	1
+hyprsaver_donut_gles3	Donut	hyprsaver	hyprsaver	0
+hyprsaver_fireflies_gles3	Fireflies	hyprsaver	hyprsaver	0
+hyprsaver_flames_gles3	Flames	hyprsaver	hyprsaver	0
+hyprsaver_geometry_gles3	Geometry	hyprsaver	hyprsaver	0
+hyprsaver_hypercube_gles3	Hypercube	hyprsaver	hyprsaver	0
+hyprsaver_kaleidoscope_gles3	Kaleidoscope	hyprsaver	hyprsaver	1
+hyprsaver_lissajous_gles3	Lissajous	hyprsaver	hyprsaver	0
+hyprsaver_marble_gles3	Marble	hyprsaver	hyprsaver	0
+hyprsaver_oscilloscope_gles3	Oscilloscope	hyprsaver	hyprsaver	1
+hyprsaver_planet_gles3	Planet	hyprsaver	hyprsaver	0
+hyprsaver_plasma_gles3	Plasma	hyprsaver	hyprsaver	1
+hyprsaver_snowfall_gles3	Snowfall	hyprsaver	hyprsaver	0
+hyprsaver_sonar_gles3	Sonar	hyprsaver	hyprsaver	0
+hyprsaver_starfield_gles3	Starfield	hyprsaver	hyprsaver	0
+hyprsaver_temple_gles3	Temple	hyprsaver	hyprsaver	0
+hyprsaver_terminal_gles3	Terminal	hyprsaver	hyprsaver	0
+hyprsaver_ticker_gles3	Ticker	hyprsaver	hyprsaver	0
+hyprsaver_tunnel_gles3	Tunnel	hyprsaver	hyprsaver	0
+hyprsaver_voronoi_gles3	Voronoi	hyprsaver	hyprsaver	0
+hyprsaver_waterfall_gles3	Waterfall	hyprsaver	hyprsaver	0
+hyprsaver_wormhole_gles3	Wormhole	hyprsaver	hyprsaver	0
+xshadertoy_alienbeacon_gles3	Alienbeacon	xshadertoy	xshadertoy	0
+xshadertoy_batteredplanet_gles3	Batteredplanet	xshadertoy	xshadertoy	0
+xshadertoy_bestill0-0_gles3	Bestill 0.0	xshadertoy	xshadertoy	0
+xshadertoy_bestill1-0_gles3	Bestill 1.0	xshadertoy	xshadertoy	0
+xshadertoy_bestill2-0_gles3	Bestill 2.0	xshadertoy	xshadertoy	0
+xshadertoy_bestill3-0_gles3	Bestill 3.0	xshadertoy	xshadertoy	0
+xshadertoy_bestill4-0_gles3	Bestill 4.0	xshadertoy	xshadertoy	0
+xshadertoy_bestill5-0_gles3	Bestill 5.0	xshadertoy	xshadertoy	0
+xshadertoy_darktransit_gles3	Darktransit	xshadertoy	xshadertoy	0
+xshadertoy_downfall_gles3	Downfall	xshadertoy	xshadertoy	0
+xshadertoy_elementalring_gles3	Elementalring	xshadertoy	xshadertoy	0
+xshadertoy_fluxcore_gles3	Fluxcore	xshadertoy	xshadertoy	0
+xshadertoy_gimbalharmonics_gles3	Gimbalharmonics	xshadertoy	xshadertoy	0
+xshadertoy_goldenapollian_gles3	Goldenapollian	xshadertoy	xshadertoy	0
+xshadertoy_hexplasma_gles3	Hexplasma	xshadertoy	xshadertoy	0
+xshadertoy_logarithmiccircles_gles3	Logarithmiccircles	xshadertoy	xshadertoy	0
+xshadertoy_neongravity_gles3	Neongravity	xshadertoy	xshadertoy	0
+xshadertoy_neonhorizon_gles3	Neonhorizon	xshadertoy	xshadertoy	1
+xshadertoy_neontriangulator_gles3	Neontriangulator	xshadertoy	xshadertoy	0
+xshadertoy_noxfire_gles3	Noxfire	xshadertoy	xshadertoy	0
+xshadertoy_polarnight_gles3	Polarnight	xshadertoy	xshadertoy	0
+xshadertoy_prococean_gles3	Prococean	xshadertoy	xshadertoy	0
+xshadertoy_protophore_gles3	Protophore	xshadertoy	xshadertoy	0
+xshadertoy_rigrekt_gles3	Rigrekt	xshadertoy	xshadertoy	0
+xshadertoy_skyline_gles3	Skyline	xshadertoy	xshadertoy	0
+xshadertoy_starnest_gles3	Starnest	xshadertoy	xshadertoy	0
+xshadertoy_topologica_gles3	Topologica	xshadertoy	xshadertoy	0
+xshadertoy_trainmandala_gles3	Trainmandala	xshadertoy	xshadertoy	0
+xshadertoy_trizm_gles3	Trizm	xshadertoy	xshadertoy	0
+xshadertoy_truchetzoom_gles3	Truchetzoom	xshadertoy	xshadertoy	0
+cityflow_gles3	Cityflow	Classics	Classics	0
+crackberg_gles3	Crackberg	Classics	Classics	0
+cubestorm_gles3	Cubestorm	Classics	Classics	0
+datatowers_gles3	Data Towers	Classics	Classics	0
+geodesic_gles3	Geodesic	Classics	Classics	0
+hexstrut_gles3	Hexstrut	Classics	Classics	0
+hypertorus_gles3	Hypertorus	Classics	Classics	0
+klein_gles3	Klein	Classics	Classics	0
+noof_gles3	Noof	Classics	Classics	0
+projectiveplane_gles3	Projectiveplane	Classics	Classics	0
+voronoi_gles3	Voronoi	Classics	Classics	0
+fractasia_gles3	Fractasia	Fractasia	Fractasia	1
+magmasimplex_gles3	Magmasimplex	Magmasimplex	Magmasimplex	0

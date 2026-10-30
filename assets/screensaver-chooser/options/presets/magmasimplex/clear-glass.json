@@ -1,0 +1,12 @@
+{
+  "title": "Clear glass",
+  "description": "Translucent wax in clear glass: strong reflections, and the droplet lenses bend the dye bands a little harder than usual.",
+  "accuracy": "artistic",
+  "min_class": "weak",
+  "values": {
+    "material": "translucent",
+    "glass": "1.4",
+    "refraction": "true",
+    "ior": "1.55"
+  }
+}

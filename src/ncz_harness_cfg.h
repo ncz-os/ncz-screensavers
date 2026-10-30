@@ -1,0 +1,63 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* ncz_harness_cfg.h - command line, environment and config handling shared by
+ * every GLES3 hack, resolved before any Wayland or EGL work.
+ *
+ * Generic options (all hacks): render-scale, max-render-height,
+ * render-scale-mode. A hack may add its own table by defining the weak
+ * function ncz_hack_options(); both tables are parsed together so the hack's
+ * options and the generic ones share one precedence chain
+ * (defaults < config file < environment < command line).
+ *
+ * Unknown command-line options and stray arguments are errors (exit 2), so a
+ * typo can never fall through to running the full simulation.
+ */
+#ifndef NCZ_HARNESS_CFG_H
+#define NCZ_HARNESS_CFG_H
+#include "ncz_options.h"
+
+/* Returns an exit code (>= 0) when the process should exit now (help, list,
+ * version, schema dump, or a command-line error), else -1. */
+int ncz_harness_cfg_init(int argc, char **argv);
+
+/* The merged, resolved option set (generic plus the hack's own). */
+const ncz_opts *ncz_harness_opts(void);
+
+/* Effective generic render configuration. */
+double ncz_cfg_render_scale(void);
+int    ncz_cfg_max_render_height(int *explicit_set);
+int    ncz_cfg_scale_auto(void);
+int    ncz_cfg_render_scale_is_set(void);
+
+/* Hack hook (weak): return the hack's option table. prefix is the environment
+ * prefix, group the config-file group / file name. */
+extern const ncz_opt_def *ncz_hack_options(size_t *n, const char **prefix, const char **group)
+    __attribute__((weak));
+
+/* Hack hook (weak): return nonzero when the hack draws its sharp geometry at
+ * the output resolution and scales only its own soft layers, so the weak-GPU
+ * default of half resolution would only blur its edges. The user's own
+ * render-scale setting still applies. */
+extern int ncz_hack_native_scale(void) __attribute__((weak));
+
+/* Hack hook (weak): return nonzero when the hack wants the shared audio layer
+ * to run its engine bus (docs/AUDIO-REACTIVITY.md, "How a saver opts in").
+ * The layer creates a bus only when this returns 1 and audio-reactive is not
+ * off, so the opt-in is what makes a saver audio-reactive at all. A hack that
+ * opts in must also have capture built in (the `ncz_audio_capture_c_args`
+ * meson variable) if it wants system/mic to hear anything, and a hack with
+ * its own beat engine must not define this hook: two buses would mean two
+ * capture children in one process. */
+extern int ncz_hack_audio_optin(void) __attribute__((weak));
+
+/* Hack hook (weak): the audio phase slots this saver needs. The harness
+ * calls it before it configures the audio layer, so the layer can
+ * allocate exactly those slots (src/ncz_audio_layer.h,
+ * ncz_audio_layer_phase_register()).
+ *
+ * The hook fills `names` with up to `max` canonical slot names
+ * (NCZ_AUDIO_PHASE_NAME_*) and returns how many it wrote; 0 means "no
+ * registration", which leaves the layer on the compatibility path (the
+ * four canonical slots). The names must not repeat. */
+extern int ncz_hack_audio_phase_slots(const char **names, int max)
+    __attribute__((weak));
+#endif

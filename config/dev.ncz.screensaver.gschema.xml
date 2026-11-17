@@ -82,6 +82,11 @@
       <summary>Black hole color mode</summary>
       <description>Color model used by the black hole hack. The shipped default is cygnus (the NCZ-OS 26.10 magenta and cyan palette); stylized is the vendor default and is the value at which the randomize roll may pick the palette. Any value other than stylized is treated as a pin and is never overwritten by randomize. Passed to the hack as NCZ_BLACKHOLE_COLORS; stylized leaves the variable unset.</description>
     </key>
+    <key name="blackhole-telemetry" type="b">
+      <default>true</default>
+      <summary>Black hole telemetry overlay</summary>
+      <description>Small dim amber readouts in the four corners of the Black Hole frame (encounter, geometry, render and clock), drawn by the engine itself as the last pass instead of the old GTK intro card. Only values the engine actually resolved are shown. Passed to the hack as BLACKHOLE_TELEMETRY through hack-options; on by default; turn it off here or with telemetry=false.</description>
+    </key>
     <key name="gpu-offload" type="s">
       <default>'auto'</default>
       <summary>GPU for screensavers</summary>

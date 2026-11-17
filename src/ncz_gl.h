@@ -38,7 +38,7 @@ void ncz_harness_die(int code);
 #define EGL_GL_COLORSPACE_LINEAR 0x308A
 #endif
 
-/* Build the shared RGBA8 + depth16 window config attribute list.  When
+/* Build the shared RGBA8 + depth16 config attribute list.  When
  * `want_linear` is true, EGL_GL_COLORSPACE=EGL_GL_COLORSPACE_LINEAR is
  * requested so the window surface is NOT sRGB-tagged.  The vendored
  * shaders write display-referred sRGB themselves (they apply their own
@@ -46,17 +46,19 @@ void ncz_harness_die(int code);
  * time on screen while glReadPixels returns the un-encoded value --
  * the "frame dump looks right, monitor looks washed out" defect.
  * Writes at most `cap` EGLint (excluding the EGL_NONE terminator) and
- * returns the count written. */
-int ncz_gles3_config_attrs(EGLint *out, int cap, bool want_linear);
+ * returns the count written.
+ *
+ * `surface_type` is EGL_SURFACE_TYPE's value: EGL_WINDOW_BIT for a
+ * compositor-driven window, EGL_PBUFFER_BIT for an off-screen surface.
+ * The surfaceless EGL platform (used by the headless capture path) offers
+ * no window configs at all -- only pbuffers -- so asking it for a window
+ * config fails with EGL_BAD_ATTRIBUTE and the process never starts. */
+int ncz_gles3_config_attrs(EGLint *out, int cap, bool want_linear, EGLint surface_type);
 
-/* Default RGBA8 + depth16 window config, linear (non-sRGB) when the
- * display exposes EGL_KHR_gl_colorspace. */
-EGLConfig ncz_gles3_choose_config(EGLDisplay dpy);
-
-/* Same, with an explicit EGL_SURFACE_TYPE: EGL_WINDOW_BIT for the Wayland
- * path, EGL_DONT_CARE for the surfaceless platform, which exposes no window
- * configs. */
-EGLConfig ncz_gles3_choose_config_for(EGLDisplay dpy, EGLint surface_type);
+/* Default RGBA8 + depth16 config, linear (non-sRGB) when the display
+ * exposes EGL_KHR_gl_colorspace. `surface_type` selects the surface class;
+ * pass EGL_WINDOW_BIT for a window. */
+EGLConfig ncz_gles3_choose_config(EGLDisplay dpy, EGLint surface_type);
 
 /* GLES has only the float form of glClearDepth. */
 #define glClearDepth(d) glClearDepthf((GLfloat)(d))

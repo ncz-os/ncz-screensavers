@@ -6,3 +6,5 @@ __pycache__/
 arm64-plugin-2026-09-30/
 artifacts/
 .tmpbuild/
+# Local scratch build directories.
+scratch/

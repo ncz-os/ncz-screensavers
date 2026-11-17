@@ -379,6 +379,9 @@ def validate_simple_axes(path, schema, max_axes=6):
                     problems.append(f"{where}: stops must be monotone")
                 if typ == "int" and any(v != int(v) for v in values):
                     problems.append(f"{where}: int option with a fractional stop")
+            elif typ == "string":
+                if curve != "step":
+                    problems.append(f"{where}: string options use the step curve")
             elif typ == "enum":
                 if curve != "step":
                     problems.append(f"{where}: enum options use the step curve")

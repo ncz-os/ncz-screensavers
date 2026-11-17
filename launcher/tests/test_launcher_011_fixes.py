@@ -366,9 +366,11 @@ class SystemClassCachePriorityTests(unittest.TestCase):
         self.assertEqual(cls, "strong")
 
     def test_no_cache_falls_back_to_topology(self):
-        """Without a cache entry, system_class falls back to gpu_topology's
-        display_class field."""
-        # Topology reports discrete for the display.
+        """Without a cache entry, system_class returns the gpu_class fallback
+        (renderer table, then topology hint) — gpu_topology's display_class
+        alone never forces a class. The mocked 'mid' fallback wins."""
+        # Topology reports discrete for the display, but the fallback entry
+        # (mocked 'mid' here) is what system_class returns.
         topo = {"display_class": "discrete", "nvidia_offload": False}
         with (
             mock.patch.object(ns, "read_class_cache", return_value={}),
@@ -376,7 +378,7 @@ class SystemClassCachePriorityTests(unittest.TestCase):
             mock.patch.object(ns, "gpu_class", return_value={"class": "mid"}),
         ):
             cls = ns.system_class({})
-        self.assertEqual(cls, "strong")
+        self.assertEqual(cls, "mid")
 
 
 class DumpedSchemaTimeoutTests(unittest.TestCase):

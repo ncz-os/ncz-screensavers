@@ -83,13 +83,18 @@ int main(void) {
         ok(fabs(fabs(vq) - fabs(v3q)) < 1e-3, "speed symmetric about periapsis",
            fabs(vq), fabs(v3q));
 
-        /* 4. the position is a function of time, not of the frame rate */
+        /* 4. the position is a function of time, not of the frame rate:
+         * accumulate the same duration on a 60 Hz and a 144 Hz frame grid and
+         * compare the positions at the shared endpoint (a frame-count
+         * dependent camera drifts between the two grids). */
         double a3[3], b3[3];
-        double tq = p.T * 0.37;
-        bhp_orbit_point(&p, tq, a3);
-        bhp_orbit_point(&p, tq, b3);
+        double ta = 0.0, tb = 0.0;
+        for (int i = 0; i < 120; i++) ta += 1.0 / 60.0;
+        for (int i = 0; i < 288; i++) tb += 1.0 / 144.0;
+        bhp_orbit_point(&p, ta, a3);
+        bhp_orbit_point(&p, tb, b3);
         double d = 0; for (int i = 0; i < 3; i++) d += (a3[i] - b3[i]) * (a3[i] - b3[i]);
-        ok(sqrt(d) < 1e-12, "same time -> same position", sqrt(d), 0.0);
+        ok(sqrt(d) < 1e-9, "same time -> same position", sqrt(d), 1e-9);
 
         /* 5. smoothing is frame-rate independent: run the same 2 s of
          * converging at 30/60/144 Hz and compare the resulting orientation. */
@@ -110,11 +115,17 @@ int main(void) {
                     for (int i = 0; i < 4; i++) ref[i] = w.q[i];
                     continue;
                 }
-                double dev = 0.0;
+                /* q and -q are the same rotation, but ONLY as a
+                 * whole-vector sign flip: compare against both so a
+                 * per-component sign error cannot hide. */
+                double dev = 0.0, devn = 0.0;
                 for (int i = 0; i < 4; i++) {
-                    double dd = fabs(fabs(w.q[i]) - fabs(ref[i]));
+                    double dd = fabs(w.q[i] - ref[i]);
                     if (dd > dev) dev = dd;
+                    dd = fabs(w.q[i] + ref[i]);
+                    if (dd > devn) devn = dd;
                 }
+                if (devn < dev) dev = devn;
                 ok(dev < 1e-4, "smoothing independent of frame rate", dev, 1e-4);
             }
         }

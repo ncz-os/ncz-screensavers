@@ -26,7 +26,7 @@ changed = []
 
 def sub(old, new, what, count=1):
     global s
-    if new in s:
+    if new and new in s:
         print(f"  skip (already applied): {what}")
         return
     if old not in s:
@@ -199,9 +199,10 @@ sub("""  if(dmin<3.2)dmin=3.2;if(dmax<dmin+1.)dmax=dmin+1.;""",
   {float jf=(float)ncz_opts_get_float(&g_o,"plan-jitter");
    if(jf>0.f&&b->duration>0){
     uint32_t cz=hash32(sd,(uint32_t)k*2654435761u+3u);
-    float ua=(cz>>8)/16777216.f,ub=(cz>>16)/16777216.f;
+    float ua=(cz>>8)/16777216.f,ub=((cz>>16)&0xFFFF)/65536.f;
     if(b->dmin>0)dmin*=1.0+0.6*jf*(ua*2.0-1.0);
     if(b->dmax>0)dmax*=1.0+0.6*jf*(ub*2.0-1.0);
+    if(dmin<3.2)dmin=3.2;
     if(dmax<dmin+1.)dmax=dmin+1.;
    }}""",
     "flyby: per-cycle distance jitter")

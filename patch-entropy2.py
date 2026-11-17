@@ -26,7 +26,7 @@ changed = []
 
 def sub(old, new, what):
     global s
-    if new in s:
+    if new and new in s:
         print(f"  skip (already applied): {what}")
         return
     if old not in s:

@@ -128,15 +128,19 @@ ratio preserved:
 ```
 w = nw * scale, h = nh * scale
 if (max_h > 0 && h > max_h) { k = max_h / h; w *= k; h = max_h; }
+// while capped: w = nw * max_h / nh (independent of scale), h = max_h
 ```
 
 Consequences:
 
 * the cap is a hard ceiling independent of the controller. On a 4K surface
-  with the Mali default cap of 1080, the render height is 1080 at *every*
-  scale the controller can choose, so the controller only shrinks the width
-  below 1920/native once the scale goes under `1080/nh`; above that it changes
-  the width but not the height. The unit test feeds 120 ms frames for 2000
+  with the Mali default cap of 1080, the render height is 1080 at every
+  scale at or above `1080/nh` (0.5 on 2160 lines): such scales render the
+  same capped
+  1920x1080: while the cap applies the aspect-preserving clamp pins both
+  dimensions at (nw * max_h / nh, max_h), so the controller's scale has no
+  visible effect. Only once the scale goes under `1080/nh` do both dimensions
+  shrink with it. The unit test feeds 120 ms frames for 2000
   frames and checks `rh <= 1080` on every frame;
 * the cap is not a substitute for the controller. It bounds the size, not the
   load: a capped slow shader still needs a lower scale, and that is what the

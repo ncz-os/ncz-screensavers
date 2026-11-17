@@ -247,3 +247,11 @@ def test_simple_set_validator_rejects_unknown_and_too_many(tmp_path):
     assert "'nope' is not in options/foo.tsv" in joined
     assert "no options/bar.tsv" in joined
     assert "at most 8" in joined
+
+
+def test_nebula_auto_step_matches_runtime_default():
+    # The generic step interpolator must preserve a nonnumeric default.
+    stops=cd.parse_stops("0=off,50=auto,75=1,100=2")
+    assert cd.axis_value("step",stops,0)=="off"
+    assert cd.axis_value("step",stops,50)=="auto"
+    assert cd.axis_value("step",stops,100)=="2"

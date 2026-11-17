@@ -157,8 +157,10 @@ def analyse(path):
             seen[y0][x0] = True
             n = sx = sy = 0.0
             edge = False
+            blob = []
             while stack:
                 x, y = stack.pop()
+                blob.append((x, y))
                 n += 1
                 sx += x
                 sy += y
@@ -170,11 +172,20 @@ def analyse(path):
                         stack.append((nx, ny))
             if edge or n < 0.0008 * w * h:
                 continue
-            # a shadow is roughly round: reject thin slivers the disk encloses
-            bw = 1 + max(x for x in range(w) if any(seen[y][x] for y in
-                       range(max(0, int(sy / n) - 2), min(h, int(sy / n) + 3)))) - \
-                 min(x for x in range(w) if any(seen[y][x] for y in
-                       range(max(0, int(sy / n) - 2), min(h, int(sy / n) + 3))))
+            # a shadow is roughly round: reject thin slivers the disk encloses.
+            # Measure the width over THIS blob only (seen[] spans every blob
+            # visited so far and overestimates), and enforce the rejection the
+            # comment promises: a sliver is far wider than the diameter of a
+            # round blob with the same area.
+            cyi = int(sy / n)
+            band = [bx for (bx, by) in blob
+                    if max(0, cyi - 2) <= by < min(h, cyi + 3)]
+            if not band:
+                continue
+            bw = 1 + max(band) - min(band)
+            diam = 2.0 * (n / 3.141592653589793) ** 0.5
+            if bw > 3.0 * diam:
+                continue
             if best is None or n > best[0]:
                 best = (n, sx / n, sy / n, bw)
     if best is None:

@@ -22,6 +22,12 @@ StartLimitIntervalSec=0
 Type=simple
 ExecStartPre=-/usr/bin/ncz-screensaver ensure-plugin
 ExecStart=/usr/libexec/ncz-screensaver-idled
+# Bound the savers with the daemon: they are its children, so this cgroup
+# limit contains a leak instead of letting it reach the OOM killer. The
+# the test host 7.3.0 boot died at 26 h uptime when the saver grew shmem until the
+# kernel killed 46 processes, singularity-desktop among them. Warm-up needs
+# about 112 MB, so 1G leaves ample headroom while keeping the session alive.
+MemoryMax=1G
 Restart=on-failure
 RestartSec=5
 # 78 = EX_CONFIG is now only the permanent "settings schema missing" case, so

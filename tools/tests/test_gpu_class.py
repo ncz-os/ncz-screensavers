@@ -221,7 +221,7 @@ def test_renderer_table(env, renderer, expected):
     assert env.class_from_renderer(renderer) == expected
 
 
-# Strings captured on 2026-09-29 from test host C (Sky1 / MS-R1,
+# Strings captured on 2026-09-29 from the SoC test host (the test host, Sky1,
 # Mali-G720-Immortalis). Both the GLES renderer string returned by the
 # calibrator and the Vulkan deviceName/driverName returned by vulkaninfo, plus
 # every plausible variant ARM has shipped for the Valhall/Immortalis family
@@ -359,7 +359,7 @@ def test_mali_two_digit_pattern_does_not_swallow_bifrost(env, renderer, expected
 @pytest.mark.parametrize(
     "driver,expected",
     [
-        # The real driver on host C is the platform-bus 'mali' (CIX glue for
+        # The real driver on the test host is the platform-bus 'mali' (CIX glue for
         # mali_kbase). It must classify as mid, not weak: that's how a Mali
         # GPU ends up classified when only the sysfs topology is available
         # (no cache, no calibrator, the launcher fell back to the table).
@@ -398,7 +398,7 @@ def test_sky1_mali_platform_driver_is_mid(env, driver, expected):
 
 
 def test_sky1_linlondp_display_controllers_are_filtered_from_gpus(env):
-    """Regression for test host C: Sky1 exposes four DRM cards driven by
+    """Regression for the test host: Sky1 exposes four DRM cards driven by
     the 'linlondp' display controller, none of which is a 3D GPU. The actual
     GPU is the /sys/devices/platform/CIXH5000:00/misc/mali0 character device
     driven by the 'mali' platform bus driver. list_gpus() must not list the
@@ -406,7 +406,7 @@ def test_sky1_linlondp_display_controllers_are_filtered_from_gpus(env):
     class_from_topology) — they should be filtered out and the GPU entry
     should come from the platform-bus GPU device.
     """
-    # Four linlondp display controllers with no vendor/device, like on host C.
+    # Four linlondp display controllers with no vendor/device, like on the test host.
     for i, slot in enumerate(
         ("CIXH5010:00", "CIXH5010:01", "CIXH5010:02", "CIXH5010:03")
     ):
@@ -419,7 +419,7 @@ def test_sky1_linlondp_display_controllers_are_filtered_from_gpus(env):
             slot,
             connected=(i == 3),
         )
-        # The cards do have render nodes (writeback) on host C.
+        # The cards do have render nodes (writeback) on the test host.
         (env.sysfs / f"class/drm/card{i}/device/drm").mkdir(parents=True, exist_ok=True)
         (env.sysfs / f"class/drm/card{i}/device/drm/renderD128").touch()
     # The actual GPU is a /sys/class/misc/mali0 character device, parent
@@ -455,7 +455,7 @@ def test_sky1_linlondp_display_controllers_are_filtered_from_gpus(env):
 
 
 def test_sky1_mali_short_symlink_layout_also_resolves(env):
-    """Regression for the second sysfs layout the live host C exposes:
+    """Regression for the second sysfs layout the test host exposes:
     `/sys/class/misc/mali0/device` is a *relative* symlink to the bare
     platform-device name (`../../../CIXH5000:00`) instead of the long path
     that goes through `/misc/mali0`. Both forms are accepted by
@@ -512,7 +512,7 @@ def test_sky1_mali_short_symlink_layout_also_resolves(env):
 
 
 def test_sky1_mali_gpu_is_classified_mid_end_to_end(env, monkeypatch):
-    """End-to-end regression for test host C: with the Sky1 sysfs layout,
+    """End-to-end regression for the test host: with the Sky1 sysfs layout,
     the launcher's GPU class detection returns 'mid' (the calibrated class
     on the real hardware) — never 'weak'. This is the central guarantee of
     the operator's policy: never demote a real GPU to weak.
@@ -600,7 +600,7 @@ def _build_sky1_sysfs(env):
 
 
 def test_sky1_cmd_gpus_json_lists_only_the_mali_mid(env, monkeypatch, capsys):
-    """Regression for test host C: `ncz-screensaver gpus --json` must
+    """Regression for the test host: `ncz-screensaver gpus --json` must
     report exactly one entry — the Mali — and that entry must be `class=mid`.
     The previous code reported four linlondp cards (one mid from a stale
     cache, three weak from the topology fallback) on a real GPU system.
@@ -622,8 +622,8 @@ def test_sky1_cmd_gpus_json_lists_only_the_mali_mid(env, monkeypatch, capsys):
 
 def test_sky1_cmd_gpus_text_format(env, monkeypatch, capsys):
     """`ncz-screensaver gpus` (text) must print a single line whose
-    columns match the operator-visible format: role, vendor, driver,
-    class, score. The fix removes the three spurious 'weak' lines on host C.
+    columns match the user-visible format: role, vendor, driver,
+    class, score. The fix removes the three spurious 'weak' lines on the test host.
     The format also carries the GPU0/GPU1 index column for the UX (operator
     2026-09-30) so users see which GPU the verdict is about.
     """
@@ -645,7 +645,7 @@ def test_sky1_cmd_gpus_text_format(env, monkeypatch, capsys):
 
 
 def test_sky1_cmd_status_reports_mid_class(env, monkeypatch, capsys):
-    """Regression for test host C: `ncz-screensaver status --json`
+    """Regression for the test host: `ncz-screensaver status --json`
     must report `gpu_class=mid` (or hit the calibrator and report mid
     via the calibration score). The previous code reported gpu_class=mid
     only because of a stale `pci-CIXH5010_03` cache entry; the fix moves
@@ -669,7 +669,7 @@ def test_sky1_cmd_status_reports_mid_class(env, monkeypatch, capsys):
     assert out["gpu_class_source"] in ("table", "calibration")
 
 
-# Strings captured on 2026-09-30 from test host C (Sky1 / MS-R1,
+# Strings captured on 2026-09-30 from the SoC test host (the test host, Sky1,
 # Mali-G720-Immortalis) running kernel 7.3.0-rc5-sky1-ncz with the
 # `module_blacklist=panthor` cmdline. Source of truth: live
 # `/home/mini/.cache/ncz-screensavers/gpu-class.json` after the calibrated
@@ -692,7 +692,7 @@ SKY1_LIVE_CAPTURE = {
 }
 
 
-# The live host C (Sky1 / MS-R1, kernel 7.3.0-rc5-sky1-ncz) enumerates
+# The test host (Sky1 / MS-R1, kernel 7.3.0-rc5-sky1-ncz) enumerates
 # FIVE platform devices bound to linlondp (CIXH5010:00, :01, :02, :03, :04)
 # but the DRM class only shows FOUR cards — :02 is registered as a linlondp
 # platform device but exposes no DRM card (no /sys/.../CIXH5010:02/drm/
@@ -705,7 +705,7 @@ SKY1_LIVE_DRM_SLOTS = ("CIXH5010:00", "CIXH5010:01", "CIXH5010:03", "CIXH5010:04
 
 
 def _build_sky1_live_sysfs(env):
-    """Build the exact sysfs mirror observed on host C (the live host) on
+    """Build the exact sysfs mirror observed on the test host (the live host) on
     2026-09-30: four DRM cards bound to linlondp at slots CIXH5010:00,
     :01, :03, :04 (the :02 platform device exists but is not registered
     as a DRM card), plus the standalone /sys/class/misc/mali0 character
@@ -722,10 +722,10 @@ def _build_sky1_live_sysfs(env):
             slot,
             connected=(slot == "CIXH5010:03"),  # card2 / :03 owns the panel
         )
-        # The cards do have render nodes (writeback) on host C.
+        # The cards do have render nodes (writeback) on the test host.
         (env.sysfs / f"class/drm/card{i}/device/drm").mkdir(parents=True, exist_ok=True)
         (env.sysfs / f"class/drm/card{i}/device/drm/renderD128").touch()
-    # The platform device CIXH5010:02 exists on host C but has no DRM card;
+    # The platform device CIXH5010:02 exists on the test host but has no DRM card;
     # no entry for it is added.
     misc = env.sysfs / "class/misc/mali0"
     misc.mkdir(parents=True)
@@ -752,7 +752,7 @@ def _build_sky1_live_sysfs(env):
 
 def test_sky1_live_capture_renderer_string_is_mid(env):
     """Pins the EXACT GLES renderer string returned by glGetString on the
-    live host C (captured 2026-09-30 from
+    test host (captured 2026-09-30 from
     /home/mini/.cache/ncz-screensavers/gpu-class.json, from
     /run/user/1000/ncz-screensaver/hack.log lines that begin
     'gles3_harness: gpu class' and 'GL_VERSION=OpenGL ES 3.2'). The
@@ -763,7 +763,7 @@ def test_sky1_live_capture_renderer_string_is_mid(env):
 
 def test_sky1_live_capture_version_string_is_mid(env):
     """Pins the EXACT GLES version string returned by glGetString on the
-    live host C. A regression that accidentally anchors the regex on a
+    test host. A regression that accidentally anchors the regex on a
     prefix of this string would be caught here.
     """
     v = SKY1_LIVE_CAPTURE["version"]
@@ -777,7 +777,7 @@ def test_sky1_live_capture_version_string_is_mid(env):
 
 
 def test_sky1_live_capture_list_gpus_returns_only_mali(env):
-    """Pins list_gpus() against the live host C sysfs layout (4 DRM cards
+    """Pins list_gpus() against the test host sysfs layout (4 DRM cards
     at :00, :01, :03, :04 with :02 absent, plus the /sys/class/misc/mali0
     standalone GPU). The returned list must contain exactly ONE entry —
     the Mali — with id=soc-CIXH5000_00 and class=mid. The four linlondp
@@ -785,7 +785,7 @@ def test_sky1_live_capture_list_gpus_returns_only_mali(env):
     _build_sky1_live_sysfs(env)
     gpus = env.list_gpus()
     assert len(gpus) == 1, (
-        f"live host C layout must yield exactly one GPU (the Mali); "
+        f"test host layout must yield exactly one GPU (the Mali); "
         f"got {len(gpus)}: {[g['id'] for g in gpus]}"
     )
     g = gpus[0]
@@ -800,7 +800,7 @@ def test_sky1_live_capture_list_gpus_returns_only_mali(env):
 
 def test_sky1_live_capture_cmd_gpus_json(env, monkeypatch, capsys):
     """Pins the EXACT JSON output of `ncz-screensaver gpus --json` against
-    the live host C sysfs layout. One entry: soc-CIXH5000_00, mali, mid.
+    the test host sysfs layout. One entry: soc-CIXH5000_00, mali, mid.
     Captured live on 2026-09-30: the installed code (0.7.1) returned four
     linlondp cards (one mid via a stale cache, three weak); the fixed
     code returns one mali entry, mid. `cmd_gpus` does not run the
@@ -833,7 +833,7 @@ def test_sky1_live_capture_cmd_gpus_json_after_calibrate(env, monkeypatch, capsy
     """After `ncz-screensaver calibrate` populates the cache with the live
     renderer's measurement, `ncz-screensaver gpus --json` reports the
     cached ms/renderer next to the GPU. Captured live on 2026-09-30:
-    a fresh calibrate on host C wrote ms=11.76, renderer='Mali-G720-Immortalis'
+    a fresh calibrate on the test host wrote ms=11.76, renderer='Mali-G720-Immortalis'
     into /home/mini/.cache/ncz-screensavers/gpu-class.json for the
     soc-CIXH5000_00 entry."""
     _build_sky1_live_sysfs(env)
@@ -857,7 +857,7 @@ def test_sky1_live_capture_cmd_gpus_json_after_calibrate(env, monkeypatch, capsy
 
 def test_sky1_live_capture_cmd_status_json(env, monkeypatch, capsys):
     """Pins the EXACT JSON output of `ncz-screensaver status --json`
-    against the live host C sysfs layout and the EXACT renderer/version/ms
+    against the test host sysfs layout and the EXACT renderer/version/ms
     the live calibrator produced. Captured live: gpu_class=mid,
     gpu_class_score_ms=11.76 (second calibration) or 9.88 (first). The
     fixed launcher reports mid both via the cache (after a calibration
@@ -875,8 +875,8 @@ def test_sky1_live_capture_cmd_status_json(env, monkeypatch, capsys):
 
 
 def test_sky1_live_capture_no_weak_classification_under_any_path(env, monkeypatch):
-    """Regression for test host C — the central operator-visible promise
-    of this fix: with the live host C sysfs layout, every code path the
+    """Regression for the test host — the central user-visible promise
+    of this fix: with the test host sysfs layout, every code path the
     launcher can take returns class=mid, never class=weak. This is the
     table-driven weak/mid/strict table, the topology fallback, and the
     calibration cache, exercised end-to-end against the exact strings
@@ -906,10 +906,10 @@ def test_sky1_live_capture_no_weak_classification_under_any_path(env, monkeypatc
     assert e["renderer"] == SKY1_LIVE_CAPTURE["renderer"]
 
 
-# Adversarial continuation (this dispatch): the shipped pre-fix binary on
-# host C (md5 1bd3ee4b…) reports gpu_class=weak because its topology fallback
+# Adversarial continuation (capture time): the shipped pre-fix binary on
+# .66 (md5 1bd3ee4b…) reports gpu_class=weak because its topology fallback
 # only knows about DRM cards. The fixed binary classifies the Mali as mid,
-# but a fresh install on host C has no calibrator sample in the cache yet and
+# but a fresh install on the test host has no calibrator sample in the cache yet and
 # no `ncz-screensaver calibrate` has run. The /sys/devices/platform/
 # CIXH5000:00/gpuinfo file is always present on the live host and names
 # the GPU ("Mali-G720-Immortalis 10 cores r0p0 0x0C080700"), so the
@@ -939,7 +939,7 @@ def test_sky1_live_capture_gpuinfo_is_parsed_from_sysfs(env):
 
 
 def test_sky1_live_capture_classify_mid_via_gpuinfo_no_calibrator(env, monkeypatch):
-    """Pin the central guarantee on a fresh host C boot: with the live sysfs
+    """Pin the central guarantee on a fresh .66 boot: with the live sysfs
     layout and NO cache + NO calibrator run, `gpu_class(settings, run=False)`
     must still classify the Mali as mid. Before this dispatch, the
     fallback path returned (renderer='', source='table') and the topology
@@ -954,7 +954,7 @@ def test_sky1_live_capture_classify_mid_via_gpuinfo_no_calibrator(env, monkeypat
     e = env.gpu_class(settings, None, run=False)
     assert e["class"] == "mid", (
         f"fresh-install gpu_class={e['class']!r}; expected 'mid' from the "
-        f"parsed gpuinfo 'Mali-G720-Immortalis' on the live host C layout."
+        f"parsed gpuinfo 'Mali-G720-Immortalis' on the test host layout."
     )
     assert e["renderer"] == SKY1_LIVE_CAPTURE["renderer"]
     assert e["source"] == "table"
@@ -963,8 +963,8 @@ def test_sky1_live_capture_classify_mid_via_gpuinfo_no_calibrator(env, monkeypat
 def test_sky1_live_capture_cmd_gpus_text_shows_gpuinfo_renderer(
     env, monkeypatch, capsys
 ):
-    """Pin the operator-visible text output of `ncz-screensaver gpus` on
-    a fresh host C boot: the renderer column must show the parsed gpuinfo
+    """Pin the user-visible text output of `ncz-screensaver gpus` on
+    a fresh .66 boot: the renderer column must show the parsed gpuinfo
     ('Mali-G720-Immortalis') instead of the legacy empty string, so the
     operator can see the GPU name without running the calibrator."""
     _build_sky1_live_sysfs(env)
@@ -992,8 +992,8 @@ def test_sky1_live_capture_cmd_gpus_text_shows_gpuinfo_renderer(
 def test_sky1_live_capture_cmd_status_reports_mid_from_gpuinfo_only(
     env, monkeypatch, capsys
 ):
-    """Pin the operator-visible `ncz-screensaver status --json` on a
-    fresh host C boot (no cache, no calibrator run): gpu_class=mid and
+    """Pin the user-visible `ncz-screensaver status --json` on a
+    fresh .66 boot (no cache, no calibrator run): gpu_class=mid and
     gpu_class_source=table, both driven by the parsed gpuinfo. A
     regression that dropped the gpuinfo parser would push the verdict
     back to 'weak' and pool_class back to 'weak'."""
@@ -1006,7 +1006,7 @@ def test_sky1_live_capture_cmd_status_reports_mid_from_gpuinfo_only(
     out = json.loads(capsys.readouterr().out)
     assert out["gpu_class"] == "mid", (
         f"cmd_status --json reported gpu_class={out['gpu_class']!r} on "
-        f"a fresh host C boot; expected 'mid' from the parsed gpuinfo."
+        f"a fresh .66 boot; expected 'mid' from the parsed gpuinfo."
     )
     assert out["gpu_class_source"] == "table"
     # gpu_class_score_ms is None because no calibration has run yet.
@@ -1016,7 +1016,7 @@ def test_sky1_live_capture_cmd_status_reports_mid_from_gpuinfo_only(
 def test_sky1_stale_071_cache_does_not_demote_display_gpu_to_weak(
     env, monkeypatch, capsys
 ):
-    """Adversarial pass-15: a fresh host C boot still ships the stale cache
+    """Adversarial pass-15: a fresh .66 boot still ships the stale cache
     file left by shipped ncz-screensavers 0.7.1. That cache contains a
     single entry under the *old* PCI-style GPU id 'pci-CIXH5010_03'
     (the linlondp display controller 0.7.1 picked), classified 'weak'
@@ -1032,14 +1032,14 @@ def test_sky1_stale_071_cache_does_not_demote_display_gpu_to_weak(
     hacks — exactly the failure the operator reported.
 
     This test pins the contract that the stale 0.7.1 cache file is
-    harmless: even with the exact stale contents observed on host C at
+    harmless: even with the exact stale contents observed on the test host at
     2026-09-30T08:43:03Z, `gpu_class(settings, run=False)` returns
     class=mid and the cmd_status --json output reflects it. The stale
     entry is left in the file untouched (the launcher never deletes
     cache entries; it only overwrites the key it just classified).
     """
     _build_sky1_live_sysfs(env)
-    # The exact stale cache file observed on the live host C after
+    # The exact stale cache file observed on the test host after
     # shipped 0.7.1 ran a calibration pass on the linlondp card.
     stale_entry = {
         "class": "weak",
@@ -1078,8 +1078,8 @@ def test_sky1_stale_071_cache_does_not_demote_display_gpu_to_weak(
         f"stale 0.7.1 cache file present — the user would see the weak-tier "
         f"verdict back."
     )
-    # And cmd_doctor must still say pool_class=mid (the operator-visible
-    # promise that the pool allows mid-tier hacks on host C).
+    # And cmd_doctor must still say pool_class=mid (the user-visible
+    # promise that the pool allows mid-tier hacks on the test host).
     env.cmd_doctor(args)
     doc = json.loads(capsys.readouterr().out)
     assert doc["pool_class"] == "mid"
@@ -1087,8 +1087,8 @@ def test_sky1_stale_071_cache_does_not_demote_display_gpu_to_weak(
 
 
 def test_sky1_live_capture_cmd_doctor_pool_class_mid(env, monkeypatch, capsys):
-    """Pin the operator-visible `ncz-screensaver doctor` report for the
-    live host C layout: pool_class=mid, gpu.display_class=integrated,
+    """Pin the user-visible `ncz-screensaver doctor` report for the
+    test host layout: pool_class=mid, gpu.display_class=integrated,
     gpus has exactly one Mali entry, gpu_class.display.class=mid.
 
     Captured live on 2026-09-30 via
@@ -1099,7 +1099,7 @@ def test_sky1_live_capture_cmd_doctor_pool_class_mid(env, monkeypatch, capsys):
     linlondp cards to weak and never surfaced the Mali). The fix surfaces
     the Mali, which class_from_topology() maps to mid via MID_DRIVERS.
 
-    This test pins every operator-visible top-level field that the
+    This test pins every user-visible top-level field that the
     fix changes. A regression that demotes the GPU to weak, drops the
     soc-CIXH5000_00 id from the gpus list, or forgets to wire pool_class
     to best_class() will be caught here.
@@ -1122,7 +1122,7 @@ def test_sky1_live_capture_cmd_doctor_pool_class_mid(env, monkeypatch, capsys):
     assert doc["gpu"]["nvidia_offload"] is False
     # gpus list: one entry, the Mali, marked display=True. The four
     # linlondp cards are filtered out. gpuinfo_used=True is the
-    # operator-visible flag the diagnostics() now adds so the operator
+    # user-visible flag the diagnostics() now adds so the user
     # can confirm the gpuinfo-based fresh-install path is active.
     assert doc["gpus"] == [
         {
@@ -1144,7 +1144,7 @@ def test_sky1_live_capture_cmd_doctor_pool_class_mid(env, monkeypatch, capsys):
     # gpu_info summary added in this dispatch: a single platform GPU
     # device, with a parsed gpuinfo file present. This is the field the
     # operator looks at to confirm the /sys/.../gpuinfo path is wired
-    # through on the live host C layout.
+    # through on the test host layout.
     assert doc["gpu_info"] == {
         "display_gpu_present": True,
         "platform_gpu_devices": 1,
@@ -1176,12 +1176,12 @@ def test_sky1_live_capture_cmd_doctor_pool_class_mid(env, monkeypatch, capsys):
 
 
 def test_sky1_live_capture_cmd_pool_includes_mid_tier_hacks(env, monkeypatch, capsys):
-    """Pin `ncz-screensaver pool --json` for the live host C layout:
+    """Pin `ncz-screensaver pool --json` for the test host layout:
     pool class=mid, count > 0 (the mid-tier hacks are in the pool).
 
     A regression that demotes pool_class to weak would drop every
     mid-tier hack from the pool and leave only the `weak` tier hacks,
-    which is the operator-visible failure: the user sits at the desktop
+    which is the user-visible failure: the user sits at the desktop
     and never sees the shaders the GPU can actually render.
     """
     _build_sky1_live_sysfs(env)
@@ -1221,7 +1221,7 @@ def test_sky1_live_capture_cmd_pool_includes_mid_tier_hacks(env, monkeypatch, ca
 
 
 def test_sky1_live_capture_cmd_plan_mid_no_offload(env, monkeypatch, capsys):
-    """Pin `ncz-screensaver plan medium_gles3 --json` for the live host C
+    """Pin `ncz-screensaver plan medium_gles3 --json` for the test host
     layout: gpu=soc-CIXH5000_00, gpu_driver=mali, offload=False,
     class=mid. This is what the supervisor uses when it asks
     `ncz-screensaver plan <hack>` to decide whether to spawn the hack
@@ -1263,7 +1263,7 @@ def test_sky1_live_capture_cmd_plan_mid_no_offload(env, monkeypatch, capsys):
 # gpuinfo content (BOM, embedded newlines, pure-numeric or empty tokens,
 # non-ASCII control bytes) and (b) a future CIX / ARM driver rename that
 # drops the platform-bus glue driver name out of MID_DRIVERS. Each of the
-# following tests pins one operator-visible invariant against the live host C
+# following tests pins one user-visible invariant against the test host
 # layout; a regression that re-introduces a weak demotion on a fresh install
 # is caught by these tests.
 
@@ -1353,7 +1353,7 @@ def test_sky1_class_from_topology_falls_back_to_gpuinfo_when_driver_unknown(env)
     (the same string glGetString(GL_RENDERER) would return), the topology
     classifier maps it to 'mid' even if the driver name is unknown.
 
-    This is the r63 dispatch's contract for the live host C:
+    This is the expected behavior for the test host:
     class_from_topology({'driver': 'cix-gpu', 'gpuinfo': 'Mali-G720-Immortalis'})
     must return 'mid', not 'weak'.
     """
@@ -1420,7 +1420,7 @@ def test_sky1_doctor_reports_gpuinfo_used_flag(env, monkeypatch, capsys):
     every GPU in `doc['gpus']` whose gpuinfo is parsed, plus a
     `doc['gpu_info']` summary that tells the operator whether ANY platform
     GPU device reported a gpuinfo string on this host. The shipped 0.7.1
-    binary on host C had no such fields; the operator could not tell whether
+    binary on the test host had no such fields; the user could not tell whether
     the gpuinfo path was active without reading /sys themselves."""
     _build_sky1_live_sysfs(env)
     settings, _ = env.load_settings()
@@ -1505,8 +1505,8 @@ def test_calibration_scores_reference_gpus_and_caches(env, monkeypatch):
     assert env.gpu_class(S, disp)["ms"] == 46.5
 
 
-def test_hybrid_nvidia_rejects_panel_gpu_calibration(env, monkeypatch):
-    """Live test host A cache once assigned Intel's 46.52 ms to the RTX 2060."""
+def test_hybrid_gpu_nvidia_rejects_panel_gpu_calibration(env, monkeypatch):
+    """Live hybrid_gpu cache once assigned Intel's 46.52 ms to the RTX 2060."""
     layout(env, "nvidia+intel")
     disp, nv = env.list_gpus()
     seed_cache(
@@ -1542,7 +1542,7 @@ def test_hybrid_nvidia_rejects_panel_gpu_calibration(env, monkeypatch):
     assert env.read_class_cache()[nv["id"]]["ms"] == 46.52
 
 
-def test_hybrid_nvidia_rejects_misbound_benchmark(env, monkeypatch):
+def test_hybrid_gpu_nvidia_rejects_misbound_benchmark(env, monkeypatch):
     """A correct identify followed by an Intel benchmark cannot be cached."""
     layout(env, "nvidia+intel")
     _disp, nv = env.list_gpus()
@@ -1745,7 +1745,7 @@ def test_calibrate_command_refuses_while_a_hack_runs(env, monkeypatch):
 
 
 # ---- GPU roles, offload environment ---------------------------------------------------------
-def test_hybrid_nvidia_layout_display_intel_offload_nvidia(env):
+def test_hybrid_gpu_layout_display_intel_offload_nvidia(env):
     layout(env, "nvidia+intel")
     gpus = env.list_gpus()
     assert [g["vendor"] for g in gpus] == ["intel", "nvidia"]
@@ -1758,7 +1758,7 @@ def test_hybrid_nvidia_layout_display_intel_offload_nvidia(env):
     assert env.gpu_env(gpus[0]) == {}
 
 
-def test_amd_dgpu_layout_amd_owns_panel_intel_idle(env):
+def test_discrete_gpu_layout_amd_owns_panel_intel_idle(env):
     layout(env, "amd-dgpu-display+intel-idle")
     gpus = env.list_gpus()
     assert gpus[0]["vendor"] == "amd" and gpus[0]["display"] and gpus[0]["discrete"]
@@ -1810,7 +1810,7 @@ def test_switcherooctl_environment_is_used_and_egl_vendor_is_dropped(env):
 
 
 # ---- planning: which GPU renders a hack --------------------------------------------------------
-def classes_hybrid_nvidia(env):
+def classes_hybrid_gpu(env):
     layout(env, "nvidia+intel")
     disp, nv = env.list_gpus()
     seed_cache(
@@ -1824,7 +1824,7 @@ def classes_hybrid_nvidia(env):
 
 
 def test_plan_light_hack_stays_on_igpu_heavy_goes_to_nvidia(env):
-    disp, nv = classes_hybrid_nvidia(env)
+    disp, nv = classes_hybrid_gpu(env)
     light = env.plan_for("light_gles3", S)
     heavy = env.plan_for("heavy_gles3", S)
     medium = env.plan_for("medium_gles3", S)
@@ -1863,18 +1863,18 @@ def test_plan_never_offloads_to_a_slower_gpu(env):
 
 
 def test_gpu_offload_off_disables_targets(env):
-    _disp, _nv = classes_hybrid_nvidia(env)
+    _disp, _nv = classes_hybrid_gpu(env)
     assert env.offload_targets({**S, "gpu-offload": "off"}) == []
     assert not env.plan_for("heavy_gles3", {**S, "gpu-offload": "off"})["offload"]
 
 
 def test_prime_forces_offload_for_every_hack(env):
-    classes_hybrid_nvidia(env)
+    classes_hybrid_gpu(env)
     assert env.plan_for("light_gles3", {**S, "gpu-offload": "prime"})["offload"]
 
 
 def test_child_env_has_offload_variables_only_for_the_offloaded_hack(env):
-    classes_hybrid_nvidia(env)
+    classes_hybrid_gpu(env)
     heavy = env.build_child_env(
         "heavy_gles3", S, base_env={"DRI_PRIME": "1", "HOME": str(env.tmp)}
     )
@@ -1889,7 +1889,7 @@ def test_child_env_has_offload_variables_only_for_the_offloaded_hack(env):
 
 
 def test_weak_gpu_default_render_scale_and_high_override(env):
-    _disp, _nv = classes_hybrid_nvidia(env)
+    _disp, _nv = classes_hybrid_gpu(env)
     off = {**S, "gpu-offload": "off"}
     shader = "hyprsaver_aurora_gles3"
     assert env.render_env(shader, off)["NCZ_RENDER_SCALE"] == "0.50"
@@ -1933,7 +1933,7 @@ def test_pool_strong_system_hides_nothing(env):
 
 
 def test_pool_weak_igpu_with_offload_target_gets_everything(env):
-    classes_hybrid_nvidia(env)
+    classes_hybrid_gpu(env)
     assert env.filter_pool(IDS, S) == IDS
 
 
@@ -2010,7 +2010,7 @@ def test_pool_and_plan_commands(env, monkeypatch, capsys):
 
 
 def test_child_env_exports_the_class_of_the_rendering_gpu(env):
-    classes_hybrid_nvidia(env)
+    classes_hybrid_gpu(env)
     heavy = env.build_child_env("heavy_gles3", S, base_env={"HOME": str(env.tmp)})
     light = env.build_child_env("light_gles3", S, base_env={"HOME": str(env.tmp)})
     assert heavy["NCZ_GPU_CLASS"] == "strong"  # offloaded to the NVIDIA GPU
@@ -2035,7 +2035,7 @@ def test_mid_class_uses_measured_render_hints(env, monkeypatch):
 
 
 def test_on_ac_every_shader_hack_goes_to_the_discrete_gpu(env):
-    _disp, nv = classes_hybrid_nvidia(env)
+    _disp, nv = classes_hybrid_gpu(env)
     shader = env.plan_for("hyprsaver_light_gles3", S)
     assert shader["offload"] and shader["gpu"]["id"] == nv["id"]
     classic = env.plan_for("light_gles3", S)
@@ -2104,7 +2104,7 @@ def test_chosen_gpu_id_is_not_overridden_by_a_better_gpu(env):
 
 
 def test_egl_vendor_pin_is_dropped_for_offloaded_hacks_only(env):
-    classes_hybrid_nvidia(env)
+    classes_hybrid_gpu(env)
     base = {"HOME": str(env.tmp), "__EGL_VENDOR_LIBRARY_FILENAMES": "/x/50_mesa.json"}
     heavy = env.build_child_env("heavy_gles3", S, base_env=base)
     light = env.build_child_env("light_gles3", S, base_env=base)
@@ -2193,14 +2193,14 @@ def test_calibration_happens_inside_the_supervisor_after_state_exists(env, monke
 # The operator's complaint (2026-09-30, after the previous passes had merged
 # their fixes into the source tree) was that
 #   $ ncz-screensaver gpus
-# still reported "weak" for every card on host C (cixmini / MS-R1 / Sky1 /
+# still reported "weak" for every card on the test host (the SoC test host / Sky1 /
 # Mali-G720-Immortalis). The previous tests pin the underlying detection
 # logic in isolation (renderer pattern, sysfs layout, topology fallback,
-# stale cache), but the operator-visible behaviour is the integration of
+# stale cache), but the user-visible behaviour is the integration of
 # them: cmd_gpus text + JSON output, plus the cmd_doctor verdict.
 #
 # The two tests below pin that integration against the EXACT strings
-# captured live on host C on 2026-09-30. They run the launcher source
+# captured live on the test host on 2026-09-30. They run the launcher source
 # against the live sysfs + cache layout via the in-memory test rig, so
 # the assertion is independent of which binary happens to be installed
 # at /usr/bin/ncz-screensaver on the host — and they catch any future
@@ -2245,7 +2245,7 @@ SKY1_PASS13_CAPTURE = {
 
 
 def _build_sky1_pass13_sysfs(env):
-    """Mirror the host C sysfs layout exactly as captured on 2026-09-30:
+    """Mirror the .66 sysfs layout exactly as captured on 2026-09-30:
     four DRM cards (CIXH5010:00, :01, :03, :04 -- :02 absent from DRM)
     driven by linlondp, plus the standalone platform-bus CIXH5000:00
     driven by mali, surfaced via /sys/class/misc/mali0 with the
@@ -2281,7 +2281,7 @@ def _build_sky1_pass13_sysfs(env):
 def test_sky1_pass13_cmd_gpus_reports_mid_against_live_capture(
     env, monkeypatch, capsys
 ):
-    """Pin the operator-visible cmd_gpus text output for the live host C
+    """Pin the user-visible cmd_gpus text output for the test host
     host after the fix: exactly one row, the platform-bus Mali, class=mid.
 
     cmd_gpus runs `gpu_class(run=False)` -- it only reads from cache.
@@ -2293,11 +2293,11 @@ def test_sky1_pass13_cmd_gpus_reports_mid_against_live_capture(
     The shipped ncz-screensavers 0.7.1 reports four weak linlondp rows
     because the old list_gpus() does not surface the platform-bus
     mali0 device. The fixed source must report a single mid row
-    regardless of cache state. Captures the exact strings from host C on
+    regardless of cache state. Captures the exact strings from .66 on
     2026-09-30 (renderer, version, ms).
     """
     _build_sky1_pass13_sysfs(env)
-    # Stale 0.7.1 cache entry: the bytes captured on host C at
+    # Stale 0.7.1 cache entry: the bytes captured on the test host at
     # 2026-09-30T08:43:03Z. The test asserts the launcher ignores it
     # because the GPU id is now soc-CIXH5000_00.
     seed_cache(
@@ -2356,13 +2356,13 @@ def test_sky1_pass13_cmd_gpus_reports_mid_against_live_capture(
 
 
 def test_sky1_pass13_cmd_gpus_json_reports_only_mali_mid(env, monkeypatch, capsys):
-    """Pin the operator-visible cmd_gpus --json output for the live
-    host C: exactly one GPU entry, the platform-bus Mali, with
+    """Pin the user-visible cmd_gpus --json output for the live
+    test host: exactly one GPU entry, the platform-bus Mali, with
     class=mid (the renderer/ms come from cache when present, from
     the topology fallback otherwise).
 
     cmd_gpus runs `gpu_class(run=False)`, so the calibrator does not
-    fire in this test. We seed the cache with the live host C entry the
+    fire in this test. We seed the cache with the test host entry the
     fixed binary writes (soc-CIXH5000_00 mid ms=9.88) plus the stale
     0.7.1 entry (pci-CIXH5010_03 weak). The fixed output is one row
     (soc-CIXH5000_00 mid), the stale entry is ignored.
@@ -2416,7 +2416,7 @@ def test_sky1_pass13_cmd_gpus_json_reports_only_mali_mid(env, monkeypatch, capsy
     assert g["driver"] == "mali"
     assert g["display"] is True
     assert g["class"] == "mid", (
-        f"GPU class={g['class']!r} not 'mid' on host C (Sky1 / Mali-G720-"
+        f"GPU class={g['class']!r} not 'mid' on the test host (Sky1 / Mali-G720-"
         f"Immortalis). The settings UI shows this exact value to the "
         f"user."
     )
@@ -2425,7 +2425,7 @@ def test_sky1_pass13_cmd_gpus_json_reports_only_mali_mid(env, monkeypatch, capsy
 
 
 def test_sky1_pass13_cmd_doctor_pool_class_mid(env, monkeypatch, capsys):
-    """Pin the operator-visible cmd_doctor JSON for the live host C:
+    """Pin the user-visible cmd_doctor JSON for the test host:
     pool_class=mid, gpus has one entry (the Mali),
     gpu_class.display.class=mid, gpu.display_class=integrated.
 
@@ -2436,7 +2436,7 @@ def test_sky1_pass13_cmd_doctor_pool_class_mid(env, monkeypatch, capsys):
     """
     _build_sky1_pass13_sysfs(env)
     # The cmd_doctor path calls gpu_class(run=False). Seed the cache
-    # with the live host C 0.7.10 entry the fixed binary writes.
+    # with the test host 0.7.10 entry the fixed binary writes.
     seed_cache(
         env,
         {
@@ -2492,8 +2492,8 @@ def test_sky1_pass13_cmd_doctor_pool_class_mid(env, monkeypatch, capsys):
 
 
 def test_sky1_pass13_cmd_status_reports_mid(env, monkeypatch, capsys):
-    """Pin the operator-visible cmd_status --json output for the live
-    host C: gpu_class=mid, gpu_class_score_ms=9.88,
+    """Pin the user-visible cmd_status --json output for the live
+    test host: gpu_class=mid, gpu_class_score_ms=9.88,
     gpu_class_source=calibration.
 
     This is what the idle daemon and the GTK settings UI poll. The
@@ -2646,6 +2646,18 @@ def test_cmd_gpus_on_empty_sysfs_returns_cleanly(env, capsys):
     assert out == "[]", f"cmd_gpus --json on empty sysfs should print '[]', got {out!r}"
 
 
+def test_fallback_entry_empty_contract(env):
+    """Pin the empty-fallback contract: with no renderer string and no
+    sysfs GPU, the fallback is 'weak' (a conservative guess when the host
+    reports no GPU at all). Any other unknown input — a renderer string
+    the table does not know, or an unidentified GPU — is 'mid' (unknown,
+    not weak, and not strong), never 'weak' by absence of data."""
+    assert env.fallback_entry("", None)["class"] == "weak"
+    assert env.fallback_entry("some-unknown-renderer-xyz", None)["class"] == "mid"
+    assert env.fallback_entry("", {"driver": "future-gpu-xyz"})["class"] == "mid"
+    assert env.fallback_entry("", {"driver": "i915"})["class"] == "weak"
+
+
 def test_render_only_gpu_takes_display_when_display_controller_has_no_render_node(
     env,
 ):
@@ -2678,7 +2690,7 @@ def test_render_only_gpu_takes_display_when_display_controller_has_no_render_nod
 # ---------------------------------------------------------------------------
 # Dispatch r18 (2026-09-30T11:50Z) re-capture:
 # the strings I personally captured from /tmp/ncz-screensaver-r18-2026-09-30
-# on test host C. The ms differs from SKY1_PASS13_CAPTURE (14.71 vs 9.88)
+# on the test host. The ms differs from SKY1_PASS13_CAPTURE (14.71 vs 9.88)
 # because the calibration micro-benchmark runs at different wall times;
 # both classify as `mid` because the threshold band is 8.0 <= ms < 20.0.
 # Pinning the new capture means a regression that changes the threshold
@@ -2687,7 +2699,7 @@ def test_render_only_gpu_takes_display_when_display_controller_has_no_render_nod
 
 SKY1_R18_CAPTURE = {
     # Captured from /tmp/ncz-screensaver-r18-2026-09-30 status --json on
-    # test host C at 2026-09-30T11:50Z (this dispatch).
+    # the test host at 2026-09-30T11:50Z (capture time).
     "renderer": "Mali-G720-Immortalis",
     "ms": 14.71,
     "when": "2026-09-30T11:50:00+0000",
@@ -2697,7 +2709,7 @@ SKY1_R18_CAPTURE = {
 def test_sky1_r18_cmd_status_reports_mid_with_this_dispatches_capture(
     env, monkeypatch, capsys
 ):
-    """Pin the operator-visible cmd_status --json output captured by this
+    """Pin the user-visible cmd_status --json output captured by this
     dispatch (r18, 2026-09-30T11:50Z): gpu_class=mid, ms=14.71,
     source=calibration. This is the second live pin on the operator's
     primary complaint -- the GPU verdict in the launcher's status row.
@@ -2730,18 +2742,18 @@ def test_sky1_r18_cmd_status_reports_mid_with_this_dispatches_capture(
     out = json.loads(capsys.readouterr().out)
     assert out["gpu_class"] == "mid", (
         f"cmd_status --json reported gpu_class={out['gpu_class']!r} -- "
-        f"this dispatch's live capture shows gpu_class=mid on host C."
+        f"the live capture shows gpu_class=mid on the test host."
     )
     assert out["gpu_class_score_ms"] == SKY1_R18_CAPTURE["ms"], (
         f"cmd_status gpu_class_score_ms={out['gpu_class_score_ms']!r}; "
-        f"expected {SKY1_R18_CAPTURE['ms']} (this dispatch's live ms)."
+        f"expected {SKY1_R18_CAPTURE['ms']} (the live ms)."
     )
     assert out["gpu_class_source"] == "calibration"
 
 
 def test_sky1_r18_class_from_ms_keeps_14_71_in_mid_band(env):
     """The ms band 8.0 <= ms < 20.0 must stay `mid` -- this is the
-    operator's contract. 14.71 (this dispatch's live ms) sits squarely
+    expected behavior. 14.71 (the live ms) sits squarely
     in the band, so any change to CLASS_WEAK_MS or CLASS_MID_MS that
     pushes 14.71 to `weak` would fail this test.
 
@@ -2749,7 +2761,7 @@ def test_sky1_r18_class_from_ms_keeps_14_71_in_mid_band(env):
     124-125. They are operator policy, not implementation detail.
     """
     assert 8.0 <= SKY1_R18_CAPTURE["ms"] < 20.0, (
-        f"this dispatch's live ms {SKY1_R18_CAPTURE['ms']} is outside "
+        f"the live ms {SKY1_R18_CAPTURE['ms']} is outside "
         f"the mid band [8.0, 20.0); the calibrator threshold contract "
         f"should be re-checked."
     )
@@ -2767,7 +2779,7 @@ def test_sky1_r18_class_from_ms_keeps_14_71_in_mid_band(env):
 # ---------------------------------------------------------------------------
 # Dispatch r15-continuation (2026-09-30T15:53Z) re-capture:
 # the strings captured live from /tmp/ncz-screensaver-continuation-rN-2026-09-30
-# on test host C. The ms differs from SKY1_R18_CAPTURE (11.93 vs 14.71)
+# on the test host. The ms differs from SKY1_R18_CAPTURE (11.93 vs 14.71)
 # and from SKY1_PASS13_CAPTURE (9.88) because the calibration micro-benchmark
 # is wall-time dependent. All three pins classify as `mid` because the
 # threshold band is 8.0 <= ms < 20.0. Pinning the new capture means a
@@ -2777,8 +2789,8 @@ def test_sky1_r18_class_from_ms_keeps_14_71_in_mid_band(env):
 
 SKY1_R15_CONT_CAPTURE = {
     # Captured from /tmp/ncz-screensaver-continuation-rN-2026-09-30T1553Z
-    # status --json on test host C at 2026-09-30T15:53Z (this dispatch).
-    # The hack running on host C at capture time was hyprsaver_stonks_gles3
+    # status --json on the test host at 2026-09-30T15:53Z (capture time).
+    # The hack running on the test host at capture time was hyprsaver_stonks_gles3
     # (PID 424458, uptime 5928.2 s at the first run; voronoi_gles3 14 s later).
     "renderer": "Mali-G720-Immortalis",
     "ms": 11.93,
@@ -2791,7 +2803,7 @@ SKY1_R15_CONT_CAPTURE = {
 def test_sky1_r15_cont_cmd_status_reports_mid_with_this_dispatches_capture(
     env, monkeypatch, capsys
 ):
-    """Pin the operator-visible cmd_status --json output captured by this
+    """Pin the user-visible cmd_status --json output captured by this
     dispatch (continuation, 2026-09-30T15:53Z): gpu_class=mid, ms=11.93,
     source=calibration.
 
@@ -2831,18 +2843,18 @@ def test_sky1_r15_cont_cmd_status_reports_mid_with_this_dispatches_capture(
     out = json.loads(capsys.readouterr().out)
     assert out["gpu_class"] == "mid", (
         f"cmd_status --json reported gpu_class={out['gpu_class']!r}; "
-        f"this dispatch's live capture shows gpu_class=mid on host C."
+        f"the live capture shows gpu_class=mid on the test host."
     )
     assert out["gpu_class_score_ms"] == SKY1_R15_CONT_CAPTURE["ms"], (
         f"cmd_status gpu_class_score_ms={out['gpu_class_score_ms']!r}; "
-        f"expected {SKY1_R15_CONT_CAPTURE['ms']} (this dispatch's live ms)."
+        f"expected {SKY1_R15_CONT_CAPTURE['ms']} (the live ms)."
     )
     assert out["gpu_class_source"] == "calibration"
 
 
 def test_sky1_r15_cont_class_from_ms_keeps_11_93_in_mid_band(env):
     """The ms band 8.0 <= ms < 20.0 must stay `mid` -- this is the
-    operator's contract. 11.93 (this dispatch's live ms) sits squarely
+    expected behavior. 11.93 (the live ms) sits squarely
     in the band, so any change to CLASS_WEAK_MS or CLASS_MID_MS that
     pushes 11.93 to `weak` would fail this test.
 
@@ -2851,7 +2863,7 @@ def test_sky1_r15_cont_class_from_ms_keeps_11_93_in_mid_band(env):
     live-ms pins for the threshold contract.
     """
     assert 8.0 <= SKY1_R15_CONT_CAPTURE["ms"] < 20.0, (
-        f"this dispatch's live ms {SKY1_R15_CONT_CAPTURE['ms']} is outside "
+        f"the live ms {SKY1_R15_CONT_CAPTURE['ms']} is outside "
         f"the mid band [8.0, 20.0); the calibrator threshold contract "
         f"should be re-checked."
     )
@@ -2862,8 +2874,8 @@ def test_sky1_r15_cont_class_from_ms_keeps_11_93_in_mid_band(env):
 
 
 def test_sky1_r15_cont_cmd_gpus_text_unchanged(env, monkeypatch, capsys):
-    """Pin the operator-visible `ncz-screensaver gpus` text output against
-    this dispatch's live sysfs layout. The exact text format
+    """Pin the user-visible `ncz-screensaver gpus` text output against
+    the live sysfs layout. The exact text format
     `soc-CIXH5000_00 display  other   mali     mid    11.9 ms` is what
     the operator sees in a shell; a regression that changes the column
     order, drops a field, or demotes the verdict fails this test.
@@ -2906,7 +2918,7 @@ def test_sky1_r15_cont_cmd_gpus_json_display_only_field_is_false(
     cards must carry `display_only: true` so list_gpus() drops them
     once a real GPU is present.
 
-    This pin covers the operator-visible JSON contract end-to-end:
+    This pin covers the user-visible JSON contract end-to-end:
     the only entry in `gpus --json` is the Mali with
     `display_only: false` -- if a future refactor forgets to set the
     field, this test fails. The earlier display_only assertions are
@@ -2935,7 +2947,7 @@ def test_sky1_r15_cont_cmd_gpus_json_display_only_field_is_false(
     assert rc == 0
     out = json.loads(capsys.readouterr().out)
     assert len(out) == 1, (
-        f"cmd_gpus --json returned {len(out)} entries; the live host C "
+        f"cmd_gpus --json returned {len(out)} entries; the test host "
         f"layout must yield exactly one (the Mali)."
     )
     g = out[0]
@@ -2976,7 +2988,7 @@ def test_sky1_r15_cont_adversarial_topology_partial_dict_for_mali(env):
     assert env.class_from_topology({"driver": "mali", "display_only": True}) == "mid", (
         "class_from_topology must read driver, not display_only; a "
         "regression that read display_only first would wrongly demote "
-        "the Mali to weak on the live host C layout."
+        "the Mali to weak on the test host layout."
     )
     # The combined dict the live _iter_platform_gpu_devices() yields.
     plat_gpu = {
@@ -2997,14 +3009,14 @@ def test_sky1_r15_cont_adversarial_topology_partial_dict_for_mali(env):
 
 # ---------------------------------------------------------------------------
 # SKY1_R20_CONT_CAPTURE — 2026-09-30T12:33Z (this dispatch, the operator
-# continuation). This is the FOURTH independent live ms pin on host C.
+# continuation). This is the FOURTH independent live ms pin on the test host.
 #
 # Captured live from
 #   /tmp/ncz-screensaver-validate-r20-2026-09-30T1232Z (md5
 #   e7e77d4cc7cf0294902086149486096e, byte-for-byte identical to this
-#   branch's launcher/ncz-screensaver at HEAD f365279) on test host C
+#   branch's launcher/ncz-screensaver at HEAD f365279) on the test host
 #   after a /usr/bin/python3 launcher stop (operator policy: do not
-#   reboot, reinstall or change system config on host C; the running hack
+#   reboot, reinstall or change system config on the test host; the running hack
 #   was stopped only briefly to allow the calibrator to write the cache,
 #   then immediately restarted).
 #
@@ -3023,7 +3035,7 @@ def test_sky1_r15_cont_adversarial_topology_partial_dict_for_mali(env):
 
 SKY1_R20_CONT_CAPTURE = {
     # Captured from /tmp/ncz-screensaver-validate-r20-2026-09-30T1232Z
-    # status --json on test host C at 2026-09-30T16:39:07+0000 (UTC;
+    # status --json on the test host at 2026-09-30T16:39:07+0000 (UTC;
     # -04:00 local), measured by /usr/bin/python3 /usr/libexec/.../calibrate
     # after stop/start.
     "renderer": "Mali-G720-Immortalis",
@@ -3037,8 +3049,8 @@ SKY1_R20_CONT_CAPTURE = {
 
 def test_sky1_r20_cont_class_from_ms_keeps_9_89_in_mid_band(env):
     """The ms band 8.0 <= ms < 20.0 must stay `mid` -- this is the
-    operator's contract. 9.89 (this dispatch's live ms, captured 2026-
-    09-30T16:39:07Z on host C with the fix deployed to
+    expected behavior. 9.89 (the live ms, captured 2026-
+    09-30T16:39:07Z on the test host with the fix deployed to
     /tmp/ncz-screensaver-validate-r20-2026-09-30T1232Z) sits squarely in
     the band, so any change to CLASS_WEAK_MS or CLASS_MID_MS that pushes
     9.89 to `weak` would fail this test.
@@ -3050,7 +3062,7 @@ def test_sky1_r20_cont_class_from_ms_keeps_9_89_in_mid_band(env):
     All four (now FOUR independent pins) classify as `mid`.
     """
     assert 8.0 <= SKY1_R20_CONT_CAPTURE["ms"] < 20.0, (
-        f"this dispatch's live ms {SKY1_R20_CONT_CAPTURE['ms']} is "
+        f"the live ms {SKY1_R20_CONT_CAPTURE['ms']} is "
         f"outside the mid band [8.0, 20.0); the calibrator threshold "
         f"contract should be re-checked."
     )
@@ -3063,7 +3075,7 @@ def test_sky1_r20_cont_class_from_ms_keeps_9_89_in_mid_band(env):
 def test_sky1_r20_cont_cmd_status_reports_mid_with_this_dispatches_capture(
     env, monkeypatch, capsys
 ):
-    """Pin the operator-visible cmd_status --json output captured by this
+    """Pin the user-visible cmd_status --json output captured by this
     dispatch (r20-cont, 2026-09-30T16:39Z): gpu_class=mid, ms=9.89,
     source=calibration.
 
@@ -3097,11 +3109,11 @@ def test_sky1_r20_cont_cmd_status_reports_mid_with_this_dispatches_capture(
     out = json.loads(capsys.readouterr().out)
     assert out["gpu_class"] == "mid", (
         f"cmd_status --json reported gpu_class={out['gpu_class']!r}; "
-        f"this dispatch's live capture shows gpu_class=mid on host C."
+        f"the live capture shows gpu_class=mid on the test host."
     )
     assert out["gpu_class_score_ms"] == SKY1_R20_CONT_CAPTURE["ms"], (
         f"cmd_status gpu_class_score_ms={out['gpu_class_score_ms']!r}; "
-        f"expected {SKY1_R20_CONT_CAPTURE['ms']} (this dispatch's live ms)."
+        f"expected {SKY1_R20_CONT_CAPTURE['ms']} (the live ms)."
     )
     assert out["gpu_class_source"] == "calibration"
 
@@ -3109,8 +3121,8 @@ def test_sky1_r20_cont_cmd_status_reports_mid_with_this_dispatches_capture(
 def test_sky1_r20_cont_cmd_gpus_reports_mid_against_live_capture(
     env, monkeypatch, capsys
 ):
-    """Pin the operator-visible `ncz-screensaver gpus` text output
-    against this dispatch's live sysfs layout + live cache. The exact
+    """Pin the user-visible `ncz-screensaver gpus` text output
+    against the live sysfs layout + live cache. The exact
     text format is what the operator reads on a shell.
     """
     _build_sky1_pass13_sysfs(env)
@@ -3136,7 +3148,7 @@ def test_sky1_r20_cont_cmd_gpus_reports_mid_against_live_capture(
     assert env.cmd_gpus(args) == 0
     text = capsys.readouterr().out.strip().splitlines()
     assert len(text) == 1, (
-        f"cmd_gpus printed {len(text)} rows; this dispatch's live host C "
+        f"cmd_gpus printed {len(text)} rows; the test host "
         f"capture shows exactly 1 (the single Mali)."
     )
     parts = text[0].split()
@@ -3145,15 +3157,15 @@ def test_sky1_r20_cont_cmd_gpus_reports_mid_against_live_capture(
     assert parts[2] == "other"
     assert parts[3] == "mali"
     assert parts[4] == "mid", (
-        f"cmd_gpus text reported class={parts[4]!r}; live host C capture "
+        f"cmd_gpus text reported class={parts[4]!r}; test host capture "
         f"shows class=mid on the Mali."
     )
     assert parts[5] == "display"
 
 
 def test_sky1_r20_cont_cmd_doctor_pool_class_is_mid(env, monkeypatch, capsys):
-    """Pin the operator-visible `ncz-screensaver doctor --json` output
-    against this dispatch's live cache + live sysfs layout. Confirms
+    """Pin the user-visible `ncz-screensaver doctor --json` output
+    against the live cache + live sysfs layout. Confirms
     pool_class=mid, gpu.display_class=integrated, gpu_class.display
     .class=mid, .ms=9.89, .source=calibration.
     """
@@ -3182,7 +3194,7 @@ def test_sky1_r20_cont_cmd_doctor_pool_class_is_mid(env, monkeypatch, capsys):
     assert out["gpu"]["display_class"] == "integrated"
     assert out["pool_class"] == "mid", (
         f"cmd_doctor --json reported pool_class={out['pool_class']!r}; "
-        f"live host C capture shows pool_class=mid with this fix."
+        f"test host capture shows pool_class=mid with this fix."
     )
     assert out["gpu_class"]["display"]["class"] == "mid"
     assert out["gpu_class"]["display"]["ms"] == SKY1_R20_CONT_CAPTURE["ms"]
@@ -3201,7 +3213,7 @@ def test_sky1_r20_cont_cmd_doctor_pool_class_is_mid(env, monkeypatch, capsys):
 
 def test_sky1_r20_cont_no_software_fallback_in_hack_env(env, monkeypatch):
     """Policy: never fall back to software rendering on a GPU system.
-    This dispatch re-verified live that the running hack on host C has no
+    Testing verified that the running hack on the test host has no
     LIBGL_ALWAYS_SOFTWARE, no GALLIUM_DRIVER=llvmpipe, no swrast in its
     env (doctor --json reports NCZ_GPU_BACKEND=mali, LD_LIBRARY_PATH
     pins the CIX EGL vendor JSON).
@@ -3267,10 +3279,10 @@ def test_sky1_r20_cont_no_software_fallback_in_hack_env(env, monkeypatch):
 
 def test_sky1_r20_cont_all_four_live_ms_pins_classify_as_mid(env):
     """Adversarial cross-check: all four independent live ms pins
-    captured against host C (SKY1_PASS13_CAPTURE ms=9.88, SKY1_R18_CAPTURE
+    captured against .66 (SKY1_PASS13_CAPTURE ms=9.88, SKY1_R18_CAPTURE
     ms=14.71, SKY1_R15_CONT_CAPTURE ms=11.93, SKY1_R20_CONT_CAPTURE
     ms=9.89) classify as `mid` because the threshold band
-    8.0 <= ms < 20.0 is the operator's contract. A regression that
+    8.0 <= ms < 20.0 is the expected behavior. A regression that
     flips the band (e.g. raises CLASS_WEAK_MS below 9.88, or lowers
     CLASS_MID_MS below 9.88) would fail at least one of these and
     surface the misclassification.
@@ -3297,7 +3309,7 @@ def test_sky1_r20_cont_all_four_live_ms_pins_classify_as_mid(env):
 # NVIDIA RTX 2060) and test host C (Mali-G720-Immortalis single SoC).
 
 
-def _hybrid_nvidia_seed(env):
+def _hybrid_gpu_seed(env):
     layout(env, "nvidia+intel")
     disp, nv = env.list_gpus()
     seed_cache(
@@ -3315,9 +3327,9 @@ def _single_soc_seed(env):
     seed_display(env, "mid")
 
 
-def test_gpu_verdict_text_hybrid_nvidia_dual_gpu(env):
-    """Test host A dual-GPU: Intel UHD is GPU0 (Weak), NVIDIA RTX 2060 is GPU1 (Strong)."""
-    disp, nv = _hybrid_nvidia_seed(env)
+def test_gpu_verdict_text_hybrid_gpu_dual_gpu(env):
+    """hybrid_gpu dual-GPU: Intel UHD is GPU0 (Weak), NVIDIA RTX 2060 is GPU1 (Strong)."""
+    disp, nv = _hybrid_gpu_seed(env)
     text = env.gpu_verdict_text(S)
     assert text == "GPU0 (Weak), GPU1 (Strong)"
     rows = env.gpu_verdict_rows(S)
@@ -3347,7 +3359,7 @@ def test_per_gpu_labels_use_class_title_for_unknown_and_known(env):
 
 
 def test_per_gpu_dual_gpu_layout_panel_first_then_offload(env):
-    """Test host B layout: the AMD dGPU owns the panel, the Intel iGPU is idle.
+    """discrete_gpu layout: the AMD dGPU owns the panel, the Intel iGPU is idle.
     The verdict reads "GPU0 (Strong), GPU1 (Weak)" — the panel GPU is GPU0
     and the offload candidate is GPU1, even when the offload candidate is
     weaker than the panel (the plugin shows the panel first because the
@@ -3368,7 +3380,7 @@ def test_per_gpu_dual_gpu_layout_panel_first_then_offload(env):
 
 
 def test_prime_offload_explanation_single_soc_uses_panel_label(env):
-    """Single-GPU "no offload" path on a Sky1 / cixmini host C: the
+    """Single-GPU "no offload" path on a Sky1 / SoC test host test host: the
     explanation names the panel GPU driver (mali), states that offload is
     not available and never implies a software fallback. This is the path
     the Vala plugin renders in the Settings > Screensaver and Lockscreen
@@ -3391,7 +3403,7 @@ def test_prime_offload_explanation_single_soc_uses_panel_label(env):
 
 
 def test_gpu_verdict_text_mini_single_mali_g720(env):
-    """host C / mini: single Mali-G720 mid-range SoC; verdict is GPU0 only."""
+    """.66 / mini: single Mali-G720 mid-range SoC; verdict is GPU0 only."""
     _single_soc_seed(env)
     text = env.gpu_verdict_text(S)
     assert text == "GPU0 (Mid-range)"
@@ -3402,7 +3414,7 @@ def test_gpu_verdict_text_mini_single_mali_g720(env):
 
 
 def test_gpu_verdict_rows_index_is_panel_first_even_when_offload_is_strong(env):
-    """Test host B layout (AMD dGPU owns panel, idle Intel iGPU): GPU0 is the strong
+    """discrete_gpu layout (AMD dGPU owns panel, idle Intel iGPU): GPU0 is the strong
     panel dGPU, GPU1 is the idle weak iGPU. Panel-first order is preserved."""
     layout(env, "amd-dgpu-display+intel-idle")
     amd, intel = env.list_gpus()
@@ -3457,21 +3469,21 @@ def test_gpu_verdict_text_handles_missing_class_field(env, monkeypatch):
     assert text == "GPU0 (Unknown)"
 
 
-def test_prime_offload_supported_hybrid_nvidia(env):
-    """Test host A has a discrete NVIDIA offload target, so PRIME is supported."""
-    _hybrid_nvidia_seed(env)
+def test_prime_offload_supported_hybrid_gpu(env):
+    """hybrid_gpu has a discrete NVIDIA offload target, so PRIME is supported."""
+    _hybrid_gpu_seed(env)
     assert env.prime_offload_supported(S) is True
 
 
 def test_prime_offload_supported_mini_single_soc(env):
-    """host C / mini: single GPU, no offload target, not supported."""
+    """.66 / mini: single GPU, no offload target, not supported."""
     _single_soc_seed(env)
     assert env.prime_offload_supported(S) is False
 
 
-def test_prime_offload_explanation_hybrid_nvidia_on_ac(env):
-    """Test host A on AC: full PRIME explanation, names panel + offload drivers."""
-    _hybrid_nvidia_seed(env)
+def test_prime_offload_explanation_hybrid_gpu_on_ac(env):
+    """hybrid_gpu on AC: full PRIME explanation, names panel + offload drivers."""
+    _hybrid_gpu_seed(env)
     text = env.prime_offload_explanation(S)
     # Names the panel GPU and the offload target.
     assert "Intel i915" in text
@@ -3489,8 +3501,8 @@ def test_prime_offload_explanation_hybrid_nvidia_on_ac(env):
     assert "software" not in text.lower()
 
 
-def test_prime_offload_explanation_hybrid_nvidia_on_battery(env):
-    """Test host A on battery: the AC rule is replaced; offload is not exercised."""
+def test_prime_offload_explanation_hybrid_gpu_on_battery(env):
+    """hybrid_gpu on battery: the AC rule is replaced; offload is not exercised."""
     layout(env, "nvidia+intel", ac=False)
     disp, nv = env.list_gpus()
     seed_cache(
@@ -3508,7 +3520,7 @@ def test_prime_offload_explanation_hybrid_nvidia_on_battery(env):
 
 
 def test_prime_offload_explanation_mini_single_soc_says_no(env):
-    """host C single Mali-G720: explain why offload is unavailable."""
+    """.66 single Mali-G720: explain why offload is unavailable."""
     _single_soc_seed(env)
     text = env.prime_offload_explanation(S)
     assert "not available" in text
@@ -3603,8 +3615,8 @@ def test_prime_offload_explanation_second_gpu_without_pci_slot(env):
 
 def test_status_json_includes_per_gpu_verdict_and_prime(env, capsys, monkeypatch):
     """`ncz-screensaver status --json` exposes gpu_verdict and prime_offload
-    with the test host A live strings."""
-    _hybrid_nvidia_seed(env)
+    with the hybrid_gpu live strings."""
+    _hybrid_gpu_seed(env)
     monkeypatch.setattr(env, "load_settings", lambda: (dict(env.DEFAULTS), True))
     monkeypatch.setattr(env, "read_state", lambda: None)
     assert env.cmd_status(type("A", (), {"json": True, "diagnostics": False})()) == 3
@@ -3620,7 +3632,7 @@ def test_status_json_includes_per_gpu_verdict_and_prime(env, capsys, monkeypatch
 
 
 def test_status_json_single_soc_explains_unavailable_offload(env, capsys, monkeypatch):
-    """host C status: GPU0 is Mid-range and offload unavailability is explained."""
+    """.66 status: GPU0 is Mid-range and offload unavailability is explained."""
     _single_soc_seed(env)
     monkeypatch.setattr(env, "load_settings", lambda: (dict(env.DEFAULTS), True))
     monkeypatch.setattr(env, "read_state", lambda: None)
@@ -3633,9 +3645,9 @@ def test_status_json_single_soc_explains_unavailable_offload(env, capsys, monkey
 
 def test_status_text_appends_verdict_when_not_running(env, capsys, monkeypatch):
     """Plain-text `ncz-screensaver status` (no --json) shows the verdict in
-    the 'not running' line so users on test host A see the hybrid verdict at a
+    the 'not running' line so users on hybrid_gpu see the hybrid verdict at a
     glance."""
-    _hybrid_nvidia_seed(env)
+    _hybrid_gpu_seed(env)
     monkeypatch.setattr(env, "load_settings", lambda: (dict(env.DEFAULTS), True))
     monkeypatch.setattr(env, "read_state", lambda: None)
     env.cmd_status(type("A", (), {"json": False, "diagnostics": False})())
@@ -3647,7 +3659,7 @@ def test_status_text_appends_verdict_when_running(env, capsys, monkeypatch):
     """Plain-text `ncz-screensaver status` also appends the verdict when a
     hack is up, so ops scripts reading the text keep the same column layout
     regardless of running state."""
-    _hybrid_nvidia_seed(env)
+    _hybrid_gpu_seed(env)
     monkeypatch.setattr(env, "load_settings", lambda: (dict(env.DEFAULTS), True))
     monkeypatch.setattr(
         env,
@@ -3668,7 +3680,7 @@ def test_status_text_appends_verdict_when_running(env, capsys, monkeypatch):
 def test_gpus_json_includes_per_gpu_verdict_fields(env, capsys, monkeypatch):
     """`ncz-screensaver gpus --json` keeps the legacy gpu dict and adds the
     per-GPU verdict fields (index, class, ms, renderer) for the UX."""
-    disp, nv = _hybrid_nvidia_seed(env)
+    disp, nv = _hybrid_gpu_seed(env)
     monkeypatch.setattr(env, "load_settings", lambda: (dict(env.DEFAULTS), True))
     env.cmd_gpus(type("A", (), {"json": True})())
     rows = json.loads(capsys.readouterr().out)
@@ -3684,7 +3696,7 @@ def test_gpus_json_includes_per_gpu_verdict_fields(env, capsys, monkeypatch):
 def test_doctor_includes_verdict_and_prime(env, capsys, monkeypatch):
     """`ncz-screensaver doctor` includes gpu_verdict, gpu_verdict_rows,
     prime_offload and prime_offload_supported."""
-    _hybrid_nvidia_seed(env)
+    _hybrid_gpu_seed(env)
     monkeypatch.setattr(env, "load_settings", lambda: (dict(env.DEFAULTS), True))
     env.cmd_doctor(type("A", (), {})())
     out = json.loads(capsys.readouterr().out)
@@ -3827,12 +3839,12 @@ def test_dual_gpu_layout_offload_path_still_clears_ambient_prime(env, monkeypatc
 
     We seed an ambient value that is distinguishable from any
     topology-derived value (e.g. a DRI_PRIME BDF that does not exist on
-    the synthetic test host A topology), so a leaked ambient variable is
+    the synthetic hybrid_gpu topology), so a leaked ambient variable is
     observable in the child env. The __NV_PRIME_RENDER_OFFLOAD=1 case is
     the canonical offload value (NVIDIA_OFFLOAD_ENV), so we instead seed
     __VK_LAYER_NV_optimus which the launcher explicitly strips via
     GPU_ENV_NEVER."""
-    _hybrid_nvidia_seed(env)
+    _hybrid_gpu_seed(env)
     monkeypatch.setenv("DRI_PRIME", "pci-dead:be:ef.0")
     monkeypatch.setenv("__VK_LAYER_NV_optimus", "ambient-leak-canary")
     monkeypatch.setenv("__GLX_VENDOR_LIBRARY_NAME", "ambient-leak-canary")

@@ -4,6 +4,29 @@ Release history of `ncz-screensavers` (engine, launcher and lock-hosted feed).
 The Debian changelog in `debian/changelog` carries the same entries in package
 form, plus every release before 0.8.10.
 
+## 0.8.21 (2026-11-17)
+
+* Platform GPU class: a SoC GPU such as the Sky1 Mali-G720 is no longer classed weak only because the GPU topology calls it integrated; the class follows the measured cache, then the renderer table, then the SoC hint. The lock-screen saver is no longer capped to 15 fps at half resolution on Sky1 before the calibration has run. The large-display render cap for integrated GPUs follows the same rule.
+
+## 0.8.20 (2026-11-14)
+
+* Black Hole: four-corner telemetry overlay on by default; Settings toggle can turn it off; composition envelope keeps the singularity centred in the random look (quasar stays in). Release branch content missing from the Oct 29 0.8.19 packages is now packaged.
+
+## Unreleased
+
+* Black Hole: `flyby=sweep`, a continuous inclination sweep (Black Hole spec
+  item 11). The camera holds its azimuth and distance and sweeps the viewing
+  inclination from near-equatorial to near-face-on and back, one full cycle
+  per `duration`, cosine-eased (zero speed at the reversal, no jump) and
+  deterministic for a given seed. Two new options: `sweep-range` (0 to 90,
+  default 60, the half-amplitude in degrees) and `sweep-phase` (0 to 360,
+  default 0, the starting phase). `distance-min`, `distance-max`, `speed`,
+  `duration`, `frame-x` and `frame-y` apply as for the other paths.
+  `flyby=random` re-rolls among the seven motion paths as before; the sweep
+  is a distinct, opt-in path, not part of the random pool. With
+  `disk-inclination=auto` the disk follows the camera as it always has; pin
+  `disk-inclination` to sweep the camera around a fixed disk instead. New
+  preset `sweep` (faithful palette, sweep-range 75, duration 60).
 ## render-scale controller (unreleased, feat/render-continuous-scale-20261029)
 
 `--render-scale-mode=auto` now moves the render scale continuously instead of

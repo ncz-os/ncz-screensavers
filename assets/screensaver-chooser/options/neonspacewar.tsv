@@ -13,4 +13,4 @@ trails	float	1	0	2		Engine trails	Strength of the trail each ship leaves.	Look	N
 quality	enum	auto			auto,low,high	Quality	auto: fewer particles and a smaller glow buffer on weak GPUs. Hull edges are always drawn at full resolution.	System	NCZ_NEONSPACEWAR_QUALITY
 camera	enum	auto			auto,fixed	Camera	auto: follows the fight, zooming in as the ships close and out as they part, with a punch-in on each kill. fixed: the whole arena, no zoom.	Look	NCZ_NEONSPACEWAR_CAMERA
 zoom	float	0.28	0.1	0.4		Closest zoom	How close the auto camera may get, as the largest share of the screen height one ship may fill.	Look	NCZ_NEONSPACEWAR_ZOOM
-seed	int	0	0	4.29497e+09		Random seed	Fixes the matchups and every battle so a run can be reproduced; 0 = random.	System	NCZ_NEONSPACEWAR_SEED
+seed	int	0	0	4294967295		Random seed	Fixes the matchups and every battle so a run can be reproduced; 0 = random.	System	NCZ_NEONSPACEWAR_SEED

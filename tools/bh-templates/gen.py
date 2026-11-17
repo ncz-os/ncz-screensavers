@@ -134,6 +134,8 @@ def main():
     args = ap.parse_args()
     only = {a for a in args.archetypes.split(",") if a}
     archs = [(n, b) for n, b in ARCHETYPES if not only or n in only]
+    if not archs:
+        raise SystemExit(f"no archetype matches --archetypes {args.archetypes!r}")
     out = []
     tid = 0
     # Round-robin over archetypes so any prefix of the library is archetype-diverse.
@@ -149,6 +151,10 @@ def main():
         for key in base:
             opts[key] = sample(rng, base, key)
         opts["palette"] = pal
+        opts.update({"mass": "auto", "nebula": "auto", "nebula-palette": "auto",
+                     "sky-extras": "on", "ejecta": "on"})
+        if name == "galaxy":
+            opts.update({"galaxy-object": "auto", "galaxy-type": "auto"})
             # A template must always move: a probe flies past, and the view
             # re-rolls every five minutes.
         opts.setdefault("duration", 300)
@@ -168,8 +174,9 @@ def main():
     for t in out:
         for k, v in t["options"].items():
             assert v is not None and v != "", (t["id"], k)
-    json.dump({"schema": "ncz-blackhole-templates/v1", "count": len(out),
-               "seed": args.seed, "templates": out}, open(args.out, "w"), indent=1)
+    with open(args.out, "w") as f:
+        json.dump({"schema": "ncz-blackhole-templates/v1", "count": len(out),
+                   "seed": args.seed, "templates": out}, f, indent=1)
     print(f"wrote bh-templates.json: {len(out)} templates, "
           f"{len({t['archetype'] for t in out})} archetypes x {len(PALETTES)} palettes")
 

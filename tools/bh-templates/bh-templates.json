@@ -23,7 +23,7 @@
     "turbulence": 0.693,
     "disk-outer": 39,
     "jet": 0.026,
-    "nebula": 0.195,
+    "nebula": "auto",
     "star-density": 0.603,
     "bloom": 0.933,
     "exposure": 1.212,
@@ -32,7 +32,11 @@
     "speed": 0.989,
     "duration": 300,
     "palette": "stylized",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -55,7 +59,7 @@
     "disk-outer": 34,
     "hot-sector": 0.468,
     "jet": 0.037,
-    "nebula": 0.535,
+    "nebula": "auto",
     "star-density": 1.092,
     "bloom": 0.534,
     "exposure": 1.027,
@@ -64,7 +68,11 @@
     "speed": 0.855,
     "duration": 300,
     "palette": "stylized",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -88,7 +96,7 @@
     "beaming": 1.356,
     "doppler": "cinematic",
     "turbulence": 0.49,
-    "nebula": 0.248,
+    "nebula": "auto",
     "star-density": 0.498,
     "bloom": 1.045,
     "exposure": 1.071,
@@ -97,7 +105,11 @@
     "speed": 1.192,
     "duration": 300,
     "palette": "stylized",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -117,7 +129,7 @@
     "turbulence": 1.085,
     "disk-outer": 35,
     "jet": 0.396,
-    "nebula": 0.42,
+    "nebula": "auto",
     "star-density": 1.203,
     "bloom": 0.781,
     "exposure": 0.958,
@@ -127,7 +139,11 @@
     "duration": 300,
     "scene-cycle": 99,
     "palette": "stylized",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -147,7 +163,7 @@
     "disk-brightness": 0.929,
     "doppler": "cinematic",
     "turbulence": 1.052,
-    "nebula": 0.313,
+    "nebula": "auto",
     "star-density": 1.12,
     "bloom": 0.736,
     "exposure": 0.979,
@@ -157,7 +173,11 @@
     "duration": 300,
     "scene-cycle": 71,
     "palette": "stylized",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -177,7 +197,7 @@
     "disk-brightness": 1.308,
     "doppler": "cinematic",
     "turbulence": 1.072,
-    "nebula": 0.143,
+    "nebula": "auto",
     "star-density": 0.619,
     "bloom": 1.008,
     "exposure": 1.129,
@@ -187,7 +207,11 @@
     "duration": 300,
     "scene-cycle": 118,
     "palette": "stylized",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -207,7 +231,7 @@
     "doppler": "cinematic",
     "turbulence": 0.996,
     "jet": 0.153,
-    "nebula": 0.29,
+    "nebula": "auto",
     "star-density": 1.014,
     "bloom": 0.634,
     "exposure": 1.181,
@@ -216,7 +240,11 @@
     "speed": 0.572,
     "duration": 300,
     "palette": "stylized",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -227,7 +255,7 @@
     "scene": "galaxy-zoom",
     "style": "enhanced",
     "flow": "disk",
-    "nebula": 0.735,
+    "nebula": "auto",
     "star-density": 1.02,
     "disk-inclination": 50,
     "spin": 0.38,
@@ -242,7 +270,13 @@
     "duration": 300,
     "scene-cycle": 72,
     "palette": "stylized",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on",
+    "galaxy-object": "auto",
+    "galaxy-type": "auto"
    }
   },
   {
@@ -261,7 +295,7 @@
     "disk-emission": 0.744,
     "beaming": 0.9,
     "turbulence": 1.256,
-    "nebula": 0.536,
+    "nebula": "auto",
     "star-density": 0.753,
     "bloom": 0.44,
     "exposure": 1.137,
@@ -270,7 +304,11 @@
     "speed": 1.084,
     "duration": 300,
     "palette": "stylized",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -290,7 +328,7 @@
     "beaming": 0.603,
     "turbulence": 0.731,
     "jet": 0.029,
-    "nebula": 0.739,
+    "nebula": "auto",
     "star-density": 0.781,
     "bloom": 0.845,
     "exposure": 1.214,
@@ -299,7 +337,11 @@
     "speed": 1.093,
     "duration": 300,
     "palette": "stylized",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -322,7 +364,7 @@
     "turbulence": 0.793,
     "disk-outer": 38,
     "jet": 0.028,
-    "nebula": 0.182,
+    "nebula": "auto",
     "star-density": 0.626,
     "bloom": 0.668,
     "exposure": 1.097,
@@ -331,7 +373,11 @@
     "speed": 1.024,
     "duration": 300,
     "palette": "kipthorne",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -354,7 +400,7 @@
     "disk-outer": 44,
     "hot-sector": 0.363,
     "jet": 0.021,
-    "nebula": 0.286,
+    "nebula": "auto",
     "star-density": 1.188,
     "bloom": 0.6,
     "exposure": 0.927,
@@ -363,7 +409,11 @@
     "speed": 0.737,
     "duration": 300,
     "palette": "kipthorne",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -387,7 +437,7 @@
     "beaming": 1.024,
     "doppler": "cinematic",
     "turbulence": 0.668,
-    "nebula": 0.142,
+    "nebula": "auto",
     "star-density": 0.595,
     "bloom": 0.972,
     "exposure": 1.092,
@@ -396,7 +446,11 @@
     "speed": 1.129,
     "duration": 300,
     "palette": "kipthorne",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -416,7 +470,7 @@
     "turbulence": 0.782,
     "disk-outer": 30,
     "jet": 0.33,
-    "nebula": 0.566,
+    "nebula": "auto",
     "star-density": 1.116,
     "bloom": 0.926,
     "exposure": 1.106,
@@ -426,7 +480,11 @@
     "duration": 300,
     "scene-cycle": 110,
     "palette": "kipthorne",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -446,7 +504,7 @@
     "disk-brightness": 1.048,
     "doppler": "cinematic",
     "turbulence": 0.648,
-    "nebula": 0.353,
+    "nebula": "auto",
     "star-density": 0.773,
     "bloom": 0.754,
     "exposure": 0.961,
@@ -456,7 +514,11 @@
     "duration": 300,
     "scene-cycle": 79,
     "palette": "kipthorne",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -476,7 +538,7 @@
     "disk-brightness": 1.082,
     "doppler": "cinematic",
     "turbulence": 1.151,
-    "nebula": 0.297,
+    "nebula": "auto",
     "star-density": 0.508,
     "bloom": 0.762,
     "exposure": 1.271,
@@ -486,7 +548,11 @@
     "duration": 300,
     "scene-cycle": 125,
     "palette": "kipthorne",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -506,7 +572,7 @@
     "doppler": "cinematic",
     "turbulence": 0.651,
     "jet": 0.115,
-    "nebula": 0.32,
+    "nebula": "auto",
     "star-density": 1.174,
     "bloom": 0.674,
     "exposure": 1.143,
@@ -515,7 +581,11 @@
     "speed": 0.863,
     "duration": 300,
     "palette": "kipthorne",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -526,7 +596,7 @@
     "scene": "galaxy-zoom",
     "style": "enhanced",
     "flow": "disk",
-    "nebula": 0.752,
+    "nebula": "auto",
     "star-density": 1.483,
     "disk-inclination": 66,
     "spin": 0.767,
@@ -541,7 +611,13 @@
     "duration": 300,
     "scene-cycle": 79,
     "palette": "kipthorne",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on",
+    "galaxy-object": "auto",
+    "galaxy-type": "auto"
    }
   },
   {
@@ -560,7 +636,7 @@
     "disk-emission": 0.842,
     "beaming": 0.56,
     "turbulence": 1.05,
-    "nebula": 0.514,
+    "nebula": "auto",
     "star-density": 1.035,
     "bloom": 0.792,
     "exposure": 1.462,
@@ -569,7 +645,11 @@
     "speed": 0.866,
     "duration": 300,
     "palette": "kipthorne",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -589,7 +669,7 @@
     "beaming": 0.98,
     "turbulence": 1.046,
     "jet": 0.081,
-    "nebula": 0.509,
+    "nebula": "auto",
     "star-density": 0.599,
     "bloom": 0.8,
     "exposure": 1.024,
@@ -598,7 +678,11 @@
     "speed": 1.114,
     "duration": 300,
     "palette": "kipthorne",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -621,7 +705,7 @@
     "turbulence": 0.619,
     "disk-outer": 27,
     "jet": 0.119,
-    "nebula": 0.144,
+    "nebula": "auto",
     "star-density": 1.185,
     "bloom": 0.93,
     "exposure": 1.111,
@@ -630,7 +714,11 @@
     "speed": 0.807,
     "duration": 300,
     "palette": "faithful",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -653,7 +741,7 @@
     "disk-outer": 47,
     "hot-sector": 0.553,
     "jet": 0.078,
-    "nebula": 0.535,
+    "nebula": "auto",
     "star-density": 0.954,
     "bloom": 0.679,
     "exposure": 1.169,
@@ -662,7 +750,11 @@
     "speed": 0.911,
     "duration": 300,
     "palette": "faithful",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -686,7 +778,7 @@
     "beaming": 1.2,
     "doppler": "cinematic",
     "turbulence": 0.727,
-    "nebula": 0.118,
+    "nebula": "auto",
     "star-density": 0.405,
     "bloom": 1.186,
     "exposure": 1.143,
@@ -695,7 +787,11 @@
     "speed": 1.016,
     "duration": 300,
     "palette": "faithful",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -715,7 +811,7 @@
     "turbulence": 0.787,
     "disk-outer": 38,
     "jet": 0.38,
-    "nebula": 0.499,
+    "nebula": "auto",
     "star-density": 1.137,
     "bloom": 0.602,
     "exposure": 1.131,
@@ -725,7 +821,11 @@
     "duration": 300,
     "scene-cycle": 121,
     "palette": "faithful",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -745,7 +845,7 @@
     "disk-brightness": 1.008,
     "doppler": "cinematic",
     "turbulence": 0.544,
-    "nebula": 0.107,
+    "nebula": "auto",
     "star-density": 1.07,
     "bloom": 0.961,
     "exposure": 0.973,
@@ -755,7 +855,11 @@
     "duration": 300,
     "scene-cycle": 86,
     "palette": "faithful",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -775,7 +879,7 @@
     "disk-brightness": 1.311,
     "doppler": "cinematic",
     "turbulence": 1.144,
-    "nebula": 0.103,
+    "nebula": "auto",
     "star-density": 0.889,
     "bloom": 1.184,
     "exposure": 1.025,
@@ -785,7 +889,11 @@
     "duration": 300,
     "scene-cycle": 105,
     "palette": "faithful",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -805,7 +913,7 @@
     "doppler": "cinematic",
     "turbulence": 0.584,
     "jet": 0.248,
-    "nebula": 0.547,
+    "nebula": "auto",
     "star-density": 0.733,
     "bloom": 0.88,
     "exposure": 1.177,
@@ -814,7 +922,11 @@
     "speed": 0.894,
     "duration": 300,
     "palette": "faithful",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -825,7 +937,7 @@
     "scene": "galaxy-zoom",
     "style": "enhanced",
     "flow": "disk",
-    "nebula": 1.169,
+    "nebula": "auto",
     "star-density": 1.29,
     "disk-inclination": 45,
     "spin": 0.84,
@@ -840,7 +952,13 @@
     "duration": 300,
     "scene-cycle": 86,
     "palette": "faithful",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on",
+    "galaxy-object": "auto",
+    "galaxy-type": "auto"
    }
   },
   {
@@ -859,7 +977,7 @@
     "disk-emission": 0.534,
     "beaming": 0.733,
     "turbulence": 1.205,
-    "nebula": 0.546,
+    "nebula": "auto",
     "star-density": 0.976,
     "bloom": 0.502,
     "exposure": 1.471,
@@ -868,7 +986,11 @@
     "speed": 0.769,
     "duration": 300,
     "palette": "faithful",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -888,7 +1010,7 @@
     "beaming": 0.82,
     "turbulence": 1.055,
     "jet": 0.087,
-    "nebula": 0.459,
+    "nebula": "auto",
     "star-density": 0.597,
     "bloom": 0.878,
     "exposure": 1.107,
@@ -897,7 +1019,11 @@
     "speed": 0.939,
     "duration": 300,
     "palette": "faithful",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -920,7 +1046,7 @@
     "turbulence": 0.539,
     "disk-outer": 35,
     "jet": 0.005,
-    "nebula": 0.188,
+    "nebula": "auto",
     "star-density": 0.996,
     "bloom": 0.898,
     "exposure": 1.092,
@@ -929,7 +1055,11 @@
     "speed": 1.087,
     "duration": 300,
     "palette": "singularity",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -952,7 +1082,7 @@
     "disk-outer": 42,
     "hot-sector": 0.772,
     "jet": 0.025,
-    "nebula": 0.511,
+    "nebula": "auto",
     "star-density": 1.315,
     "bloom": 0.882,
     "exposure": 1.144,
@@ -961,7 +1091,11 @@
     "speed": 0.976,
     "duration": 300,
     "palette": "singularity",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -985,7 +1119,7 @@
     "beaming": 1.106,
     "doppler": "cinematic",
     "turbulence": 0.649,
-    "nebula": 0.044,
+    "nebula": "auto",
     "star-density": 0.533,
     "bloom": 0.838,
     "exposure": 1.239,
@@ -994,7 +1128,11 @@
     "speed": 1.041,
     "duration": 300,
     "palette": "singularity",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1014,7 +1152,7 @@
     "turbulence": 0.714,
     "disk-outer": 35,
     "jet": 0.22,
-    "nebula": 0.488,
+    "nebula": "auto",
     "star-density": 0.849,
     "bloom": 0.827,
     "exposure": 1.127,
@@ -1024,7 +1162,11 @@
     "duration": 300,
     "scene-cycle": 112,
     "palette": "singularity",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1044,7 +1186,7 @@
     "disk-brightness": 0.872,
     "doppler": "cinematic",
     "turbulence": 1.056,
-    "nebula": 0.46,
+    "nebula": "auto",
     "star-density": 1.041,
     "bloom": 0.855,
     "exposure": 1.083,
@@ -1054,7 +1196,11 @@
     "duration": 300,
     "scene-cycle": 110,
     "palette": "singularity",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1074,7 +1220,7 @@
     "disk-brightness": 1.364,
     "doppler": "cinematic",
     "turbulence": 0.845,
-    "nebula": 0.188,
+    "nebula": "auto",
     "star-density": 0.521,
     "bloom": 1.166,
     "exposure": 1.027,
@@ -1084,7 +1230,11 @@
     "duration": 300,
     "scene-cycle": 125,
     "palette": "singularity",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1104,7 +1254,7 @@
     "doppler": "cinematic",
     "turbulence": 0.612,
     "jet": 0.039,
-    "nebula": 0.411,
+    "nebula": "auto",
     "star-density": 0.742,
     "bloom": 0.863,
     "exposure": 1.13,
@@ -1113,7 +1263,11 @@
     "speed": 0.887,
     "duration": 300,
     "palette": "singularity",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1124,7 +1278,7 @@
     "scene": "galaxy-zoom",
     "style": "enhanced",
     "flow": "disk",
-    "nebula": 1.064,
+    "nebula": "auto",
     "star-density": 1.183,
     "disk-inclination": 42,
     "spin": 0.543,
@@ -1139,7 +1293,13 @@
     "duration": 300,
     "scene-cycle": 93,
     "palette": "singularity",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on",
+    "galaxy-object": "auto",
+    "galaxy-type": "auto"
    }
   },
   {
@@ -1158,7 +1318,7 @@
     "disk-emission": 0.895,
     "beaming": 0.611,
     "turbulence": 1.422,
-    "nebula": 0.4,
+    "nebula": "auto",
     "star-density": 1.056,
     "bloom": 0.698,
     "exposure": 1.103,
@@ -1167,7 +1327,11 @@
     "speed": 0.798,
     "duration": 300,
     "palette": "singularity",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1187,7 +1351,7 @@
     "beaming": 1.045,
     "turbulence": 1.298,
     "jet": 0.002,
-    "nebula": 0.708,
+    "nebula": "auto",
     "star-density": 0.776,
     "bloom": 0.884,
     "exposure": 1.254,
@@ -1196,7 +1360,11 @@
     "speed": 1.098,
     "duration": 300,
     "palette": "singularity",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1219,7 +1387,7 @@
     "turbulence": 0.576,
     "disk-outer": 31,
     "jet": 0.101,
-    "nebula": 0.167,
+    "nebula": "auto",
     "star-density": 0.8,
     "bloom": 0.735,
     "exposure": 1.129,
@@ -1228,7 +1396,11 @@
     "speed": 1.089,
     "duration": 300,
     "palette": "slingshot",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1251,7 +1423,7 @@
     "disk-outer": 35,
     "hot-sector": 0.216,
     "jet": 0.099,
-    "nebula": 0.226,
+    "nebula": "auto",
     "star-density": 1.208,
     "bloom": 0.615,
     "exposure": 1.03,
@@ -1260,7 +1432,11 @@
     "speed": 0.687,
     "duration": 300,
     "palette": "slingshot",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1284,7 +1460,7 @@
     "beaming": 1.428,
     "doppler": "cinematic",
     "turbulence": 0.453,
-    "nebula": 0.2,
+    "nebula": "auto",
     "star-density": 0.854,
     "bloom": 1.066,
     "exposure": 1.18,
@@ -1293,7 +1469,11 @@
     "speed": 1.085,
     "duration": 300,
     "palette": "slingshot",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1313,7 +1493,7 @@
     "turbulence": 0.892,
     "disk-outer": 39,
     "jet": 0.219,
-    "nebula": 0.434,
+    "nebula": "auto",
     "star-density": 0.972,
     "bloom": 0.871,
     "exposure": 0.974,
@@ -1323,7 +1503,11 @@
     "duration": 300,
     "scene-cycle": 128,
     "palette": "slingshot",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1343,7 +1527,7 @@
     "disk-brightness": 1.181,
     "doppler": "cinematic",
     "turbulence": 0.857,
-    "nebula": 0.381,
+    "nebula": "auto",
     "star-density": 0.956,
     "bloom": 0.929,
     "exposure": 1.154,
@@ -1353,7 +1537,11 @@
     "duration": 300,
     "scene-cycle": 72,
     "palette": "slingshot",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1373,7 +1561,7 @@
     "disk-brightness": 0.983,
     "doppler": "cinematic",
     "turbulence": 1.088,
-    "nebula": 0.126,
+    "nebula": "auto",
     "star-density": 0.974,
     "bloom": 0.906,
     "exposure": 1.012,
@@ -1383,7 +1571,11 @@
     "duration": 300,
     "scene-cycle": 109,
     "palette": "slingshot",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1403,7 +1595,7 @@
     "doppler": "cinematic",
     "turbulence": 0.773,
     "jet": 0.24,
-    "nebula": 0.49,
+    "nebula": "auto",
     "star-density": 0.926,
     "bloom": 0.992,
     "exposure": 1.039,
@@ -1412,7 +1604,11 @@
     "speed": 0.625,
     "duration": 300,
     "palette": "slingshot",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1423,7 +1619,7 @@
     "scene": "galaxy-zoom",
     "style": "enhanced",
     "flow": "disk",
-    "nebula": 0.792,
+    "nebula": "auto",
     "star-density": 0.907,
     "disk-inclination": 32,
     "spin": 0.751,
@@ -1438,7 +1634,13 @@
     "duration": 300,
     "scene-cycle": 92,
     "palette": "slingshot",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on",
+    "galaxy-object": "auto",
+    "galaxy-type": "auto"
    }
   },
   {
@@ -1457,7 +1659,7 @@
     "disk-emission": 0.882,
     "beaming": 0.685,
     "turbulence": 1.038,
-    "nebula": 0.673,
+    "nebula": "auto",
     "star-density": 0.706,
     "bloom": 0.623,
     "exposure": 1.37,
@@ -1466,7 +1668,11 @@
     "speed": 0.717,
     "duration": 300,
     "palette": "slingshot",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1486,7 +1692,7 @@
     "beaming": 1.026,
     "turbulence": 0.968,
     "jet": 0.194,
-    "nebula": 0.517,
+    "nebula": "auto",
     "star-density": 0.728,
     "bloom": 0.832,
     "exposure": 1.056,
@@ -1495,7 +1701,11 @@
     "speed": 0.981,
     "duration": 300,
     "palette": "slingshot",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1518,7 +1728,7 @@
     "turbulence": 0.565,
     "disk-outer": 29,
     "jet": 0.113,
-    "nebula": 0.363,
+    "nebula": "auto",
     "star-density": 0.626,
     "bloom": 0.702,
     "exposure": 1.051,
@@ -1527,7 +1737,11 @@
     "speed": 1.065,
     "duration": 300,
     "palette": "whitehole",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1550,7 +1764,7 @@
     "disk-outer": 34,
     "hot-sector": 0.429,
     "jet": 0.085,
-    "nebula": 0.381,
+    "nebula": "auto",
     "star-density": 1.345,
     "bloom": 0.889,
     "exposure": 1.122,
@@ -1559,7 +1773,11 @@
     "speed": 0.825,
     "duration": 300,
     "palette": "whitehole",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1583,7 +1801,7 @@
     "beaming": 1.141,
     "doppler": "cinematic",
     "turbulence": 0.792,
-    "nebula": 0.108,
+    "nebula": "auto",
     "star-density": 0.776,
     "bloom": 0.901,
     "exposure": 1.069,
@@ -1592,7 +1810,11 @@
     "speed": 1.128,
     "duration": 300,
     "palette": "whitehole",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1612,7 +1834,7 @@
     "turbulence": 0.884,
     "disk-outer": 24,
     "jet": 0.369,
-    "nebula": 0.507,
+    "nebula": "auto",
     "star-density": 1.32,
     "bloom": 0.631,
     "exposure": 0.956,
@@ -1622,7 +1844,11 @@
     "duration": 300,
     "scene-cycle": 122,
     "palette": "whitehole",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1642,7 +1868,7 @@
     "disk-brightness": 1.068,
     "doppler": "cinematic",
     "turbulence": 0.975,
-    "nebula": 0.296,
+    "nebula": "auto",
     "star-density": 0.8,
     "bloom": 0.999,
     "exposure": 0.932,
@@ -1652,7 +1878,11 @@
     "duration": 300,
     "scene-cycle": 100,
     "palette": "whitehole",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1672,7 +1902,7 @@
     "disk-brightness": 0.909,
     "doppler": "cinematic",
     "turbulence": 1.017,
-    "nebula": 0.29,
+    "nebula": "auto",
     "star-density": 0.928,
     "bloom": 1.052,
     "exposure": 1.154,
@@ -1682,7 +1912,11 @@
     "duration": 300,
     "scene-cycle": 128,
     "palette": "whitehole",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1702,7 +1936,7 @@
     "doppler": "cinematic",
     "turbulence": 0.757,
     "jet": 0.243,
-    "nebula": 0.313,
+    "nebula": "auto",
     "star-density": 1.115,
     "bloom": 0.715,
     "exposure": 1.071,
@@ -1711,7 +1945,11 @@
     "speed": 0.598,
     "duration": 300,
     "palette": "whitehole",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1722,7 +1960,7 @@
     "scene": "galaxy-zoom",
     "style": "enhanced",
     "flow": "disk",
-    "nebula": 1.122,
+    "nebula": "auto",
     "star-density": 0.818,
     "disk-inclination": 44,
     "spin": 0.589,
@@ -1737,7 +1975,13 @@
     "duration": 300,
     "scene-cycle": 76,
     "palette": "whitehole",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on",
+    "galaxy-object": "auto",
+    "galaxy-type": "auto"
    }
   },
   {
@@ -1756,7 +2000,7 @@
     "disk-emission": 0.501,
     "beaming": 0.624,
     "turbulence": 1.064,
-    "nebula": 0.367,
+    "nebula": "auto",
     "star-density": 0.64,
     "bloom": 0.764,
     "exposure": 1.376,
@@ -1765,7 +2009,11 @@
     "speed": 0.903,
     "duration": 300,
     "palette": "whitehole",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1785,7 +2033,7 @@
     "beaming": 0.754,
     "turbulence": 0.723,
     "jet": 0.012,
-    "nebula": 0.5,
+    "nebula": "auto",
     "star-density": 0.638,
     "bloom": 0.752,
     "exposure": 1.239,
@@ -1794,7 +2042,11 @@
     "speed": 0.859,
     "duration": 300,
     "palette": "whitehole",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1817,7 +2069,7 @@
     "turbulence": 0.753,
     "disk-outer": 38,
     "jet": 0.065,
-    "nebula": 0.248,
+    "nebula": "auto",
     "star-density": 1.155,
     "bloom": 0.839,
     "exposure": 1.025,
@@ -1826,7 +2078,11 @@
     "speed": 0.944,
     "duration": 300,
     "palette": "eht",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1849,7 +2105,7 @@
     "disk-outer": 43,
     "hot-sector": 0.333,
     "jet": 0.061,
-    "nebula": 0.539,
+    "nebula": "auto",
     "star-density": 1.089,
     "bloom": 0.704,
     "exposure": 1.123,
@@ -1858,7 +2114,11 @@
     "speed": 0.855,
     "duration": 300,
     "palette": "eht",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1882,7 +2142,7 @@
     "beaming": 1.044,
     "doppler": "cinematic",
     "turbulence": 0.788,
-    "nebula": 0.025,
+    "nebula": "auto",
     "star-density": 0.759,
     "bloom": 1.087,
     "exposure": 1.019,
@@ -1891,7 +2151,11 @@
     "speed": 0.849,
     "duration": 300,
     "palette": "eht",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1911,7 +2175,7 @@
     "turbulence": 0.925,
     "disk-outer": 31,
     "jet": 0.311,
-    "nebula": 0.33,
+    "nebula": "auto",
     "star-density": 0.856,
     "bloom": 0.905,
     "exposure": 0.932,
@@ -1921,7 +2185,11 @@
     "duration": 300,
     "scene-cycle": 91,
     "palette": "eht",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1941,7 +2209,7 @@
     "disk-brightness": 1.189,
     "doppler": "cinematic",
     "turbulence": 0.568,
-    "nebula": 0.164,
+    "nebula": "auto",
     "star-density": 1.028,
     "bloom": 0.843,
     "exposure": 0.93,
@@ -1951,7 +2219,11 @@
     "duration": 300,
     "scene-cycle": 86,
     "palette": "eht",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -1971,7 +2243,7 @@
     "disk-brightness": 1.091,
     "doppler": "cinematic",
     "turbulence": 0.787,
-    "nebula": 0.309,
+    "nebula": "auto",
     "star-density": 0.722,
     "bloom": 0.802,
     "exposure": 1.258,
@@ -1981,7 +2253,11 @@
     "duration": 300,
     "scene-cycle": 127,
     "palette": "eht",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2001,7 +2277,7 @@
     "doppler": "cinematic",
     "turbulence": 0.859,
     "jet": 0.124,
-    "nebula": 0.466,
+    "nebula": "auto",
     "star-density": 1.23,
     "bloom": 0.598,
     "exposure": 0.968,
@@ -2010,7 +2286,11 @@
     "speed": 0.831,
     "duration": 300,
     "palette": "eht",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2021,7 +2301,7 @@
     "scene": "galaxy-zoom",
     "style": "enhanced",
     "flow": "disk",
-    "nebula": 1.094,
+    "nebula": "auto",
     "star-density": 1.186,
     "disk-inclination": 55,
     "spin": 0.529,
@@ -2036,7 +2316,13 @@
     "duration": 300,
     "scene-cycle": 70,
     "palette": "eht",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on",
+    "galaxy-object": "auto",
+    "galaxy-type": "auto"
    }
   },
   {
@@ -2055,7 +2341,7 @@
     "disk-emission": 0.656,
     "beaming": 0.517,
     "turbulence": 1.16,
-    "nebula": 0.222,
+    "nebula": "auto",
     "star-density": 1.103,
     "bloom": 0.6,
     "exposure": 1.11,
@@ -2064,7 +2350,11 @@
     "speed": 0.865,
     "duration": 300,
     "palette": "eht",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2084,7 +2374,7 @@
     "beaming": 0.998,
     "turbulence": 0.849,
     "jet": 0.103,
-    "nebula": 0.346,
+    "nebula": "auto",
     "star-density": 0.941,
     "bloom": 0.88,
     "exposure": 1.06,
@@ -2093,7 +2383,11 @@
     "speed": 0.864,
     "duration": 300,
     "palette": "eht",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2116,7 +2410,7 @@
     "turbulence": 0.775,
     "disk-outer": 38,
     "jet": 0.099,
-    "nebula": 0.2,
+    "nebula": "auto",
     "star-density": 1.181,
     "bloom": 0.884,
     "exposure": 1.008,
@@ -2125,7 +2419,11 @@
     "speed": 0.813,
     "duration": 300,
     "palette": "psychedelic",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2148,7 +2446,7 @@
     "disk-outer": 33,
     "hot-sector": 0.358,
     "jet": 0.051,
-    "nebula": 0.273,
+    "nebula": "auto",
     "star-density": 1.266,
     "bloom": 0.602,
     "exposure": 0.984,
@@ -2157,7 +2455,11 @@
     "speed": 0.915,
     "duration": 300,
     "palette": "psychedelic",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2181,7 +2483,7 @@
     "beaming": 1.431,
     "doppler": "cinematic",
     "turbulence": 0.436,
-    "nebula": 0.147,
+    "nebula": "auto",
     "star-density": 0.51,
     "bloom": 0.877,
     "exposure": 1.24,
@@ -2190,7 +2492,11 @@
     "speed": 1.067,
     "duration": 300,
     "palette": "psychedelic",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2210,7 +2516,7 @@
     "turbulence": 1.222,
     "disk-outer": 32,
     "jet": 0.195,
-    "nebula": 0.495,
+    "nebula": "auto",
     "star-density": 0.83,
     "bloom": 0.959,
     "exposure": 1.136,
@@ -2220,7 +2526,11 @@
     "duration": 300,
     "scene-cycle": 105,
     "palette": "psychedelic",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2240,7 +2550,7 @@
     "disk-brightness": 1.097,
     "doppler": "cinematic",
     "turbulence": 1.019,
-    "nebula": 0.129,
+    "nebula": "auto",
     "star-density": 0.684,
     "bloom": 0.745,
     "exposure": 1.163,
@@ -2250,7 +2560,11 @@
     "duration": 300,
     "scene-cycle": 104,
     "palette": "psychedelic",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2270,7 +2584,7 @@
     "disk-brightness": 1.293,
     "doppler": "cinematic",
     "turbulence": 0.98,
-    "nebula": 0.261,
+    "nebula": "auto",
     "star-density": 0.893,
     "bloom": 1.094,
     "exposure": 1.134,
@@ -2280,7 +2594,11 @@
     "duration": 300,
     "scene-cycle": 102,
     "palette": "psychedelic",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2300,7 +2618,7 @@
     "doppler": "cinematic",
     "turbulence": 0.894,
     "jet": 0.23,
-    "nebula": 0.527,
+    "nebula": "auto",
     "star-density": 0.725,
     "bloom": 0.633,
     "exposure": 1.133,
@@ -2309,7 +2627,11 @@
     "speed": 0.729,
     "duration": 300,
     "palette": "psychedelic",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2320,7 +2642,7 @@
     "scene": "galaxy-zoom",
     "style": "enhanced",
     "flow": "disk",
-    "nebula": 0.781,
+    "nebula": "auto",
     "star-density": 1.41,
     "disk-inclination": 67,
     "spin": 0.829,
@@ -2335,7 +2657,13 @@
     "duration": 300,
     "scene-cycle": 75,
     "palette": "psychedelic",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on",
+    "galaxy-object": "auto",
+    "galaxy-type": "auto"
    }
   },
   {
@@ -2354,7 +2682,7 @@
     "disk-emission": 0.859,
     "beaming": 0.93,
     "turbulence": 1.07,
-    "nebula": 0.227,
+    "nebula": "auto",
     "star-density": 0.61,
     "bloom": 0.451,
     "exposure": 1.234,
@@ -2363,7 +2691,11 @@
     "speed": 1.031,
     "duration": 300,
     "palette": "psychedelic",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2383,7 +2715,7 @@
     "beaming": 1.019,
     "turbulence": 0.898,
     "jet": 0.235,
-    "nebula": 0.618,
+    "nebula": "auto",
     "star-density": 0.682,
     "bloom": 0.727,
     "exposure": 1.254,
@@ -2392,7 +2724,11 @@
     "speed": 1.018,
     "duration": 300,
     "palette": "psychedelic",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2415,7 +2751,7 @@
     "turbulence": 0.825,
     "disk-outer": 36,
     "jet": 0.142,
-    "nebula": 0.345,
+    "nebula": "auto",
     "star-density": 0.995,
     "bloom": 0.641,
     "exposure": 1.178,
@@ -2424,7 +2760,11 @@
     "speed": 0.836,
     "duration": 300,
     "palette": "synthwave",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2447,7 +2787,7 @@
     "disk-outer": 46,
     "hot-sector": 0.327,
     "jet": 0.073,
-    "nebula": 0.201,
+    "nebula": "auto",
     "star-density": 0.727,
     "bloom": 0.717,
     "exposure": 1.023,
@@ -2456,7 +2796,11 @@
     "speed": 0.616,
     "duration": 300,
     "palette": "synthwave",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2480,7 +2824,7 @@
     "beaming": 1.174,
     "doppler": "cinematic",
     "turbulence": 0.699,
-    "nebula": 0.268,
+    "nebula": "auto",
     "star-density": 0.698,
     "bloom": 1.1,
     "exposure": 1.173,
@@ -2489,7 +2833,11 @@
     "speed": 1.139,
     "duration": 300,
     "palette": "synthwave",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2509,7 +2857,7 @@
     "turbulence": 0.904,
     "disk-outer": 34,
     "jet": 0.4,
-    "nebula": 0.479,
+    "nebula": "auto",
     "star-density": 1.233,
     "bloom": 0.744,
     "exposure": 0.985,
@@ -2519,7 +2867,11 @@
     "duration": 300,
     "scene-cycle": 114,
     "palette": "synthwave",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2539,7 +2891,7 @@
     "disk-brightness": 1.141,
     "doppler": "cinematic",
     "turbulence": 0.649,
-    "nebula": 0.306,
+    "nebula": "auto",
     "star-density": 0.826,
     "bloom": 0.922,
     "exposure": 1.178,
@@ -2549,7 +2901,11 @@
     "duration": 300,
     "scene-cycle": 105,
     "palette": "synthwave",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2569,7 +2925,7 @@
     "disk-brightness": 0.907,
     "doppler": "cinematic",
     "turbulence": 1.17,
-    "nebula": 0.264,
+    "nebula": "auto",
     "star-density": 0.723,
     "bloom": 0.839,
     "exposure": 1.159,
@@ -2579,7 +2935,11 @@
     "duration": 300,
     "scene-cycle": 125,
     "palette": "synthwave",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2599,7 +2959,7 @@
     "doppler": "cinematic",
     "turbulence": 0.901,
     "jet": 0.04,
-    "nebula": 0.336,
+    "nebula": "auto",
     "star-density": 0.935,
     "bloom": 0.904,
     "exposure": 0.939,
@@ -2608,7 +2968,11 @@
     "speed": 0.731,
     "duration": 300,
     "palette": "synthwave",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2619,7 +2983,7 @@
     "scene": "galaxy-zoom",
     "style": "enhanced",
     "flow": "disk",
-    "nebula": 0.913,
+    "nebula": "auto",
     "star-density": 1.523,
     "disk-inclination": 26,
     "spin": 0.416,
@@ -2634,7 +2998,13 @@
     "duration": 300,
     "scene-cycle": 99,
     "palette": "synthwave",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on",
+    "galaxy-object": "auto",
+    "galaxy-type": "auto"
    }
   },
   {
@@ -2653,7 +3023,7 @@
     "disk-emission": 0.771,
     "beaming": 0.544,
     "turbulence": 1.267,
-    "nebula": 0.631,
+    "nebula": "auto",
     "star-density": 1.139,
     "bloom": 0.755,
     "exposure": 1.275,
@@ -2662,7 +3032,11 @@
     "speed": 0.827,
     "duration": 300,
     "palette": "synthwave",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2682,7 +3056,7 @@
     "beaming": 0.91,
     "turbulence": 1.121,
     "jet": 0.244,
-    "nebula": 0.794,
+    "nebula": "auto",
     "star-density": 0.719,
     "bloom": 0.615,
     "exposure": 1.077,
@@ -2691,7 +3065,11 @@
     "speed": 0.989,
     "duration": 300,
     "palette": "synthwave",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2714,7 +3092,7 @@
     "turbulence": 0.754,
     "disk-outer": 27,
     "jet": 0.004,
-    "nebula": 0.318,
+    "nebula": "auto",
     "star-density": 0.82,
     "bloom": 0.976,
     "exposure": 1.288,
@@ -2723,7 +3101,11 @@
     "speed": 0.781,
     "duration": 300,
     "palette": "cygnus",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2746,7 +3128,7 @@
     "disk-outer": 40,
     "hot-sector": 0.286,
     "jet": 0.075,
-    "nebula": 0.377,
+    "nebula": "auto",
     "star-density": 0.749,
     "bloom": 0.886,
     "exposure": 1.085,
@@ -2755,7 +3137,11 @@
     "speed": 0.707,
     "duration": 300,
     "palette": "cygnus",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2779,7 +3165,7 @@
     "beaming": 1.038,
     "doppler": "cinematic",
     "turbulence": 0.678,
-    "nebula": 0.072,
+    "nebula": "auto",
     "star-density": 0.424,
     "bloom": 0.893,
     "exposure": 1.166,
@@ -2788,7 +3174,11 @@
     "speed": 1.072,
     "duration": 300,
     "palette": "cygnus",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2808,7 +3198,7 @@
     "turbulence": 1.222,
     "disk-outer": 30,
     "jet": 0.156,
-    "nebula": 0.497,
+    "nebula": "auto",
     "star-density": 1.042,
     "bloom": 0.899,
     "exposure": 1.05,
@@ -2818,7 +3208,11 @@
     "duration": 300,
     "scene-cycle": 90,
     "palette": "cygnus",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2838,7 +3232,7 @@
     "disk-brightness": 1.111,
     "doppler": "cinematic",
     "turbulence": 0.543,
-    "nebula": 0.117,
+    "nebula": "auto",
     "star-density": 0.885,
     "bloom": 0.748,
     "exposure": 0.925,
@@ -2848,7 +3242,11 @@
     "duration": 300,
     "scene-cycle": 91,
     "palette": "cygnus",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2868,7 +3266,7 @@
     "disk-brightness": 1.088,
     "doppler": "cinematic",
     "turbulence": 1.047,
-    "nebula": 0.13,
+    "nebula": "auto",
     "star-density": 0.852,
     "bloom": 0.854,
     "exposure": 1.188,
@@ -2878,7 +3276,11 @@
     "duration": 300,
     "scene-cycle": 118,
     "palette": "cygnus",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2898,7 +3300,7 @@
     "doppler": "cinematic",
     "turbulence": 0.572,
     "jet": 0.171,
-    "nebula": 0.518,
+    "nebula": "auto",
     "star-density": 1.195,
     "bloom": 0.709,
     "exposure": 1.16,
@@ -2907,7 +3309,11 @@
     "speed": 0.856,
     "duration": 300,
     "palette": "cygnus",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2918,7 +3324,7 @@
     "scene": "galaxy-zoom",
     "style": "enhanced",
     "flow": "disk",
-    "nebula": 0.895,
+    "nebula": "auto",
     "star-density": 0.94,
     "disk-inclination": 58,
     "spin": 0.489,
@@ -2933,7 +3339,13 @@
     "duration": 300,
     "scene-cycle": 81,
     "palette": "cygnus",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on",
+    "galaxy-object": "auto",
+    "galaxy-type": "auto"
    }
   },
   {
@@ -2952,7 +3364,7 @@
     "disk-emission": 0.599,
     "beaming": 0.519,
     "turbulence": 1.034,
-    "nebula": 0.684,
+    "nebula": "auto",
     "star-density": 1.155,
     "bloom": 0.595,
     "exposure": 1.14,
@@ -2961,7 +3373,11 @@
     "speed": 1.004,
     "duration": 300,
     "palette": "cygnus",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   },
   {
@@ -2981,7 +3397,7 @@
     "beaming": 0.932,
     "turbulence": 0.906,
     "jet": 0.127,
-    "nebula": 0.311,
+    "nebula": "auto",
     "star-density": 1.058,
     "bloom": 0.653,
     "exposure": 1.324,
@@ -2990,7 +3406,11 @@
     "speed": 1.032,
     "duration": 300,
     "palette": "cygnus",
-    "randomize": "off"
+    "randomize": "off",
+    "mass": "auto",
+    "nebula-palette": "auto",
+    "sky-extras": "on",
+    "ejecta": "on"
    }
   }
  ]

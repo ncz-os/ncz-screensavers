@@ -16,8 +16,14 @@ source, so they fail if the sign ever comes back.  The GPU-side counterpart
 import pathlib
 import re
 import math
+import os
+import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+# Commit that carried the sign(sa) phase; the negative control below must fail
+# against it.  Override with JET_BASE_REF when re-running on a later base.
+BASE_REF = os.environ.get("JET_BASE_REF", "8f8433c4")
+
 FRAG = ROOT / "vendor" / "blackhole" / "blackhole.frag"
 
 
@@ -73,17 +79,17 @@ def test_both_poles_phase_outward():
     assert abs(_dh_dt(expr, +20.0, 5.0) - _dh_dt(expr, -20.0, 5.0)) < 1e-9
 
 
-# The line as it was before the fix (it carried ``*sign(sa)`` on the time term). Kept as a fixture
-# so the negative control does not depend on repository history.
-PRE_FIX_KNOTS_LINE = (
-    " float knots=.55+.45*noise(vec2(h*.55-u_time*1.6*sign(sa),"
-    "atan(q.y,q.x)*.0+u_seed*.01));"
-)
-
-
 def test_pre_fix_shader_source_fails_the_same_check():
-    """Negative control: the pre-fix expression must trip this check."""
-    line = PRE_FIX_KNOTS_LINE
+    """Negative control: the exact base-commit source must trip this check."""
+    base = subprocess.run(
+        ["git", "-C", str(ROOT), "show",
+        "%s:vendor/blackhole/blackhole.frag" % BASE_REF,],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    body = base[base.index("vec3 jet_glow(") :]
+    line = next(l for l in body.splitlines() if l.strip().startswith("float knots="))
     old = line[line.index("noise(vec2(") + len("noise(vec2(") : line.index(",atan")]
     assert "sign(sa)" in old, old
     assert _dh_dt(old, -20.0, 5.0) < 0.0 < _dh_dt(old, +20.0, 5.0), old
@@ -98,5 +104,6 @@ def test_jet_axis_is_free_to_rotate():
     expr = _knots_phase_expr()
     assert not re.search(r"\b(ray|cam|axis|gl_FragCoord|q)\b", expr), expr
     body = FRAG.read_text()
-    body = body[body.index("vec3 jet_glow(") : body.index("float knots=")]
+    body = body[body.index("vec3 jet_glow(") :]
+    body = body[:body.index("float knots=")]
     assert "axis0" in body  # axis comes from the caller, per frame

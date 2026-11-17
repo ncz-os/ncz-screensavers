@@ -4,7 +4,12 @@
  * The option `randomize` (off | look | everything) re-rolls the look on every
  * screensaver start. `look` re-rolls the palette and the look/tuning options
  * inside the safe envelope (docs/BLACKHOLE-RANDOMIZE.md); `everything` also
- * picks the scene type at random from the presets this GPU class may run.
+ * picks the scene type at random from the presets this GPU class may run,
+ * inside the COMPOSITION envelope: by default only presets that keep the
+ * single, centred singularity are picked (see BhRandomPreset.scene and
+ * bh_randomize_roll_ex). Presets that change the composition (scene=binary /
+ * galaxy-zoom / merger / three-body / tidal-disruption) roll only when the
+ * caller opts in (NCZ_BLACKHOLE_RANDOMIZE_SCENES=1).
  *
  * The roll itself (bh_randomize_roll) is pure: no file I/O, no GL, no globals,
  * so the unit test can drive thousands of seeded rolls. The preset catalogue
@@ -18,10 +23,15 @@
 /* Randomize modes, matching the `randomize` option choices. */
 enum { BH_RAND_OFF = 0, BH_RAND_LOOK = 1, BH_RAND_EVERYTHING = 2 };
 
-/* A preset the launcher may run, with its declared minimum GPU class. */
+/* A preset the launcher may run, with its declared minimum GPU class and the
+ * composition it declares. `scene` is the preset's [blackhole] scene= value
+ * ("single" when unset): presets with a non-single scene change the
+ * composition (multi-hole, galaxy zoom, ...) and are excluded from the
+ * randomize roll unless the caller opts into scene presets. */
 typedef struct {
     char id[64];
     char min_class[8]; /* weak | mid | strong */
+    char scene[24];    /* [blackhole] scene= value; "" or "single" = centred single hole */
 } BhRandomPreset;
 
 /* One rolled configuration, all values already inside the envelope.
@@ -39,6 +49,7 @@ enum {
     BH_RF_SPIN = 1u << 14,     BH_RF_RIPPLES = 1u << 15,
     BH_RF_SPEED = 1u << 16,    BH_RF_PALETTE_TRANSITION = 1u << 17,
     BH_RF_PALETTE = 1u << 18,  BH_RF_PRESET = 1u << 19,
+    BH_RF_JET_BEAMING = 1u << 20, BH_RF_JET_WIDTH = 1u << 21,
 };
 
 typedef struct {
@@ -53,6 +64,7 @@ typedef struct {
     double star_density, nebula, jet, hot_sector, temperature;
     double rotation_speed, precession, disk_outer, jet_length, spin;
     double ripples, speed, palette_transition;
+    double jet_beaming, jet_width;
     char style[16];        /* classic | enhanced */
 } BhRandomRoll;
 
@@ -68,7 +80,16 @@ typedef struct {
  * comma-separated list of option names the user (or the image default) set
  * explicitly: those are never drawn (precedence env/CLI > pinned stored >
  * rolled > engine default). May be NULL or empty. Returns 0 on success and -1
- * when mode is not a roll mode or no preset is allowed. */
+ * when mode is not a roll mode or no preset is allowed.
+ *
+ * bh_randomize_roll is the composition-envelope entry point: presets whose
+ * scene= is anything other than "single"/unset are never picked (so the
+ * singularity stays centred). bh_randomize_roll_ex takes allow_scene_presets
+ * explicitly: nonzero opts into the composition-changing presets too. */
+int bh_randomize_roll_ex(uint32_t seed, int mode, const char *gpu_class,
+                         int heavy_pool, const BhRandomPreset *presets, size_t npresets,
+                         const char *pinned_csv, int allow_scene_presets,
+                         BhRandomRoll *out);
 int bh_randomize_roll(uint32_t seed, int mode, const char *gpu_class,
                       int heavy_pool, const BhRandomPreset *presets, size_t npresets,
                       const char *pinned_csv, BhRandomRoll *out);

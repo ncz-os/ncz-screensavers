@@ -56,6 +56,7 @@ static double g_last_frame_ms = -1.0;
 
 void ncz_stats_start(void) {
     t0 = now_ms();
+    g_last_frame_ms = -1.0;
     const char *tr = getenv("NCZ_STATS_TRACE");
     g_trace = tr && *tr && strcmp(tr, "0") != 0;
 }
@@ -86,18 +87,35 @@ static void pct(float *v, int n, double *p50, double *p95, double *p99, double *
     *p50 = v[n / 2]; *p95 = v[(int)(n * 0.95)]; *p99 = v[(int)(n * 0.99)]; *mx = v[n - 1];
 }
 
-double ncz_stats_p95_recent(int seconds) {
+/* Walk the recent ring newest->oldest until an entry is older than the cutoff,
+ * collecting the frame times still inside the window. Both ncz_stats_p95_recent
+ * and ncz_stats_recent_count use this identical walk so their counts agree. */
+static int recent_window(int seconds, float *w, int wcap) {
     double t = now_ms(), cutoff = t - seconds * 1000.0;
-    float w[720]; int n = 0;
+    int n = 0;
     int total = nr < 720 ? nr : 720;
     for (int i = 0; i < total; i++) {
         int k = (nr - 1 - i) % 720; if (k < 0) k += 720;
         if (recent_t[k] < cutoff) break;
-        w[n++] = recent[k];
+        if (w && n < wcap) w[n] = recent[k];
+        n++;
     }
-    if (n < 30) return -1;
+    return (w && n > wcap) ? wcap : n;
+}
+
+int ncz_stats_recent_count(int seconds) {
+    return recent_window(seconds, NULL, 0);
+}
+
+double ncz_stats_p95_recent(int seconds) {
+    float w[720];
+    int n = recent_window(seconds, w, 720);
+    if (n <= 0) return -1;
     qsort(w, n, sizeof(float), cmpf);
-    return w[(int)(n * 0.95)];
+    int idx = (int)(n * 0.95);
+    if (idx > n - 1) idx = n - 1;
+    if (idx < 0) idx = 0;
+    return w[idx];
 }
 
 void ncz_stats_print(void) {

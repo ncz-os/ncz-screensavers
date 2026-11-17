@@ -941,7 +941,7 @@
       "default": 0,
       "range": [
         0,
-        4294970000
+        4294967295
       ],
       "group": "System",
       "description": "Fixes the per-launch randomness so a run can be reproduced; 0 = random.",

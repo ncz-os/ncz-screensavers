@@ -25,8 +25,8 @@ motion	precession	linear	0=0.3,50=1,100=2
 motion	flyby	step	0=drift,25=slow-orbit,50=auto,80=random,100=random
 cosmos	-	-	-	Cosmos	Density of the background stars, the nebula and the bright star layer	Empty	Crowded
 cosmos	star-density	linear	0=0.2,50=1,100=2.4
-cosmos	nebula	linear	0=0.1,50=1,100=1.8
-cosmos	bright-stars	linear	0=0,50=0,100=1.3
+cosmos	nebula	step	0=off,50=auto,75=1,100=2
+cosmos	bright-stars	linear	0=0,50=1,100=1.3
 disk	-	-	-	Disk	Size, heat, structure and spin of the accretion disk	Compact	Vast
 disk	disk-outer	linear	0=7,50=12,100=34
 disk	temperature	linear	0=0.75,50=1,100=1.35

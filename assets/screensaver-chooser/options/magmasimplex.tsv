@@ -34,5 +34,5 @@ tempo	int	0	0	180		Tempo	0 = auto: the virtual beat draws 96..132 BPM and drifts
 audio	enum	off			off,system,mic	Audio sync	off: a procedural virtual beat, no audio (default). system: listen to the default output monitor (what is playing). mic: listen to the default microphone ONLY when explicitly selected; a log line is printed every time capture starts. Falls back to the virtual beat quietly if capture fails.	Dynamics	NCZ_MAGMASIMPLEX_AUDIO
 colourway	int	-1	-1	29		Colourway	fluid engine. Liquid and wax colour pairing, 0 to 29; -1 picks one per run.	Look	NCZ_MAGMASIMPLEX_COLOURWAY
 quality	enum	auto			auto,low,high,ultra	Quality	auto: light on weak GPUs, full elsewhere. low: light. high and ultra: full (ultra also raises the fluid grid).	System	NCZ_MAGMASIMPLEX_QUALITY
-seed	int	0	0	4.29497e+09		Random seed	Fixes the per-launch randomness so a run can be reproduced; 0 = random.	System	NCZ_MAGMASIMPLEX_SEED
+seed	int	0	0	4294967295		Random seed	Fixes the per-launch randomness so a run can be reproduced; 0 = random.	System	NCZ_MAGMASIMPLEX_SEED
 pattern-seed	enum	auto			auto,fixed	Pattern seed	What draws the pattern geometry. auto: the run or slice seed (the driver's per-slice seed) wins, and a seed that only a scene set is ignored; fixed: a scene that sets seed keeps it as the pattern seed, to reproduce one exact layout.	System	NCZ_MAGMASIMPLEX_PATTERN_SEED

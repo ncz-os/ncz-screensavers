@@ -11,4 +11,4 @@ tone	float	0.5	0.25	0.85		Paper tone	Lightness of the limestone ground. Lower is
 workers	int	32	8	48		Workers	How many worker slots there are. The dramatic composition uses 10 unless this is set, and keeps it between 4 and 24.	Look	NCZ_EPHEMERIS_WORKERS
 pace	float	1	0.25	3		Pace	Multiplier on how fast workers move and how fast the surface forgets.	Look	NCZ_EPHEMERIS_PACE
 record	bool	true				Emit the run's table	On exit, write a plain numeric table describing the run that just ended to standard error (the session journal). It cannot be loaded back; the next run starts fresh either way.	System	NCZ_EPHEMERIS_RECORD
-seed	int	0	0	4.29497e+09		Random seed	Testing only: fixes the per-run randomness so a capture can be repeated. 0 = a new run every time.	System	NCZ_EPHEMERIS_SEED
+seed	int	0	0	4294967295		Random seed	Testing only: fixes the per-run randomness so a capture can be repeated. 0 = a new run every time.	System	NCZ_EPHEMERIS_SEED

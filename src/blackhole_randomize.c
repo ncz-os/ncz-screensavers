@@ -84,6 +84,8 @@ static int look_range(const char *name, int cls, double *lo, double *hi) {
     if (!strcmp(name, "precession"))        { *lo = 0.30; *hi = 1.80; return 1; }
     if (!strcmp(name, "disk-outer"))        { *lo = 8.00; *hi = 30.0; return 1; }
     if (!strcmp(name, "jet-length"))        { *lo = 10.0; *hi = 60.0; return 1; }
+    if (!strcmp(name, "jet-beaming"))       { *lo = 0.20; *hi = 1.20; return 1; }
+    if (!strcmp(name, "jet-width"))         { *lo = 0.60; *hi = 1.60; return 1; }
     if (!strcmp(name, "spin"))              { *lo = 0.00; *hi = 0.90; return 1; }
     if (!strcmp(name, "ripples"))           { *lo = 0.40; *hi = 1.50; return 1; }
     if (!strcmp(name, "speed"))             { *lo = 0.60; *hi = 1.60; return 1; }
@@ -91,9 +93,10 @@ static int look_range(const char *name, int cls, double *lo, double *hi) {
     return 0;
 }
 
-int bh_randomize_roll(uint32_t seed, int mode, const char *gpu_class, int heavy_pool,
-                      const BhRandomPreset *presets, size_t npresets,
-                      const char *pinned_csv, BhRandomRoll *out) {
+int bh_randomize_roll_ex(uint32_t seed, int mode, const char *gpu_class, int heavy_pool,
+                         const BhRandomPreset *presets, size_t npresets,
+                         const char *pinned_csv, int allow_scene_presets,
+                         BhRandomRoll *out) {
     if (!out || (mode != BH_RAND_LOOK && mode != BH_RAND_EVERYTHING)) return -1;
     memset(out, 0, sizeof *out);
     int cls = bh_class_rank(gpu_class);
@@ -128,6 +131,8 @@ int bh_randomize_roll(uint32_t seed, int mode, const char *gpu_class, int heavy_
     ROLL(ripples, "ripples", BH_RF_RIPPLES);
     ROLL(speed, "speed", BH_RF_SPEED);
     ROLL(palette_transition, "palette-transition", BH_RF_PALETTE_TRANSITION);
+    ROLL(jet_beaming, "jet-beaming", BH_RF_JET_BEAMING);
+    ROLL(jet_width, "jet-width", BH_RF_JET_WIDTH);
 #undef ROLL
 
     /* Palette: any of the ten, unless pinned. */
@@ -143,13 +148,20 @@ int bh_randomize_roll(uint32_t seed, int mode, const char *gpu_class, int heavy_
 
     if (mode == BH_RAND_EVERYTHING && !bh_randomize_pinned(pinned_csv, "preset")) {
         /* The presets this class may run: min-gpu-class at or below the
-         * current class, unless the heavy pool was opted into. */
+         * current class, unless the heavy pool was opted into. The
+         * composition envelope (2026-11-14): a preset whose scene= is not
+         * "single"/"quasar"/unset (quasar is still one centred hole) changes the composition (multi-hole, galaxy zoom,
+         * ...) and may park the singularity off-centre or out of frame, so
+         * it is only eligible when the caller opted into scene presets. */
         size_t allowed_n = 0;
         uint32_t idx[256];
         int limit = heavy_pool ? 2 : cls;
         for (size_t i = 0; i < npresets && allowed_n < 256; i++) {
-            if (presets[i].id[0] && bh_class_rank(presets[i].min_class) <= limit)
-                idx[allowed_n++] = (uint32_t)i;
+            if (!presets[i].id[0] || bh_class_rank(presets[i].min_class) > limit) continue;
+            if (!allow_scene_presets && presets[i].scene[0] &&
+                strcmp(presets[i].scene, "single") != 0 &&
+                strcmp(presets[i].scene, "quasar") != 0) continue;
+            idx[allowed_n++] = (uint32_t)i;
         }
         if (allowed_n == 0) return -1;
         const BhRandomPreset *pick = &presets[idx[bh_stream(seed, "preset") % allowed_n]];
@@ -157,6 +169,14 @@ int bh_randomize_roll(uint32_t seed, int mode, const char *gpu_class, int heavy_
         out->rolled |= BH_RF_PRESET;
     }
     return 0;
+}
+
+int bh_randomize_roll(uint32_t seed, int mode, const char *gpu_class, int heavy_pool,
+                      const BhRandomPreset *presets, size_t npresets,
+                      const char *pinned_csv, BhRandomRoll *out) {
+    /* Composition envelope enforced: scene presets never roll. */
+    return bh_randomize_roll_ex(seed, mode, gpu_class, heavy_pool,
+                                presets, npresets, pinned_csv, 0, out);
 }
 
 /* ---- preset catalogue (filesystem) ------------------------------------ */
@@ -173,6 +193,24 @@ static void preset_min_class(const char *path, char *out, size_t sz) {
         if (line[0] == '[') { in = (strcmp(line, "[preset]") == 0); continue; }
         if (!in) continue;
         if (!strncmp(line, "min-gpu-class=", 14)) { snprintf(out, sz, "%s", line + 14); break; }
+    }
+    fclose(f);
+}
+
+/* [blackhole] scene= of a preset conf; empty when unset (the engine default
+ * scene "single": one singularity, composed centred). Composition envelope. */
+static void preset_scene(const char *path, char *out, size_t sz) {
+    out[0] = 0;
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    char line[600];
+    int in = 0;
+    while (fgets(line, sizeof line, f)) {
+        size_t n = strlen(line);
+        while (n && (line[n-1] == '\n' || line[n-1] == '\r' || line[n-1] == ' ')) line[--n] = 0;
+        if (line[0] == '[') { in = (strcmp(line, "[blackhole]") == 0); continue; }
+        if (!in) continue;
+        if (!strncmp(line, "scene=", 6)) { snprintf(out, sz, "%s", line + 6); break; }
     }
     fclose(f);
 }
@@ -216,6 +254,7 @@ size_t bh_randomize_catalogue(const char *group, BhRandomPreset *out, size_t cap
             snprintf(path, sizeof path, "%s/%s", dirs[i], e->d_name);
             snprintf(out[used].id, sizeof out[used].id, "%s", id);
             preset_min_class(path, out[used].min_class, sizeof out[used].min_class);
+            preset_scene(path, out[used].scene, sizeof out[used].scene);
             used++;
         }
         closedir(d);

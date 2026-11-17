@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""ncz-bh-flightplan-rotate -- fly a REAL deep-space encounter, and rotate them.
+"""ncz-bh-flightplan-rotate -- rotate mission-inspired encounter geometry.
 
-The engine's own paths are invented circles and slingshots. The probe flight
-plans in flight-plans.json are actual encounter geometry (Voyager 1/2 at
+The integrated flight camera reuses the probe conics. The historical flight
+plans in flight-plans.json describe mission-inspired encounter geometry (Voyager 1/2 at
 Jupiter/Saturn/Uranus/Neptune, New Horizons at Pluto, Cassini SOI, Juno
-perijove, Parker perihelion) mapped onto the camera options the engine exposes:
+perijove, Parker perihelion) mapped onto the camera options the engine exposes. Eccentricities are
+explicit cinematic approximations, not ephemerides:
 flyby type, closest/farthest distance, inclination and speed.
 
 This writes one plan into the saver's options, so the next launch (every
@@ -58,11 +59,15 @@ def current_options():
 
 
 def apply(plan, palette, duration):
+    rp = plan.get("flight_periapsis_rs", max(3.4, min(40., 3.4*plan["periapsis_body_radii"])))
+    eccentricity = plan.get("flight_e", .8 if plan["id"] == "parker-perihelion" else 1.2+.4*plan["speed"])
     opts = {
         "randomize": "look", "duration": str(duration),
         "flyby": plan["flyby"],
-        "distance-min": str(plan["distance_min"]),
-        "distance-max": str(plan["distance_max"]),
+        "flightplan": plan["id"], "flightcam": "on",
+        "distance-min": str(rp),
+        "periapsis": str(rp), "orbit-e": str(eccentricity),
+        "distance-max": str(max(rp+1, plan["distance_max"])),
         "inclination": str(plan["inclination"]),
         "speed": str(plan["speed"]),
         "palette": palette,

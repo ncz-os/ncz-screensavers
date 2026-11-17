@@ -22,6 +22,8 @@
 #include <stdint.h>
 #include "blackhole_scenes.h"
 
+#define BH_ENH_LENS 1.3f
+
 typedef struct {
     double near_, far_;          /* distance range of the chapter (r_s) */
     uint32_t seed;
@@ -68,6 +70,12 @@ static void bhd_init(BhDirector *d, uint32_t seed, double near_, double far_) {
     bhd_plan(d, 0, far_ * 1.1, 50 * M_PI / 180, 6.2831853 * bhs_u(seed, 0, 26));
 }
 
+/* Enhanced single-hole art direction. Scene directors keep their own ranges
+ * and timing; this one reaches the reveal during a 30-second still sequence. */
+static void bhd_enhanced_init(BhDirector *d, uint32_t seed) {
+    bhd_init(d, seed, 10.0, 20.0);
+}
+
 /* Camera position at time t (seconds); t must not decrease. */
 static void bhd_camera(BhDirector *d, double t, float out[3], float frame[2]) {
     while (t > d->t_shot + d->dur) {
@@ -84,36 +92,8 @@ static void bhd_camera(BhDirector *d, double t, float out[3], float frame[2]) {
     frame[1] = (float)(d->f0y + (d->f1y - d->f0y) * x);
 }
 
-/* Kerr shadow table: tab[i*32 + j] = boundary radius (r_s) at inclination
- * i*10 degrees (i = 0..9, 0 clamped to 3 degrees) and position angle
- * j*2pi/32 measured from the alpha axis (perpendicular to the projected spin). */
-static void bh_kerr_table(float a, float tab[320]) {
-    if (a < 1e-3) a = 1e-3;
-    if (a > 0.998f) a = 0.998f;
-    double r1 = 2 * (1 + cos(2.0 / 3.0 * acos(-a))), r2 = 2 * (1 + cos(2.0 / 3.0 * acos(a)));
-    for (int i = 0; i < 10; i++) {
-        double th = (i == 0 ? 3.0 : i * 10.0) * M_PI / 180, st = sin(th), ct = cos(th);
-        double px[1600], py[1600]; int n = 0;
-        for (int s = 0; s < 800; s++) {
-            double r = r1 + (r2 - r1) * (s + 0.5) / 800;
-            double xi = (r * r * (3 - r) - a * a * (r + 1)) / (a * (r - 1));
-            double eta = r * r * r * (4 * a * a - r * (r - 3) * (r - 3)) / (a * a * (r - 1) * (r - 1));
-            double al = -xi / st, b2 = eta + a * a * ct * ct - xi * xi * ct * ct / (st * st);
-            if (b2 < 0) continue;
-            double be = sqrt(b2);
-            px[n] = al; py[n] = be; n++;
-            px[n] = al; py[n] = -be; n++;
-        }
-        for (int j = 0; j < 32; j++) {
-            double psi = -M_PI + 2 * M_PI * j / 32, best = 1e9, rad = 5.196;
-            /* nearest outline point in angle (outline is star-shaped about the hole) */
-            for (int k = 0; k < n; k++) {
-                double ang = atan2(py[k], px[k]), dd = fabs(remainder(ang - psi, 2 * M_PI));
-                if (dd < best) { best = dd; rad = hypot(px[k], py[k]); }
-            }
-            tab[i * 32 + j] = (float)(rad * 0.5);     /* units of M -> r_s = 2M */
-        }
-    }
+static void bhd_enhanced_camera(BhDirector *d, double t, float out[3], float frame[2]) {
+    bhd_camera(d, t * 4.0, out, frame);
 }
 
 /* ---------------------------------------------------------------------------
@@ -206,7 +186,7 @@ static double bhp_solve_H(double e, double M) {
 static void bhp_plan(BhProbe *p, long k) {
     const double deg = M_PI / 180.0;
     p->e    = 1.2 + 1.4 * bhs_u(p->seed, k, 61);   /* the eccentricity */
-    p->rp   = 9.0 + 9.0 * bhs_u(p->seed, k, 62);   /* the periapsis (r_s): closer
+    p->rp   = 10.0 + 12.0 * bhs_u(p->seed, k, 62);   /* the periapsis (r_s): closer
                                                     * passes read bigger and move
                                                     * more within the 5-25% band */
     p->inc  = 75.0 * deg * bhs_u(p->seed, k, 63);  /* the inclination */
@@ -333,6 +313,26 @@ static void bhp_slerp_dir(const double a[3], const double b[3], double s, double
     double d = ua[0] * ub[0] + ua[1] * ub[1] + ua[2] * ub[2];
     if (d > 1.0) d = 1.0; else if (d < -1.0) d = -1.0;
     double th = acos(d), r = ra * (1.0 - s) + rb * s;
+    if (d < -0.999999) {
+        /* Antipodal: the great circle is not unique and the plain blend
+         * collapses to the origin at s ~ 0.5 (w0, w1 both blow up and the
+         * sum cancels). Take the stable path ua -> m -> ub through a
+         * perpendicular axis m instead: every output stays on the sphere of
+         * the lerped radius, and the endpoints are preserved. */
+        double m[3] = { -ua[1], ua[0], 0.0 };
+        double mn = sqrt(m[0] * m[0] + m[1] * m[1]);
+        if (mn < 1e-9) { m[0] = 1.0; m[1] = 0.0; m[2] = 0.0; }
+        else { m[0] /= mn; m[1] /= mn; }
+        const double half_pi = 1.5707963267948966;
+        if (s < 0.5) {
+            double ang = 2.0 * s * half_pi, c = cos(ang), sn = sin(ang);
+            for (int i = 0; i < 3; i++) out[i] = (ua[i] * c + m[i] * sn) * r;
+        } else {
+            double ang = (2.0 * s - 1.0) * half_pi, c = cos(ang), sn = sin(ang);
+            for (int i = 0; i < 3; i++) out[i] = (m[i] * c + ub[i] * sn) * r;
+        }
+        return;
+    }
     double w0, w1;
     if (th < 1e-6) { w0 = 1.0 - s; w1 = s; }
     else { w0 = sin((1.0 - s) * th) / sin(th); w1 = sin(s * th) / sin(th); }

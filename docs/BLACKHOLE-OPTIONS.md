@@ -1,75 +1,165 @@
 # Black Hole options
 
-## Accretion flow
+The C option table and chooser schema are checked byte-for-byte by a compiled
+CLI fixture in `tools/tests/test_blackhole_audit.py`. The tables below cover
+all options, including capture and Cygnus. Generic rendering and audio controls
+come from `ncz_harness_cfg.c`.
+See [PASS 2 specification](BLACKHOLE-PASS2-SPEC.md) for the Page–Thorne formula,
+new defaults, per-pixel costs, temporal limitations and parity harness.
 
-`flow` is an enum with `disk`, `torus`, `riaf`, and `spherical` choices; default is `disk`. `disk` retains the legacy plane-crossing emission. `torus` adds a vertically Gaussian volume, `riaf` is a broader, dimmer flow with a flatter radial emissivity and reduced approaching-side brightening, and `spherical` uses radial emission with no disk-plane preference. `flow-extent` is a float from 0 to 1 (default 0.5) that controls the thickness of the non-disk flows. It has no effect for `disk`.
 
-`disk-emission` is a 0 to 1 multiplier (default 1) for every accretion disk/flow color path and disk-plane attenuation. At 0 the flow emits nothing and does not obscure the background; the black-hole capture shadow, lensed background stars, jets and other separately controlled scene elements remain. `disk-brightness` has a minimum of 0.2 and cannot produce this state by itself. `turbulence` is a 0 to 1 multiplier (default 0) for bounded, time-varying, domain-warped noise in flow emission. It is a procedural approximation for visual variability, not a fluid simulation; at 0 the extra noise evaluations are skipped.
+## Resolution and precedence
+
+The engine resolves defaults < saved `[blackhole]` key file < selected preset
+< environment < command line. The saved file is
+`$XDG_CONFIG_HOME/ncz-screensavers/blackhole.conf` (or `~/.config/...`);
+`NCZ_BLACKHOLE_CONFIG` overrides it. `NCZ_BLACKHOLE_COLORS` aliases `palette`
+and `NCZ_BLACKHOLE_FIXED_SEED` aliases `seed`. Invalid values warn and retain
+the lower-priority value; unknown CLI options exit with status 2.
+
+`corona` is a 0 to 2 multiplier (default 0, off) for the hot, optically thin gas that sits above the disk - the corona, as its own component, separate from the disk and controllable independently. `corona-extent` (0 to 4, default 0.6) is its radial extent in units of the ISCO; `corona-temperature` (1 to 3, default 1.6) is a colour-temperature multiplier that shifts its blue-white base along the blackbody locus. It is a procedural approximation of the Comptonising corona, not a plasma simulation: a radial/vertical Gaussian evaluated along the integrated ray, coloured on the blackbody curve and run through the same exposure and tone map as the disk. Because it is a separate component it is NOT gated by `disk-emission` (the `dark-lens` preset can keep a corona while the disk is off); it IS occluded by the capture shadow and attenuated by the disk it passes through, so it degrades gracefully with `lensing=off` (straight rays, no bending) and with `scene-quality=light`, where the thin-lens pass evaluates one fixed-volume corona sample per hole per straight segment instead of one per integration step - the halo stays, the cost stays bounded. At `corona=0` the term is skipped entirely and the image is the pre-corona one.
 
 The torus, RIAF, and spherical modes are procedural approximations, not GRMHD simulations. The ray integration remains Schwarzschild-like; these modes do not model fluid dynamics, magnetic fields, or full Kerr geodesics. The rich tier samples the volume along each integration step; the light tier uses a fixed four-sample approximation, preserving its bounded cost.
+The launcher exports stored options and per-run overrides as environment
+values. Its options display reports stored/schema values, not the C engine's
+fully resolved runtime values. `--print-config` is the engine's resolution
+inspection path. The `.conf` preset-loading defect (including dark-lens) is
+in flight on another branch; this audit does not change that path.
 
-`blackhole_gles3` reads the same options from three places. Precedence, highest first:
+## Model and validation limits
 
-1. command line `--option=value` (booleans also `--lensing` and `--no-lensing`)
-2. environment `NCZ_BLACKHOLE_<OPTION>` (upper case, `-` written as `_`)
-3. key file `$XDG_CONFIG_HOME/ncz-screensavers/blackhole.conf` (`~/.config/...` when unset), group `[blackhole]`, one `option=value` per line; `NCZ_BLACKHOLE_CONFIG` overrides the path
-4. built-in defaults
+This is a procedural renderer, not a GRMHD simulation. Single-hole rays use
+a Schwarzschild-like Binet equation. Multi-hole rich mode superposes fields;
+light mode bends once per hole. Changing scene quality changes the approximation,
+not just cost. Reducing ray steps can truncate a ray before escape and change
+its sky direction. Historical performance measurements are not measurements of
+this revision.
 
-An unknown option or an invalid value (wrong type, outside its range, not one of the choices) is reported once on stderr and ignored: the next lower source applies. `--help` and `--list-options` print everything with type, range and default. The declarative schema for settings UIs is `assets/screensaver-chooser/options/blackhole.tsv` (installed to `/usr/share/ncz-screensavers/options/`); a build test keeps it identical to what `blackhole_gles3 --dump-schema` prints.
+`flow=disk` uses plane crossings. Torus and RIAF sample Gaussian vertical
+emission; RIAF is broader and dimmer with an additional artistic approaching-side
+reduction. Spherical flow has no plane preference: extent 0.5 gives inverse-square
+radial weighting, larger extent flattens it, smaller extent concentrates it.
+Single-hole volume uses four midpoint samples per integration segment; multi-hole
+rich uses one per step and light uses four per segment, including the escaped
+leg. These are bounded quadrature approximations, without error-controlled
+radiative transfer. TDE retains its separate plane debris stream.
 
-Legacy names still work: `NCZ_BLACKHOLE_COLORS` sets `palette` (`stylised` is accepted), `NCZ_BLACKHOLE_FIXED_SEED` sets `seed`.
+`disk-emission` multiplies disk/flow radiance and disk opacity once. At zero,
+the accretion flow vanishes. Jets, synthetic photon rings, bloom, the TDE flare
+halo, the companion, and the dusty torus have separate controls. Turbulence is
+bounded procedural noise, skipped at zero, not fluid dynamics.
 
-Examples:
+The faithful palette DOES compute a clamped circular-orbit speed
+`v² = 0.5/(r-1)` and `D = sqrt(1-v²)/(1-v*sin(a))`. It uses disk azimuth rather
+than the actual local observer direction, boosts saturation, and exaggerates
+temperature shift. Its bolometric brightness uses clamped `(D*grav)^4`.
+Cinematic scales Doppler parameters, not final pixel contrast. Stylized angular
+hue bands, hot sectors, and turbulence can remain asymmetric with Doppler off.
+Jet asymmetry favors the positive axis pole regardless of the observer; opening
+has a finite core floor. In approximate multi-object scenes, jets and the dusty torus use straight-ray approximations; the single-hole jet model below follows the trajectory atlas.
 
-```
-blackhole_gles3 --palette=slingshot --flyby=slingshot --spin=0.95
-blackhole_gles3 --palette=whitehole --cycle-palettes=slingshot,singularity --cycle-interval=60 --palette-transition=10
-NCZ_BLACKHOLE_FLYBY=random NCZ_BLACKHOLE_DURATION=45 blackhole_gles3
-printf '[blackhole]\npalette=singularity\nbloom=0.5\n' > ~/.config/ncz-screensavers/blackhole.conf
-blackhole_gles3 --scene=merger --palette=synthwave
-blackhole_gles3 --style=enhanced
-NCZ_BLACKHOLE_SCENE=binary NCZ_BLACKHOLE_SEED=42 blackhole_gles3
-```
+Geometry controls retain their Stage 1 intended definitions in the tables,
+but automatic camera reconstruction, image position angle, spin-axis observer
+coordinates and director motion are not validated guarantees in this revision.
+The enhanced-composition fix is in flight elsewhere. In particular, the current
+Kerr mask uses the disk normal, although the intended contract says spin axis;
+this audit leaves geometry semantics untouched. Do not infer pixel identity or
+scientific viewing angles from option presence alone.
+
+## Capture
+
+Capture averages samples in linear radiance with floating-point targets, then
+applies tone mapping, gamma, contrast and the display-space cycle fade. RGBA8
+fallback averages display values instead. Invalid capture formats, dimensions,
+and PNG write failures return failure. A launcher still requires a fresh file
+and a successful child exit. These checks do not validate PNG contents or prove
+GPU frame equivalence; runtime capture parity remains an acceptance check.
 
 ## Look
 
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
 | `--preset` | string | `(empty)` |  | Named bundle of options (see --list-presets): applied above the saved config file and below environment and command line. Empty = none. |
-| `--palette` | enum | `stylized` | stylized, kipthorne, faithful, singularity, slingshot, whitehole, eht, psychedelic, synthwave | Color model. stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). faithful: Doppler and redshift shifted blackbody. singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false color (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. |
+| `--randomize` | enum | `off` | off, look, everything | Re-roll the look on each start. off: keep your settings. look: pick a new palette and look/tuning values inside the safe ranges. everything: also pick the scene type (preset) at random from the scenes this GPU class may run (a scene flagged above the class needs the heavy pool). The roll is printed with its seed; set Random seed (or NCZ_BLACKHOLE_SEED / --seed) to reproduce it. Ranges are listed in docs/BLACKHOLE-RANDOMIZE.md. |
+| `--palette` | enum | `stylized` | stylized, kipthorne, faithful, singularity, slingshot, whitehole, eht, psychedelic, synthwave, cygnus | Color model. stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). faithful: Doppler and redshift shifted blackbody. singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false color (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. cygnus: the NCZ-OS 26.10 magenta and cyan on violet-black. |
 | `--palette-transition` | float | `8` | 0 to 120 | Seconds to cross-fade when the palette changes (palette cycling). 0 switches instantly. |
-| `--cycle-palettes` | string | `(empty)` | stylized, kipthorne, faithful, singularity, slingshot, whitehole, eht, psychedelic, synthwave | Comma separated palettes to cycle through after the first one. Empty disables cycling. |
+| `--cycle-palettes` | string | `(empty)` | stylized, kipthorne, faithful, singularity, slingshot, whitehole, eht, psychedelic, synthwave, cygnus | Comma separated palettes to cycle through after the first one. Empty disables cycling. |
 | `--cycle-interval` | float | `90` | 5 to 3600 | Seconds each palette stays before cross-fading to the next one in the cycle list. |
 | `--exposure` | float | `1` | 0.2 to 4 | Overall brightness multiplier applied before tone mapping. |
 | `--disk-brightness` | float | `1` | 0.2 to 3 | Surface brightness of the accretion disk relative to the per-launch value. |
 | `--disk-emission` | float | `1` | 0 to 1 | Multiplier for accretion-flow emission and disk-plane attenuation. 0 removes the disk while preserving the black-hole shadow and lensed sky. |
-| `--turbulence` | float | `0` | 0 to 1 | Procedural, time-varying structure in accretion-flow emission; 0 disables its shader work. Not a fluid simulation. |
+| `--turbulence` | float | `0` | 0 to 1 | Procedural, time-varying structure in accretion-flow emission; 0 disables its shader work. |
+| `--corona` | float | `0` | 0 to 2 | Strength of the hot, optically thin halo around the inner flow (procedural Comptonisation stand-in, not the disk). 0 disables it and keeps the pre-corona image. |
+| `--corona-extent` | float | `0.6` | 0 to 4 | Radial extent of the corona halo in units of the innermost stable orbit. |
+| `--corona-temperature` | float | `1.6` | 1 to 3 | Colour temperature multiplier of the corona halo; higher shifts it toward blue-white. Independent of the disk temperature and the disk-emission check. |
 | `--bloom` | float | `1` | 0 to 3 | Strength of the halo around the shadow, as a multiple of the palette's own halo (stylized, kipthorne and faithful have none). |
 | `--fringe` | float | `0.15` | 0 to 1 | Cyan and magenta color fringing at the bright disk edges (whitehole palette). |
 | `--beaming` | float | `1` | 0 to 2 | Strength of Doppler shift and relativistic beaming: 0 removes the bright/dim asymmetry, 2 doubles it. |
-| `--doppler` | enum | `on` | on, off, cinematic | on retains the prior mode; off removes Doppler asymmetry and colour shift; cinematic retains the image geometry and uses 25% Doppler strength. |
-| `--doppler-shift` | float | `1` | 0 to 2 | Scale of the frequency/colour shift only. The Doppler factor is a procedural approximation; the shader does not compute a relativistic orbital beta. |
+| `--doppler` | enum | `on` | on, off, cinematic | on: full Doppler parameters. off: no Doppler contribution. cinematic: quarter-strength Doppler parameters with unchanged geometry; nonlinear shading does not imply exactly one quarter of the pixel brightness contrast. |
+| `--doppler-shift` | float | `1` | 0 to 2 | Scales only the frequency/colour shift; 0 suppresses it and 2 doubles it. |
+| `--stars` | enum | `spectral` | off,spectral | Two seeded spectral star tiers sampled along the escaped trajectory; off skips star shading. |
+| `--temperature-profile` | enum | `page-thorne` | page-thorne,legacy | Schwarzschild zero-torque thin disk; legacy restores the radial power law. |
+| `--disk-detail` | enum | `filaments` | filaments,legacy | Differentially rotating orbital filaments; legacy restores isotropic detail. |
+| `--framing` | enum | `close` | close,legacy | close holds the default single-hole camera near ten degrees elevation with a large shadow; legacy retains the random path. |
+| `--taa` | enum | `auto` | auto,on,off | One history buffer with image-motion reprojection and YCoCg variance clipping. auto enables on mid/weak GPUs. Captures leave it disabled. |
 | `--star-density` | float | `1` | 0 to 3 | Multiplier on the number of background stars. |
-| `--nebula` | float | `1` | 0 to 2 | Multiplier on the background nebula clouds. |
+| `--mass` | string | `auto` |  | auto draws 5..1e10 Msun logarithmically; off preserves legacy framing and speed; numeric pins mass. Artistic observer-distance law. |
+| `--lens-boost` | float | `1` | 1 to 2 | Artistic background-only deflection gain. 1 preserves GR; unpinned mass=auto uses 1.25. |
+| `--ejecta` | enum | `on` | off,on,rich | Analytic jet knots and broad disk wind on the existing bent ray samples; off restores the previous jet. |
+| `--ejecta-rate` | float | `1` | 0 to 4 | Outward wind animation rate; zero disables the added emission. |
+| `--galaxy-object` | enum | `auto` | auto,m87,sgra,random,off | Artistic galaxy family: m87 elliptical or sgra barred spiral pins mass; auto and random vary seeded types each cycle; off hides the galaxy. |
+| `--galaxy-type` | enum | `auto` | auto,spiral,flocculent,barred,lenticular,elliptical,irregular,ring,edge-on,interacting | Seeded artistic morphology, or pin one of nine families. Real object choice takes precedence. |
+| `--sky-extras` | enum | `on` | off,on | Seeded distant galaxies, clusters and absorbing dust. Artistic sky, baked once per launch. |
+| `--background-detail` | enum | `auto` | auto, off, low, rich | Detail of the interstellar background and far-off galaxies: off, low or rich. auto = low on weak GPUs, rich otherwise; the far-field layer also scales with the scene-quality tier so the light tier stays cheap. |
+| `--galaxies` | float | `1` | 0 to 3 | Density of the far-off galaxies, galaxy groups and globular-like clusters in the background (0 turns them off). |
+| `--nebulae` | float | `1` | 0 to 3 | Density of the distant nebula and star-forming regions in the far background. |
+| `--nebula-kinds` | string | `` | ha, oiii, reflection, dark, cygnus | Interstellar background colour scheme: ha (H-alpha red), oiii (OIII teal), reflection (blue), dark (molecular), cygnus (magenta/cyan on violet). Empty = auto from the launch's decorrelation scheme. |
+| `--debris` | enum | `auto` | auto, off, low, rich | Debris in the accretion ring: destroyed planetoids (rock chunks and glowing fragments), tidal streams from torn stars, whole disrupted systems and infalling gas filaments. off, low or rich. auto = off on weak GPUs, low otherwise, scaling with the scene-quality tier (the light tier stays cheap). |
+| `--debris-infall-rate` | float | `1` | 0 to 3 | How strongly debris brightens (heats) as it spirals toward the ISCO; 0 = uniform brightness. |
+| `--nebula-palette` | enum | `auto` | auto,cool,warm,mixed | Cloud emission colour family. auto selects a seeded family. |
+| `--nebula` | string | `auto` |  | auto draws a seeded amount; off or 0 disables clouds; numeric 0..2 sets amount. Baked once per launch. |
 | `--jet` | float | `1` | 0 to 2 | Multiplier on the polar jets. 0 turns them off. |
-| `--jet-axis` | enum | `spin` | spin, disk | Choose the spin axis or disk normal; the selected axis is resolved in world space each frame. |
-| `--jet-opening` | float | `8` | 0 to 45 | Conical jet half-angle in degrees; a straight-ray rendering approximation, not MHD. |
-| `--jet-asymmetry` | float | `0.5` | 0 to 1 | Approach/recede brightness difference; 0 is symmetric. |
+| `--jet-axis` | enum | `spin` | spin, disk | spin follows the black hole spin axis; disk follows the disk normal. |
+| `--jet-opening` | float | `8` | 0 to 45 | Half-angle of the straight-ray conical jet approximation, with a minimum finite-width core. |
+| `--jet-asymmetry` | float | `0.5` | 0 to 1 | Brightness difference between the positive and negative jet-axis poles; 0 is symmetric. This is an artistic pole bias, not observer-dependent relativistic beaming. |
+| `--jet-beaming` | float | `0.5` | 0 to 1.5 | Doppler-beaming asymmetry of the twin jets: 0 = identical lobes, higher = the lobe pointing toward the camera brighter and the receding lobe dimmer. BOTH lobes are always drawn. |
+| `--jet-precession` | float | `1` | 0 to 4 | Slow precession (wobble) of the jet axis around the disk normal: 0 = fixed axis, 1 = the default 5-degree wobble. |
+| `--jet-width` | float | `1` | 0.3 to 3 | Multiplier on the collimation (width) of both jets. |
+| `--jet-color` | enum | `auto` | auto, palette, blue, white, orange, cyan | Colour of the jets. auto: track the disk palette (default). palette: same. blue, white, orange, cyan: a fixed non-thermal colour, consistent across palettes. |
 | `--hot-sector` | float | `0.22` | 0 to 1 | Amplitude of the rotating bright sector in the stylized palette. |
-| `--style` | enum | `classic` | classic, enhanced | classic: the original Black Hole look (default). enhanced: opt-in improvements from the 2026-09-29 review, each also settable on its own: the director camera for flyby=auto, luminance tone map, disk hot spots and spiral wave, photon ring, bright star layer, jet precession and occlusion, jet duty 0.75 and burn-in drift. Options set explicitly always win. |
+| `--style` | enum | `classic` | classic, enhanced | classic: the original Black Hole look (default). enhanced: faithful photographic disk material by default (an explicit palette wins), plus the director camera for flyby=auto, luminance tone map, disk hot spots and spiral wave, photon ring, bright star layer, jet precession and occlusion, jet duty 0.75 and burn-in drift. Options set explicitly always win. |
 | `--jet-duty` | float | `1` | 0 to 1 | Fraction of the time the jets are on; they fade in and out over a slow cycle (about 3 minutes). 1 = always on (classic default; enhanced uses 0.75). |
 | `--drift` | bool | `false` |  | Slowly drift the composition (about 8 percent of the frame over several minutes) and add occasional dim passages, so no bright region stays on the same pixels (enhanced default: on). |
-| `--photon-ring` | float | `0` | 0 to 2 | Brightness of a thin, pixel-filtered photon ring just outside the shadow (enhanced default: 1). |
-| `--bright-stars` | float | `0` | 0 to 2 | Brightness of a sparse layer of bright stars that makes the lensing easy to follow (enhanced default: 1). |
-| `--tonemap` | enum | `classic` | classic, luminance | classic: the original per-channel curve (default). luminance: compresses brightness and keeps the hue, so hot saturated regions stay colored with a pale core (enhanced default). |
+| `--photon-ring` | float | `0` | 0 to 2 | Additional gain on integrated disk images after at least two plane crossings: gain = 1 + photon-ring + 0.25*images. 0 keeps physical images when --images is also 0 (its default); no outline is drawn. Enhanced and faithful defaults remain 1. |
+| `--bright-stars` | float | `1` | 0 to 2 | Brightness of a sparse layer of bright stars that makes the lensing easy to follow (default 1). |
+| `--tonemap` | enum | `classic` | classic, luminance, aces | classic: the original per-channel curve (default). luminance: compresses brightness and keeps the hue, so hot saturated regions stay colored with a pale core (enhanced default). aces: a film-like ACES shoulder, so the photon ring and the beamed approach keep their colour instead of clipping to a flat white cap. |
 | `--disk-structure` | float | `0` | 0 to 2 | Strength of the orbiting hot spots and the spiral density wave in the disk. 0 = the original disk (default); enhanced uses 1. |
+
+**Observer and wavelength caveat.** For the `temperature`, `exposure`, `tonemap` and palette options: the blackbody colour path is a display mapping, not a spectral render — `faithful` is the most physical of the palettes but it is still not a spectral render. Doppler and gravitational shift are applied to the *colour temperature*, not to a photon frequency: the renderer shifts the palette's colour, it does not shift the frequency of any simulated photon.
+## Physics
+
+| Option | Type | Default | Range / choices | Description |
+|---|---|---|---|---|
+| `--flow` | enum | `disk` | disk, torus, riaf, spherical | disk: original plane emission. torus: vertically thick Gaussian flow. riaf: thicker, dimmer, flatter radial emission. spherical: radial inflow without disk-plane preference. Thick modes are procedural approximations. |
+| `--flow-extent` | float | `0.5` | 0 to 1 | Scale height / radial thickness control for torus, riaf and spherical flows; ignored by disk. |
+| `--spin` | float | `0` | 0 to 0.998 | Source-animation control retained for compatibility. Single-hole propagation is Schwarzschild with spin zero and ISCO 3 rs for every value; no Kerr outline or spin-dependent inner edge is drawn. |
+| `--spin-direction` | enum | `auto` | auto, prograde, retrograde | Orbital direction of the disk, the Doppler asymmetry and the per-launch camera path. auto: the original equiprobable per-launch draw (a fixed seed gives the same direction as before, path sign following the disk sign as always). prograde: the disk turns with the spin, the approaching side of the disk is the +y side and the camera path orbits with it (sign +1). retrograde: all of it reversed (sign -1). |
+| `--rotation-speed` | float | `1` | 0 to 3 | Multiplier on the disk rotation rate. |
+| `--precession` | float | `1` | 0 to 4 | Multiplier on the disk's slow precession (auto camera path only). |
+| `--temperature` | float | `1` | 0.3 to 1.6 | Multiplier on the disk heat, which shifts colors toward the hot end. |
+| `--disk-outer` | float | `12` | 6 to 80 | Outer radius of the accretion disk in Schwarzschild radii. Presets use large values for quasars. |
+| `--images` | float | `0` | 0 to 3 | Schwarzschild higher-order image gain, 0 to 3: adds 0.25*images to the same integrated radiance after two plane crossings. Zero preserves all images. Single-hole light quality uses the same tables; approximate multi-hole light scenes cap this control at zero. |
+| `--jet-length` | float | `22.2` | 5 to 250 | Length scale of the polar jets in Schwarzschild radii (brightness falls off exponentially). |
+| `--torus` | float | `0` | 0 to 1 | Opacity of a dusty torus ring around the disk (quasar look). Artistic straight-ray approximation. |
+| `--companion` | float | `0` | 0 to 1 | Show a blue supergiant companion star and the gas stream it feeds the disk with (microquasar look). Both follow the same bent light rays as the disk, so they are lensed and hidden by the hole and the disk. Costs some frame time. Artistic. |
+| `--lensing` | bool | `true` |  | Disable gravitational ray deflection (debugging). Capture masks and artistic emission remain; this is not a flat-space physical scene. |
 
 ## Scene
 
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
 | `--scene` | enum | `single` | single, binary, merger, tidal-disruption, galaxy-zoom, three-body | single: one black hole (default). binary: two black holes orbiting each other, each with its own disk, inside a circumbinary ring, with gravitational-wave ripples. merger: a binary spirals in and merges; the two shadows become one that rings down, and the shared disk falls in to feed the remnant, with no flash because a vacuum merger emits no light (repeats). tidal-disruption: a star is torn apart on a close pass and its debris wraps into a new, flaring disk (repeats). galaxy-zoom: a dive from a whole spiral galaxy down to the black hole in its nucleus (repeats). three-body: three black holes chasing each other along a figure eight. All scenes are artistic. |
-| `--scene-quality` | enum | `auto` | auto, light, rich | light: thin-lens approximation for integrated GPUs; rich: every ray is integrated through the field of all holes. auto: light on weak GPUs, rich otherwise. |
+| `--scene-quality` | enum | `auto` | auto, light, rich | For binary, merger and three-body: light uses a thin-lens approximation; rich integrates the summed field. auto selects light on weak GPUs. Single, tidal-disruption and galaxy-zoom always use the single-hole integrator. |
 | `--mass-ratio` | float | `0` | 0 to 1 | Mass of the lighter hole divided by the heavier one (binary and merger); 0 = random per launch or per merger. |
 | `--separation` | float | `0` | 0 to 40 | Orbital separation in Schwarzschild radii of the heavier hole (binary, merger start, three-body size); 0 = scene default. |
 | `--scene-cycle` | float | `0` | 0 to 3600 | Seconds per cycle of the repeating scenes (merger, tidal-disruption, galaxy-zoom); 0 = scene default (75, 110, 80). Values below 30 are raised to 30. |
@@ -79,45 +169,47 @@ NCZ_BLACKHOLE_SCENE=binary NCZ_BLACKHOLE_SEED=42 blackhole_gles3
 
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
-| `--flyby` | enum | `auto` | auto, orbit, slow-orbit, equatorial, polar, plunge, slingshot, drift, random, director, legacy | auto: the original per-launch path for the single hole in the classic style; the director for the scenes and the enhanced style (the galaxy zoom keeps its own camera). director: seeded observation chapters (establish, approach, reveal as the camera rises out of the disk plane, dwell, withdraw), never cutting, no roll. legacy: always the original per-launch random zoom-whirl or hyperbolic path with a tilted, precessing disk. orbit and slow-orbit: circular. equatorial: fly past along the disk plane. polar: over the poles. plunge: dive toward the horizon and out. slingshot: swoop in close on a hyperbolic arc and leave. drift: very slow wandering. random: pick one per cycle. |
+| `--flyby` | enum | `auto` | auto, orbit, slow-orbit, equatorial, polar, plunge, slingshot, drift, sweep, random, director, legacy, probe | auto: the original per-launch path for the single hole in the classic style; the director for the scenes and the enhanced style (the galaxy zoom keeps its own camera). director: seeded observation chapters (establish, approach, reveal as the camera rises out of the disk plane, dwell, withdraw), never cutting, no roll. legacy: always the original per-launch random zoom-whirl or hyperbolic path with a tilted, precessing disk. orbit and slow-orbit: circular. equatorial: fly past along the disk plane. polar: over the poles. plunge: dive toward the horizon and out. slingshot: swoop in close on a hyperbolic arc and leave. drift: very slow wandering. sweep: hold the azimuth and distance and sweep the inclination from near-equatorial to near-face-on and back, one full cycle per duration (sweep-range, sweep-phase). random: pick one per cycle. probe: a probe encounter on a hyperbolic trajectory past the hole (periapsis 10-22 r_s) with an auto-iris that smooths the exposure across the pass. |
+| `--lens` | float | `0` | 0 to 6 | Zoom factor of the view: vertical field of view is about 2 atan(1/lens) (1 = 90 degrees, immersive; 2.5 to 3.5 = a compressed, telephoto look from farther away). 0 = the per-launch value (0.82 to 1.15). |
+| `--frame-x` | float | `0` | -1 to 1 | Shifts the composition sideways (negative puts the hole right of center). Camera tracking clamps the projected hole to 12% of the smaller frame dimension from center; large offsets saturate at that margin. |
+| `--frame-y` | float | `0` | -1 to 1 | Shifts the composition vertically (positive puts the hole lower). Camera tracking clamps the projected hole to 12% of the smaller frame dimension from center; large offsets saturate at that margin. |
 | `--speed` | float | `1` | 0.1 to 4 | Time scale of the whole animation (camera, disk rotation, palette drift). |
 | `--distance-min` | float | `0` | 0 to 60 | Closest camera distance in units of the Schwarzschild radius; 0 = per-path default. Values below 3.2 are raised to 3.2 so the camera never crosses the horizon. |
 | `--distance-max` | float | `0` | 0 to 120 | Farthest camera distance; 0 = per-path default. |
-| `--inclination` | float | `-1` | -1 to 90 | Elevation of the view above the disk plane in degrees; -1 = automatic. |
+| `--inclination` | float | `-1` | -1 to 90 | Elevation of the view above the disk plane in degrees; -1 = automatic. This is the camera option: overrides the vertical camera paths (flyby=auto, legacy, director). See disk-inclination for the handoff geometry control that changes the disk itself. |
 | `--duration` | float | `0` | 0 to 3600 | Seconds per flyby before it restarts with a new variation (with a short fade); 0 = the path's natural length. |
-
-## Physics
-
-| Option | Type | Default | Range / choices | Description |
-|---|---|---|---|---|
-| `--spin` | float | `0` | 0 to 0.998 | Dimensionless spin a/M. Approximation: moves the inner disk edge inward and speeds up the disk (not full Kerr geodesics). |
-| `--spin-direction` | enum | `auto` | auto, prograde, retrograde | Orbital direction of the disk, the Doppler asymmetry and the per-launch camera path. auto: the original equiprobable per-launch draw (a fixed seed gives the same direction as before, path sign following the disk sign as always). prograde: the disk turns with the spin, the approaching side of the disk is the +y side and the camera path orbits with it (sign +1). retrograde: all of it reversed (sign -1). |
-| `--rotation-speed` | float | `1` | 0 to 3 | Multiplier on the disk rotation rate. |
-| `--precession` | float | `1` | 0 to 4 | Multiplier on the disk's slow precession (auto camera path only). |
-| `--temperature` | float | `1` | 0.3 to 1.6 | Multiplier on the disk heat, which shifts colors toward the hot end. |
-| `--disk-outer` | float | `12` | 6 to 80 | Outer radius of the accretion disk in Schwarzschild radii. Presets use large values for quasars. |
-| `--jet-length` | float | `22.2` | 5 to 250 | Length scale of the polar jets in Schwarzschild radii (brightness falls off exponentially). |
-| `--torus` | float | `0` | 0 to 1 | Opacity of a dusty torus ring around the disk (quasar look). Artistic straight-ray approximation. |
-| `--companion` | float | `0` | 0 to 1 | Show a blue supergiant companion star and the gas stream it feeds the disk with (microquasar look). Both follow the same bent light rays as the disk, so they are lensed and hidden by the hole and the disk. Costs some frame time. Artistic. Off in every preset; opt in with `--companion=1`. |
-| `--lensing` | bool | `true` |  | Turn off to draw straight rays (debugging). |
+| `--sweep-range` | float | `60` | 0 to 90 | Half-amplitude of the inclination sweep (flyby=sweep): the camera moves between the base inclination minus this and plus this. 0 holds the camera at the base inclination. |
+| `--sweep-phase` | float | `0` | 0 to 360 | Starting phase of the inclination sweep (flyby=sweep): 0 starts at the base inclination moving toward face-on. Only the sweep direction still comes from the seed. |
+`flyby=sweep` is a continuous inclination sweep: the camera holds its azimuth and distance and moves only in inclination, from the base inclination minus `sweep-range` to plus it and back, one full cycle per `duration` (0 = the path's natural length of 60 s). The base inclination is the per-launch draw the other flyby paths use (a few degrees to about 45 degrees above the disk plane, raised to at least 40 degrees for the sweep), so `sweep-range` 60 spans about 0 to 90 degrees of view over a cycle. The motion is a cosine — zero speed at both reversals, no jump — and the sign (which end it starts from) comes from the seed, so a given seed traces the same angles every launch. `disk-inclination=auto` (the default) makes the disk follow the camera exactly as it does for every other path; pin `disk-inclination` (and optionally `disk-position-angle`) and the camera sweeps around a fixed disk instead: the same system seen from many angles, which is the scientifically interesting case. `distance-min`, `distance-max`, `speed`, `duration`, `frame-x` and `frame-y` apply as for the other paths. |
 
 ## Geometry
 
-Deterministic viewing-geometry and disk-orientation controls (Stage 1 of the Black Hole scientific handoff). These describe where the observer stands and how the disk is oriented, so a run can be reproduced exactly instead of inheriting the per-launch random orientation. Every one of them defaults to `-1`, the sentinel that means **auto**: the per-launch value the renderer has always drawn, so an unset launch is pixel-identical to the previous look.
-
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
-| `--disk-inclination` | float | `-1` | -1 to 90 | Observer inclination to the disk plane in degrees. 0 looks down the disk normal and the disk is a round ring; 90 is edge-on, a thin line; in between the lensed far side of the disk arches over the shadow. Negative = auto (the value follows the camera). |
-| `--disk-position-angle` | float | `-1` | -1 to 360 | Position angle of the image on the sky, measured east from north (up on screen). Rotates the disk, its lensed images and its lensed far side about the shadow. Negative = auto (follows the camera azimuth). |
-| `--disk-tilt` | float | `-1` | -1 to 90 | Tilt of the disk plane away from the plane perpendicular to the spin axis (Lense-Thirring misalignment). Moves only the disk: jets, the shadow and the lensing stay on the spin axis. 0 = coplanar, 90 = the disk contains the spin axis. Negative = auto (the original slow wobble). |
-| `--spin-axis-inclination` | float | `-1` | -1 to 180 | Inclination of the spin axis to the line of sight. 0 points the axis (and so the jets) at the viewer, 90 puts it in the plane of the sky, 180 points it away. Negative = auto (the axis is drawn uniformly on the sphere per launch). |
-| `--spin-axis-position-angle` | float | `-1` | -1 to 360 | Position angle of the spin axis on the sky, east from north. It sets which way the projected axis points where it is not foreshortened: the tilted disk sweeps, the jets lean, the Kerr shadow is oriented. Negative = auto (follows the drawn spin axis). |
+| `--disk-inclination` | float | `-1` | -1 to 90 | Observer inclination to the disk plane: 0 views the disk face-on as a round ring, 90 edge-on as a thin line, and in between the lensed far side of the disk arches over the shadow. Negative = automatic: the per-launch value follows the camera, exactly as before. |
+| `--disk-position-angle` | float | `-1` | -1 to 360 | Position angle of the image on the sky, measured east from north (up on the screen): rotates the disk, its lensed images and its lensed far side about the shadow. Negative = automatic: the per-launch value follows the camera azimuth. |
+| `--disk-tilt` | float | `-1` | -1 to 90 | Tilt of the disk plane away from the plane perpendicular to the spin axis (Lense-Thirring misalignment). It moves only the disk: jets, the shadow and the lensing stay on the spin axis. 0 = coplanar, 90 = the disk contains the spin axis. Negative = automatic: the per-launch value is the slow frame-dragging precession of the original look. |
+| `--spin-axis-inclination` | float | `-1` | -1 to 180 | Inclination of the spin axis to the line of sight, in degrees: 0 points the axis (and so the jets) at the viewer, 90 puts it in the plane of the sky, 180 points it away. Negative = automatic: the spin axis is drawn uniformly on the sphere once per launch, as before. |
+| `--spin-axis-position-angle` | float | `-1` | -1 to 360 | Position angle of the spin axis on the sky, measured east from north (up on the screen). It sets which way the projected spin axis points where it is not foreshortened: the tilted disk sweeps, the jets lean and the Kerr shadow is oriented. Negative = automatic: the per-launch value follows the drawn spin axis. |
 
-What auto does, precisely: the host reads the angles off the camera path for the frame it is drawing — the camera elevation above the disk plane becomes the disk inclination and the camera azimuth becomes the position angle — so the shader reconstructs exactly the camera the path computed. The reordering is invisible: same image, same motion. Pin a value and the geometry stops moving with the camera.
+## Capture
+
+What auto does, precisely: the host reads the angles off the camera path for the frame it is drawing — the camera elevation above the disk plane becomes the disk inclination and the camera azimuth becomes the position angle. A pinned value supplies the preferred viewing direction. The tracking safety correction can pan that view or re-aim it when the subject would otherwise leave the frame; the disk and spin-axis vectors themselves are unchanged.
 
 Interaction with `--inclination`: `--inclination` is the older *camera* option that overrides the vertical camera paths. `--disk-inclination` is the *geometry* control and changes the disk and its lensed image without moving the camera path. Set `--disk-inclination` for a reproducible handoff; leave `--inclination` for the classic camera framing.
 
+The camera tracks the lensing subject after each path has chosen its pose. In single-hole scenes this is the origin; in binary, merger, and three-body scenes it is the mass-weighted centroid. The aim pan keeps every shadow inside the 12% centre box when their projected intervals overlap; when they do not, it gives the primary priority. `--distance-min`, `--distance-max`, `--inclination`, and `--lens` are resolved before this correction. `--frame-x` and `--frame-y` still shift the composition, but large offsets saturate at the tracking margin. The pan leaves camera distance, disk geometry, and spin geometry unchanged.
+
+The 12% box and the 3%–40% apparent-shadow-radius target cannot both be met in every existing scene by an aim pan. The wide opening of `galaxy-zoom` makes its nucleus smaller than 3%; some binary, merger, and three-body frames place their shadows too far apart to fit the same box, or make a low-mass companion smaller than 3%. These compositions need a separate scene-scale decision; the tracking correction does not resize their shadows or suppress their zoom.
+
 Interaction with `--beaming`: none. Beaming is a brightness asymmetry and is unaffected by any of these; see `--beaming` and the `faithful` palette.
+| `--capture` | string | `(empty)` |  | Capture-quality mode: write 16-bit PNG frames and exit. A literal filename or one %d or %0Nd conversion (width up to 9) is accepted; %% writes a percent sign. Empty = normal screensaver. |
+| `--capture-at` | float | `0` | 0 to 36000 | Scene time of the first captured frame (the animation clock is driven by the capture, not the wall clock). |
+| `--capture-frames` | int | `1` | 1 to 100000 | Number of frames to capture. |
+| `--capture-fps` | float | `30` | 0.001 to 240 | Scene-time step between captured frames is 1 / capture-fps. |
+| `--capture-size` | string | `3840x2160` |  | Output size WIDTHxHEIGHT, each dimension 16 to 32768 and within the GPU limit, rendered natively. Invalid dimensions fail. |
+| `--capture-supersample` | int | `3` | 1 to 8 | N: each frame averages N x N jittered sub-pixel passes. |
+| `--capture-steps` | int | `700` | 80 to 4000 | Ray-step budget per pixel in capture mode (the screensaver adapts between 80 and 260). |
 
 ## System
 
@@ -125,11 +217,11 @@ Interaction with `--beaming`: none. Beaming is a brightness asymmetry and is una
 |---|---|---|---|---|
 | `--adaptive` | bool | `true` |  | Measure frame times and lower the ray-step budget when frames miss the display refresh, with hysteresis (only when quality is auto). Resolution is controlled by the shared render-scale options. |
 | `--quality` | enum | `auto` | auto, low, medium, high, ultra | Ray-march step budget tier. auto picks by GPU and adapts to frame time. |
-| `--seed` | int | `0` | 0 to 4.29497e+09 | Fixes the per-launch randomness so a run can be reproduced; 0 = random. |
+| `--seed` | int | `0` | 0 to 4294967295 | Fixes the per-launch randomness so a run can be reproduced; 0 = random. |
 
 ## Performance notes
 
-`quality=auto` (default) with `adaptive=true` adapts the ray-step budget to the display refresh. `NCZ_BLACKHOLE_PERF_LOG=2` prints frame-time statistics. Palette and flyby settings never recompile the shader: they are uniforms, and palette changes cross-fade over `palette-transition` seconds. Render resolution is a shared, generic option (`--render-scale`, `--max-render-height`, `--render-scale-mode`, see `RENDER-AND-GUARD.md`).
+`quality=auto` (default) with `adaptive=true` adapts the ray-step budget to the display refresh; see `BLACKHOLE-STUTTER.md`. `NCZ_BLACKHOLE_PERF_LOG=2` prints frame-time statistics. Palette and flyby settings never recompile the shader: they are uniforms, and palette changes cross-fade over `palette-transition` seconds. Render resolution is a shared, generic option (`--render-scale`, `--max-render-height`, `--render-scale-mode`, see `RENDER-AND-GUARD.md`).
 
 ## Flyby camera paths
 
@@ -137,4 +229,273 @@ Interaction with `--beaming`: none. Beaming is a brightness asymmetry and is una
 
 ## Doppler and jets
 
-The disk Doppler factor is a procedural approximation unless a shader explicitly computes relativistic orbital β; this shader does not. Jets are straight-ray emissive cones, not magnetohydrodynamic (MHD) flows. The cinematic mode leaves camera, lensing, and disk geometry intact and uses 25% Doppler strength.
+The single-hole disk uses the local Schwarzschild circular speed and the actual future-directed photon direction. The Doppler colour controls retain their palette effects; they do not change the orbital velocity or the shared bolometric transport. Single-hole jets use the same atlas path and shared bolometric transport as the disk (model below). Optional multi-object scene jets remain straight-ray artistic cones, not magnetohydrodynamic flows.
+
+## Additional schema entries
+
+| Option | Type | Default | Range / choices | Description |
+|---|---|---|---|---|
+| `--baked-noise` | enum | `on` | on, off | on: the disk's noise field is sampled from a tileable texture baked once at startup instead of being computed per pixel; the look is the same. off: keep the per-pixel procedural noise. If the texture cannot be baked the per-pixel path is used either way. |
+| `--plan-jitter` | float | `0.3` | 0 to 1 | How far each five-minute re-roll may wander from a pinned flight plan. The camera tilt follows the drawn disk plane within 12x this value in degrees, and the distance band may move by up to 60 percent, so an encounter keeps its character while every pass is a different shot. 0 reproduces a plan exactly (use it for tests and stills). |
+| `--telemetry-font` | enum | `hud` | `hud,classic` | Telemetry bitmap font: hud uses squared 7x11 cells; classic preserves the original 5x8 face. Integer nearest sampling, tabular figures, no blur. Applied at next start. |
+| `--telemetry` | bool | `true` |  | Small dim amber readouts in the four corners of the frame: encounter (top left), geometry (top right), render (bottom left) and clock (bottom right). Drawn by the engine itself as the last pass; only values the engine actually resolved are shown. On by default; the cygnus and enhanced presets turn it on. Re-read at the next start: the option set is resolved once per process. |
+
+## Single-hole propagation contract — 2026-11-08
+
+This section supersedes earlier descriptions of single-hole propagation,
+synthetic rings, translucent disk crossings, Kerr capture masks, corona and
+volume effects. It applies to both classic and enhanced styles, every palette,
+and every single-hole quality tier, including light quality.
+
+The source is an opaque, isotropically emitting thin surface, with inner edge
+exactly `3 rs` and outer edge `disk-outer`. Emission texture is procedural, not
+fluid dynamics. The first emitting-annulus intersection blocks everything
+behind it. Crossings through the central gap still count toward image order.
+Foreground disk emission can physically appear inside the critical impact
+circle; the shadow-only check therefore disables the disk rather than painting
+a circular cutout over it. Exactly coplanar rays use the empty-sheet limit.
+
+Startup builds two impact branches with 2048 rows each and 512 samples per row,
+in double precision, from `u'' = -u + 1.5 u*u` (`rs=1`). Forward phase and inverse
+radius atlases occupy 16 MiB in R32F, with 32 KiB of endpoint data. Two array layers per atlas keep each
+texture dimension within the ES3 minimum 2048 limit. Impact sampling
+is logarithmic near `bc = 3*sqrt(3)/2`. RK4 steps are at most 0.001 radians;
+near-critical trajectories complete at their turning point or horizon before
+being stored. Construction failure stops initialization. No per-frame marcher
+or exhausted-as-escaped state exists in this tier. Bilinear interpolation uses
+explicit texel reads, so float-linear texture support is unnecessary.
+
+A static local observer at radius R initializes `b = R sin(alpha)/sqrt(1-1/R)`.
+Disk-plane crossings have analytic angles `atan2(-A,B)+k*pi`; the atlas supplies
+their radii. The same endpoint supplies the asymptotic sky direction, so stars
+and the far disk bend through the same geometry. Local velocity has magnitude
+`sqrt(1/[2(r-1)])`, with the sign from rotation. The future-directed photon is
+the reverse of the traced ray, reconstructed in the local static tetrad.
+Observed palette chromaticity is normalized to its unshifted emitted luminance,
+so spectral colour mapping does not add a second intensity law.
+Every palette receives the same bolometric `I_obs = g^4 I_em`, with
+`g = sqrt((1-1/r)/(1-1/R))/(gamma*(1-v dot n))`. No azimuth-only Doppler factor,
+palette-specific intensity exponent, arbitrary sheet transparency or extra
+copy of a disk crossing remains in this path.
+
+`photon-ring` and `images` retain their names, ranges, defaults and preset values.
+They scale only radiance at real intersections of geometric order k >= 2 by
+`1 + photon-ring + 0.25*images`. At zero the physical images remain. These
+nonzero gains are explicit artistic exposure controls, not a demagnification
+law; geometric compression determines image width. In particular `exp(-pi)`
+is an asymptotic half-orbit width ratio, not a universal secondary/primary
+brightness ratio. Palettes retain their colour ramps and profile selection.
+
+`spin` remains a source-animation control; spacetime spin is zero. The
+dust torus, companion, corona, volume flows and whitehole interior emission
+are disabled in the single-hole thin-surface tier, even when a legacy preset
+requests them. Their option names still parse and their implementations remain
+available to the approximate scene paths where supported. `lensing=false` is
+an approximate-scene debug control; single-hole Schwarzschild lensing stays on.
+`bloom` no longer draws an impact-space halo. Multi-body, tidal-disruption and
+galaxy-zoom propagation remain artistic approximations and are not covered by
+the exact single-hole claim.
+
+The cheaper fallback is lower render resolution through the existing shared
+render-scale governor, not shortened trajectories. The quality and adaptive
+step controls, including `capture-steps`, still control the approximate scene
+marchers. Single-hole captures are independent of `capture-steps`; spatial
+convergence is controlled by `capture-supersample` and output resolution.
+
+Bounds and measurements: the table excludes `abs(b/bc-1) < exp(-16)` and covers
+impact up to about 5323 rs. Excluded critical rays are unresolved/dark, never
+escaped; a maximum of 12 candidate plane crossings is enumerated. A numeric check verifies
+that this cap covers every stored endpoint. There is no certified all-camera
+flux bound for the unresolved strip. Live pixels near the critical curve use
+four subpixel radiance samples; captures use their configured full-frame jitter.
+The numeric tests measure a finite sample, not uniform certification: 4000
+off-grid disk samples give maximum phase error 4.565e-5 radians and relative
+radius error 1.372e-4. Thus the earlier proposed 1e-5 / 1e-4 thresholds are not
+claimed. A 8192-to-16384-ray face-on framebuffer fixture changes higher-order
+luma integral by 0.091%, below its 0.5% check. Hardware frame time on Mali-G720,
+full-image convergence and visual quality are not measured.
+
+Telemetry is drawn once after display conversion. Captures average scene
+radiance first, then composite a premultiplied glyph layer; untouched pixels
+retain the original float precision. Glyph geometry scales from 16 pixels high
+at 1080p to 32 at 2160p. Real EGL framebuffer tests require nonzero glyph pixels
+inside all four corners, no pixels outside their layout, and immunity to a
+stale scissor rectangle.
+
+
+## Single-hole jets and precision regression checks (2026-11-08)
+
+The optically thin jet is a phenomenological synchrotron emissivity model,
+not GRMHD. Its bulk speed is `JET_BETA = 0.65 c` (Lorentz factor 1.316).
+Both poles use `transportG4`, also used by the disk, with velocity directed
+outward along their respective axes and the local future-directed photon.
+At equal radius the head-on approaching/receding ratio is
+`((1 + 0.65)/(1 - 0.65))^4 = 493.92795` before tone mapping.
+`jet-asymmetry` additionally interpolates the intrinsic positive/negative
+pole weights from 1/1 to 1.5/0.5; it does not replace Doppler boosting.
+
+The width is `0.16 + tan(jet-opening)*sqrt(h*(h+8))` in rs: approximately
+parabolic near the base, conical far away. A Gaussian spine and faint Gaussian
+sheath soften the edge and provide slight limb brightening. The base ramps
+smoothly from 1.5 to 4 rs; emission decays as `exp(-h/jet-length)/(1+0.12h)`
+and tapers to zero between three and four length scales. The compact knot
+pattern has 5 rs spacing and advects at 0.65 rs per simulation time unit;
+seeded phase, a 0.10-width helical displacement, and 12% aligned filament
+modulation add structure without texture fetches. This inexpensive pattern
+speed is a coordinate-time visual model, not retarded-time plasma evolution.
+The core mixes 80% toward white at launch and cools toward the active palette
+accent across its width and along its height. Existing axis selection,
+enhanced-style precession, duty envelope, jet intensity and length apply.
+
+Quadrature takes **32 samples per ray, or 16 with BH_LIGHT**, at fixed phase
+midpoints on the very same inverse atlas used for disk intersections. Each
+sample uses four R32F texel reads; interval trimming adds one forward-atlas
+lookup (four texels). Sample positions and local photon directions are
+reconstructed from the ray-plane basis. Proper path weights are
+`r*dphi/(b*u*sqrt(1-u))`. Integration stops at the first opaque emitting disk
+crossing or the horizon; the finite jet volume truncates the escaping tail.
+Thus foreground emission can appear over the shadow while hidden emission
+cannot leak through the disk. `jet=0` or zero duty skips the entire quadrature.
+Narrow structures may still require higher quadrature resolution: these are
+bounded-cost samples, not a convergence or Mali frame-rate guarantee.
+The dusty torus stays disabled in the single-hole tier: correct absorption
+would require an additional ordered volume integral and budget measurement.
+
+Seed offsets used by disk noise and the 2D hash are reduced modulo 8191 before
+adding fractional spatial coordinates. A full uint32 seed times 0.01 can be
+37 million, where float32 spacing is 4: this produced piecewise-constant
+noise coordinates and visible boundaries. The bake remains periodic; neither
+the atlas branch boundaries nor the tile wrap needed changing. The disk-only
+GPU check uses seed 3712981811 and bounds relative luma steps across 0.0001 rs
+at 0.5%, for both baked and procedural noise. Seed reduction changes the
+texture realization for large seeds; deterministic repeatability is retained.
+
+Telemetry framebuffer tests compare every lit and unlit glyph texel with the
+font table at integer 1x/2x/3x scales, and all four corners at 1080p/2160p.
+PASS 1 read bits 31..27 instead of 28..24; PASS 2 corrected that error.
+Layout margins now snap to pixels and atlas interpolation uses high precision.
+The production capture tone mapper and PNG writer preserve all 4096 distinct
+levels of a smooth ramp. No extra dither or contrast change was introduced.
+
+## Flight camera
+
+See [flight model, options, bounds, shot list and plan mapping](BLACKHOLE-FLIGHT-CAMERA.md).
+Single-hole auto/director defaults to `flightcam=on`; use `flightcam=off` for the previous motion.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `--flight-glare` | float | `0.12` | Flight-only bright-source diffusion; 0 disables the optical bloom taps. |
+| `--anamorphic` | float | `0.03` | Flight-only horizontal bright-source streak; 0 disables. |
+| `--edge-ca` | float | `0.35` | Flight-only subpixel edge colour separation; 0 disables. |
+| `--flightcam` | enum | `on` | Integrated cinematic camera for single-hole auto/director paths. off preserves the legacy camera; explicit flyby values remain available. |
+| `--flightplan` | string | `auto` | auto sequences the compiled mission-inspired library; a catalogue id pins a plan; off selects legacy paths. Mission eccentricities are not verified ephemerides. |
+| `--flight-shot` | enum | `auto` | Pin a cinematic shot for capture or sequence all seven with auto. |
+| `--orbit-e` | float | `0` | 0 uses the seeded conic; positive values override eccentricity. Flight uses powered conic tracking, not a geodesic. |
+| `--periapsis` | float | `0` | Conic periapsis in Schwarzschild radii; 0 uses the plan. Flight floor is 3.4 rs. |
+| `--flight-aberration` | enum | `on` | Lorentz sightline transform and sky Doppler for the flight observer velocity. |
+| `--flight-dust` | enum | `on` | Sparse local particles with velocity-scaled streaks; zero contribution at rest. |
+| `--auto-exposure` | enum | `on` | Flight iris uses distance as a brightness proxy: 1.5 s darkening and 7 s recovery. |
+| `--vignette` | float | `0.12` | Flight-only optical edge attenuation; 0 disables. |
+| `--film-grain` | float | `0.001` | Flight-only deterministic multiplicative grain; 0 disables and black remains black. |
+
+### Telemetry font metrics
+
+`telemetry-font=hud` is the default; `classic` selects the unchanged 5x8
+bitmap. Both cover ASCII 0x20–0x7f. HUD uses original squared 7x11 drawings,
+chamfered corners, ten-row capitals, a slashed zero and small caps (a/A through
+z/Z are the only aliases). `1`, `I`, `l` (drawn as L) and `|` are distinct.
+The composer uses `deg`, `R_s`, `a/M`, `dTau/dt`, `px`, `fps`, `0x` and `m:ss`;
+it does not emit a Unicode degree sign. UTF-8 is outside this ASCII atlas contract.
+HUD DEL is a diagnostic lozenge; classic retains its original blank DEL.
+
+| Short side | HUD scale / cap height | Classic scale / cap height |
+| --- | --- | --- |
+| 720 | 1 / 10 px | 1 / 7 px |
+| 1080 | 1 / 10 px | 2 / 14 px |
+| 1440 | 2 / 20 px | 2 / 14 px |
+| 2160 | 3 / 30 px | 4 / 28 px |
+
+The larger grid improves the drawings, but integer sampling cannot supply
+14–16px HUD caps at 1080p: 1x is 10px and 2x is 20px. The smaller choice
+keeps the HUD compact; readability at that size requires visual testing.
+HUD rounds the target cell height (16 * short-side / 1080) to the closest
+integer scale; classic retains floor scaling. Both have a one-cell floor.
+Portrait uses the short side to avoid inflated text. Sampling is nearest,
+origins are integer pixels, and every native stroke is one texel; no blur,
+glow or fractional scaling is used.
+
+HUD advances by 9 * scale and lines by 12 * scale; classic uses 6 and 9.
+Digits have equal advance and seven-texel HUD ink width. Wide glyphs have zero
+internal side bearing; HUD adds two texels of external tracking, classic one.
+A blank final row separates HUD baselines. Block dimensions include the last
+cell but exclude trailing tracking. Margins are rounded 3% of the short side;
+lines are clipped to at most 18 ASCII characters and the available half-frame.
+Frames too small for eight characters and four lines per corner are omitted.
+The shader receives cell dimensions from the same font metrics as layout.
+Both textures use a padded 128x72 R8 atlas (18 KiB total), two persistent
+textures, and one instanced draw call per overlay. Font selection does not
+change the three-float instance format.
+
+### PASS 6 baked background
+
+`nebula=auto|off|<0..2>` defaults to a seeded amount. Numeric presets remain
+compatible. `nebula-palette=auto|cool|warm|mixed` selects emission colours.
+`sky-extras=off|on` defaults on and controls distant galaxies, clusters and
+absorbing dust. Set both `nebula=off` and `sky-extras=off` for an empty background
+behind the procedural stars. These are artistic skies, baked once per launch
+into a mipmapped 256-square linear RGBA8 cubemap (about 2 MiB).
+
+`mass=auto|off|<Msun>` defaults to a log-uniform 5..1e10 solar-mass draw, with
+M87 and Sagittarius A* preset pins of 6.5e9 and 4e6. The cinematic distance
+law ranges from 42 to 5.4 rs (far distance twice that); heavy holes animate
+more slowly. `lens-boost=1..2` is an artistic gain on background deflection
+only, identity at 1; auto mass selects 1.25 unless explicitly overridden.
+The underscore-named options document gives the formulas and physical units.
+
+### PASS 6 ejecta and galaxy rendering
+
+`ejecta=off|on|rich` (on by default) adds clump cells, travelling shells and
+seeded bursts inside the existing jet quadrature (16 light / 32 rich samples).
+`ejecta-rate=0..4` sets their speed; zero disables added emission. There are no
+sprites or extra ray samples. These are analytic artistic winds, not ballistic
+particle simulations. The jet switch still checks the entire outflow.
+
+`galaxy-object=auto|m87|sgra|random|off` and
+`galaxy-type=auto|spiral|flocculent|barred|lenticular|elliptical|irregular|ring|edge-on|interacting`
+select an artistic morphology. The real-object choices force an elliptical
+M87-like profile or barred Milky-Way-like disk and the corresponding mass.
+Sgr A* suppresses the strong jet. Auto/random selects nine seeded families;
+successive cycles advance to another type. Galaxy albedo/dust is baked into a
+2048-square mipmapped linear RGBA8 texture at each cycle boundary (about
+21.3 MiB with mipmaps). The black hole now uses the shared single-hole
+trajectory atlas; the galaxy ray retains the actual observer as its origin and smoothly
+blends its direction toward the escaped geodesic direction near the nucleus. The initial
+distance is 26,000 rs and the closing distance follows the mass law. Galaxy
+length scales and timing remain artistic, enormously compressed from reality.
+
+For local performance diagnosis, `NCZ_BH_FRAME_TIMING=1` prints synchronized
+draw wall time, including uniform uploads and driver work but excluding
+capture readback and PNG encoding. It calls glFinish only when requested;
+normal presentation has no added synchronization. Software measurements do
+not certify the Mali frame-time or startup budget.
+
+PASS 7 rendering notes: `ejecta=on|rich` launches sparse clumps on finite,
+constant-deceleration outflow segments; their velocity drives their own Doppler
+transport. These artistically compressed segments fade before turnaround and
+are not GR particle trajectories. `ejecta=off` preserves the PASS 6 frame.
+
+Galaxy zoom uses two deterministic, mipmapped 2048-square clipmaps, the inner
+one covering 1/32 of the outer width. Their overlap fades continuously by
+footprint and distance from the inner boundary. Sgr A* adds eight resolved
+circular stellar orbits with Kepler radius-dependent angular speeds and a
+ring-like nuclear flow. The lengths, periods and stellar sizes are illustrative;
+these are not measured S2 orbital elements or a GRMHD simulation. M87 adds a
+one-sided large-scale jet to its spheroidal/globular halo bake, transitioning
+to the existing relativistic jet in the closing view. The large-scale jet is
+an artistic projection, not an independently fitted three-dimensional jet.
+
+The second clipmap uses about 21.3 MiB including mipmaps. Runtime sampling adds
+one filtered texture fetch and replaces the former analytic nuclear Gaussian;
+there are no additional ray steps or per-pixel particle/star loops. The Sgr A*
+clipmap coordinates rotate for its stellar orbits. Mali's 10% timing limit still
+requires measurement on Mali hardware.

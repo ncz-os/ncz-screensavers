@@ -70,9 +70,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     work = pathlib.Path.home() / "bhtest"
     (work / "vendor" / "blackhole").mkdir(parents=True, exist_ok=True)
-    if not (work / "blackhole_gles3").exists():
-        import shutil
-        shutil.copy2(BIN, work / "blackhole_gles3")
+    import shutil
+    shutil.copy2(BIN, work / "blackhole_gles3")
 
     xdg, wl = display()
     if not xdg:
@@ -126,7 +125,7 @@ def main():
                                              zip(incls, incls[1:]))
                 verdict = "control-reproduced" if same else "CONTROL-VARIED(bug)"
             else:
-                moved = distinct >= 2 and min(motions or [1]) > 0.01
+                moved = distinct >= 2 and bool(motions) and min(motions) > 0.01
                 verdict = "geometry-varies" if moved else "SAME-SHOT(bug)"
         rows.append(dict(case=name, cycles=[x["cycle"] for x in draws],
                          inclinations=incls, disk_axes=axes,

@@ -1,7 +1,7 @@
 {
  "schema": "ncz-blackhole-flightplans/v1",
  "why": "Real deep-space encounter geometry (NASA/JPL mission pages) mapped onto the engine's camera knobs. The ratio closest_km / body_radius_km is what decides whether a pass reads distant or grazing, so that is what sets distance-min.",
- "note": "The engine does not yet expose the conic's eccentricity or periapsis (they are internal, u_orbit_e/u_periapsis). These plans therefore shape the pass through flyby + distance-min/max + inclination + speed; exact replication needs two new options (--orbit-e, --periapsis).",
+ "note": "The engine exposes orbit-e, periapsis and flightplan. flight_e and flight_periapsis_rs are explicit cinematic mappings, NOT verified mission elements: this historical catalogue lacks eccentricities/state vectors and stores centre distance throughout (altitude values were converted). Scale: clamp(3.4 * periapsis_body_radii, 3.4, 40) rs. Preserve historical fields for existing clients.",
  "plans": [
   {
    "id": "voyager2-jupiter",
@@ -19,7 +19,9 @@
    "distance_max": 46,
    "inclination": 9,
    "speed": 1.25,
-   "periapsis_body_radii": 7.97
+   "periapsis_body_radii": 7.97,
+   "flight_e": 1.7,
+   "flight_periapsis_rs": 27.098
   },
   {
    "id": "voyager2-saturn",
@@ -37,7 +39,9 @@
    "distance_max": 34,
    "inclination": 22,
    "speed": 1.1,
-   "periapsis_body_radii": 1.68
+   "periapsis_body_radii": 1.68,
+   "flight_e": 1.64,
+   "flight_periapsis_rs": 5.712
   },
   {
    "id": "voyager2-uranus",
@@ -55,14 +59,16 @@
    "distance_max": 32,
    "inclination": 72,
    "speed": 1.15,
-   "periapsis_body_radii": 3.19
+   "periapsis_body_radii": 3.19,
+   "flight_e": 1.66,
+   "flight_periapsis_rs": 10.846
   },
   {
    "id": "voyager2-neptune",
    "probe": "Voyager 2",
    "body": "Neptune",
    "date": "1989-08-25",
-   "closest_km": 4800,
+   "closest_km": 29714,
    "body_radius_km": 24764,
    "inclination_deg": 48,
    "plane_change_deg": 0,
@@ -73,7 +79,9 @@
    "distance_max": 30,
    "inclination": 58,
    "speed": 1.5,
-   "periapsis_body_radii": 0.19
+   "periapsis_body_radii": 1.2,
+   "flight_e": 1.8,
+   "flight_periapsis_rs": 4.08
   },
   {
    "id": "voyager1-jupiter",
@@ -91,7 +99,9 @@
    "distance_max": 42,
    "inclination": 12,
    "speed": 1.0,
-   "periapsis_body_radii": 4.88
+   "periapsis_body_radii": 4.88,
+   "flight_e": 1.6,
+   "flight_periapsis_rs": 16.592
   },
   {
    "id": "voyager1-saturn",
@@ -109,14 +119,16 @@
    "distance_max": 36,
    "inclination": 34,
    "speed": 1.2,
-   "periapsis_body_radii": 2.06
+   "periapsis_body_radii": 2.06,
+   "flight_e": 1.68,
+   "flight_periapsis_rs": 7.004
   },
   {
    "id": "new-horizons-pluto",
    "probe": "New Horizons",
    "body": "Pluto",
    "date": "2015-07-14",
-   "closest_km": 12500,
+   "closest_km": 13688,
    "body_radius_km": 1188,
    "inclination_deg": 17,
    "plane_change_deg": 0,
@@ -127,7 +139,9 @@
    "distance_max": 38,
    "inclination": 26,
    "speed": 1.7,
-   "periapsis_body_radii": 10.52
+   "periapsis_body_radii": 11.52,
+   "flight_e": 1.88,
+   "flight_periapsis_rs": 39.17
   },
   {
    "id": "cassini-soi",
@@ -145,14 +159,16 @@
    "distance_max": 30,
    "inclination": 16,
    "speed": 0.8,
-   "periapsis_body_radii": 1.33
+   "periapsis_body_radii": 1.33,
+   "flight_e": 1.52,
+   "flight_periapsis_rs": 4.522
   },
   {
    "id": "juno-perijove",
    "probe": "Juno",
    "body": "Jupiter",
    "date": "2016-07-04",
-   "closest_km": 4200,
+   "closest_km": 75692,
    "body_radius_km": 71492,
    "inclination_deg": 90,
    "plane_change_deg": 0,
@@ -163,7 +179,9 @@
    "distance_max": 34,
    "inclination": 84,
    "speed": 1.9,
-   "periapsis_body_radii": 0.06
+   "periapsis_body_radii": 1.06,
+   "flight_e": 1.96,
+   "flight_periapsis_rs": 3.6
   },
   {
    "id": "parker-perihelion",
@@ -181,7 +199,9 @@
    "distance_max": 60,
    "inclination": 6,
    "speed": 2.2,
-   "periapsis_body_radii": 8.76
+   "periapsis_body_radii": 8.76,
+   "flight_e": 0.8,
+   "flight_periapsis_rs": 29.784
   }
  ]
 }

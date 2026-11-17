@@ -11,7 +11,9 @@ everything' option which includes the scene type"*.
 * **look** – at each start, draw a new palette and a new set of look/tuning
   values inside the safe envelope below.
 * **everything** – as `look`, and also pick the scene type (the preset) at
-  random from the presets this GPU class may run.
+  random from the presets this GPU class may run — inside the **composition
+  envelope** below: by default only presets that keep the single, centred
+  singularity.
 
 The roll is printed once per start:
 
@@ -50,6 +52,39 @@ mid, and the default (unset) never exceeds the current class.
 
 If the catalogue holds no allowed preset the roll is refused and the engine
 runs with the user's settings (one `[diag] ... roll skipped` line).
+
+The `quasar` scene is reachable from the pool through its preset: `quasar.conf`
+declares `scene=quasar` with `min-gpu-class=weak`, so an `everything` roll on
+any class can land on it, and the full new look (corona, disk wind, travelling
+jet knots, heavy debris infall, a rich seeded background) is what gets rolled.
+
+## Composition envelope (2026-11-14)
+
+Live-vs-capture testing
+confirmed the same-seed live path matches the offline `--capture` path exactly —
+but also showed that under the shipped `randomize: 'everything'` default a
+start can roll a preset whose `[blackhole] scene=` is not the default
+`single`: `binary`, `binary-quasars` (two holes), `galaxy-zoom`, `merger`,
+`three-body`, `tidal-disruption`. Those presets deliberately recompose the
+scene (multi-hole, zooming galaxy), so the singularity is not the centred
+subject and on a lock screen reads as "the camera does not centre on the
+singularity".
+
+The roll therefore applies a **composition envelope**: a preset whose
+`scene=` is anything other than `single`/`quasar`/unset is only eligible when the
+caller explicitly opts into scene presets (`NCZ_BLACKHOLE_RANDOMIZE_SCENES=1`).
+The default (`everything` without the opt-in) keeps every roll inside the
+single-hole composition — the look still varies across the whole palette and
+tuning envelope. If the envelope leaves no eligible preset, the roll is
+refused and the engine runs with the user's settings (same rule as the class
+check).
+
+`tests/test_blackhole_randomize.c` pins both directions over 10 000 seeded
+rolls (no scene preset without the opt-in; reachable with it) and the
+catalogue parser (`scene=` read per preset). `tests/test_bh_capture_live_parity.sh`
+is the capture-vs-live check used to prove parity on a display host (the
+`NCZ_BLACKHOLE_T0` test hook pins the scene clock so the pre-occlusion frames
+of a live run can be compared against `--capture` at the same scene time).
 
 ## Shipped default
 
@@ -95,7 +130,7 @@ which options the roll changed.
 
 Every rolled value is inside the option's schema `[min,max]` **and** inside the
 safety envelope from the black-floor audit
-(an internal design note that is not in this repository) and the weak-GPU
+and the weak-GPU
 defaults in `docs/GPU-CLASSES.md` (render scale 0.5, no bloom, halved
 density). The unit test pins this table (`tests/test_blackhole_randomize.c`)
 and checks 30 000 seeded rolls.
@@ -116,6 +151,8 @@ and checks 30 000 seeded rolls.
 | `precession` | 0–4 | 0.30–1.80 | 0.30–1.80 | 0.30–1.80 | motion, no cost |
 | `disk-outer` | 6–80 | 8–30 | 8–30 | 8–30 | larger disks cost fill-rate on weak |
 | `jet-length` | 5–250 | 10–60 | 10–60 | 10–60 | long jets are mostly sky fill |
+| `jet-beaming` | 0–1.5 | 0.20–1.20 | 0.20–1.20 | 0.20–1.20 | both lobes stay clearly visible (the receding lobe never drops below ~0.45×) |
+| `jet-width` | 0.3–3 | 0.60–1.60 | 0.60–1.60 | 0.60–1.60 | thin/wide collimation, no cost |
 | `spin` | 0–0.998 | 0–0.90 | 0–0.90 | 0–0.90 | the analytic Kerr table is the cost |
 | `ripples` | 0–2 | 0.40–1.50 | 0.40–1.50 | 0.40–1.50 | GW ripples, scene only |
 | `speed` | 0.1–4 | 0.60–1.60 | 0.60–1.60 | 0.60–1.60 | time scale, no cost |

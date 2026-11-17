@@ -17,6 +17,7 @@ import errno
 import fcntl
 import functools
 import json
+import math
 import os
 import random
 import re
@@ -41,9 +42,16 @@ DEFAULTS = {
     "lock-on-suspend": True,
     "display-off-delay": 0,
     "blackhole-color-mode": "cygnus",
+    "blackhole-telemetry": True,
     "verify-render": True,
     "gpu-offload": "auto",
-    "hack-options": {"blackhole_gles3": {"randomize": "everything"}},
+    # duration: 300 = the black hole re-rolls its whole view (scene, palette,
+    # path, seed) every five minutes, so a long-running saver is never the same
+    # picture twice.
+    # randomize=everything is what makes that a NEW view rather than the same
+    # one with a different palette.
+    "hack-options": {"blackhole_gles3": {"randomize": "everything",
+                                         "duration": "300"}},
     "render-scale-mode": "auto",
     "render-scale": 1.0,
     "max-render-height": 0,
@@ -945,10 +953,17 @@ def ac_online():
 
 
 def class_from_topology(gpu=None):
-    """Coarse class from sysfs alone: used only when no renderer string is known."""
-    gpu = gpu or display_gpu()
+    """Coarse class from sysfs alone: used only when no renderer string is known.
+
+    Returns None only when the display GPU is unknown or its driver is not in
+    the class tables: an unidentified GPU is not forced to 'weak' by absence
+    of data (see fallback_entry(), which maps that None to 'mid'). GPUs whose
+    driver names a display controller or a software rasterizer with no real 3D
+    pipeline of its own are 'weak' — they can drive pixels, just not shaders.
+    """
+    gpu = display_gpu() if gpu is None else gpu
     if gpu is None:
-        return "weak"
+        return None
     if gpu.get("discrete"):
         return "strong"
     driver = gpu.get("driver", "")
@@ -956,7 +971,11 @@ def class_from_topology(gpu=None):
         return "weak"
     if driver in MID_DRIVERS:
         return "mid"
-    return "weak"
+    if driver in DISPLAY_ONLY_DRIVERS:
+        return "weak"
+    if driver == "nvidia" or not driver:
+        return "weak"
+    return None
 
 
 # Pretty class names for the UX (capitalised, with the "Mid-range" hyphen
@@ -1024,7 +1043,7 @@ def gpu_verdict_rows(settings):
                 "index": f"GPU{i}",
                 "id": gpu["id"],
                 "display": bool(gpu.get("display")),
-                "class": ent.get("class"),
+                "class": ent.get("class") or "unknown",
                 "vendor": gpu.get("vendor", ""),
                 "renderer": ent.get("renderer", ""),
                 "ms": ent.get("ms"),
@@ -1207,7 +1226,25 @@ def _calibrator_json(args, env, timeout):
 
 
 def fallback_entry(renderer="", gpu=None):
-    cls = class_from_renderer(renderer) or class_from_topology(gpu)
+    """Non-calibrated guess, in the documented precedence order.
+
+    1. the renderer-string table (source "table");
+    2. class_from_topology() when the renderer string is unknown — an SoC /
+       discrete hint that can promote an unmeasured GPU to 'mid'/'strong':
+       an unknown driver (topology None) maps to 'mid', never 'weak' by
+       absence of data;
+    3. 'weak' only when neither a renderer string nor any sysfs GPU is known
+       (the truly empty fallback), or when the topology positively identifies
+       a known-weak display controller.
+    """
+    cls = class_from_renderer(renderer)
+    if cls is None:
+        if gpu is None and not renderer:
+            cls = "weak"
+        else:
+            cls = class_from_topology(gpu)
+            if cls is None:
+                cls = "mid"
     return {"class": cls, "renderer": renderer, "source": "table"}
 
 
@@ -1395,24 +1432,21 @@ def offload_targets(settings):
 
 
 def system_class(settings):
-    """Class of the GPU the compositor uses (cache only).
+    """Class of the GPU the compositor uses, in precedence order.
 
-    The cache holds the real measurement. fallback_entry (returned when the
-    cache has no entry for the display GPU) is a topology-table guess; we
-    only consult gpu_topology's display_class when that fallback path is in
-    effect. A seeded test fixture writes the cache directly, which behaves
-    the same as a real measurement.
+    1. the cache (a real measurement);
+    2. the renderer-string table;
+    3. class_from_topology() (an SoC / discrete hint).
+
+    gpu_topology's display_class is never consulted by itself: 'integrated'
+    alone must not force 'weak' (a Sky1 Mali-G720 is a DRM card on a
+    platform-bus SoC, i.e. 'integrated' in gpu_topology terms, but 'mid'
+    everywhere else in this file). The fallback entry is returned verbatim,
+    which is exactly the order above because gpu_class(run=False) applies
+    fallback_entry("", gpu) on a cache miss. A seeded test fixture writes the
+    cache directly, which behaves the same as a real measurement.
     """
-    entry = gpu_class(settings, None, run=False)
-    cache = read_class_cache()
-    if _cache_key(display_gpu()) in cache:
-        return entry["class"]
-    topo = gpu_topology()
-    if topo.get("display_class") == "discrete":
-        return "strong"
-    if topo.get("display_class") == "integrated":
-        return "weak"
-    return entry["class"]
+    return gpu_class(settings, None, run=False)["class"]
 
 
 def best_class(settings):
@@ -1802,6 +1836,8 @@ def normalize_option(row, value):
         raise ValueError("expected true or false")
     if kind in ("int", "float"):
         num = int(value) if kind == "int" else float(value)
+        if kind == "float" and not math.isfinite(num):
+            raise ValueError("expected a finite number")
         # Bounds may be written in scientific notation (blackhole seed max is
         # 4.29497e+09): compare as floats for both kinds.
         if row["min"] != "" and num < float(row["min"]):
@@ -1837,6 +1873,16 @@ def hack_option_env(hack_id, settings, overrides=None):
         legacy = str(settings.get("blackhole-color-mode", "stylized"))
         if hack_id == "blackhole_gles3" and legacy != "stylized":
             values["palette"] = legacy
+    # The telemetry overlay toggle also has a schema-level key (the settings page
+    # writes it, and a launcher may set it without touching hack-options). Like
+    # the color-mode bridge above, it only fills the gap: an explicit
+    # hack-options / preset / command-line value always wins.
+    if (
+        "telemetry" in schema
+        and "telemetry" not in values
+        and settings.get("blackhole-telemetry") in (True, False)
+    ):
+        values["telemetry"] = "true" if settings.get("blackhole-telemetry") else "false"
     values.update(overrides or {})
     # Global beat defaults: the per-screensaver values (preset or stored) always
     # win; these only fill the gap, so nothing changes for a look that does not
@@ -1947,10 +1993,18 @@ def default_render_cap(hack_id=None):
         per_hack = table.get(f"{hack_id}@{platform_id()}")
         if per_hack is not None:
             return per_hack
-    if platform_id() == "sky1-arm64" and "sky1-arm64" in table:
-        return table["sky1-arm64"]
-    topo = gpu_topology()
-    if topo["display_class"] == "integrated" and native_height() > 1440:
+    # Every platform row is keyed by the single platform id
+    # (docs/PLATFORM-RECOGNITION.md); a listed platform without an explicit
+    # row gets its generic row, if any (e.g. sky1-arm64).
+    pid = platform_id()
+    if pid != "generic" and pid in table:
+        return table[pid]
+    # The remaining rows are generic (integrated-GPU) rules, not platform ids:
+    # igpu-large applies when an integrated GPU drives a display taller than
+    # 1440 px. gpu_topology() is the canonical "integrated vs discrete"
+    # source here: class_from_topology() reports a weak/mid/strong class,
+    # never the topology's integrated/discrete signal.
+    if gpu_topology()["display_class"] == "integrated" and native_height() > 1440:
         return table.get("igpu-large", 0)
     return 0
 
@@ -2747,6 +2801,10 @@ def render_still(
     with contextlib.suppress(OSError):
         out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".part.png")
+    try:
+        tmp.unlink(missing_ok=True)
+    except OSError as exc:
+        return 5, f"cannot remove stale capture {tmp}: {exc}"
     options.update(
         {
             "capture": str(tmp),
@@ -2778,9 +2836,18 @@ def render_still(
         return 5, f"{hack_id} still timed out after {timeout:g} s"
     except OSError as exc:
         return 5, f"cannot run {binary}: {exc}"
-    if not tmp.is_file():
-        tail = proc.stderr.decode(errors="replace").strip().splitlines()[-1:] if proc.stderr else []
-        return 5, f"{hack_id} still failed (exit {proc.returncode}){': ' + tail[0] if tail else ''}"
+    if proc.returncode != 0 or not tmp.is_file():
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        tail = (
+            proc.stderr.decode(errors="replace").strip().splitlines()[-1:]
+            if proc.stderr
+            else []
+        )
+        return (
+            5,
+            f"{hack_id} still failed (exit {proc.returncode}){': ' + tail[0] if tail else ''}",
+        )
     try:
         os.replace(tmp, out)
     except OSError as exc:

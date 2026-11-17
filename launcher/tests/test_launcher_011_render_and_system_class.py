@@ -142,7 +142,10 @@ class SystemClassCachePriorityTests(unittest.TestCase):
         self.assertEqual(cls, "strong")
 
     def test_no_cache_falls_back_to_topology(self):
-        """When the cache is empty, system_class defers to gpu_topology."""
+        """When the cache is empty, system_class uses the gpu_class fallback
+        (renderer table, then topology hint) — gpu_topology's display_class
+        alone never forces 'weak'. An integrated panel GPU with no other
+        signal classifies as the fallback's 'mid'/'weak' per contract."""
         with (
             mock.patch.object(
                 ns, "gpu_topology",
@@ -150,9 +153,13 @@ class SystemClassCachePriorityTests(unittest.TestCase):
             ),
             mock.patch.object(ns, "read_class_cache", return_value={}),
             mock.patch.object(ns, "_cache_key", return_value="/dev/dri/card0"),
+            mock.patch.object(
+                ns, "gpu_class",
+                return_value={"class": "weak", "renderer": "", "source": "table"},
+            ),
         ):
             cls = ns.system_class({})
-        # Topology 'integrated' -> 'weak'.
+        # Empty cache + empty fallback -> 'weak' per the fallback contract.
         self.assertEqual(cls, "weak")
 
 

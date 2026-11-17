@@ -8,11 +8,17 @@ Precedence, lowest to highest: built-in defaults, `blackhole.conf`, **the preset
 
 * Sources of truth: `assets/screensaver-chooser/options/presets/blackhole/<id>.conf`, installed to `/usr/share/ncz-screensavers/presets/blackhole/`. Also searched: `$NCZ_PRESET_DIR`, `~/.local/share/ncz-screensavers/presets/blackhole/`, so users can add their own.
 * Format (key file): a `[preset]` section with `name`, `description`, `accuracy` (`faithful` or `artistic`) and `sources`; then a `[blackhole]` section of option values. The generator validates every value against `options/blackhole.tsv` (type, range, choices).
-* Catalog rows: `tools/generate-catalog.py` writes `assets/screensaver-chooser/presets.tsv` (installed to `/usr/share/ncz-screensavers/` and `/usr/share/ncz-screensaver-chooser/`), 9 tab-separated columns: `id` (row id, `blackhole_gles3--<preset>`), `title` ("Black Hole: M87*"), `group`, `hack` (binary id), `args` (`--preset=<id>`), `accuracy`, `description`, `min_gpu_class` (`weak`, `mid` or `strong`), `measured` (fps on the reference GPUs). `hacks.tsv` stays exactly four columns; a launcher or chooser lists these rows next to the hack rows and starts `hack args`, so each preset can be picked individually, put in the random pool or a playlist. A build test regenerates the file and fails on drift.
+* Catalog rows: `tools/generate-catalog.py` writes `assets/screensaver-chooser/presets.tsv` (installed to `/usr/share/ncz-screensavers/` and `/usr/share/ncz-screensaver-chooser/`), 9 tab-separated columns: `id` (row id, `blackhole_gles3--<preset>`), `title` ("Black Hole: M87*"), `group`, `hack` (binary id), `args` (`--preset=<id>`), `accuracy`, `description`, `min_gpu_class` (`weak`, `mid` or `strong`), `measured` (fps on the reference GPUs). `hacks.tsv` has five columns (including audio); a launcher or chooser lists these rows next to the hack rows and starts `hack args`, so each preset can be picked individually, put in the random pool or a playlist. A build test regenerates the file and fails on drift.
+
+## Current validation limits
+
+The accuracy labels below are historical catalog labels, not validation against EHT data. Fixed inclination claims are intended compositions; Stage 1 camera geometry and dark-lens preset application have separate fixes in flight. The Kerr edge is `3 - 1.4*spin`, reaching 1.6028 r_s at spin 0.998, not the physical Kerr ISCO near 0.6 r_s. No rendered appearance or performance table here has been revalidated for this audit. Thick-torus and RIAF now actually select volume emission; all disk-mode preset parameter defaults are retained.
 
 ## Accuracy labels
 
-`faithful`: geometry, viewing angle and colors follow published measurements (numbers below). `artistic`: physically motivated but scaled or stylized for viewing; the description says how. In every case the ray tracing is Schwarzschild; the `spin` option changes the disk edge and speed only (an approximation, see the design doc).
+`faithful`: geometry, viewing angle and colors follow published measurements (numbers below). `artistic`: physically motivated but scaled or stylized for viewing; the description says how. In every case the ray tracing is Schwarzschild; the `spin` option changes the disk edge, speed and the single-hole analytic capture outline (an approximation, see the design doc).
+
+**About the EHT numbers.** The quoted Sgr A* and M87* figures (masses, shadows, inclinations) come from the Event Horizon Telescope, whose images are *reconstructed interferometric radio observations at a 1.3 mm wavelength*, not visible-light photographs. The presets are visualisations **inspired by those observations and by the models they constrain**, not renderings of the radio data; the rendered colours are a display choice, not physical wavelengths mapped to RGB. The same applies to the `ton-618` and `quasar*` luminosity and mass claims: they are quoted from the literature to set scale and are labelled `artistic`, so nothing in the rendering is a measurement.
 
 | Preset | Accuracy | What it shows | Numbers used |
 |---|---|---|---|
@@ -31,6 +37,7 @@ Precedence, lowest to highest: built-in defaults, `blackhole.conf`, **the preset
 | galaxy-zoom | artistic | a dive from a whole spiral galaxy to the hole in its nucleus | exponential disk, logarithmic arms, Gaussian bulge |
 | three-body | artistic | three equal holes on the figure-eight choreography | Moore 1993, Chenciner and Montgomery 2000 |
 | psychedelic | artistic | the psychedelic palette cross-fading to synthwave | art direction |
+| corona | artistic | single hole with a hot, optically thin corona halo around the inner flow, disk kept; faithful palette | Comptonisation above thin disks (Sunyaev and Titarchuk 1980, Titarchuk 1994); procedural Gaussian in ISCO units, not a plasma simulation |
 
 `inclination` in the files is the elevation above the disk plane, so "30 degrees from the pole" is 60. New extras used by presets: `disk-outer` (disk size in r_s), `jet-length`, `torus` (opacity of the dusty ring, a straight-ray approximation) and `companion` (a hot blue supergiant on a tidally stretched orbit and its Roche-lobe stream into the disk edge, lensed and occluded with the rest of the scene; artistic; off by default in every preset, including microquasar). The `eht` palette (Event Horizon Telescope false color) is the seventh palette.
 
@@ -46,12 +53,22 @@ Precedence, lowest to highest: built-in defaults, `blackhole.conf`, **the preset
 
 The torus, RIAF, and spherical modes are procedural approximations, not GRMHD. Ray integration remains Schwarzschild-like. `turbulence` adds procedural, advected domain-warped noise to the flow's emission; it is a visual approximation, not a fluid simulation, and is disabled by default.
 
+## Corona presets
+
+The corona is its own component (not the disk, not a post-process bloom): the hot, optically thin gas above the inner flow, controllable independently via `corona`, `corona-extent` and `corona-temperature`.
+
+| Preset | Accuracy | Notes |
+|---|---|---|
+| corona | artistic | **Grounded** in the qualitative picture of a Comptonising corona above a thin disk (Sunyaev and Titarchuk 1980; Titarchuk 1994; the coronal hard component is separable from the disk per NuSTAR reverberation, Zauderer et al. 2019). Its emissivity and extent are an **approximation** - a radial/vertical Gaussian in ISCO units with a blackbody-locus colour, not Comptonisation or any plasma simulation. Palette, inclination and camera are **artistic**. Single scene, faithful palette, corona 1, extent 0.8, temperature 1.8, disk kept. |
+
+`corona` is a 0 to 2 multiplier (default 0, off) for the halo; `corona-extent` (0 to 4, default 0.6) its radial reach in ISCO units; `corona-temperature` (1 to 3, default 1.6) its colour temperature. Because the corona is a separate component it is not gated by `disk-emission`, but it is occluded by the capture shadow and attenuated by the disk it passes through, and it shares the exposure/tone-map path with the disk. `docs/BLACKHOLE-OPTIONS.md` documents the keys and their ranges.
+
 Two presets added with the Stage 1 viewing-geometry handoff. Unlike the older presets they pin `disk-inclination` (and the disk position angle) instead of leaving the orientation on the per-launch draw, so a run is reproducible frame for frame.
 
 | Preset | Accuracy label | How grounded | What it shows | Numbers used |
 |---|---|---|---|---|
-| schwarzschild | faithful | **grounded**: the metric, the shadow radius and the ISCO are exact for a non-rotating hole; only the disk emission is artistic | a non-rotating hole seen 60 degrees from the disk plane: round shadow, the lensed far side of the disk arching over it, near-symmetric brightness (spin 0, so no beaming asymmetry from rotation) | Schwarzschild 1916; shadow critical impact parameter 3√3/2 r_s; innermost stable circular orbit 3 r_s (Bardeen, Press and Teukolsky 1972). Spin is 0, so the spin-dependent edge and speed are exact rather than approximated. |
-| thin-disk-relativistic | artistic | **approximation**: the disk model, beaming and redshift are the textbook relativistic ones, but the ray tracing is Schwarzschild and spin only moves the inner edge | a thin disk seen 75 degrees from the plane in the faithful palette: the approaching side bright and blue-shifted, the receding side dim and red, the lensed underside of the far disk visible above and below the shadow | Novikov and Thorne 1973 thin-disk model; Doppler beaming and gravitational redshift in the relativistic limit as in Luminet 1979. Spin 0.6 is applied as an inner-edge shift only (not full Kerr geodesics), which is why the label is artistic, not faithful. |
+| schwarzschild | faithful | **grounded**: the metric, the shadow radius and the ISCO are exact for a non-rotating hole; only the disk emission is artistic | a non-rotating hole seen 60 degrees from the disk normal: round shadow, the lensed far side of the disk arching over it, Doppler-asymmetric brightness (the orbiting disk beams even at black-hole spin 0) | Schwarzschild 1916; shadow critical impact parameter 3√3/2 r_s; innermost stable circular orbit 3 r_s (Bardeen, Press and Teukolsky 1972). Spin is 0, so the spin-dependent edge and speed are exact rather than approximated. |
+| thin-disk-relativistic | artistic | **approximation**: the disk model, beaming and redshift are the textbook relativistic ones, but the ray tracing is Schwarzschild and spin only moves the inner edge | a thin disk seen 75 degrees from the disk normal in the faithful palette: the approaching side bright and blue-shifted, the receding side dim and red, the lensed underside of the far disk visible above and below the shadow | Novikov and Thorne 1973 thin-disk model; Doppler beaming and gravitational redshift in the relativistic limit as in Luminet 1979. Spin 0.6 changes the artistic inner edge, rotation speed and capture outline (not full Kerr geodesics), which is why the label is artistic, not faithful. |
 
 Neither preset touches `beaming` behaviour beyond setting the option value (`schwarzschild` 1, `thin-disk-relativistic` 1.8), and neither modifies any existing preset. `docs/BLACKHOLE-OPTIONS.md` documents the new keys, their ranges, their `-1` auto sentinel and exactly what auto reproduces.
 
@@ -59,13 +76,13 @@ The `kerr` and `thin-disk-relativistic` presets describe prograde physics (the I
 
 ## Screenshots
 
-`docs/blackhole/presets-*.jpg`: all eight presets at four times each.
+`docs/blackhole/presets-*.jpg`: the eight original presets at four times each.
 
 ## GPU classes and measured performance
 
 Every preset declares `min-gpu-class` (the weakest GPU class that still runs it at the bar of 30 fps with a 95th percentile frame time under 40 ms) and `measured`. Classes: `weak` (Intel UHD 630 reference), `mid` (Mali-G720 reference), `strong` (Radeon Pro 5500M, RTX 2060 class). The class comes from `NCZ_GPU_CLASS` when the launcher sets it (from its calibration), otherwise from GL_RENDERER (Intel and CPU renderers weak, Mali mid, everything else strong).
 
-Weak-class defaults (used unless the user sets the options): render scale 0.5 (960x540 upscaled to 1080p by the compositor), the ray-step budget at its lowest, no bloom, half the nebula and star density, torus opacity x0.6. Measured on test host A (Intel UHD 630, Mesa iris, 1920x1080, clean timing, 26 s per run, no readbacks):
+Weak-class defaults (used unless the user sets the options): render scale 0.5 (960x540 upscaled to 1080p by the compositor), the ray-step budget at its lowest, no bloom, half the nebula and star density, torus opacity x0.6. Measured on the test host (Intel UHD 630, Mesa iris, 1920x1080, clean timing, 26 s per run, no readbacks):
 
 | Preset | weak (UHD 630) fps, p95 | mid (Mali-G720, 1080p) | strong (Navi14) | min-gpu-class |
 |---|---|---|---|---|
@@ -78,8 +95,13 @@ Weak-class defaults (used unless the user sets the options): render scale 0.5 (9
 | blazar | 49, 20.7 ms | 60 | 60 | weak |
 | microquasar | 52, 19.6 ms | 60 | 60 | weak |
 | kerr | 53, 19.2 ms | 60 | 60 | weak |
+| dark-lens | unmeasured | unmeasured | unmeasured | unmeasured |
+| riaf | unmeasured | unmeasured | unmeasured | unmeasured |
+| thick-torus | unmeasured | unmeasured | unmeasured | unmeasured |
+| m87-jet | unmeasured | unmeasured | unmeasured | unmeasured |
+| no-doppler | unmeasured | unmeasured | unmeasured | unmeasured |
 
-The eight original presets and Black Hole itself clear the bar on the weakest reference GPU at the weak-class defaults, so all are `weak`. The RTX 2060 was not measured here. Scene presets (2026-09-29, `--scene`). On test host A these were measured with the weak-class light mode; on Mali-G720 (O6N, mali_kbase) with the rich mode that the mid class uses, with light mode for comparison; and on the RTX 2060 via per-process PRIME offload. Runs were 26 s with seed 42 and no readbacks. The merger, TDE and galaxy runs start 35, 40 and 30 s into their cycle, so they cover the heavy phases:
+The eight original presets and Black Hole itself clear the bar on the weakest reference GPU at the weak-class defaults, so all are `weak`. The five presets added in Stages 3-4 (`dark-lens`, `riaf`, `thick-torus`, `m87-jet`, `no-doppler`) are **unmeasured**: the volumetric flow they add (or their jet/doppler paths) is per-step ray work that has not yet been measured on the weak reference GPU, so they are `unmeasured` in every cell of the table above. They are opt-in and not defaults. Each inherits the blackhole renderer's requirements, and none becomes a default until it has been measured on the reference GPUs. The RTX 2060 was not measured here. Scene presets (2026-09-29, `--scene`). On the test host these were measured with the weak-class light mode; on Mali-G720 (mali_kbase) with the rich mode that the mid class uses, with light mode for comparison; and on the RTX 2060 via per-process PRIME offload. Runs were 26 s with seed 42 and no readbacks. The merger, TDE and galaxy runs start 35, 40 and 30 s into their cycle, so they cover the heavy phases:
 
 | Preset | weak (UHD 630, 960x540, light) fps, p95 | mid (Mali-G720, 1080p, rich) fps, p95 | strong (RTX 2060) | min-gpu-class |
 |---|---|---|---|---|
@@ -105,3 +127,18 @@ Every scene clears the weak bar at the weak-class defaults, so none is strong-on
 | no-doppler | **Artistic** diagnostic preset: faithful palette with the Doppler colour shift and asymmetry disabled. |
 
 The Doppler factor is a procedural approximation because the shader does not calculate a relativistic orbital β. Jets are not MHD.
+
+## Inclination sweep
+
+| Preset | Notes |
+|---|---|
+| sweep | **Artistic** camera preset: the sweep is a camera path (fixed azimuth and distance, cosine-eased inclination from about 15 to 90 degrees), not a physical model; **Grounded** in the existing Schwarzschild shadow, lensing and faithful-palette disk, which stay physically motivated. The disk keeps its own orientation while the sky rotates around it, so the same system is seen from many viewing angles in one cycle. Uses flyby=sweep, sweep-range 75, duration 60, distance 13 to 20, faithful palette. |
+
+`flyby=sweep` sweeps the observer inclination continuously (one full cycle per `duration`, 60 s here) with the disk orientation fixed by the per-launch draw. With `disk-inclination` left at auto the disk follows the camera as it always has; pin `disk-inclination` to freeze the disk and sweep the camera around it.
+The shader computes a clamped Schwarzschild circular-orbit speed, but projects it using disk azimuth rather than the local observer direction. Jets are not MHD.
+## Palette and enhancement presets
+
+| Preset | Notes |
+|---|---|
+| enhanced | The single hole with the rendering improvements bundled: `style=enhanced` (director camera, luminance tone map, disk hot spots and spiral wave, photon ring, bright stars, precessing and duty-cycled jets, burn-in drift) with the four-corner telemetry overlay on. Cost is the enhanced look, not a new scene: measured 52 fps, p95 33.6 ms on the UHD 630 at the weak-class defaults and 60 fps on Mali-G720 and RTX 2060. |
+| cygnus | The `cygnus` palette (NCZ-OS 26.10 magenta #E0309E and cyan #22D3EE on violet-black #0B0714) with the enhanced bundle above it and the director camera. Same cost as `enhanced`: the palette only changes colours. |

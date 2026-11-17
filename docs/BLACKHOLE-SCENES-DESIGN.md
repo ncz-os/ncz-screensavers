@@ -5,7 +5,7 @@ One concern: what to add beyond the current single-hole renderer, how it is pack
 ## Packaging model
 
 1. **Presets** (done, `BLACKHOLE-PRESETS.md`): named option bundles for the existing renderer. Each is optionally its own catalog row (`presets.tsv`), launching `blackhole_gles3 --preset=<id>`. Cheap to add; no shader work when the look can be reached with existing options plus the small extras (`disk-outer`, `jet-length`, `torus`, `companion`).
-2. **Scenes** (built 2026-09-29 for binary, merger, tidal disruption, galaxy zoom and three-body; see "Built scenes" below): heavier render modes selected by a `scene` option on the same binary, reusing the renderer, palettes, options plumbing and render-scale. Each scene ships a light quality mode for iGPUs. Both mechanisms get an accuracy label shown in the UI: `faithful` (geometry and numbers follow published physics or measurements) or `artistic` (motivated, scaled or stylized).
+2. **Scenes** (built 2026-09-29 for binary, merger, tidal disruption, galaxy zoom and three-body; see "Built scenes" below): heavier render modes selected by a `scene` option on the same binary, reusing the renderer, palettes, options plumbing and render-scale. The three multi-hole scenes ship a light quality mode for iGPUs; TDE and galaxy retain the single-hole integrator. Both mechanisms get an accuracy label shown in the UI: `faithful` (geometry and numbers follow published physics or measurements) or `artistic` (motivated, scaled or stylized).
 
 ## Measured baseline (Schwarzschild ray-marcher, default options)
 
@@ -18,11 +18,11 @@ One concern: what to add beyond the current single-hole renderer, how it is pack
 
 Costs below are estimates relative to that baseline (x1.0) and are marked as such until built.
 
-## Scene menu
+## Scene menu (historical estimates; built behavior is below)
 
 | Scene | Feasibility | Est. cost | Accuracy | Notes |
 |---|---|---|---|---|
-| Kerr (spinning), proper | medium | x1.4 to x1.9 | faithful | Replace the Schwarzschild Binet integrator with Kerr geodesics (Carter constant, Boyer-Lindquist or Kerr-Schild). Gives the real frame-dragging shadow offset and asymmetry. Today `spin` only moves the disk edge (ISCO) and speeds the disk. |
+| Kerr (spinning), proper | medium | x1.4 to x1.9 | faithful | Replace the Schwarzschild Binet integrator with Kerr geodesics (Carter constant, Boyer-Lindquist or Kerr-Schild). Gives the real frame-dragging shadow offset and asymmetry. Today `spin` moves an artistic disk edge, speeds the disk and changes the single-hole capture outline; it does not integrate Kerr rays. |
 | Quasar / AGN, proper | medium | x1.1 to x1.3 | artistic | Presets `quasar`, `quasar-edge-on`, `blazar`, `ton-618` exist. Missing: lensed torus, broad-line clouds, jet precession and knots moving at c. |
 | Microquasar (Cygnus X-1), proper | medium | x1.1 | artistic | Preset exists; the companion is opt-in (`--companion=1`) and is lensed: the star and an analytic Roche-lobe stream are tested on every step of the same bent ray as the disk. Not done: stream integrated as geodesic particles. |
 | Sagittarius A*, extras | medium | x1.1 | faithful | Preset exists. Missing: flares (hourly brightening hot spot on the ISCO orbit, period about 30 minutes at r = 6 GM/c^2), S-stars on Keplerian ellipses (S2 period 16 yr, pericenter 120 AU), scaled time. |
@@ -55,9 +55,11 @@ Steps 5, 6 and 7 and the three-hole part of step 8 were built on 2026-09-29 (nex
 
 Horizon radius r_s = 2GM/c^2 = 2.95 km per solar mass. Sgr A*: 4.3e6 solar masses, 8.28 kpc (GRAVITY 2019; EHT 2022 shadow about 52 microarcseconds). M87*: 6.5e9 solar masses, 16.8 Mpc, shadow about 42 microarcseconds (EHT 2019). TON 618: about 4e10 solar masses (estimates up to 6.6e10). Cygnus X-1: 21.2 solar mass hole, 40.6 solar mass companion, 5.6 day period, inclination 27 degrees, 2.2 kpc (Miller-Jones 2021). ISCO for prograde Kerr orbits: 3 r_s at a = 0 to about 0.6 r_s at a = 0.998 (Bardeen, Press, Teukolsky 1972).
 
+**These are not photographs.** The EHT numbers above (Sgr A* and M87* shadows and the masses they help constrain) come from reconstructed interferometric radio observations at a 1.3 mm wavelength, not visible-light photographs. Every scene and preset here is a visualisation inspired by those measurements and the models they constrain; the rendered colours are a display choice, not physical wavelengths mapped to RGB. Literature luminosity and mass claims (TON 618, the quasar presets) are quoted to set scale in scenes labelled `artistic`, not to claim a measured look.
+
 ## Built scenes (2026-09-29)
 
-Selected with `--scene` (`NCZ_BLACKHOLE_SCENE`, `scene=` in `blackhole.conf`, or a preset row). All five are labeled **artistic**. The laws are right, but time and length are compressed for viewing, and the lensing by several holes is a superposition of single-hole fields, which is not a solution of general relativity.
+Selected with `--scene` (`NCZ_BLACKHOLE_SCENE`, `scene=` in `blackhole.conf`, or a preset row). All five are labeled **artistic**. The formulas are physically motivated approximations; time and length are compressed for viewing, and the lensing by several holes is a superposition of single-hole fields, which is not a solution of general relativity.
 
 | Scene | What happens | Physics used | Repeats |
 |---|---|---|---|
@@ -66,6 +68,7 @@ Selected with `--scene` (`NCZ_BLACKHOLE_SCENE`, `scene=` in `blackhole.conf`, or
 | `tidal-disruption` | A star on a parabolic orbit is stretched and torn apart at pericenter. Its bound debris wraps into a new disk with a diffuse edge and a t^(-5/3) flare. The unbound half escapes. A weak jet appears late | Barker's equation for the parabola, fallback ~ t^(-5/3) (Rees 1988, Phinney 1989). The star (a sphere tested against every ray segment) and the debris stream (shaded at the disk-plane crossings) are both lensed | every 110 s |
 | `galaxy-zoom` | Holds on a whole spiral galaxy, then makes a logarithmic dive through the bulge to the nucleus and lingers at the hole. The galactic band is lensed around the hole | Exponential disk, logarithmic spiral arms, dust lanes, star-forming knots, and a Gaussian bulge integrated along the ray in closed form. The galaxy is scaled down by many orders of magnitude | every 80 s |
 | `three-body` | Three equal holes chase each other along one figure eight, and the figure slowly turns | Figure-eight choreography (Moore 1993, Chenciner and Montgomery 2000). The curve x = S sin tau, y = 0.315 S sin 2 tau is used as a close fit | no |
+| `quasar` | A single active nucleus seen near the jet axis (about 34 degrees from the pole): extreme luminosity, a hot compact corona with a tone-mapped glare over the shadow, very bright narrow bipolar jets with travelling shock knots, a broad radiation-pressure disk wind, strong Doppler beaming, and heavy infall of debris and nebula streams. It is the single-hole render plus a corona/wind/knot pass, so it stays cheap | Artistic, but motivated: Shakura-Sunyaev disk, the unified AGN model (Antonucci 1993; Urry and Padovani 1995), Doppler boosting of the approaching jet, radiation-pressure-driven winds. Knots and wind are straight-ray approximations | no |
 
 **Quality modes.** `--scene-quality=auto|light|rich`. auto means light on the weak GPU class and rich elsewhere.
 - **light** is a thin-lens approximation. Each hole bends the straight ray once, at its closest approach (nearest hole first), by 2 r_s / b plus a steep term near the critical impact parameter. That term draws the photon ring and the lensed far side of each disk, and it holds 60 fps on the Intel UHD 630 at the weak render scale.
@@ -95,3 +98,7 @@ Changes that do apply to the default: stars no longer grow into large discs wher
 ### The pole "large dots"
 
 The star field has not been a longitude/latitude grid since 2026-09-28: stars are hashed in an equal-angle cube map, 208 cells per face. The remaining cause of large dots was magnification. Each star had a fixed radius of 0.34 cells, so where the lens stretches the sky (near the photon ring, and in pole-on views where much of the frame looks at lensed sky) a star grew with the magnification into a disc many pixels wide. The radius now follows the pixel footprint in the lensed sky: `fwidth` of the escaped ray direction, taken outside all branches, where derivatives are defined. A star stays about 1.3 pixels wide at any magnification and still brightens where it is magnified. The old 720x360 lat/long stretch no longer exists in the code; `docs/blackhole-scenes/stars-*.jpg` compares the two.
+
+## Audit caveats (2026-10-27)
+
+The camera/director behavior and its Stage 1 observer transform remain under development. Statements about no-roll, exact angles and identical defaults are design intent, not runtime acceptance evidence. Light/rich changes the physical approximation; ray-budget truncation changes results as well as cost. Three-body is an analytic figure-eight fit, not N-body integration; TDE debris is analytic, not the particle system proposed above. Jet precession and moving knots already exist. The galaxy camera is a scene, not a `flyby=zoom` enum.

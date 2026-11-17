@@ -5,10 +5,18 @@
  * test pins the safety envelope from docs/BLACKHOLE-RANDOMIZE.md and the
  * class gating rule (a scene flagged above the GPU class is never picked
  * unless the heavy pool was opted into).
+ *
+ * Composition envelope (2026-11-14, live-vs-capture investigation): a preset
+ * whose [blackhole] scene= is not "single"/"quasar"/unset changes the composition and
+ * may park the singularity off-centre. It must not roll under the default
+ * entry point (fail-before: it did), and must be reachable via the explicit
+ * opt-in (pass-after: both directions proven).
  */
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "blackhole_randomize.h"
 
 static int failures = 0;
@@ -52,10 +60,12 @@ static const Row ENV[] = {
 static const char *CLASSES[3] = {"weak", "mid", "strong"};
 
 static const BhRandomPreset CAT[] = {
-    {"alpha-weak", "weak"},
-    {"beta-mid", "mid"},
-    {"gamma-strong", "strong"},
-    {"delta-weak", "weak"},
+    {"alpha-weak", "weak", ""},
+    {"beta-mid", "mid", ""},
+    {"gamma-strong", "strong", ""},
+    {"delta-weak", "weak", ""},
+    {"epsilon-scene", "weak", "galaxy-zoom"},
+    {"zeta-scene-strong", "strong", "binary"},
 };
 #define NCAT (sizeof CAT / sizeof CAT[0])
 
@@ -155,11 +165,107 @@ static void test_pinning(void) {
     CHECK(!bh_randomize_pinned(NULL, "palette"), "NULL pin list");
 }
 
+static int is_scene_preset(const char *id) {
+    for (size_t k = 0; k < NCAT; k++)
+        if (!strcmp(CAT[k].id, id))
+            return CAT[k].scene[0] && strcmp(CAT[k].scene, "single") != 0 &&
+                   strcmp(CAT[k].scene, "quasar") != 0;
+    return -1; /* unknown id */
+}
+
+static void test_composition_envelope(void) {
+    /* Enforced entry point (allow_scene_presets=0): a composition-changing
+     * preset must never roll. Fail-before: it did (this is the defect the
+     * 2026-11-14 live evidence showed on the lock screen). */
+    for (uint32_t s = 1; s <= 10000u; s++) {
+        BhRandomRoll r;
+        CHECK(bh_randomize_roll(s, BH_RAND_EVERYTHING, "strong", 1, CAT, NCAT, NULL, &r) == 0, "roll failed");
+        int scene = is_scene_preset(r.preset);
+        CHECK(scene == 0, "composition envelope violated seed=%u picked '%s' (scene preset)", s, r.preset);
+    }
+    /* Opt-in (allow_scene_presets=1): scene presets become reachable again
+     * (both-ways proof of the check). */
+    long scene_hits = 0;
+    for (uint32_t s = 1; s <= 10000u; s++) {
+        BhRandomRoll r;
+        CHECK(bh_randomize_roll_ex(s, BH_RAND_EVERYTHING, "strong", 1, CAT, NCAT, NULL, 1, &r) == 0, "roll failed");
+        if (is_scene_preset(r.preset) == 1) scene_hits++;
+    }
+    CHECK(scene_hits > 0, "allow_scene_presets=1 never reached a scene preset (pool dead)");
+    fprintf(stderr, "composition envelope: 10000 enforced rolls clean, %ld scene picks with opt-in\n", scene_hits);
+    /* A catalogue of only scene presets must refuse under the envelope
+     * rather than overreach. */
+    static const BhRandomPreset ONLY_SCENE[] = {
+        {"s1", "weak", "binary"}, {"s2", "weak", "merger"},
+    };
+    BhRandomRoll r;
+    CHECK(bh_randomize_roll(1u, BH_RAND_EVERYTHING, "strong", 1, ONLY_SCENE, 2, NULL, &r) == -1,
+          "envelope must refuse an all-scene catalogue");
+    CHECK(bh_randomize_roll_ex(1u, BH_RAND_EVERYTHING, "strong", 1, ONLY_SCENE, 2, NULL, 1, &r) == 0,
+          "opt-in must accept an all-scene catalogue");
+    /* scene=quasar is still one centred hole (jets, corona): inside the envelope */
+    static const BhRandomPreset ONLY_QUASAR[] = {{"q1", "weak", "quasar"}};
+    CHECK(bh_randomize_roll(1u, BH_RAND_EVERYTHING, "strong", 1, ONLY_QUASAR, 1, NULL, &r) == 0 &&
+          !strcmp(r.preset, "q1"),
+          "the quasar scene is a single-hole composition and must stay eligible");
+}
+
+static void test_catalogue_scene(void) {
+    /* The catalogue must read each preset's [blackhole] scene= (empty when
+     * unset) so the roll can apply the composition envelope. */
+    char dir[] = "/tmp/bh-rand-cat-XXXXXX";
+    if (!mkdtemp(dir)) { CHECK(0, "mkdtemp failed"); return; }
+    struct { const char *name, *body; } F[] = {
+        {"fx-single.conf", "[preset]\nname=Fx single\nmin-gpu-class=weak\n[blackhole]\nflyby=drift\n"},
+        {"fx-scene.conf", "[preset]\nname=Fx scene\nmin-gpu-class=weak\n[blackhole]\nscene=binary\n"},
+    };
+    for (size_t i = 0; i < 2; i++) {
+        char p[512];
+        snprintf(p, sizeof p, "%s/%s", dir, F[i].name);
+        FILE *f = fopen(p, "w");
+        if (!f) { CHECK(0, "cannot write %s", p); return; }
+        fputs(F[i].body, f);
+        fclose(f);
+    }
+    setenv("NCZ_PRESET_DIR", dir, 1);
+    BhRandomPreset cat[64];
+    size_t n = bh_randomize_catalogue("blackhole", cat, 64);
+    unsetenv("NCZ_PRESET_DIR");
+    int saw_single = 0, saw_scene = 0;
+    for (size_t k = 0; k < n; k++) {
+        if (!strcmp(cat[k].id, "fx-single")) {
+            saw_single = 1;
+            CHECK(cat[k].scene[0] == 0, "fx-single scene should be empty, got '%s'", cat[k].scene);
+        }
+        if (!strcmp(cat[k].id, "fx-scene")) {
+            saw_scene = 1;
+            CHECK(!strcmp(cat[k].scene, "binary"), "fx-scene scene should be 'binary', got '%s'", cat[k].scene);
+        }
+    }
+    CHECK(saw_single && saw_scene, "fixture presets missing from catalogue (n=%zu)", n);
+    /* Every real blackhole preset that declares a scene must carry a
+     * non-single value so the envelope can see it. Only enforced when the
+     * shipped catalogue is visible from the cwd (meson runs tests from the
+     * build dir; the fixture parse above is cwd-independent). */
+    int real_scenes = 0;
+    for (size_t k = 0; k < n; k++) {
+        if (cat[k].scene[0] && strcmp(cat[k].scene, "single") != 0) real_scenes++;
+    }
+    fprintf(stderr, "catalogue scene: %zu presets, %d composition-changing\n", n, real_scenes);
+    if (access("assets/screensaver-chooser/options/presets/blackhole", R_OK) == 0) {
+        /* 6 shipped scene presets (binary, binary-quasars, galaxy-zoom,
+         * merger, three-body, tidal-disruption) + the fx-scene fixture. */
+        CHECK(real_scenes >= 7, "expected the 6 shipped scene presets + fixture, got %d", real_scenes);
+    }
+}
+
 int main(void) {
     test_determinism();
     test_envelope();
     test_class_gating();
     test_pinning();
+    test_composition_envelope();
+    test_catalogue_scene();
     if (failures) { fprintf(stderr, "%d check(s) failed\n", failures); return 1; }
     printf("blackhole randomize: ok\n");
     return 0;

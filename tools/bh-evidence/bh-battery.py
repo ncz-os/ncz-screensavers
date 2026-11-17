@@ -49,7 +49,7 @@ def find_display():
         if not p.is_dir():
             continue
         for s in sorted(p.glob("wayland-*")):
-            if s.is_socket() or s.name.endswith("-lock") is False:
+            if s.is_socket() and not s.name.endswith(".lock"):
                 return d, s.name
     return None, None
 

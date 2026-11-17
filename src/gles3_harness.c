@@ -374,6 +374,12 @@ static void guard_renderer(const char *where) {
     /* Only honored when the machine has no hardware GPU (see ncz_gpu_guard.h). */
     const char *allow = getenv("NCZ_ALLOW_SOFTWARE");
     if (!allow || !allow[0]) allow = getenv("NCZ_ALLOW_SOFTWARE_FALLBACK");
+    const char *capture = ncz_opts_get(ncz_harness_opts(), "capture");
+    if (g_headless && capture && capture[0] &&
+        allow && !strcmp(allow, "1") && ncz_renderer_is_software(rend)) {
+        fprintf(stderr, "[guard] explicit offline capture on %s; not a hardware performance result\n", rend);
+        return;
+    }
     if (ncz_gpu_guard_check("", rend, allow, gmsg, sizeof gmsg)) {
         fprintf(stderr, "[guard] %s\n", gmsg);
         ncz_harness_die(3);
@@ -403,6 +409,7 @@ static void hack_init_once(struct app *a) {
     xs_compat_apply_var_defaults(hack->opts, hack->defaults_str);
     xs_compat_apply_mode_defaults(&a->mi);
     init_GL(&a->mi);
+    a->configured = true; /* partial init owns resources too */
     hack->init_cb(&a->mi);
     if (hack->reshape_cb) {
         hack->reshape_cb(&a->mi, a->width, a->height);
@@ -425,9 +432,15 @@ static void surface_configured(struct app *a, uint32_t w, uint32_t h) {
          * renders at or below the resolution that was configured (a user
          * choice, the weak-GPU default, or native), and moves down in 1/32
          * steps when the measured frame time misses the pacer target. */
-        ncz_render_scale_init(&a->rctrl, a->rscale, NCZ_RENDER_SCALE_MIN,
+        extern double ncz_hack_scale_floor(void) __attribute__((weak));
+        double floor_scale=ncz_hack_scale_floor?ncz_hack_scale_floor():NCZ_RENDER_SCALE_MIN;
+        ncz_render_scale_init(&a->rctrl, a->rscale, floor_scale,
                                a->rscale, NCZ_RENDER_TARGET_MS,
                                NCZ_RENDER_REALLOC_FRAMES, NCZ_RENDER_WARMUP_FRAMES);
+        /* The shared initializer protects its usual floor. A renderer with
+         * temporal reconstruction may explicitly accept a lower one. */
+        if(floor_scale>=.25 && floor_scale<a->rctrl.min_scale)
+            a->rctrl.min_scale=floor_scale;
         a->rctrl_ready = 1;
         apply_render_size(a, (int)w, (int)h);
         a->egl_window = wl_egl_window_create(a->surface, a->width, a->height);
@@ -831,8 +844,16 @@ have_display:
             has_gl_colorspace ? "EGL_GL_COLORSPACE_LINEAR" : "driver-default",
             ext_client);
 
-    a->egl_config = ncz_gles3_choose_config_for(a->egl_display,
-                                               surfaceless ? EGL_DONT_CARE : EGL_WINDOW_BIT);
+    /* The surfaceless EGL platform (headless capture) has NO window
+     * configs: it only offers pbuffers.  Asking it for an EGL_WINDOW_BIT
+     * config fails with EGL_BAD_ATTRIBUTE and the process never starts,
+     * which is why the headless capture path could not render anything.
+     * A pbuffer config is accepted there; the capture path renders into
+     * its own FBO and never touches the surface, so the surface class is
+     * immaterial as long as the context can be made current. */
+    a->egl_config = ncz_gles3_choose_config(a->egl_display,
+                                             g_headless ? EGL_PBUFFER_BIT
+                                                        : EGL_WINDOW_BIT);
     if (!a->egl_config) {
         fprintf(stderr, "gles3_harness: no GLES3 EGL configs\n");
         ncz_harness_die(1);
@@ -909,8 +930,13 @@ have_display:
 static void app_fini(struct app *a) {
     if (a->frame_cb) { wl_callback_destroy(a->frame_cb); a->frame_cb = NULL; }
 
-    if (a->configured && hack->free_cb) {
-        hack->free_cb(&a->mi);
+    if (a->configured) {
+        a->configured = false;
+        /* Rebind for shutdown, including failures during surface setup. */
+        if (a->egl_context != EGL_NO_CONTEXT &&
+            eglMakeCurrent(a->egl_display, a->egl_surface, a->egl_surface,
+                           a->egl_context) && hack->free_cb)
+            hack->free_cb(&a->mi);
     }
 
     if (a->egl_context != EGL_NO_CONTEXT) {

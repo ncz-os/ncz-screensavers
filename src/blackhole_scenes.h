@@ -23,30 +23,46 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#define BH_SCENES "single,binary,merger,tidal-disruption,galaxy-zoom,three-body"
-enum { BH_SC_SINGLE, BH_SC_BINARY, BH_SC_MERGER, BH_SC_TDE, BH_SC_GALAXY, BH_SC_THREE, BH_SC_COUNT };
+#define BH_SCENES "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar"
+enum { BH_SC_SINGLE, BH_SC_BINARY, BH_SC_MERGER, BH_SC_TDE, BH_SC_GALAXY, BH_SC_THREE, BH_SC_QUASAR, BH_SC_COUNT };
+
+/* Keep the telemetry lookup sized to the scene enum. Quasar used to read a
+ * seventh pointer from a six-entry array (often the adjacent GLSL source). */
+static const char *bh_object_class(int scene) {
+    static const char *const names[BH_SC_COUNT] = {
+        [BH_SC_SINGLE] = "", [BH_SC_BINARY] = "binary",
+        [BH_SC_MERGER] = "merger", [BH_SC_TDE] = "tde",
+        [BH_SC_GALAXY] = "galaxy", [BH_SC_THREE] = "three-body",
+        [BH_SC_QUASAR] = "quasar"
+    };
+    return scene >= 0 && scene < BH_SC_COUNT && names[scene] ? names[scene] : "";
+}
 
 static int bh_scene_id(const char *n) {
-    static const char *t[] = {"single", "binary", "merger", "tidal-disruption", "galaxy-zoom", "three-body"};
+    static const char *t[] = {"single", "binary", "merger", "tidal-disruption", "galaxy-zoom", "three-body", "quasar"};
     for (int i = 0; i < BH_SC_COUNT; i++)
         if (!strcmp(n, t[i])) return i;
     return 0;
 }
 
 /* Default cycle length (s) of the scenes that restart; 0 = continuous. */
-static const double BH_SC_CYCLE[BH_SC_COUNT] = {0, 0, 75, 110, 80, 0};
+static const double BH_SC_CYCLE[BH_SC_COUNT] = {0, 0, 75, 110, 80, 0, 0};
 /* Default camera path (flyby type) when --flyby=auto, and distance range. */
-static const int BH_SC_FLY[BH_SC_COUNT] = {0, 1, 2, 2, 2, 7};
-static const double BH_SC_DMIN[BH_SC_COUNT] = {0, 26, 28, 20, 14, 24};
-static const double BH_SC_DMAX[BH_SC_COUNT] = {0, 34, 36, 27, 20, 32};
+static const int BH_SC_FLY[BH_SC_COUNT] = {0, 1, 2, 2, 2, 7, 1};
+static const double BH_SC_DMIN[BH_SC_COUNT] = {0, 26, 28, 20, 14, 24, 30};
+static const double BH_SC_DMAX[BH_SC_COUNT] = {0, 34, 36, 27, 20, 32, 40};
 /* Field-of-view zoom (telephoto) and default orbit-plane inclination (radians,
- * used when --inclination is automatic) per scene. */
-static const float BH_SC_ZOOM[BH_SC_COUNT] = {1, 1.35f, 1.35f, 1, 1, 1.3f};
-static const float BH_SC_INCL[BH_SC_COUNT] = {-1, 0.5f, 0.5f, 0.6f, 0.72f, 0.45f};
+ * used when --inclination is automatic) per scene. The quasar sits at ~34
+ * degrees above the disk plane: near enough to the jet axis that the two lobes
+ * and the wind are foreshortened into the frame, tilted enough that BOTH are
+ * visible back-to-back. */
+static const float BH_SC_ZOOM[BH_SC_COUNT] = {1, 1.35f, 1.35f, 1, 1, 1.3f, 1.15f};
+static const float BH_SC_INCL[BH_SC_COUNT] = {-1, 0.5f, 0.5f, 0.6f, 0.72f, 0.45f, 0.6f};
 
 typedef struct {
     int scene;      /* BH_SC_* */
     int light;      /* 1 = light (thin-lens) mode for weak GPUs */
+    double gal_near; /* optional mass-selected closing distance */
     double cycle;   /* seconds per cycle for restarting scenes */
     float q;        /* mass ratio option, 0 = per launch/cycle random */
     float sep;      /* separation option, 0 = default */
@@ -242,7 +258,7 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
         /* Powers-of-ten dive: hold on the whole galaxy, a logarithmic zoom to
          * the nucleus, then linger at the hole. Distances in r_s; the galaxy
          * is scaled down enormously (a real one is ~1e10 r_s across). */
-        double u = ts / T, D0 = 26000.0, D1 = 15.0, e;
+        double u = ts / T, D0 = 26000.0, D1 = c->gal_near>0?c->gal_near:15.0, e;
         if (u < 0.07) e = 0;
         else if (u < 0.74) { double x = (u - 0.07) / 0.67; e = x * x * x * (x * (x * 6 - 15) + 10); }
         else e = 1;
@@ -255,11 +271,11 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
         f->zoom[3] = 1.f;
         f->gal[0] = (float)(2 + (bhs_u(sd, k, 7) < 0.25f ? 1 : 0) + (bhs_u(sd, k, 8) < 0.1f ? 1 : 0));
         f->gal[1] = 0.22f + 0.2f * bhs_u(sd, k, 9);
-        f->gal[2] = 3000.f;
-        f->gal[3] = 6.2831853f * bhs_u(sd, k, 10) + (float)(ts * 0.004);
+        f->gal[2] = 1800.f+2400.f*bhs_u(sd,k,14);
+        f->gal[3] = 6.2831853f * bhs_u(sd, k, 10);
         f->gal2[0] = bhs_u(sd, k, 11);
         f->gal2[1] = 0.55f + 0.45f * bhs_u(sd, k, 12);
-        f->gal2[2] = 900.f;
+        f->gal2[2] = f->gal[2]*(.16f+.27f*bhs_u(sd,k,15));
         f->gal2[3] = bhs_u(sd, k, 13);
         break;
     }

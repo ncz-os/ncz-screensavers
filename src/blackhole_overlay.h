@@ -1,0 +1,165 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* blackhole_overlay.h - the Black Hole telemetry overlay.
+ *
+ * Four small monospace readouts in the four corners of the frame, drawn by the
+ * engine itself in its own GL context as the FINAL pass after the scene (so
+ * bloom and tone mapping never touch the text). This replaces the deprecated
+ * separate GTK4 intro card process: a second client fighting the saver for the
+ * screen, which usually never showed at all.
+ *
+ *   TOP-LEFT     encounter  object class, seed (hex), flyby name, palette
+ *   TOP-RIGHT    geometry   periapsis (R_s), inclination (deg), spin
+ *   BOTTOM-LEFT  render     GPU class + renderer, render size, fps, pace level
+ *   BOTTOM-RIGHT clock      scene time mm:ss, time to the next re-roll,
+ *                           camera distance (R_s)
+ *
+ * Rules, all enforced here so they are testable without a GPU:
+ *   - Only values the engine actually resolved are shown. An unavailable value
+ *     is OMITTED, never printed as "-". Normalised art knobs (the per-launch
+ *     radius, temperature and density) are never presented as physical units.
+ *   - Text is small monospace, dim amber phosphor at alpha about 0.7, with a
+ *     margin of BHO_MARGIN_FRAC of the short side, scaled by the short side
+ *     with integer texels; HUD is never smaller than BHO_MIN_PX and classic
+ *     never smaller than BHO_CLASSIC_H pixels.
+ *   - Lines are truncated to a maximum width, and numeric fields are only
+ *     recomposed a few times a second (bho_refresh_slot) so they do not
+ *     shimmer.
+ *   - A corner never composes more than BHO_MAX_LINES lines. The bound is
+ *     enforced on EVERY append (bho_line in blackhole_overlay.c), not on the
+ *     last one, so adding a field to a corner drops the overflow instead of
+ *     writing past bho_block.lines. Two corners already fill all four lines
+ *     (encounter and render), so this is a live constraint, not spare room.
+ *
+ * The glyphs are a compiled-in bitmap font (bho_glyphs): no run-time font
+ * loading, no new dependency.
+ *
+ * The layout and composition are pure C on floats and strings, so
+ * tests/test_blackhole_overlay.c runs them without GL.
+ */
+#ifndef BLACKHOLE_OVERLAY_H
+#define BLACKHOLE_OVERLAY_H
+
+#include <stddef.h>
+
+/* Corners. BHO_Q_* index bho_layout.b; BHO_Q_NONE means "no block yet". */
+enum { BHO_Q_TL = 0, BHO_Q_TR = 1, BHO_Q_BL = 2, BHO_Q_BR = 3, BHO_QCORNERS = 4, BHO_Q_NONE = -1 };
+
+/* Margin from the frame edge, as a fraction of the SHORT side (about 3%). */
+#define BHO_MARGIN_FRAC 0.03f
+/* Smallest HUD cell height in pixels. Classic retains its native 8px floor. */
+#define BHO_MIN_PX BHO_CELL_H
+/* Glyph box: the default atlas cell is 7 x 11 texels and the cell is drawn as an
+ * integer multiple of the texture texel, so the size below is exact. */
+#define BHO_CELL_W 7
+#define BHO_CELL_H 11
+#define BHO_CLASSIC_W 5
+#define BHO_CLASSIC_H 8
+enum { BHO_FONT_HUD = 0, BHO_FONT_CLASSIC = 1 };
+int bho_font_width(int font);
+int bho_font_height(int font);
+const unsigned int *bho_font_atlas(int font);
+int bho_font_texel(int font, int g, int col, int row);
+/* Line pitch and line length limits. */
+#define BHO_LINE_GAP 1
+#define BHO_MAX_LINES 4
+#define BHO_MAX_CHARS 18
+/* Numeric fields are recomposed at most this many times a second. */
+#define BHO_REFRESH_HZ 4
+
+/* Atlas metrics (bho_glyphs.c). Rows are 32-bit big-endian packed, one per
+ * glyph row; bit (28 - column) is set where a texel is lit. */
+#define BHO_NGLYPHS 96
+#define BHO_GLYPH_W BHO_CELL_W
+#define BHO_GLYPH_H BHO_CELL_H
+
+/* Phosphor: a dim amber at alpha 0.7, premultiplied. */
+#define BHO_COLOR_R 1.0f
+#define BHO_COLOR_G 0.69f
+#define BHO_COLOR_B 0.25f
+#define BHO_COLOR_A 0.7f
+
+/* Everything the overlay may say, already resolved by the engine. A field
+ * with has_* = 0 (or an empty string) is omitted. Normalised art knobs are
+ * deliberately absent: the engine cannot state them in physical units. */
+typedef struct {
+    int font;                 /* BHO_FONT_*, zero selects HUD */
+    double mass, rs_km, tg;
+    float shadow_deg, lens_boost;
+    char obj_class[16];        /* "single", "binary", ... (empty = unknown) */
+    unsigned long seed;
+    int seed_set;
+    char encounter[48],phase[48];
+    char flyby[16];            /* resolved camera path name */
+    char palette[16];          /* resolved palette name */
+    int has_periapsis;
+    float periapsis_rs;
+    int has_inclination;
+    float inclination_deg;
+    int has_observer;
+    float lapse, redshift, horizon_px, shadow_px;
+    int has_spin;
+    float spin;                /* dimensionless a/M */
+    char gpu_class[16];        /* "weak", "mid", "strong" */
+    char renderer[96];         /* GL_RENDERER, shortened on display */
+    int render_w, render_h;
+    int has_fps;
+    float fps;                 /* measured over the last second */
+    float pace_level;          /* 0..1 adaptive ray-step level */
+    float scene_time_s;        /* mm:ss, from the scene clock */
+    float reroll_s;            /* seconds to the next re-roll; < 0 = none */
+    int has_camera;
+    float camera_rs;
+} bho_fields;
+
+/* One corner's composed block. x, y, w, h are in frame pixels with y measured
+ * DOWN from the top-left corner of the frame (the draw flips for GL). */
+typedef struct {
+    int q;
+    float x, y, w, h;
+    int px;                    /* cell height in pixels, a multiple of native height */
+    int line_count;
+    char lines[BHO_MAX_LINES][BHO_MAX_CHARS + 1];
+    int max_chars;             /* the truncation width this block was given */
+} bho_block;
+
+typedef struct {
+    int n;
+    int font;
+    bho_block b[BHO_QCORNERS];
+} bho_layout;
+
+/* Compose and place the corners for a render of w x h pixels. Returns 0 on
+ * success, -1 (and a layout with n = 0) for a frame that cannot hold text. */
+int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h);
+
+/* The quantised value-update slot of a scene time: numeric fields refresh
+ * once per slot (BHO_REFRESH_HZ per second), so within a slot the composed
+ * text is stable. */
+int bho_refresh_slot(double t);
+
+/* "m:ss" of a non-negative number of seconds (mm:ss beyond an hour, minutes
+ * are not wrapped); a negative value clamps to 0:00. */
+void bho_format_mmss(char *out, size_t n, double seconds);
+
+/* Shorten "Mesa Intel(R) UHD Graphics 630 (CFL GT2)" to something that fits a
+ * corner line. Pure string work, exposed for the layout test. */
+void bho_short_renderer(char *out, size_t n, const char *renderer, int max_chars);
+
+/* Draw a laid-out overlay into the CURRENT framebuffer, at frame size
+ * w x h. Draws only when the caller has resolved the `telemetry` toggle on,
+ * and bho_draw() is a no-op for an empty layout. The alpha is blended over
+ * the picture; the blend state is saved and restored, and nothing outside the
+ * corner rectangles is written. */
+void bho_draw(const bho_layout *l, int w, int h);
+
+/* Release the GL objects bho_draw created (safe to call at any time). */
+void bho_release(void);
+
+/* The compiled-in bitmap font (bho_glyphs.c): BHO_NGLYPHS cells of
+ * BHO_GLYPH_W x BHO_GLYPH_H, rows packed as described above, covering ASCII
+ * 0x20..0x7f. */
+const unsigned int *bho_glyph_atlas(void);
+/* Lit texel (col, row) of glyph set index g, 0 or 1. */
+int bho_glyph_texel(int g, int col, int row);
+
+#endif

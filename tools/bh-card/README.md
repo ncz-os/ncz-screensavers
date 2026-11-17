@@ -1,5 +1,14 @@
 # Probe telemetry intro card
 
+> **DEPRECATED 2026-11-02.** The Black Hole screensaver now draws the four-corner
+> telemetry overlay itself (`src/blackhole_overlay.{c,h}`, the `telemetry`
+> option), in its own GL context, as the last pass of the frame. This separate
+> GTK4 window is a second client fighting the saver for the screen and measured
+> on the test host exiting after 0.24 s instead of 6 s (its Gtk.Window was never added
+> to the Gtk.Application, so `app.run` returns at once), so it never reliably
+> showed. It is left here, unfixed, for reference and is no longer installed or
+> enabled. `make-card.py` still renders stills.
+
 A few seconds of type on black before each scene: what object the saver picked,
 its class, the geometry of the metric it renders (shadow / photon sphere / ISCO
 in Schwarzschild radii), the flyby, palette and seed, plus the re-roll timer.

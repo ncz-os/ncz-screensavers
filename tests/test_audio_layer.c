@@ -633,8 +633,8 @@ int main(int argc, char **argv) {
     /*     beside magmasimplex's own.                                      */
     /*                                                                     */
     /*     The source tree is looked up in the build dir (the run dir, and */
-    /*     the parents of a build/ subdir), then in the source root passed  */
-    /*     as argv[1] by meson (test(..., args: [meson.project_source_root()])). */
+    /*     the parents of a build/ subdir), then in the source root read from */
+    /*     NCZ_SOURCE_ROOT (argv[1] clashed with the child argv[1] modes). */
     /*     Without that last root the tree is simply not visible when the   */
     /*     build dir is not inside the source tree.                         */
     /* ---------------------------------------------------------------- */
@@ -662,9 +662,10 @@ int main(int argc, char **argv) {
             snprintf(cmd, sizeof cmd,
                      "grep -c 'ncz_audio_layer_configure_optin(ncz_harness_opts()' '%s'; "
                      "grep -c 'ncz_hack_audio_optin ? (ncz_hack_audio_optin' '%s'; "
-                     /* a definition, not the weak extern in the header */
-                     "grep -rlE 'int[[:space:]]+ncz_hack_audio_optin\\(void\\)[[:space:]]*[{]' "
-                     "'%s/src/' | wc -l",
+                     /* a definition, not the weak extern in the header: the harness
+             * must never define the optin itself (savers do, per design) */
+                     "grep -cE 'int[[:space:]]+ncz_hack_audio_optin\\(void\\)[[:space:]]*[{]' "
+                     "'%s'",
                      harness, harness, harness);
             char out[256] = "";
             FILE *p = popen(cmd, "r");
@@ -677,7 +678,7 @@ int main(int argc, char **argv) {
             sscanf(out, "%d %d %d", &call_site, &weak_test, &definers);
             CHECK(call_site == 1);   /* one configure, with the opt-in */
             CHECK(weak_test == 1);   /* and it is guarded by the weak symbol */
-            CHECK(definers == 0);    /* no saver opts in yet */
+            CHECK(definers == 0);    /* the harness never defines the optin */
         }
     }
 

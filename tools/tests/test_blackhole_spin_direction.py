@@ -141,18 +141,12 @@ def test_pinned_branch_keeps_seed_stream(tmp_path):
 
 
 def test_shader_doppler_follows_rotation():
-    """The disk Doppler asymmetry derives from the same sign as the disk
-    motion: it is a function of the orbital angle a, which the disk texture
-    winds with u_rotation (omr/phi/wave), so flipping u_rotation flips the
-    asymmetry. No independent flip of the orbital sign exists in the
-    shader: u_path_sign appears exactly once per path it is used by."""
-    assert "float dop=clamp(1.+.55/sqrt(max(r,1.5))*sin(a)*1.5,.35,1.8);" in SHADER
+    """Signed local orbital velocity projects onto the actual photon."""
+    assert "dot(velocity,g_photon)" in SHADER
+    assert "(u_rotation<0.?-beta:beta)" in SHADER
+    assert "g_photon=-backwards;" in SHADER
     assert "float omr=u_rotation*.3/pow(max(r,1.1),1.5);" in SHADER
-    # 1 uniform declaration + 3 uses (bound orbit, flyby orbit, roll)
-    assert len(re.findall(r"u_path_sign", SHADER)) == 4
-    # the only other direction-dependent terms are the companion orbit and
-    # the Kerr table orientation, both keyed on u_rotation's own sign
-    assert SHADER.count("u_rotation<0.") == 2
+    assert "sin(a)*1.5,.35,1.8" not in SHADER
 
 
 def test_no_independent_flip_in_host():

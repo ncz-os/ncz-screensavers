@@ -174,8 +174,8 @@ unshipped files and remain as described.
 
 `vendor/xshadertoy/PORTED.md` remains stale (it describes a 38-shader
 inventory and lists now-removed shaders); it is a development document and is
-not installed. The conflict is already recorded in an internal audit that is not
-in this repository.
+not installed. `docs/xshadertoy-blur-audit-2026-09-30.md` already records the
+conflict.
 
 ## 5. Attribution lines
 
@@ -218,3 +218,15 @@ relicensed:
   Carsten Steger headers.
 - Fractasia does not derive from Fractint source; it adapts four MIT hyprsaver
   families, so the Fractasia binary is Apache-2.0 + MIT.
+
+## Black-hole rendering references
+
+The procedural spectral-star and temporal-filter design was informed by the
+MIT-licensed steeltroops-ai/blackhole-simulation, Copyright (c) 2026 Mayank:
+`src/shaders/blackhole/chunks/background.ts`, `blackbody.ts`, and
+`src/shaders/postprocess/reprojection.glsl.ts`. The NCZ implementation is
+independently written; no reference textures, source chunks or LUTs are
+redistributed. The Adriwin06 reference and MIT licence remain documented in
+`vendor/blackhole-PORTED.md` and `vendor/blackhole-LICENSE.txt`. The new
+Page–Thorne expression is derived from the published conservation integral;
+its citation and conventions are in `docs/BLACKHOLE-OPTIONS.md`.

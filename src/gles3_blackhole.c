@@ -16,8 +16,18 @@
 #include "ncz_gpu_tier.h"
 #include "ncz_options.h"
 #include "blackhole_opts.h"
+#include "blackhole_capture.h"
+#include "blackhole_overlay.h"
 #include "blackhole_randomize.h"
 #include "blackhole_director.h"
+#include "blackhole_flight.h"
+#include "bh_noise_bake.h"
+#include "bh_trajectory.h"
+#include "bh_taa.h"
+#include "bh_sky_bake.h"
+#include "blackhole_mass.h"
+#include "blackhole_galaxy.h"
+#include "bh_flight_film.h"
 #include "ncz_harness_cfg.h"
 #include "ncz_render.h"
 #include "gles3_harness_hooks.h"
@@ -43,8 +53,15 @@ extern void ncz_harness_die(int code);
 #endif
 typedef struct {
  GLuint program,vbo;
+ double mass; float lens_gain;
+ GLuint galaxy_tx,galaxy_near_tx; GLint galaxy_tex,galaxy_near_tex,galaxy_kind,galaxy_nucleus; long galaxy_cycle;
+ GLuint sky_tx; GLint sky_tex,sky_ready,lens_boost,ejecta,ejecta_rate,ejecta_burst; int sky_attempted;
+ BhTaa taa;
+ GLuint observer_fbo,observer_tx;GLint observer_probe;double observer_at;float observer_R,observer_lens;
+ GLuint trajectory_tx[3]; GLint trajectory_loc[3];
+ GLint close_distance,stars,temperature_profile,disk_detail,framing;
  GLint time,resolution,seed,radius,temperature,density,rotation,inclination,orbit_rate,jet,star_density,camera_mode,palette,approach,periapsis,nebula,nebula_axis;
- GLint pal_a,pal_b,pal_mix,spin,isco,exposure,beaming,doppler,doppler_shift,jet_axis,jet_opening,jet_asymmetry,bloom,fringe,lensing,nebula_amt,hot_sector,fade,disk_out,jet_len,torus,torus_r,comp,flow,flow_extent,disk_emission,turbulence,flyby,fly_t,fly_var,dmin,dmax,incl;
+ GLint pal_a,pal_b,pal_mix,spin,isco,exposure,beaming,doppler,doppler_shift,jet_axis,jet_opening,jet_asymmetry,bloom,fringe,lensing,nebula_amt,hot_sector,fade,disk_out,jet_len,torus,torus_r,comp,flow,flow_extent,disk_emission,turbulence,corona,corona_extent,corona_temp,flyby,fly_t,fly_var,dmin,dmax,incl,sweep_range,sweep_phase;
  GLint palette_phase,palette_rate,palette_contrast,nebula_scheme,tonemap,structure;
  // Handoff viewing geometry: observer inclination and sky position angle are
  // applied in the shader so the disk and its lensed images turn together;
@@ -74,10 +91,13 @@ typedef struct {
  GLint sc_holes,sc_scn,sc_gw,sc_gw2,sc_fx,sc_tde,sc_tde2,sc_tde3,sc_gal,sc_gal2,sc_zoom;
  BhSceneFrame sf;
  BhDirector dir;int dir_ready;float frame[2];
- /* Probe camera (--flyby=probe): a real hyperbolic encounter with the
-  * observer as the spacecraft, see blackhole_director.h. */
+ GLuint film_program,film_fbo,film_tex;int film_w,film_h;
+ BhFlight flight; int flight_ready;
+ GLint flight_view,flight_beta,flight_velocity,flight_dust,flight_film;
  BhProbe probe;int probe_ready;long probe_enc_seen;
- GLint jitter,dither,camo,drift,kerr_on,kerr_tab,jet_duty,photon_ring,bright_stars,enh;GLuint kerr_tx;
+ GLint jitter,dither,camo,drift,jet_duty,photon_ring,bright_stars,images,enh;
+ GLint noise_tex_loc,noise_size_loc,noise_on_loc;GLuint noise_tx;int noise_ready;
+ GLint jet_beaming,jet_precess,jet_width,jet_color;
  uint32_t launch_seed;
  /* ENTROPY (2026-10-29): index of the --duration cycle the geometry was
   * last drawn for, plus the seed that draw used, so a new cycle re-draws the
@@ -124,6 +144,9 @@ typedef struct {
  // (1 = director, 0 = not). bh_view_geom needs the eye, not the uniform
  // location, so it is kept here.
  float geom_cam[4];
+ // The eye distance the shader was given this frame, in R_s (0 = unresolved):
+ // what the telemetry overlay's clock corner reports as the camera distance.
+ float cam_rs;
 } State;
 static double now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec*1e-9;}
 static float rnd(uint32_t*s,float a,float b){*s^=*s<<13;*s^=*s>>17;*s^=*s<<5;return a+(b-a)*(float)(*s&0xffffffu)/16777215.f;}
@@ -155,15 +178,19 @@ static float bh_draw_path_sign(uint32_t*z,float spin_sign){
  * blackhole.conf ([blackhole]); precedence CLI > env > file > defaults. */
 typedef struct {
  int pal_seq[16],npal;
- int flyby;                    /* 0 auto, 1..7 types, 8 random */
+ int flightcam,flight_shot,flight_plan;
+ int flyby;                    /* 0 auto, 1..8 types, 9 random */
  double interval,ptrans,speed,dmin,dmax,duration;
- float incl,spin,exposure,beaming,doppler,doppler_shift,jet_axis,jet_opening,jet_asymmetry,bloom,fringe,nebula,hot,lensing,disk_out,jet_len,torus,comp,flow,flow_extent,disk_emission,turbulence;
+ float incl,spin,exposure,beaming,doppler,doppler_shift,jet_axis,jet_opening,jet_asymmetry,bloom,fringe,nebula,hot,lensing,disk_out,jet_len,torus,comp,flow,flow_extent,disk_emission,turbulence,corona,corona_extent,corona_temp;
  int adaptive,enh;
  uint32_t seed;
  BhSceneCfg sc;
- float tonemap,structure,jet_duty,photon_ring,bright_stars;int drift;
+ float tonemap,structure,jet_duty,photon_ring,bright_stars,images;int drift;
+ float sweep_range,sweep_phase;                        /* flyby=sweep */
  float disk_incl,disk_pa,disk_tilt,spin_incl,spin_pa;   /* -1 = auto (per-launch) */
  float spin_sign;        /* 0 = auto (per-launch draw), +1 prograde, -1 retrograde */
+ int telemetry;          /* four-corner telemetry overlay (final pass) */
+ float jet_beaming,jet_precess,jet_width;int jet_color;
 } BhOpts;
 /* The harness parses the merged (generic + Black Hole) option set before any
  * Wayland or EGL work and owns it; this hack only reads the resolved values. */
@@ -208,6 +235,8 @@ static const BhRollField BH_ROLL_FIELDS[]={
  {"ripples","NCZ_BLACKHOLE_RIPPLES",BH_RF_RIPPLES},
  {"speed","NCZ_BLACKHOLE_SPEED",BH_RF_SPEED},
  {"palette-transition","NCZ_BLACKHOLE_PALETTE_TRANSITION",BH_RF_PALETTE_TRANSITION},
+ {"jet-beaming","NCZ_BLACKHOLE_JET_BEAMING",BH_RF_JET_BEAMING},
+ {"jet-width","NCZ_BLACKHOLE_JET_WIDTH",BH_RF_JET_WIDTH},
  {"palette","NCZ_BLACKHOLE_PALETTE",BH_RF_PALETTE},
  {"preset","NCZ_BLACKHOLE_PRESET",BH_RF_PRESET},
 };
@@ -258,8 +287,13 @@ void ncz_hack_preinit(int argc, char **argv){
    if(v&&*v)csv_add(pinned,sizeof pinned,f->name);}
  }
  BhRandomPreset cat[64];size_t nc=bh_randomize_catalogue("blackhole",cat,64);
+ /* Composition envelope (2026-11-14): scene presets roll only when the user
+  * opts in with NCZ_BLACKHOLE_RANDOMIZE_SCENES=1; the default keeps the
+  * singularity centred on every start. */
+ const char *env_scenes=getenv("NCZ_BLACKHOLE_RANDOMIZE_SCENES");
+ int allow_scenes=env_scenes&&*env_scenes&&strcmp(env_scenes,"0")&&strcmp(env_scenes,"false");
  BhRandomRoll roll;
- if(bh_randomize_roll(rollout_seed,m,cls,heavy,cat,nc,pinned,&roll)!=0){
+ if(bh_randomize_roll_ex(rollout_seed,m,cls,heavy,cat,nc,pinned,allow_scenes,&roll)!=0){
   fprintf(stderr,"[diag] blackhole randomize mode=%s class=%s: no allowed preset; roll skipped\n",mode,cls);return;
  }
  {char sb[24];snprintf(sb,sizeof sb,"%u",roll.seed);setenv("NCZ_BLACKHOLE_SEED",sb,1);}
@@ -284,6 +318,8 @@ void ncz_hack_preinit(int argc, char **argv){
  APPLY(BH_RF_RIPPLES,"NCZ_BLACKHOLE_RIPPLES",ripples);
  APPLY(BH_RF_SPEED,"NCZ_BLACKHOLE_SPEED",speed);
  APPLY(BH_RF_PALETTE_TRANSITION,"NCZ_BLACKHOLE_PALETTE_TRANSITION",palette_transition);
+ APPLY(BH_RF_JET_BEAMING,"NCZ_BLACKHOLE_JET_BEAMING",jet_beaming);
+ APPLY(BH_RF_JET_WIDTH,"NCZ_BLACKHOLE_JET_WIDTH",jet_width);
  #undef APPLY
  char rolled[512]="";
  for(size_t i=0;i<BH_NROLL;i++)if(roll.rolled&BH_ROLL_FIELDS[i].bit)csv_add(rolled,sizeof rolled,BH_ROLL_FIELDS[i].name);
@@ -302,10 +338,14 @@ void ncz_hack_preinit(int argc, char **argv){
 }
 
 static int pal_id(const char*n){static const char*t[]={"stylized","kipthorne","faithful","singularity","slingshot","whitehole","eht","psychedelic","synthwave","cygnus"};for(int i=0;i<10;i++)if(!strcmp(n,t[i]))return i;return 0;}
-/* 0 = legacy per-launch path, 1..7 flyby types, 8 random, 9 director (auto resolves to it) */
-enum{BH_FLY_DIRECTOR=9,BH_FLY_LEGACY=10,BH_FLY_PROBE=11};
-static int fly_id(const char*n){static const char*t[]={"auto","orbit","slow-orbit","equatorial","polar","plunge","slingshot","drift","random","director","legacy","probe"};for(int i=0;i<12;i++)if(!strcmp(n,t[i]))return i;return 0;}
+/* 0 = legacy per-launch path, 1..8 flyby types, 9 random (auto resolves to the director or a scene camera) */
+/* fly_id() indexes the BH_FLYBYS list: 1..8 are concrete paths (orbit..sweep),
+ * 9 is random, 10 the director, 11 legacy. Keep these in step with that list. */
+enum{BH_FLY_RANDOM=9,BH_FLY_DIRECTOR=10,BH_FLY_LEGACY=11,BH_FLY_PROBE=12};
+static int fly_id(const char*n){static const char*t[]={"auto","orbit","slow-orbit","equatorial","polar","plunge","slingshot","drift","sweep","random","director","legacy","probe"};for(int i=0;i<13;i++)if(!strcmp(n,t[i]))return i;return 0;}
 static int flow_id(const char*n){static const char*t[]={"disk","torus","riaf","spherical"};for(int i=0;i<4;i++)if(!strcmp(n,t[i]))return i;return 0;}
+/* Jet colour id: 0 auto, 1 palette, 2 blue, 3 white, 4 orange, 5 cyan. */
+static int jet_color_id(const char*n){static const char*t[]={"auto","palette","blue","white","orange","cyan"};for(int i=0;i<6;i++)if(!strcmp(n,t[i]))return i;return 0;}
 static void bh_resolve(void){
  if(g_o_ready)return;
  g_op=ncz_harness_opts();
@@ -316,9 +356,18 @@ static void bh_resolve(void){
  {char l[256];snprintf(l,sizeof l,"%s",ncz_opts_get(&g_o,"cycle-palettes"));
   for(char*t=strtok(l,",");t&&b->npal<16;t=strtok(NULL,","))b->pal_seq[b->npal++]=pal_id(t);}
  b->flyby=fly_id(ncz_opts_get(&g_o,"flyby"));
+ b->flightcam=strcmp(ncz_opts_get(&g_o,"flightcam"),"off")!=0 && strcmp(ncz_opts_get(&g_o,"flightplan"),"off")!=0;
+ b->flight_shot=-1;b->flight_plan=-1;
+ for(int i=0;i<7;i++)if(!strcmp(ncz_opts_get(&g_o,"flight-shot"),bhf_shots[i]))b->flight_shot=i;
+ const char *fp=ncz_opts_get(&g_o,"flightplan");
+ for(unsigned i=0;i<BH_FLIGHT_PLAN_COUNT;i++)if(!strcmp(fp,bhf_plans[i].id))b->flight_plan=(int)i;
+ if(strcmp(fp,"auto")&&strcmp(fp,"off")&&b->flight_plan<0){fprintf(stderr,"unknown flightplan: %s\n",fp);exit(2);}
+
  b->interval=ncz_opts_get_float(&g_o,"cycle-interval");b->ptrans=ncz_opts_get_float(&g_o,"palette-transition");
  b->speed=ncz_opts_get_float(&g_o,"speed");b->dmin=ncz_opts_get_float(&g_o,"distance-min");b->dmax=ncz_opts_get_float(&g_o,"distance-max");
  b->duration=ncz_opts_get_float(&g_o,"duration");b->incl=(float)ncz_opts_get_float(&g_o,"inclination");
+ b->sweep_range=(float)ncz_opts_get_float(&g_o,"sweep-range");
+ b->sweep_phase=(float)ncz_opts_get_float(&g_o,"sweep-phase");
  /* Handoff viewing geometry; the -1 sentinel keeps the old per-launch draws. */
  b->disk_incl=(float)ncz_opts_get_float(&g_o,"disk-inclination");
  b->disk_pa=(float)ncz_opts_get_float(&g_o,"disk-position-angle");
@@ -336,13 +385,19 @@ static void bh_resolve(void){
  b->jet_axis=!strcmp(ncz_opts_get(&g_o,"jet-axis"),"spin")?0.f:1.f;
  b->jet_opening=(float)ncz_opts_get_float(&g_o,"jet-opening");
  b->jet_asymmetry=(float)ncz_opts_get_float(&g_o,"jet-asymmetry");
- b->fringe=(float)ncz_opts_get_float(&g_o,"fringe");b->nebula=(float)ncz_opts_get_float(&g_o,"nebula");
+ b->fringe=(float)ncz_opts_get_float(&g_o,"fringe");
+ {const char *value=ncz_opts_get(&g_o,"nebula");char *end;
+  if(!strcmp(value,"auto"))b->nebula=-1.f;
+  else if(!strcmp(value,"off"))b->nebula=0.f;
+  else {double n=strtod(value,&end);if(end==value||*end||!isfinite(n)||n<0||n>2){fprintf(stderr,"nebula must be auto, off, or 0..2\n");exit(2);}b->nebula=(float)n;}}
  b->hot=(float)ncz_opts_get_float(&g_o,"hot-sector");
  b->disk_out=(float)ncz_opts_get_float(&g_o,"disk-outer");b->jet_len=(float)ncz_opts_get_float(&g_o,"jet-length");
  b->flow=(float)flow_id(ncz_opts_get(&g_o,"flow"));b->flow_extent=(float)ncz_opts_get_float(&g_o,"flow-extent");
  b->disk_emission=(float)ncz_opts_get_float(&g_o,"disk-emission");b->turbulence=(float)ncz_opts_get_float(&g_o,"turbulence");
+ b->corona=(float)ncz_opts_get_float(&g_o,"corona");b->corona_extent=(float)ncz_opts_get_float(&g_o,"corona-extent");b->corona_temp=(float)ncz_opts_get_float(&g_o,"corona-temperature");
  b->torus=(float)ncz_opts_get_float(&g_o,"torus");b->comp=(float)ncz_opts_get_float(&g_o,"companion");b->lensing=ncz_opts_get_bool(&g_o,"lensing")?1.f:0.f;
  b->seed=(uint32_t)strtoul(ncz_opts_get(&g_o,"seed"),NULL,0);
+ b->telemetry=ncz_opts_get_bool(&g_o,"telemetry")?1:0;
  /* Weak GPUs (Intel UHD class): lighter defaults for the optional extras unless the user set them. */
  if(!strcmp(ncz_gpu_class_current(),"weak")){
   if(!ncz_opts_is_set(&g_o,"bloom"))b->bloom=0.f;
@@ -367,6 +422,9 @@ static void bh_resolve(void){
   /* auto -> director (the galaxy zoom keeps its own camera); legacy -> the
    * earlier per-launch path (scenes need a flyby path: their default one). */
   b->enh=!strcmp(ncz_opts_get(&g_o,"style"),"enhanced");
+  /* The enhanced preset owns its default material; an explicit palette,
+   * including every named stylised preset, always wins. */
+  if(b->enh&&!ncz_opts_is_set(&g_o,"palette"))b->pal_seq[0]=2;
   if(b->flyby==0&&(c->scene||b->enh))b->flyby=c->scene==BH_SC_GALAXY?BH_SC_FLY[c->scene]:BH_FLY_DIRECTOR;
   else if(b->flyby==BH_FLY_LEGACY)b->flyby=c->scene?BH_SC_FLY[c->scene]:0;
   if(b->incl>=0&&b->incl<3.f)b->incl=3.f;
@@ -377,9 +435,21 @@ static void bh_resolve(void){
   b->structure=ENH("disk-structure",1.f)(float)ncz_opts_get_float(&g_o,"disk-structure"));
   b->jet_duty=ENH("jet-duty",.75f)(float)ncz_opts_get_float(&g_o,"jet-duty"));
   b->photon_ring=ENH("photon-ring",1.f)(float)ncz_opts_get_float(&g_o,"photon-ring"));
+  if(b->pal_seq[0]==2&&!ncz_opts_is_set(&g_o,"photon-ring"))b->photon_ring=1.f;
   b->bright_stars=ENH("bright-stars",1.f)(float)ncz_opts_get_float(&g_o,"bright-stars"));
   b->drift=ENH("drift",1)ncz_opts_get_bool(&g_o,"drift"));
+  /* Jets: classic keeps the option defaults (beaming 0.5, precess 1, width 1,
+   * colour auto); enhanced keeps precession on by default. */
+  b->jet_beaming=ENH("jet-beaming",0.6f)(float)ncz_opts_get_float(&g_o,"jet-beaming"));
+  b->jet_precess=ENH("jet-precession",1.f)(float)ncz_opts_get_float(&g_o,"jet-precession"));
+  b->jet_width=ENH("jet-width",1.f)(float)ncz_opts_get_float(&g_o,"jet-width"));
+  b->jet_color=jet_color_id(ncz_opts_get(&g_o,"jet-color"));
 #undef ENH   /* never exactly edge-on (aliased 1-pixel disk) */
+  /* Higher-order disk images ride the integrated path only: the thin-lens
+   * light mode has no ray march whose plane crossings to count, so it is
+   * capped there (the user value stays set; the cap is in the uniform). */
+  b->images=fminf((float)ncz_opts_get_float(&g_o,"images"),3.f);
+  if(c->light&&c->scene!=BH_SC_SINGLE)b->images=0.f;
  }
 }
 static uint32_t seed(void){
@@ -391,10 +461,10 @@ static uint32_t seed(void){
 }
 static uint32_t hash32(uint32_t a,uint32_t b){uint32_t h=a*2654435761u^(b+0x9E3779B9u);h^=h>>16;h*=0x85ebca6bu;h^=h>>13;h*=0xc2b2ae35u;h^=h>>16;return h;}
 static float sstep(float a,float b,float x){float t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t);}
-/* Per-type natural period (s) and default distance range. Index = type 1..7. */
-static const double FLY_T[8]={0,60,180,45,50,40,45,240};
-static const double FLY_DMIN[8]={0,11,14,6.5,7.5,3.8,4.6,9};
-static const double FLY_DMAX[8]={0,16,20,30,30,26,34,20};
+/* Per-type natural period (s) and default distance range. Index = type 1..8. */
+static const double FLY_T[9]={0,60,180,45,50,40,45,240,60};
+static const double FLY_DMIN[9]={0,11,14,6.5,7.5,3.8,4.6,9,13};
+static const double FLY_DMAX[9]={0,16,20,30,30,26,34,20,20};
 /* Audio reactivity (docs/AUDIO-REACTIVITY.md). The disk and glow brightness
  * follow 0.5*onset+0.5*bass and the jet envelope follows onsets. Both factors
  * are exactly 1.0 when the layer is off, when audio-intensity is 0 or when no
@@ -440,7 +510,7 @@ static void bh_view_geom(State*s,double t,float*incl,float*pa){
  if(s->geom_fly>.5f&&s->geom_cam[3]>.5f){     /* director: a 3D position */
   float r=sqrtf(s->geom_cam[0]*s->geom_cam[0]+s->geom_cam[1]*s->geom_cam[1]+s->geom_cam[2]*s->geom_cam[2]);
   float ce=s->geom_cam[2]/fmaxf(r,1e-4f);
-  el=acosf(fminf(fmaxf(fabsf(ce),0.f),1.f))*(ce<0.f?-1.f:1.f);
+  el=asinf(fminf(fmaxf(ce,-1.f),1.f));
   az=atan2f(s->geom_cam[1],s->geom_cam[0]);
  }else if(s->geom_fly>.5f){                  /* flyby: camV in its orbit plane */
   /* Resolved flyby uniforms (bh_frame_uniforms): type, cycle phase, 0..1
@@ -450,10 +520,12 @@ static void bh_view_geom(State*s,double t,float*incl,float*pa){
   float ii=(s->geom_incl>=0.f)?s->geom_incl:.32f+.3f*((s->geom_flyv*3.7f-floorf(s->geom_flyv*3.7f))-.5f);
   float nu=sg*Om;                           /* degenerate safe default */
   if(ty<2.5f)nu=sg*6.2831853f*f;
-  else if(ty<4.5f||(ty>5.5f&&ty<6.5f)){
+  else if(ty<4.5f||(ty>5.5f&&ty<7.5f)){
    float e=(ty>5.5f)?1.18f:1.6f;
    nu=sg*acosf(-1.f/e)*((ty>5.5f)?.96f:.93f)*sinf((2.f*ff-1.f)*1.5707963f);
   }else if(ty<5.5f){nu=Om+sg*4.4f*ff;ii=(s->geom_incl>=0.f)?s->geom_incl:.4f;}
+  else if(ty==8.f){ /* sweep: the fixed azimuth/distance come from nu=Om and the per-path distance; only the inclination moves (cosine-eased). */
+   nu=Om;ii=fmaxf(ii,.7f)+g_b.sweep_range*0.01745329f*sg*cosf(6.2831853f*f+g_b.sweep_phase*0.01745329f);}
   else{nu=sg*6.2831853f*ff;ii+=.3f*sinf(12.5663706f*ff+Om*1.7f);}
   float cx=cosf(nu)*cosf(Om)-sinf(nu)*sinf(Om)*cosf(ii);
   float cy=cosf(nu)*sinf(Om)+sinf(nu)*cosf(Om)*cosf(ii);
@@ -478,14 +550,11 @@ static void bh_view_geom(State*s,double t,float*incl,float*pa){
   el=elev;
   az=s->v[6]+1.5707963f;
  }
- /* Map the camera to the (inclination, position angle) pair the shader builds
-  * the view from. The observer inclination is the angle between the line of
-  * sight and the disk normal, so a camera elevation e above the plane is an
-  * inclination of 90 + e; the line of sight points back along the camera's
-  * azimuth, which is that azimuth plus half a turn. Verified against the
-  * analytic path: both together reproduce the camera exactly (dot = 1). */
- if(*incl<0.f)*incl=wrap360(90.f+el*57.29578f);
- if(*pa<0.f)*pa=wrap360(az*57.29578f+180.f);
+ /* Enhanced director: viewXform's eye is los * distance, so its automatic
+  * inclination is 90 - elevation and its position angle is the eye azimuth.
+  * Preserve the other presets' existing handoff mapping. */
+ if(*incl<0.f)*incl=g_b.enh&&g_b.sc.scene==BH_SC_SINGLE&&g_b.flyby==BH_FLY_DIRECTOR?90.f-el*57.29578f:wrap360(90.f+el*57.29578f);
+ if(*pa<0.f)*pa=wrap360(az*57.29578f+(g_b.enh&&g_b.sc.scene==BH_SC_SINGLE&&g_b.flyby==BH_FLY_DIRECTOR?0.f:180.f));
 }
 
 /* ===========================================================================
@@ -612,7 +681,9 @@ static void bh_redraw_geometry(State*s,uint32_t z){
  * shot instead of the same one rewound. The first tick only records the cycle
  * index: init_blackhole() already drew this cycle's geometry.
  */
+static int bh_flight_active(void);
 static void bh_tick(State*s,double t){
+ if(bh_flight_active())return; /* continuous flight owns encounter boundaries */
  if(g_b.duration<=0)return;                 /* no cadence: the draw is final */
  long k=(long)floor(t/g_b.duration);
  if(k==s->cycle_k)return;                   /* already drawn for this cycle */
@@ -623,6 +694,171 @@ static void bh_tick(State*s,double t){
  s->dir_ready=0;      /* the director restarts its chapters on new geometry */
 }
 
+/* ---- telemetry overlay (src/blackhole_overlay.{c,h}) -------------------
+ * The four-corner readout is drawn by THIS process, in its own GL context, as
+ * the last pass of the frame (draw_blackhole calls bh_draw_telemetry after
+ * bh_draw_pass returns, so it lands on the finished, tone-mapped picture).
+ * This replaces the old GTK4 intro card (tools/bh-card/ncz-bh-card), which
+ * was a second client fighting the saver for the screen.
+ *
+ * The toggle comes from the resolved option set. That set is parsed once per
+ * process, before the Wayland/EGL work, and this hack has no live
+ * options-reload path and receives no settings-change signal (the audio layer
+ * is its only live input), so `telemetry` applies at the next launch, like
+ * every other Black Hole option.
+ *
+ * Only values the engine actually resolved are filled in; the rest stay zero
+ * and the composer omits them (never a "-"). The normalised art knobs (the
+ * per-launch radius, temperature and density) are not physical units and are
+ * never shown. */
+static bho_fields g_bho;          /* the fields the composer sees */
+static int g_bho_valid;           /* g_bho has been filled this launch */
+static int g_bho_slot=-1;         /* quantised scene-time slot of g_bho */
+static bho_layout g_bho_lay;      /* the laid-out corners */
+static char g_bho_renderer[96];   /* shortened GL_RENDERER, resolved once */
+static double g_bho_fps_t;        /* start of the current fps window */
+static unsigned g_bho_fps_n;      /* frames in the current window */
+static float g_bho_fps;           /* fps measured over the last window */
+static int g_bho_fps_ok;
+
+/* pal_id() order (see pal_id above). */
+static const char *bh_palette_name(int id){
+ static const char*t[]={"stylized","kipthorne","faithful","singularity","slingshot","whitehole","eht","psychedelic","synthwave","cygnus"};
+ return (id>=0&&id<10)?t[id]:"";
+}
+/* fly_id() order; "" for the per-launch path, which has no name. */
+static int bh_flight_active(void);
+static const char *bh_flyby_name(int flyby){
+ static const char*t[]={"auto","orbit","slow-orbit","equatorial","polar","plunge","slingshot","drift","sweep"};
+ return (flyby>0&&flyby<9)?t[flyby]:"";
+}
+static const char *bh_renderer_short(void){
+ if(!g_bho_renderer[0]){
+  const GLubyte*r=glGetString(GL_RENDERER);
+  bho_short_renderer(g_bho_renderer,sizeof g_bho_renderer,r?(const char*)r:"",BHO_MAX_CHARS);
+ }
+ return g_bho_renderer;
+}
+
+/* The distance to the lens of the eye this frame is drawn from, in R_s, or a
+ * negative value when the frame has no single resolved eye (the analytic and
+ * flyby paths sweep the camera along a path, so no one number is the truth;
+ * those frames omit it rather than print a stale or invented distance). The
+ * director and probe cameras are a point, so their |position| is the answer. */
+static float bh_cam_rs(const State*s){
+ if(s->geom_cam[3]<=.5f)return -1.f;
+ float d=sqrtf(s->geom_cam[0]*s->geom_cam[0]+s->geom_cam[1]*s->geom_cam[1]+s->geom_cam[2]*s->geom_cam[2]);
+ return d>0.f?d:-1.f;
+}
+
+/* Fill bho_fields with what this frame resolved. cam_rs < 0 omits the camera
+ * distance. */
+static void bh_telemetry_fields(State*s,double bt,double anim_t,int rw,int rh,float cam_rs){
+ bho_fields*f=&g_bho;
+ memset(f,0,sizeof *f);
+ snprintf(f->obj_class,sizeof f->obj_class,"%s",bh_object_class(g_b.sc.scene));
+ /* The seed this launch draws: the pinned or rolled one when there is one,
+  * else the per-launch draw v[0] the shader was given. */
+ f->seed=g_b.seed?g_b.seed:(uint32_t)s->v[0];
+ f->seed_set=1;
+ f->mass=s->mass;f->lens_boost=s->lens_gain;
+ if(s->mass>0){f->rs_km=bh_mass_rs(s->mass);f->tg=bh_mass_tg(s->mass);if(cam_rs>1)f->shadow_deg=bh_mass_shadow(cam_rs);}
+ snprintf(f->flyby,sizeof f->flyby,"%s",bh_flyby_name(g_b.flyby));
+ if(bh_flight_active()&&s->flight_ready&&
+    (unsigned)s->flight.plan<BH_FLIGHT_PLAN_COUNT&&
+    (unsigned)s->flight.shot<sizeof(bhf_shots)/sizeof(bhf_shots[0])){
+  const BhFlight *v=&s->flight;
+  snprintf(f->encounter,sizeof f->encounter,"%s",bhf_plans[v->plan].name);
+  double left=v->duration*.5-(v->tick*BHF_DT-v->start);
+  snprintf(f->phase,sizeof f->phase,"%s %s %.0fs",bhf_shots[v->shot],left>0?"approach":"departure",fabs(left));
+ }
+ snprintf(f->palette,sizeof f->palette,"%s",bh_palette_name(g_b.pal_seq[0]));
+ /* Geometry: periapsis and inclination are this cycle's drawn values (v[12]
+  * and v[5], the ones the shader was given); the spin is the resolved a/M. */
+ if(s->v[12]>0.f){f->has_periapsis=1;f->periapsis_rs=s->v[12];}
+ if(s->v[5]>=0.f){f->has_inclination=1;f->inclination_deg=s->v[5]*57.2957795f;}
+ f->has_spin=1;f->spin=g_b.sc.scene?g_b.spin:0;
+ if(cam_rs>1.f&&g_b.sc.scene==BH_SC_SINGLE){
+  f->has_observer=1;f->lapse=sqrtf(1.f-1.f/cam_rs);f->redshift=1.f/f->lapse-1.f;
+  float sine=fminf(2.598076211f*f->lapse/cam_rs,.999999f);
+  f->shadow_px=.5f*rh*s->observer_lens*sine/sqrtf(1.f-sine*sine);
+  f->horizon_px=.5f*rh*s->observer_lens/sqrtf(cam_rs*cam_rs-1.f);
+ }
+ /* Render: fps (omitted until a full second has been measured), GPU class,
+  * shortened renderer, render size. */
+ if(g_bho_fps_ok){f->has_fps=1;f->fps=g_bho_fps;}
+ snprintf(f->gpu_class,sizeof f->gpu_class,"%s",ncz_gpu_class_current()?ncz_gpu_class_current():"");
+ snprintf(f->renderer,sizeof f->renderer,"%s",bh_renderer_short());
+ f->render_w=rw;f->render_h=rh;
+ /* Clock: scene time, the time to the next re-roll (-1 = no cadence), the
+  * camera distance when the geometry pass resolved it. */
+ f->scene_time_s=(float)anim_t;
+ f->reroll_s=g_b.duration>0.?(float)(g_b.duration-fmod(bt,g_b.duration)):-1.f;
+ if(cam_rs>0.f){f->has_camera=1;f->camera_rs=cam_rs;}
+ g_bho_valid=1;
+}
+
+/* The 1 s fps window (the "fps measured over the last second"). Called once
+ * per frame, before the scene pass. */
+static void bh_telemetry_tick(void){
+ double t=now();
+ if(g_bho_fps_t<=0.){g_bho_fps_t=t;g_bho_fps_n=0;return;}
+ g_bho_fps_n++;
+ if(t-g_bho_fps_t>=1.){
+  g_bho_fps=(float)((double)g_bho_fps_n/(t-g_bho_fps_t));
+  g_bho_fps_ok=1;
+  g_bho_fps_t=t;g_bho_fps_n=0;
+ }
+}
+
+/* The final pass. Nothing at all happens when the toggle is off: no compose,
+ * no GL, so the scene pixels are exactly what the engine drew. */
+/* Query the shader's actual post-clamp observer, four times a second only
+ * with telemetry enabled. One pixel, no ray tracing; avoids a drifting CPU
+ * duplicate of all camera equations. Readback can stall a tiled GPU; telemetry
+ * is on by default since 0.8.20 , telemetry=false removes it. */
+static void bh_observer_query(State*s){
+ GLint target,vp[4];glGetIntegerv(GL_FRAMEBUFFER_BINDING,&target);glGetIntegerv(GL_VIEWPORT,vp);
+ if(!s->observer_fbo){
+  glGenFramebuffers(1,&s->observer_fbo);glGenTextures(1,&s->observer_tx);
+  glBindTexture(GL_TEXTURE_2D,s->observer_tx);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,1,1,0,GL_RGBA,GL_FLOAT,NULL);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ }
+ glBindFramebuffer(GL_FRAMEBUFFER,s->observer_fbo);
+ glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->observer_tx,0);
+ s->observer_R=0;s->observer_lens=0;
+ if(glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE){
+  GLint prev_prog=0,prev_vbo=0,prev_en=0;
+  glGetIntegerv(GL_CURRENT_PROGRAM,&prev_prog);
+  glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&prev_vbo);
+  glGetVertexAttribiv(0,GL_VERTEX_ATTRIB_ARRAY_ENABLED,&prev_en);
+  glViewport(0,0,1,1);glUseProgram(s->program);glUniform1f(s->observer_probe,1);
+  glBindBuffer(GL_ARRAY_BUFFER,s->vbo);glEnableVertexAttribArray(0);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,0);
+  glDrawArrays(GL_TRIANGLES,0,6);float p[4]={0};glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,p);
+  s->observer_R=p[0];s->observer_lens=p[1];glUniform1f(s->observer_probe,0);
+  glUseProgram((GLuint)prev_prog);glBindBuffer(GL_ARRAY_BUFFER,(GLuint)prev_vbo);
+  if(prev_en)glEnableVertexAttribArray(0);else glDisableVertexAttribArray(0);
+ }
+ glBindFramebuffer(GL_FRAMEBUFFER,(GLuint)target);glViewport(vp[0],vp[1],vp[2],vp[3]);
+}
+static void bh_draw_telemetry(State*s,int w,int h,double bt,float cam_rs){
+ (void)s;
+ if(!g_b.telemetry||w<1||h<1)return;
+ int slot=bho_refresh_slot(bt);
+ if(slot!=g_bho_slot||!g_bho_valid){
+  g_bho_slot=slot;
+  bh_observer_query(s);
+  cam_rs=s->observer_R;
+  bh_telemetry_fields(s,bt,bt,w,h,cam_rs);
+  g_bho.font = !strcmp(ncz_opts_get(&g_o,"telemetry-font"),"classic") ? BHO_FONT_CLASSIC : BHO_FONT_HUD;
+  bho_layout_build(&g_bho_lay,&g_bho,w,h);
+ }
+ bho_draw(&g_bho_lay,w,h);
+}
+static int bh_flight_active(void){
+ return g_b.flightcam && g_b.sc.scene==BH_SC_SINGLE &&
+ (g_b.flyby==0 || g_b.flyby==BH_FLY_DIRECTOR || g_b.flight_plan>=0 || g_b.flight_shot>=0);
+}
 static void bh_frame_uniforms(State*s,double t,double treal){
  const BhOpts*b=&g_b;
  float aexp,ajet;
@@ -637,23 +873,30 @@ static void bh_frame_uniforms(State*s,double t,double treal){
   if(k>0&&tr>0&&tb<tr){pa=b->pal_seq[(k-1)%n];pm=sstep(0,(float)tr,(float)tb);}
  }
  glUniform1f(s->pal_a,(float)pa);glUniform1f(s->pal_b,(float)pb);glUniform1f(s->pal_mix,pm);
- glUniform1f(s->spin,b->spin);glUniform1f(s->isco,3.f-1.4f*b->spin);
+ glUniform1f(s->spin,b->spin);glUniform1f(s->isco,3.f);
  glUniform1f(s->exposure,b->exposure*aexp);glUniform1f(s->beaming,b->beaming);
  glUniform1f(s->doppler,b->doppler);glUniform1f(s->doppler_shift,b->doppler_shift);
  glUniform1f(s->jet_axis,b->jet_axis);glUniform1f(s->jet_opening,b->jet_opening);glUniform1f(s->jet_asymmetry,b->jet_asymmetry);
  glUniform1f(s->bloom,b->bloom);glUniform1f(s->fringe,b->fringe);
- glUniform1f(s->disk_out,b->disk_out);glUniform1f(s->jet_len,b->jet_len);glUniform1f(s->torus,b->torus);glUniform1f(s->torus_r,b->disk_out*2.6f);glUniform1f(s->comp,b->comp);glUniform1f(s->flow,b->flow);glUniform1f(s->flow_extent,b->flow_extent);glUniform1f(s->disk_emission,b->disk_emission);glUniform1f(s->turbulence,b->turbulence);
+ glUniform1f(s->disk_out,b->disk_out);glUniform1f(s->jet_len,b->jet_len);glUniform1f(s->torus,b->torus);glUniform1f(s->torus_r,b->disk_out*2.6f);glUniform1f(s->comp,b->comp);glUniform1f(s->flow,b->flow);glUniform1f(s->flow_extent,b->flow_extent);glUniform1f(s->disk_emission,b->disk_emission);glUniform1f(s->turbulence,b->turbulence);glUniform1f(s->corona,b->corona);glUniform1f(s->corona_extent,b->corona_extent);glUniform1f(s->corona_temp,b->corona_temp);
  glUniform1f(s->tonemap,b->tonemap);glUniform1f(s->structure,b->structure);
- glUniform1f(s->photon_ring,b->photon_ring);glUniform1f(s->bright_stars,b->bright_stars);glUniform1f(s->enh,(float)b->enh);
+glUniform1f(s->photon_ring,b->photon_ring);glUniform1f(s->bright_stars,b->bright_stars);glUniform1f(s->images,b->images);glUniform1f(s->enh,(float)b->enh);
+glUniform1f(s->jet_beaming,b->jet_beaming);glUniform1f(s->jet_precess,b->jet_precess);glUniform1f(s->jet_width,b->jet_width);glUniform1f(s->jet_color,(float)b->jet_color);
  glUniform1f(s->lensing,b->lensing);glUniform1f(s->nebula_amt,b->nebula);glUniform1f(s->hot_sector,b->hot);
  float fade=1.f,flyid=0.f,flyt=0.f,flyv=0.f;double dmin=6,dmax=20;
  if(b->flyby&&b->flyby<BH_FLY_DIRECTOR){
+  /* Fixed flyby types 1..8 (orbit..sweep); the random roll (9) re-rolls
+   * into 1..7 per cycle below; the director (10), legacy (11) and probe (12)
+   * have their own cameras and never reach this block. The sweep (type 8)
+   * resolves to itself below (ft is not 9, so it is not re-rolled), so
+   * flyid=8 and bh_view_geom / the shader take the ty==8 sweep branch; its
+   * distance/period come from FLY_DMIN/FLY_DMAX/FLY_T[8]. */
   int ft=b->flyby,type=ft;
-  double T=b->duration>0?b->duration:(ft==8?50.:FLY_T[ft]);
+  double T=b->duration>0?b->duration:FLY_T[ft];
   long k=(long)floor(t/T);
-  uint32_t sd=(uint32_t)s->v[0];
-  if(ft==8){type=1+(int)(hash32(sd,(uint32_t)k)%7u);int prev=k>0?1+(int)(hash32(sd,(uint32_t)(k-1))%7u):-1;if(type==prev)type=type%7+1;T=b->duration>0?b->duration:FLY_T[type]*0.6;k=(long)floor(t/T);}
-  int wrap=(ft==8)||b->duration>0||(type>=3&&type<=6);
+  uint32_t sd=s->launch_seed;
+  if(ft==9){type=1+(int)(hash32(sd,(uint32_t)k)%7u);int prev=k>0?1+(int)(hash32(sd,(uint32_t)(k-1))%7u):-1;if(type==prev)type=type%7+1;T=b->duration>0?b->duration:FLY_T[type]*0.6;k=(long)floor(t/T);}
+  int wrap=(ft==9)||b->duration>0||(type>=3&&type<=6);
   flyid=(float)type;
   flyt=(float)(t/T);
   flyv=(hash32(sd,(uint32_t)(wrap?k:0))>>8)/16777216.f;
@@ -666,25 +909,53 @@ static void bh_frame_uniforms(State*s,double t,double treal){
   {float jf=(float)ncz_opts_get_float(&g_o,"plan-jitter");
    if(jf>0.f&&b->duration>0){
     uint32_t cz=hash32(sd,(uint32_t)k*2654435761u+3u);
-    float ua=(cz>>8)/16777216.f,ub=(cz>>16)/16777216.f;
+    float ua=(cz>>8)/16777216.f,ub=((cz>>16)&0xFFFF)/65536.f;
     if(b->dmin>0)dmin*=1.0+0.6*jf*(ua*2.0-1.0);
     if(b->dmax>0)dmax*=1.0+0.6*jf*(ub*2.0-1.0);
+    if(dmin<3.2)dmin=3.2;
     if(dmax<dmin+1.)dmax=dmin+1.;
    }}
  }
- /* Director camera (auto): distances from the scene, or from the disk size
-  * for the single hole (occupancy floor: the far end keeps the disk at
-  * least about a sixth of the frame height), or the user's range. */
- if(b->flyby==BH_FLY_DIRECTOR){
+ /* Director camera: scenes retain their distances and timing. The enhanced
+  * single hole uses a closer establishing shot unless distances are explicit. */
+ glUniform4f(s->flight_view,0,0,0,0);glUniform3f(s->flight_beta,0,0,0);
+ glUniform1f(s->flight_dust,0);glUniform2f(s->flight_film,0,0);
+ if(bh_flight_active()){
+  if(!s->flight_ready){
+   bhf_init(&s->flight,s->launch_seed,b->flight_shot,b->flight_plan,b->dmin,b->dmax,
+       ncz_opts_get_float(&g_o,"orbit-e"),ncz_opts_get_float(&g_o,"periapsis"),b->incl>=0?b->incl*M_PI/180.:-1.);
+   s->flight_ready=1;
+  }
+  BhFlight *f=&s->flight;
+  /* Use real presentation seconds so --speed cannot defeat comfort bounds. */
+  bhf_camera(f,treal);
+  glUniform4f(s->camo,f->pos[0],f->pos[1],f->pos[2],1);
+  glUniform4f(s->flight_view,f->yaw,f->pitch,f->roll,1);
+  glUniform3f(s->flight_velocity,f->vel[0]/4.,f->vel[1]/4.,f->vel[2]/4.);
+  if(strcmp(ncz_opts_get(&g_o,"flight-aberration"),"off"))glUniform3f(s->flight_beta,f->beta[0],f->beta[1],f->beta[2]);
+  double sp=sqrt(f->vel[0]*f->vel[0]+f->vel[1]*f->vel[1]+f->vel[2]*f->vel[2]);
+  if(strcmp(ncz_opts_get(&g_o,"flight-dust"),"off"))glUniform1f(s->flight_dust,sp);
+  glUniform2f(s->flight_film,ncz_opts_get_float(&g_o,"vignette"),ncz_opts_get_float(&g_o,"film-grain"));
+  double lens=ncz_opts_get_float(&g_o,"lens");
+  glUniform1f(s->radius,lens>0?lens:1./tan(f->fov*M_PI/360.));
+  glUniform1f(s->exposure,b->exposure*(strcmp(ncz_opts_get(&g_o,"auto-exposure"),"off")?f->exposure:1.));
+  for(int i=0;i<3;i++)s->geom_cam[i]=f->pos[i];s->geom_cam[3]=1;
+  s->frame[0]=s->frame[1]=0;fade=1;flyid=0;
+ }else if(b->flyby==BH_FLY_DIRECTOR){
   if(!s->dir_ready){
    int sc=b->sc.scene;
    double nr=sc?BH_SC_DMIN[sc]:fmax(b->disk_out*0.95,6.),fr=sc?BH_SC_DMAX[sc]*1.2:fmin(b->disk_out*1.9,48.);
    if(b->dmin>0)nr=fmax(b->dmin,3.4);
    if(b->dmax>0)fr=b->dmax;
    if(fr<nr*1.3)fr=nr*1.3;
-   bhd_init(&s->dir,s->launch_seed^0x5bd1e995u,nr,fr);s->dir_ready=1;
+   if(b->enh&&sc==BH_SC_SINGLE&&b->dmin<=0&&b->dmax<=0)
+    bhd_enhanced_init(&s->dir,s->launch_seed^0x5bd1e995u);
+   else bhd_init(&s->dir,s->launch_seed^0x5bd1e995u,nr,fr);
+   s->dir_ready=1;
   }
-  float cp[3];bhd_camera(&s->dir,t,cp,s->frame);
+  float cp[3];
+  if(b->enh&&b->sc.scene==BH_SC_SINGLE)bhd_enhanced_camera(&s->dir,t,cp,s->frame);
+  else bhd_camera(&s->dir,t,cp,s->frame);
   glUniform4f(s->camo,cp[0],cp[1],cp[2],1.f);
   /* Automatic geometry reads the eye it just drew (bh_view_geom). */
   s->geom_cam[0]=cp[0];s->geom_cam[1]=cp[1];s->geom_cam[2]=cp[2];s->geom_cam[3]=1.f;
@@ -732,7 +1003,7 @@ static void bh_frame_uniforms(State*s,double t,double treal){
   glUniform2f(s->drift,fox+s->frame[0]+(float)(0.08*sin(tw*6.2831853/300.)),foy+s->frame[1]+(float)(0.06*sin(tw*6.2831853/420.+1.)));
   double ph=fmod(tw,420.)-300.;                          /* a 45 s dip every 7 minutes */
   float dim=ph>0&&ph<45?(float)(1.0-0.22*sin(ph/45.*M_PI)):1.f;
-  if(b->flyby!=BH_FLY_PROBE)glUniform1f(s->exposure,b->exposure*dim*aexp);
+  if(!bh_flight_active()&&b->flyby!=BH_FLY_PROBE)glUniform1f(s->exposure,b->exposure*dim*aexp);
  }else glUniform2f(s->drift,fox+s->frame[0],foy+s->frame[1]);
  /* Jets come and go: on for the duty fraction of a ~190 s cycle, 8 s fades. */
  {
@@ -746,14 +1017,13 @@ static void bh_frame_uniforms(State*s,double t,double treal){
  }
  glUniform1f(s->flyby,flyid);glUniform1f(s->fly_t,flyt);glUniform1f(s->fly_var,flyv);
  glUniform1f(s->dmin,(float)dmin);glUniform1f(s->dmax,(float)dmax);
- /* Automatic geometry follows the DRAWN inclination for the single hole, so a
-  * per-cycle re-draw actually tilts the view; scenes keep their tuned default
-  * because their geometry tables assume it. */
- glUniform1f(s->incl,b->incl>=0?b->incl*0.01745329f
-                            :(b->sc.scene?BH_SC_INCL[b->sc.scene]:s->v[5]));
+ glUniform1f(s->incl,b->incl>=0?b->incl*0.01745329f:BH_SC_INCL[b->sc.scene]);
+ glUniform1f(s->sweep_range,b->sweep_range);glUniform1f(s->sweep_phase,b->sweep_phase);
  /* Keep the camera the shader now has, so the automatic viewing geometry
   * (bh_view_geom) reads exactly the angles this frame was drawn at. */
- s->geom_fly=flyid;s->geom_flyt=flyt;s->geom_flyv=flyv;
+ s->geom_fly=b->enh&&b->sc.scene==BH_SC_SINGLE&&b->flyby==BH_FLY_DIRECTOR?9.f:flyid;
+ s->geom_flyt=flyt;s->geom_flyv=flyv;
+ s->cam_rs=bh_cam_rs(s);
  s->geom_incl=b->incl>=0?b->incl*0.01745329f:BH_SC_INCL[b->sc.scene];
  if(b->sc.scene){
   BhSceneFrame*f=&s->sf;
@@ -765,6 +1035,8 @@ static void bh_frame_uniforms(State*s,double t,double treal){
   glUniform1f(s->nebula_amt,b->nebula*f->zoom[2]);
   fade=fminf(fade,f->fade);
  }else{s->sf.zoom[1]=1.f;}
+ /* Captures represent scene radiance, not the presentation fade at a cycle cut. */
+ if(ncz_opts_get(&g_o,"capture")[0])fade=1.f;
  glUniform1f(s->fade,fade);
  s->last_fade=fade;
 }
@@ -778,6 +1050,53 @@ static char*load(void){const char*p[]={"vendor/blackhole/blackhole.frag","../ven
  char*o=malloc((size_t)n+dl+1);if(!o){free(b);return 0;}
  memcpy(o,b,hl);memcpy(o+hl,def,dl);memcpy(o+hl+dl,b+hl,(size_t)n-hl+1);free(b);return o;}
 static GLuint comp(GLenum t,const char*x){GLuint s=glCreateShader(t);glShaderSource(s,1,&x,0);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){char l[8192];glGetShaderInfoLog(s,sizeof l,0,l);fprintf(stderr,"blackhole compile: %s\n",l);glDeleteShader(s);return 0;}return s;}
+/* Bake the noise texture and upload it as an RGBA8 mipmapped, GL_REPEAT
+ * texture.
+ *
+ * Channels (see src/bh_noise_bake.h):
+ *   R = the base value-noise octave.
+ *   G = the four-octave fbm sum.
+ *   B = the base octave at twice the frequency.
+ *   A = the base octave at four times the frequency.
+ *
+ * The shader samples it with GL_LINEAR_MIPMAP_LINEAR, so the mip chain is
+ * what keeps a minified disk from aliasing into a shimmering moire.
+ *
+ * A failure here is NOT fatal: the shader keeps its procedural noise path
+ * and the frame looks the same, just slower. That is the fallback the task
+ * asks for, and it is why the bake's failure path only logs. */
+static void bh_noise_upload(State*s){
+ s->noise_tx=0;
+ s->noise_ready=0;
+ /* "off" is the only value that turns the baked path off; anything else
+  * (including an unset option) uses it. */
+ if(!strcmp(ncz_opts_get(&g_o,"baked-noise"),"off"))return;
+ const int size=BH_NOISE_TEX_SIZE;
+ const int cells=BH_NOISE_CELLS;
+ size_t bytes=(size_t)size*(size_t)size*4u;
+ uint8_t*px=(uint8_t*)malloc(bytes);
+ if(!px){fprintf(stderr,"blackhole: baked noise buffer failed; using the procedural path\n");return;}
+ if(bh_noise_bake(px,size,cells,BH_NOISE_SEED)!=0){
+  fprintf(stderr,"blackhole: baked noise bake failed; using the procedural path\n");
+  free(px);return;
+ }
+ glGenTextures(1,&s->noise_tx);
+ if(!s->noise_tx){free(px);return;}
+ glBindTexture(GL_TEXTURE_2D,s->noise_tx);
+ glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,size,size,0,GL_RGBA,GL_UNSIGNED_BYTE,px);
+ free(px);
+ glGenerateMipmap(GL_TEXTURE_2D);
+ /* REPEAT in both axes: the field is tileable by construction, and the
+  * shader addresses it in a domain that spans many tiles. */
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glBindTexture(GL_TEXTURE_2D,0);
+ s->noise_ready=1;
+ fprintf(stderr,"[diag] blackhole baked noise %dx%d cells=%d seed=%u\n",size,size,cells,BH_NOISE_SEED);
+}
 static void init_blackhole(ModeInfo*m){
  static const char*vs="#version 300 es\nlayout(location=0) in vec2 p;void main(){gl_Position=vec4(p,0,1);}\n";
  State*s=calloc(1,sizeof*s);
@@ -788,7 +1107,7 @@ static void init_blackhole(ModeInfo*m){
  if(!x){ncz_harness_die(1);return;}
  GLuint v=comp(GL_VERTEX_SHADER,vs),f=comp(GL_FRAGMENT_SHADER,x);
  free(x);
- if(!v||!f){ncz_harness_die(1);return;}
+ if(!v||!f){if(v)glDeleteShader(v);if(f)glDeleteShader(f);ncz_harness_die(1);return;}
  s->program=glCreateProgram();
  glAttachShader(s->program,v);
  glAttachShader(s->program,f);
@@ -804,7 +1123,8 @@ static void init_blackhole(ModeInfo*m){
  glBufferData(GL_ARRAY_BUFFER,sizeof q,q,GL_STATIC_DRAW);
  glBindBuffer(GL_ARRAY_BUFFER,0);
 #define L(n) s->n=glGetUniformLocation(s->program,"u_"#n)
- L(time);L(resolution);L(seed);L(radius);L(temperature);L(density);L(rotation);L(inclination);L(orbit_rate);L(jet);L(star_density);L(camera_mode);L(palette);L(approach);L(periapsis);L(nebula);L(nebula_axis);L(pal_a);L(pal_b);L(pal_mix);L(spin);L(isco);L(exposure);L(beaming);L(doppler);L(doppler_shift);L(jet_axis);L(jet_opening);L(jet_asymmetry);L(bloom);L(fringe);L(lensing);L(nebula_amt);L(hot_sector);L(disk_out);L(jet_len);L(torus);L(torus_r);L(comp);L(flow);L(flow_extent);L(disk_emission);L(turbulence);L(fade);L(flyby);L(fly_t);L(fly_var);L(dmin);L(dmax);L(incl);
+ L(galaxy_tex);L(galaxy_near_tex);L(galaxy_kind);L(galaxy_nucleus);L(ejecta);L(ejecta_rate);L(ejecta_burst);L(lens_boost);L(sky_tex);L(sky_ready);L(flight_view);L(flight_beta);L(flight_velocity);L(flight_dust);L(flight_film);
+ L(close_distance);L(observer_probe);L(stars);L(temperature_profile);L(disk_detail);L(framing);L(time);L(resolution);L(seed);L(radius);L(temperature);L(density);L(rotation);L(inclination);L(orbit_rate);L(jet);L(star_density);L(camera_mode);L(palette);L(approach);L(periapsis);L(nebula);L(nebula_axis);L(pal_a);L(pal_b);L(pal_mix);L(spin);L(isco);L(exposure);L(beaming);L(doppler);L(doppler_shift);L(jet_axis);L(jet_opening);L(jet_asymmetry);L(bloom);L(fringe);L(lensing);L(nebula_amt);L(hot_sector);L(disk_out);L(jet_len);L(torus);L(torus_r);L(comp);L(flow);L(flow_extent);L(disk_emission);L(turbulence);L(corona);L(corona_extent);L(corona_temp);L(fade);L(flyby);L(fly_t);L(fly_var);L(dmin);L(dmax);L(incl);L(sweep_range);L(sweep_phase);
  L(palette_phase);L(palette_rate);L(palette_contrast);L(nebula_scheme);L(tonemap);L(structure);
  L(path_d_base);L(path_d_swing);L(path_d_harm_amp);L(path_d_harm_freq);
  L(path_o_rate);L(path_o_harm_amp);L(path_o_harm_freq);L(path_o_count);L(path_sign);
@@ -816,21 +1136,69 @@ static void init_blackhole(ModeInfo*m){
 #define LS(n,u) s->n=glGetUniformLocation(s->program,u)
  LS(sc_holes,"u_holes");LS(sc_scn,"u_scn");LS(sc_gw,"u_gw");LS(sc_gw2,"u_gw2");LS(sc_fx,"u_fx");
  LS(sc_tde,"u_tde");LS(sc_tde2,"u_tde2");LS(sc_tde3,"u_tde3");LS(sc_gal,"u_gal");LS(sc_gal2,"u_gal2");LS(sc_zoom,"u_zoom");
- LS(jitter,"u_jitter");LS(dither,"u_dither");LS(camo,"u_camo");LS(drift,"u_drift");LS(kerr_on,"u_kerr");LS(kerr_tab,"u_kerr_tab");LS(jet_duty,"u_jet_duty");LS(photon_ring,"u_photon_ring");LS(bright_stars,"u_bright_stars");LS(enh,"u_enh");LS(view_geom,"u_view_geom");LS(spin_axis,"u_spin_axis");
+ LS(jitter,"u_jitter");LS(dither,"u_dither");LS(camo,"u_camo");LS(drift,"u_drift");LS(jet_duty,"u_jet_duty");LS(photon_ring,"u_photon_ring");LS(bright_stars,"u_bright_stars");LS(images,"u_images");LS(enh,"u_enh");LS(view_geom,"u_view_geom");LS(spin_axis,"u_spin_axis");LS(noise_tex_loc,"u_noise_tex");LS(noise_size_loc,"u_noise_size");LS(noise_on_loc,"u_noise_on");
+ LS(jet_beaming,"u_jet_beaming");LS(jet_precess,"u_jet_precess");LS(jet_width,"u_jet_width");LS(jet_color,"u_jet_color");
 #undef LS
  bh_resolve();
- /* Analytic Kerr shadow outline (single hole with spin). */
- if(g_b.spin>0.02f&&g_b.sc.scene==BH_SC_SINGLE&&s->kerr_tab>=0){
-  float tab[320];bh_kerr_table(g_b.spin,tab);
-  glGenTextures(1,&s->kerr_tx);glBindTexture(GL_TEXTURE_2D,s->kerr_tx);
-  glTexImage2D(GL_TEXTURE_2D,0,GL_R32F,32,10,0,GL_RED,GL_FLOAT,tab);
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-  glBindTexture(GL_TEXTURE_2D,0);
+ /* Shared forward/inverse trajectories, independent of palette and camera. */
+ if(g_b.sc.scene==BH_SC_SINGLE||g_b.sc.scene==BH_SC_GALAXY){
+  BhtTable tab;
+  if(!bht_build(&tab)){fprintf(stderr,"blackhole: trajectory construction failed\n");ncz_harness_die(1);return;}
+  const char *names[]={"u_tr_forward","u_tr_inverse","u_tr_ends"};
+  const float *data[]={tab.forward,tab.inverse,tab.ends};
+  glGenTextures(3,s->trajectory_tx);
+  for(int i=0;i<3;i++){
+   s->trajectory_loc[i]=glGetUniformLocation(s->program,names[i]);
+   GLenum target=i==2?GL_TEXTURE_2D:GL_TEXTURE_2D_ARRAY;
+   glBindTexture(target,s->trajectory_tx[i]);
+   if(i==2)glTexImage2D(target,0,GL_RG32F,BHT_NB,2,0,GL_RG,GL_FLOAT,data[i]);
+   else glTexImage3D(target,0,GL_R32F,BHT_NS,BHT_NB,2,0,GL_RED,GL_FLOAT,data[i]);
+   /* Array layers fit the ES3 minimum 2048 texture-size limit. Manual
+    * interpolation also works without float-linear texture support. */
+   glTexParameteri(target,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+   glTexParameteri(target,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+   glTexParameteri(target,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+   glTexParameteri(target,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  }
+  bht_free(&tab);
+  GLenum tableError=glGetError();
+  if(tableError!=GL_NO_ERROR){fprintf(stderr,"blackhole: trajectory upload failed (GL 0x%x)\n",tableError);ncz_harness_die(1);return;}
  }
  {const char*q=ncz_opts_get(&g_o,"quality");if(strcmp(q,"auto"))setenv("NCZ_GPU_TIER",q,1);}
+ /* Baked noise texture (src/bh_noise_bake.h). The shader used to evaluate
+  * the value-noise fbm per pixel from hash21; this bakes the same four
+  * octaves once on the CPU into a tileable RGBA8 texture the shader samples
+  * instead. The bake is deterministic from a fixed seed, so every launch of
+  * a build sees the same field and the look is stable. */
+ bh_noise_upload(s);
  uint32_t z=seed();
  s->launch_seed=z;
- s->cycle_k=-1;
+ const char *mass=ncz_opts_get(&g_o,"mass"),*preset=ncz_opts_get(&g_o,"preset");
+ if(!strcmp(mass,"off"))s->mass=0.;
+ else if(!strcmp(mass,"auto")){
+  s->mass=5.*exp(log(2e9)*bhs_u(z,0,992));
+  if(strstr(preset,"m87")||!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"m87"))s->mass=6.5e9;
+  if(strstr(preset,"sagittarius")||!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"sgra"))s->mass=4e6;
+ }else {char *end;s->mass=strtod(mass,&end);if(end==mass||*end||!isfinite(s->mass)||s->mass<5||s->mass>1e10){fprintf(stderr,"mass must be auto, off, or 5..1e10 Msun\n");ncz_harness_die(2);return;}}
+ if(g_b.sc.scene==BH_SC_GALAXY){
+  const char *object=ncz_opts_get(&g_o,"galaxy-object");
+  if(!strcmp(object,"m87")||!strcmp(object,"sgra")){
+   if(!ncz_opts_is_set(&g_o,"palette"))g_b.pal_seq[0]=6;
+   if(!ncz_opts_is_set(&g_o,"jet-length"))g_b.jet_len=!strcmp(object,"m87")?80.f:1.f;
+  }
+ }
+ s->lens_gain=(float)ncz_opts_get_float(&g_o,"lens-boost");
+ if(!strcmp(mass,"auto")&&!ncz_opts_is_set(&g_o,"lens-boost"))s->lens_gain=1.25f;
+ if(s->mass>0.){
+  if(g_b.dmin<=0)g_b.dmin=bh_mass_distance(s->mass);
+  if(g_b.dmax<=0)g_b.dmax=2.*g_b.dmin;
+  g_b.speed*=bh_mass_speed(s->mass);
+  g_b.sc.gal_near=bh_mass_distance(s->mass);
+  fprintf(stderr,"[diag] mass=%.9g Msun rs_km=%.9g tg_s=%.9g isco_s=%.9g light_crossing_s=%.9g distance_rs=%.6g lens_boost=%.3f\n",s->mass,bh_mass_rs(s->mass),bh_mass_tg(s->mass),2.*M_PI*sqrt(216.)*bh_mass_tg(s->mass),2.*bh_mass_tg(s->mass),g_b.dmin,s->lens_gain);
+ }
+
+ if(g_b.nebula<0)g_b.nebula=2.f*powf(bhs_u(z,0,991),2.f);
+ g_b.sc.seed=z; /* Auto-seeded scenes must use the actual launch seed too. */
  fprintf(stderr,"[diag] blackhole launch seed=%u (reproduce with NCZ_BLACKHOLE_SEED=%u or --seed=%u)\n",z,z,z);
  s->v[0]=(float)z;
  s->v[1]=rnd(&z,.82,1.15);
@@ -1099,7 +1467,18 @@ static void init_blackhole(ModeInfo*m){
  //       never bites.
  // ---------------------------------------------------------------------
  /* ---- option overrides of the per-launch draws (defaults change nothing) */
- bh_apply_overrides(s);
+ s->v[3]*=(float)ncz_opts_get_float(&g_o,"disk-brightness");
+ s->v[7]*=(float)ncz_opts_get_float(&g_o,"jet");
+ s->v[8]*=(float)ncz_opts_get_float(&g_o,"star-density")*((!strcmp(ncz_gpu_class_current(),"weak")&&!ncz_opts_is_set(&g_o,"star-density"))?0.5f:1.f);
+ s->v[2]*=(float)ncz_opts_get_float(&g_o,"temperature");
+ s->v[4]*=(float)ncz_opts_get_float(&g_o,"rotation-speed")*(1.f+1.5f*g_b.spin);
+ s->v[42]*=(float)ncz_opts_get_float(&g_o,"precession");
+ if(g_b.incl>=0)s->v[5]=g_b.incl*0.01745329f;
+ if(g_b.flyby==0&&g_b.dmin>0)s->v[12]=fmaxf((float)g_b.dmin,5.4f);
+ s->v[1]*=BH_SC_ZOOM[g_b.sc.scene];
+ {double lens=ncz_opts_get_float(&g_o,"lens");
+  if(lens>0)s->v[1]=(float)lens;
+  else if(g_b.enh&&g_b.sc.scene==BH_SC_SINGLE&&g_b.flyby==BH_FLY_DIRECTOR)s->v[1]=BH_ENH_LENS;}
  /* Resolve the viewing geometry. Automatic (negative) means the original
   * per-launch behaviour, and for the disk inclination and position angle that
   * means "read them off the camera": the camera azimuth is the disk's line of
@@ -1235,34 +1614,165 @@ static void bh_pace(State*s,double tn){
 /* One full-screen pass with every uniform set: the screensaver frame and each
  * capture-quality sample go through exactly this code. dither: 1 = output
  * dither on, 0 = off, -1 = write linear radiance (capture accumulation). */
+/* Bake only on the first frame, after the launch seed and all options resolve.
+ * Unit 5 is separate from the trajectory atlas (2..4) and disk noise (1).
+ * Linear RGBA8 radiance uses a fixed 4x encoding, with linear alpha extinction.
+ * No gamma transform is applied to the texture; filtering and mipmaps remain
+ * in radiance space. 393216 texels, 1.5 MiB base / 2 MiB with mipmaps. */
+static void bh_sky_upload(State *s){
+ if(s->sky_attempted)return;
+ s->sky_attempted=1;
+ double started=now();
+ GLint framebuffer,viewport[4],program;
+ glGetIntegerv(GL_FRAMEBUFFER_BINDING,&framebuffer);
+ glGetIntegerv(GL_VIEWPORT,viewport);glGetIntegerv(GL_CURRENT_PROGRAM,&program);
+ const char *vs="#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(2.*p-1.,0,1);}";
+ GLuint v=comp(GL_VERTEX_SHADER,vs),f=comp(GL_FRAGMENT_SHADER,bh_sky_fs),p=0,fb=0;
+ if(!v||!f)goto done;
+ p=glCreateProgram();glAttachShader(p,v);glAttachShader(p,f);glLinkProgram(p);
+ GLint linked=0;glGetProgramiv(p,GL_LINK_STATUS,&linked);if(!linked)goto done;
+ glUseProgram(p);
+ glUniform1f(glGetUniformLocation(p,"seed"),s->v[0]);
+ glUniform1f(glGetUniformLocation(p,"amount"),g_b.nebula);
+ glUniform1f(glGetUniformLocation(p,"extras"),strcmp(ncz_opts_get(&g_o,"sky-extras"),"off")!=0);
+ const char *pal=ncz_opts_get(&g_o,"nebula-palette");
+ glUniform1f(glGetUniformLocation(p,"palette"),!strcmp(pal,"cool")?1.f:!strcmp(pal,"warm")?2.f:!strcmp(pal,"mixed")?3.f:0.f);
+ glGenTextures(1,&s->sky_tx);glActiveTexture(GL_TEXTURE5);glBindTexture(GL_TEXTURE_CUBE_MAP,s->sky_tx);
+ for(int face=0;face<6;face++)glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X+face,0,GL_RGBA8,256,256,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+ glTexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+ glTexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+ glTexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ glTexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
+ glGenFramebuffers(1,&fb);glBindFramebuffer(GL_FRAMEBUFFER,fb);glViewport(0,0,256,256);
+ GLboolean blend=glIsEnabled(GL_BLEND),scissor=glIsEnabled(GL_SCISSOR_TEST),depth=glIsEnabled(GL_DEPTH_TEST),dither=glIsEnabled(GL_DITHER);
+ glDisable(GL_BLEND);glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDisable(GL_DITHER);
+ unsigned char *pixels=getenv("NCZ_BH_SKY_HASH")?malloc(256*256*4):NULL;
+ uint64_t hash=UINT64_C(14695981039346656037);
+ for(int face=0;face<6;face++){
+  glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_CUBE_MAP_POSITIVE_X+face,s->sky_tx,0);
+  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){glDeleteTextures(1,&s->sky_tx);s->sky_tx=0;break;}
+  glUniform1i(glGetUniformLocation(p,"face"),face);glDrawArrays(GL_TRIANGLES,0,3);
+  if(pixels){glReadPixels(0,0,256,256,GL_RGBA,GL_UNSIGNED_BYTE,pixels);for(int i=0;i<256*256*4;i++){hash^=pixels[i];hash*=UINT64_C(1099511628211);}}
+ }
+ if(s->sky_tx)glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
+ if(!pixels&&getenv("NCZ_BH_FRAME_TIMING")){glFinish();fprintf(stderr,"[diag] sky bake_ms=%.3f (includes compile)\n",(now()-started)*1000.);}
+ if(pixels){glFinish();fprintf(stderr,"[diag] sky hash=%016llx bake_ms=%.3f (includes compile and readback)\n",(unsigned long long)hash,(now()-started)*1000.);free(pixels);}
+ if(blend)glEnable(GL_BLEND);if(scissor)glEnable(GL_SCISSOR_TEST);if(depth)glEnable(GL_DEPTH_TEST);if(dither)glEnable(GL_DITHER);
+ done:
+ if(v)glDeleteShader(v);if(f)glDeleteShader(f);if(p)glDeleteProgram(p);if(fb)glDeleteFramebuffers(1,&fb);
+ glBindFramebuffer(GL_FRAMEBUFFER,framebuffer);glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);glUseProgram(program);
+}
+static int bh_galaxy_choice(State *s,long cycle){
+ const char *object=ncz_opts_get(&g_o,"galaxy-object"),*type=ncz_opts_get(&g_o,"galaxy-type");
+ const char *types[]={"spiral","flocculent","barred","lenticular","elliptical","irregular","ring","edge-on","interacting"};
+ int pin=-1;for(int i=0;i<9;i++)if(!strcmp(type,types[i]))pin=i;
+ if(!strcmp(object,"m87"))return 4;
+ if(!strcmp(object,"sgra"))return 2;
+ return bh_galaxy_type(s->launch_seed,cycle,pin);
+}
+static void bh_galaxy_upload(State *s,double t){
+ if(g_b.sc.scene!=BH_SC_GALAXY)return;
+ double period=g_b.sc.cycle>0?g_b.sc.cycle:80.;long cycle=(long)floor(t/period);
+ int kind=bh_galaxy_choice(s,cycle);
+ if(!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"off")){glUniform1i(s->galaxy_tex,6);glUniform4f(s->sc_zoom,s->sf.zoom[0],s->sf.zoom[1],s->sf.zoom[2],0);return;}
+ glUniform1f(s->galaxy_kind,(float)kind);
+ int nucleus=!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"sgra")?1:
+              !strcmp(ncz_opts_get(&g_o,"galaxy-object"),"m87")?-1:0;
+ glUniform1f(s->galaxy_nucleus,(float)nucleus);
+ glUniform1i(s->galaxy_tex,6);glUniform1i(s->galaxy_near_tex,7);
+ glActiveTexture(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D,s->galaxy_near_tx);
+ if(s->galaxy_tx&&s->galaxy_cycle==cycle){glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,s->galaxy_tx);return;}
+ GLint fb0,vp[4];glGetIntegerv(GL_FRAMEBUFFER_BINDING,&fb0);glGetIntegerv(GL_VIEWPORT,vp);
+ GLuint vs=comp(GL_VERTEX_SHADER,"#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(2.*p-1.,0,1);}"),fs=comp(GL_FRAGMENT_SHADER,bh_galaxy_fs);
+ if(!vs||!fs){if(vs)glDeleteShader(vs);if(fs)glDeleteShader(fs);return;}
+ GLuint prog=glCreateProgram();glAttachShader(prog,vs);glAttachShader(prog,fs);glLinkProgram(prog);glDeleteShader(vs);glDeleteShader(fs);
+ GLint linked;glGetProgramiv(prog,GL_LINK_STATUS,&linked);if(!linked){glDeleteProgram(prog);return;}
+ glUseProgram(prog);glUniform1f(glGetUniformLocation(prog,"seed"),(float)bhs_hash(s->launch_seed,(uint32_t)cycle));glUniform1i(glGetUniformLocation(prog,"kind"),kind);glUniform1f(glGetUniformLocation(prog,"nucleus"),(float)nucleus);
+ if(!s->galaxy_tx)glGenTextures(1,&s->galaxy_tx);
+ if(!s->galaxy_near_tx)glGenTextures(1,&s->galaxy_near_tx);
+ GLuint fb;glGenFramebuffers(1,&fb);glBindFramebuffer(GL_FRAMEBUFFER,fb);
+ GLboolean blend=glIsEnabled(GL_BLEND),scissor=glIsEnabled(GL_SCISSOR_TEST),depth=glIsEnabled(GL_DEPTH_TEST),dither=glIsEnabled(GL_DITHER);
+ glDisable(GL_BLEND);glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDisable(GL_DITHER);glViewport(0,0,2048,2048);
+ double bake_start=now();
+ for(int layer=0;layer<2;layer++){
+  glActiveTexture(GL_TEXTURE6+layer);glBindTexture(GL_TEXTURE_2D,layer?s->galaxy_near_tx:s->galaxy_tx);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,2048,2048,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,layer?s->galaxy_near_tx:s->galaxy_tx,0);
+  glUniform1f(glGetUniformLocation(prog,"refinement"),(float)layer);
+  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE){glDrawArrays(GL_TRIANGLES,0,3);glGenerateMipmap(GL_TEXTURE_2D);s->galaxy_cycle=cycle;}
+ }
+ if(getenv("NCZ_BH_FRAME_TIMING")){glFinish();fprintf(stderr,"[diag] galaxy bake_ms=%.3f layers=2\n",(now()-bake_start)*1000.);}
+ if(blend)glEnable(GL_BLEND);if(scissor)glEnable(GL_SCISSOR_TEST);if(depth)glEnable(GL_DEPTH_TEST);if(dither)glEnable(GL_DITHER);
+ glBindFramebuffer(GL_FRAMEBUFFER,fb0);glViewport(vp[0],vp[1],vp[2],vp[3]);glDeleteFramebuffers(1,&fb);glDeleteProgram(prog);glUseProgram(s->program);
+ fprintf(stderr,"[diag] galaxy cycle=%ld type=%d seed=%u bake_texels=8388608\n",cycle,kind,s->launch_seed);
+}
 static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,float jx,float jy,float dither){
+ bh_sky_upload(s);
+ /* Opt-in diagnostic: synchronized draw time excludes capture readback/PNG.
+  * Normal rendering never waits for the GPU here. */
+ int measure_frame=getenv("NCZ_BH_FRAME_TIMING")!=NULL;
+ if(measure_frame)glFinish();
+ double draw_started=measure_frame?now():0.;
  glUseProgram(s->program);
- /* Automatic viewing geometry: the angles the disk was drawn at this frame.
-  * The camera azimuth sets the disk's line of nodes (so the auto position
-  * angle is it) and the camera elevation above the disk plane is the auto
-  * inclination. bh_look() hands both back; the in-plane angle is wrapped so
-  * the screen-space rotation stays continuous as the azimuth winds around. */
- bh_view_geom(s,bt,&s->di,&s->dpang);
+ glActiveTexture(GL_TEXTURE5);glBindTexture(GL_TEXTURE_CUBE_MAP,s->sky_tx);
+ glUniform1f(s->lens_boost,s->lens_gain);
+ const char *ejecta=ncz_opts_get(&g_o,"ejecta");
+ glUniform1f(s->ejecta,!strcmp(ejecta,"off")?0.f:!strcmp(ejecta,"rich")?2.f:1.f);
+ double ejecta_time=bt*ncz_opts_get_float(&g_o,"ejecta-rate");
+ float event=bhs_u(s->launch_seed,(long)floor(ejecta_time/41.),611);
+ double phase=(fmod(ejecta_time,41.)-8.-event*20.)/2.;
+ float burst=event>.55f?(float)exp(-phase*phase):0.f;
+ glUniform1f(s->ejecta_burst,burst);
+ glUniform1f(s->ejecta_rate,(float)ncz_opts_get_float(&g_o,"ejecta-rate"));
+ glUniform1i(s->sky_tex,5);glUniform1f(s->sky_ready,s->sky_tx?1.f:0.f);
+ /* Keep the existing path order for all other presets. Enhanced resolves its
+  * automatic viewing angles after bh_frame_uniforms supplies this frame's eye. */
+ int enh_director=g_b.enh&&g_b.sc.scene==BH_SC_SINGLE&&g_b.flyby==BH_FLY_DIRECTOR;
+ if(!enh_director)bh_view_geom(s,bt,&s->di,&s->dpang);
  /* Shared audio/beat bus: sets only the uniforms this shader declares. Off,
   * or a shader without them, uploads nothing that reacts. */
  ncz_audio_uniforms_upload(s->program);
+ glUniform1f(s->stars,strcmp(ncz_opts_get(&g_o,"stars"),"off")!=0);
+ glUniform1f(s->temperature_profile,strcmp(ncz_opts_get(&g_o,"temperature-profile"),"legacy")!=0);
+ glUniform1f(s->disk_detail,strcmp(ncz_opts_get(&g_o,"disk-detail"),"legacy")!=0);
+ glUniform1f(s->close_distance,g_b.dmin>0?fmaxf(g_b.dmin,5.4f):0.f);
+ glUniform1f(s->framing,(!strcmp(ncz_opts_get(&g_o,"framing"),"close")&&strcmp(ncz_opts_get(&g_o,"flyby"),"legacy"))?(s->axis_override?2.f:1.f):0.f);
  glUniform1f(s->time,(float)bt);
  glUniform2f(s->resolution,(float)rw,(float)rh);
  glUniform2f(s->jitter,jx,jy);glUniform1f(s->dither,dither);
  glUniform1f(s->seed,s->v[0]);
- glUniform1f(s->radius,s->v[1]);
+ float lens=s->v[1];
+ if(g_b.flyby==0&&strcmp(ncz_opts_get(&g_o,"flyby"),"legacy")&&!strcmp(ncz_opts_get(&g_o,"framing"),"close")&&ncz_opts_get_float(&g_o,"lens")==0)lens=2.5f;
+ glUniform1f(s->radius,lens);
  glUniform1f(s->temperature,s->v[2]);
  bh_frame_uniforms(s,bt,treal);
+ bh_galaxy_upload(s,bt);
+ if(g_b.sc.scene==BH_SC_GALAXY&&!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"sgra")&&!ncz_opts_is_set(&g_o,"disk-emission"))
+  glUniform1f(s->disk_emission,g_b.disk_emission*(.18f+.45f*burst));
+ /* Enhanced auto angles are computed from this frame's director eye. */
+ if(enh_director){
+  s->di=g_b.disk_incl;s->dpang=g_b.disk_pa;
+  bh_view_geom(s,bt,&s->di,&s->dpang);
+ }
  glUniform1f(s->density,s->v[3]);
  glUniform1f(s->rotation,s->v[4]);
  glUniform1f(s->inclination,s->v[5]);
  glUniform1f(s->orbit_rate,s->v[6]);
- glUniform1f(s->jet,s->v[7]);
+ float jet=s->v[7];
+ if(g_b.sc.scene==BH_SC_GALAXY){
+  const char *object=ncz_opts_get(&g_o,"galaxy-object");
+  if(!strcmp(object,"sgra"))jet=0.;
+  else if(!strcmp(object,"m87")&&!ncz_opts_is_set(&g_o,"jet"))jet*=2.f-1.98f*s->sf.zoom[2];
+ }
+ glUniform1f(s->jet,jet);
  glUniform1f(s->star_density,s->v[8]*s->sf.zoom[1]);
  glUniform1f(s->camera_mode,s->v[9]);
  glUniform1f(s->palette,s->v[10]);
  glUniform1f(s->approach,s->v[11]);
- glUniform1f(s->periapsis,s->v[12]);
+ glUniform1f(s->periapsis,ncz_opts_get_float(&g_o,"periapsis")>0?fmax(3.4,ncz_opts_get_float(&g_o,"periapsis")):s->v[12]);
  glUniform4fv(s->nebula,1,s->v+13);
  glUniform2fv(s->nebula_axis,1,s->v+17);
  glUniform1f(s->palette_phase,s->v[19]);
@@ -1288,7 +1798,7 @@ static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,
  // precession (vec4 = unit precession axis xyz + rate rad/s).
  glUniform4fv(s->disk_axis,1,s->v+35);
  glUniform4fv(s->disk_precess,1,s->v+39);
- glUniform1f(s->camera_family,s->v[43]);
+ glUniform1f(s->camera_family,ncz_opts_get_float(&g_o,"orbit-e")>0?(ncz_opts_get_float(&g_o,"orbit-e")>=1?1.f:0.f):s->v[43]);
  // Handoff viewing geometry (see diskOrientation in the shader): observer
  // inclination and sky position angle, plus the disk-orientation quaternion.
  // Auto values are negative so the shader falls back to the camera azimuth
@@ -1307,7 +1817,8 @@ static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,
  // periapse direction). Draws are conditional on the family in
  // init_blackhole; the shader uses whatever values are present.
  glUniform1f(s->orbit_q,s->v[44]);
- glUniform1f(s->orbit_e,s->v[45]);
+ if(bh_flight_active()&&!s->axis_override){glUniform4f(s->disk_axis,0,0,1,0);glUniform4f(s->disk_precess,0,0,1,0);}
+ glUniform1f(s->orbit_e,ncz_opts_get_float(&g_o,"orbit-e")>0?ncz_opts_get_float(&g_o,"orbit-e"):s->v[45]);
  glUniform1f(s->orbit_omega,s->v[46]);
  /* Tier-driven step count. The Schwarzschild Binet integration in the
   * shader is the dominant cost on Intel UHD — 260 steps/pixel at 1080p is
@@ -1319,19 +1830,116 @@ static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,
  {
   glUniform1f(s->max_steps,(float)steps);
  }
- glUniform1f(s->kerr_on,s->kerr_tx?1.f:0.f);
- if(s->kerr_tx){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,s->kerr_tx);glUniform1i(s->kerr_tab,0);}
+ for(int i=0;i<3;i++)if(s->trajectory_tx[i]){
+  glActiveTexture(GL_TEXTURE2+i);glBindTexture(i==2?GL_TEXTURE_2D:GL_TEXTURE_2D_ARRAY,s->trajectory_tx[i]);
+  glUniform1i(s->trajectory_loc[i],2+i);
+ }
+ /* Baked noise: unit 1, so it never collides with the Kerr table on unit 0.
+  * u_noise_on is 0 when the bake failed or was turned off, and the shader
+  * then uses its procedural noise path unchanged. */
+ glUniform1f(s->noise_on_loc,s->noise_ready?1.f:0.f);
+ glUniform1f(s->noise_size_loc,(float)BH_NOISE_TEX_SIZE);
+ if(s->noise_ready){glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,s->noise_tx);glUniform1i(s->noise_tex_loc,1);}
  glBindBuffer(GL_ARRAY_BUFFER,s->vbo);
  glEnableVertexAttribArray(0);
  glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,0);
  glDisable(GL_DEPTH_TEST);
  glDrawArrays(GL_TRIANGLES,0,6);
+ if(measure_frame){
+  glFinish();fprintf(stderr,"[diag] draw_ms=%.3f\n",(now()-draw_started)*1000.);
+  /* Opt-in offscreen benchmark: consecutive identical production draws.
+   * No bake, uniform preparation, readback or PNG work between samples.
+   * Bound the diagnostic so a malformed environment cannot start a long run. */
+  const char *count=getenv("NCZ_BH_BENCH_FRAMES");
+  long n=count?strtol(count,NULL,10):0;if(n<0)n=0;if(n>64)n=64;
+  for(long i=0;i<n;i++){
+   double begun=now();glDrawArrays(GL_TRIANGLES,0,6);glFinish();
+   fprintf(stderr,"[bench] sample=%ld gpu_draw_ms=%.3f\n",i,(now()-begun)*1000.);
+  }
+ }
  glDisableVertexAttribArray(0);
  glBindBuffer(GL_ARRAY_BUFFER,0);
  glUseProgram(0);
 }
 static void bh_capture(State*s,int w,int h);
 static int bh_capture_still(State*s);
+/* TAA uses one current target and one retained history. Resolve directly to
+ * the harness target, then copy the resolved pixels to history (no third draw).
+ * Capture does not call draw_blackhole before this path. */
+static int bh_taa_enabled(void){
+ const ncz_opts *options=ncz_harness_opts();
+ if(!options)return 0;
+ const char *v=ncz_opts_get(options,"taa"),*tier=ncz_gpu_class_current();
+ return !strcmp(v,"on")||(!strcmp(v,"auto")&&tier&&(!strcmp(tier,"mid")||!strcmp(tier,"weak")));
+}
+double ncz_hack_scale_floor(void){return bh_taa_enabled()?.25:NCZ_RENDER_SCALE_MIN;}
+static int bh_taa_begin(State*s,int w,int h){
+ BhTaa*t=&s->taa;
+ if(!bh_taa_enabled())return 0;
+ if(!t->program){
+  const char *vs="#version 300 es\nlayout(location=0) in vec2 p;void main(){gl_Position=vec4(p,0,1);}";
+  GLuint v=comp(GL_VERTEX_SHADER,vs),f=comp(GL_FRAGMENT_SHADER,bh_taa_fs);
+  if(!v||!f){if(v)glDeleteShader(v);if(f)glDeleteShader(f);return 0;}
+  t->program=glCreateProgram();glAttachShader(t->program,v);glAttachShader(t->program,f);glLinkProgram(t->program);
+  glDeleteShader(v);glDeleteShader(f);GLint ok;glGetProgramiv(t->program,GL_LINK_STATUS,&ok);
+  if(!ok){glDeleteProgram(t->program);t->program=0;return 0;}
+  glGenFramebuffers(1,&t->fbo);glGenTextures(1,&t->current);glGenTextures(1,&t->history);
+ }
+ if(t->w!=w||t->h!=h){
+  GLuint tex[]={t->current,t->history};
+  for(int i=0;i<2;i++){glBindTexture(GL_TEXTURE_2D,tex[i]);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);}
+  t->w=w;t->h=h;t->valid=0;
+ }
+ glBindFramebuffer(GL_FRAMEBUFFER,t->fbo);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,t->current,0);
+ return glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+}
+static void bh_taa_end(State*s,GLuint target,double time,float jx,float jy){
+ BhTaa*t=&s->taa;
+ glBindFramebuffer(GL_FRAMEBUFFER,target);glUseProgram(t->program);
+ glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,t->current);
+ glUniform1i(glGetUniformLocation(t->program,"currentFrame"),0);
+ glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,t->history);
+ glUniform1i(glGetUniformLocation(t->program,"historyFrame"),1);
+ glUniform2f(glGetUniformLocation(t->program,"size"),t->w,t->h);
+ glUniform2f(glGetUniformLocation(t->program,"jitterDelta"),jx-t->jitter[0],jy-t->jitter[1]);
+ int valid=t->valid&&time>t->time&&time-t->time<.25&&s->cycle_k==t->cycle&&s->last_fade>.99;
+ glUniform1f(glGetUniformLocation(t->program,"valid"),valid);
+ glBindBuffer(GL_ARRAY_BUFFER,s->vbo);glEnableVertexAttribArray(0);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,0);
+ glDrawArrays(GL_TRIANGLES,0,6);glDisableVertexAttribArray(0);glBindBuffer(GL_ARRAY_BUFFER,0);
+ glBindTexture(GL_TEXTURE_2D,t->history);glCopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,0,0,t->w,t->h);
+ t->valid=1;t->time=time;t->cycle=s->cycle_k;t->jitter[0]=jx;t->jitter[1]=jy;t->frame++;
+}
+static int bh_film_begin(State*s,int w,int h){
+ if(!bh_flight_active() || (ncz_opts_get_float(&g_o,"flight-glare")==0 && ncz_opts_get_float(&g_o,"anamorphic")==0 && ncz_opts_get_float(&g_o,"edge-ca")==0))return 0;
+ if(!s->film_program){
+  GLuint v=comp(GL_VERTEX_SHADER,"#version 300 es\nlayout(location=0) in vec2 p;void main(){gl_Position=vec4(p,0,1);}"),f=comp(GL_FRAGMENT_SHADER,bh_flight_film_fs);
+  if(!v||!f){if(v)glDeleteShader(v);if(f)glDeleteShader(f);return 0;}
+  s->film_program=glCreateProgram();glAttachShader(s->film_program,v);glAttachShader(s->film_program,f);glLinkProgram(s->film_program);
+  glDeleteShader(v);glDeleteShader(f);GLint ok;glGetProgramiv(s->film_program,GL_LINK_STATUS,&ok);
+  if(!ok){glDeleteProgram(s->film_program);s->film_program=0;return 0;}
+  glGenTextures(1,&s->film_tex);glGenFramebuffers(1,&s->film_fbo);
+ }
+ glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,s->film_tex);
+ if(s->film_w!=w||s->film_h!=h){
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,w,h,0,GL_RGBA,GL_HALF_FLOAT,NULL);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  s->film_w=w;s->film_h=h;
+ }
+ glBindFramebuffer(GL_FRAMEBUFFER,s->film_fbo);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->film_tex,0);
+ return glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+}
+static void bh_film_end(State*s,GLuint target){
+ glBindFramebuffer(GL_FRAMEBUFFER,target);glUseProgram(s->film_program);
+ glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,s->film_tex);
+ glUniform1i(glGetUniformLocation(s->film_program,"source"),0);
+ glUniform2f(glGetUniformLocation(s->film_program,"size"),s->film_w,s->film_h);
+ glUniform4f(glGetUniformLocation(s->film_program,"optics"),ncz_opts_get_float(&g_o,"flight-glare"),ncz_opts_get_float(&g_o,"anamorphic"),ncz_opts_get_float(&g_o,"edge-ca"),0);
+ glBindBuffer(GL_ARRAY_BUFFER,s->vbo);glEnableVertexAttribArray(0);glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,0);
+ glDrawArrays(GL_TRIANGLES,0,6);glDisableVertexAttribArray(0);glBindBuffer(GL_ARRAY_BUFFER,0);glUseProgram(0);
+}
 static void draw_blackhole(ModeInfo*m){
  State*s=m->data;
  if(!s||!s->program)return;
@@ -1339,6 +1947,7 @@ static void draw_blackhole(ModeInfo*m){
  if(w<1)w=1;if(h<1)h=1;
  if(bh_capture_still(s))return;
  bh_pace(s,now());
+ bh_telemetry_tick();
  float lq=0.f,lscale=1.f;
  if(g_b.adaptive)bh_level_split(s->level,&lq,&lscale);
  int rw=w,rh=h;
@@ -1350,10 +1959,22 @@ static void draw_blackhole(ModeInfo*m){
  double bt=(now()-s->started)*g_b.speed+t0;
  {
   /* Tier-driven step count: see bh_pace; low=80 .. ultra=260. */
-  int steps=g_b.adaptive?80+(int)(180*lq+.5f):ncz_gpu_tier_count(80, 260);
+  int steps=bh_flight_active()&&g_b.adaptive?260:(g_b.adaptive?80+(int)(180*lq+.5f):ncz_gpu_tier_count(80, 260)); /* flight: harness scales pixels first; keep critical rays */
   bh_tick(s,bt);                       /* ONE geometry draw per frame, pre-pass */
-  bh_draw_pass(s,rw,rh,bt,now()-s->started,steps,0.f,0.f,1.f);
+  GLint target;glGetIntegerv(GL_FRAMEBUFFER_BINDING,&target);
+  int film=bh_film_begin(s,rw,rh);GLuint scene_target=film?s->film_fbo:(GLuint)target;
+  int taa=bh_taa_begin(s,rw,rh);
+  if(!taa)glBindFramebuffer(GL_FRAMEBUFFER,scene_target);
+  /* Four stratified subpixel positions, deterministic and zero mean. */
+  float jx=taa?((s->taa.frame&1)?.25f:-.25f):0.f;
+  float jy=taa?((s->taa.frame&2)?.25f:-.25f):0.f;
+  bh_draw_pass(s,rw,rh,bt,now()-s->started,steps,jx,jy,1.f);
+  if(taa)bh_taa_end(s,scene_target,bt,jx,jy);
+  if(film)bh_film_end(s,(GLuint)target);
  }
+ /* Telemetry overlay: the FINAL pass, over the finished (bloomed and
+  * tone-mapped) picture. A no-op when the toggle is off. */
+ bh_draw_telemetry(s,rw,rh,bt,s->cam_rs);
  // Per-vendor frame-time measurement. Logged to stderr at every 30th frame
  // only when NCZ_BLACKHOLE_PERF_LOG is set in the environment (so a real
  // run never pays the fprintf/fflush cost on Intel). Tag the line with
@@ -1456,11 +2077,12 @@ static int bh_capture_still(State*s){
   init=0;
   const char*p=ncz_opts_get(&g_o,"capture");
   if(!p||!*p)return 0;
+  if(!bh_capture_pattern_ok(p)){fprintf(stderr,"blackhole: capture path requires at most one %%d or %%0Nd conversion (width <= 9)\n");ncz_harness_die(1);return 1;}
   g_cap.on=1;snprintf(g_cap.pat,sizeof g_cap.pat,"%s",p);
   g_cap.at=ncz_opts_get_float(&g_o,"capture-at");g_cap.fps=ncz_opts_get_float(&g_o,"capture-fps");
   g_cap.n=(int)ncz_opts_get_float(&g_o,"capture-frames");g_cap.ss=(int)ncz_opts_get_float(&g_o,"capture-supersample");
   g_cap.steps=(int)ncz_opts_get_float(&g_o,"capture-steps");
-  if(sscanf(ncz_opts_get(&g_o,"capture-size"),"%dx%d",&g_cap.W,&g_cap.H)!=2||g_cap.W<16||g_cap.H<16){g_cap.W=3840;g_cap.H=2160;}
+  if(!bh_capture_size(ncz_opts_get(&g_o,"capture-size"),&g_cap.W,&g_cap.H)){fprintf(stderr,"blackhole: invalid capture size\n");ncz_harness_die(1);return 1;}
   GLint mx=0;glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE,&mx);
   if(mx>0&&(g_cap.W>mx||g_cap.H>mx)){fprintf(stderr,"blackhole: capture size %dx%d exceeds the GPU limit %d\n",g_cap.W,g_cap.H,mx);ncz_harness_die(1);return 1;}
   /* True fp32 linear sample accumulation (32-64 sample artist masters need
@@ -1498,6 +2120,7 @@ static int bh_capture_still(State*s){
   * capture_parity.py compares the two to prove they are the same curve. */
  static int shtail=-1;if(shtail<0){const char*e=getenv("NCZ_BLACKHOLE_CAPTURE_SHADER_TAIL");shtail=e&&*e&&*e!='0';}
  int lin=g_cap.fl&&!shtail;
+ double frame_started=now();
  double bt=g_cap.at+g_cap.i/g_cap.fps,treal=bt/(g_b.speed>0?g_b.speed:1);
  size_t np=(size_t)g_cap.W*g_cap.H;
  memset(g_cap.acc,0,np*3*sizeof(float));
@@ -1508,13 +2131,17 @@ static int bh_capture_still(State*s){
   float jx=((k%g_cap.ss)+.5f)/g_cap.ss-.5f,jy=((k/g_cap.ss)+.5f)/g_cap.ss-.5f;
   glViewport(0,0,g_cap.W,g_cap.H);glClear(GL_COLOR_BUFFER_BIT);
   bh_draw_pass(s,g_cap.W,g_cap.H,bt,treal,g_cap.steps,jx,jy,lin?-1.f:0.f);
+  GLenum capture_error=glGetError();
+  if(capture_error!=GL_NO_ERROR){fprintf(stderr,"[capture] GL error 0x%x\n",capture_error);ncz_harness_die(1);return 1;}
   for(int y0=0;y0<g_cap.H;y0+=64){                     /* 64-row strips: bounded memory */
    int nr=g_cap.H-y0<64?g_cap.H-y0:64;
    float*a=g_cap.acc+(size_t)y0*g_cap.W*3;size_t n=(size_t)nr*g_cap.W;
    if(g_cap.fl){
     glReadPixels(0,y0,g_cap.W,nr,GL_RGBA,GL_FLOAT,g_cap.row);
     const float*q=(const float*)g_cap.row;
-    for(size_t x=0;x<n;x++){a[3*x]+=q[4*x];a[3*x+1]+=q[4*x+1];a[3*x+2]+=q[4*x+2];}
+    for(size_t x=0;x<n;x++){
+     if(!isfinite(q[4*x])||!isfinite(q[4*x+1])||!isfinite(q[4*x+2])){fprintf(stderr,"[capture] nonfinite radiance\n");ncz_harness_die(1);return 1;}
+     a[3*x]+=q[4*x];a[3*x+1]+=q[4*x+1];a[3*x+2]+=q[4*x+2];}
    }else{
     glReadPixels(0,y0,g_cap.W,nr,GL_RGBA,GL_UNSIGNED_BYTE,g_cap.row);
     const unsigned char*q=(const unsigned char*)g_cap.row;
@@ -1536,18 +2163,74 @@ static int bh_capture_still(State*s){
     float mc=fmaxf(c[0],fmaxf(c[1],c[2]));if(mc>1.f)for(int j=0;j<3;j++)c[j]/=mc;
     float w=sstep(2.5f,14.f,L)*.55f;for(int j=0;j<3;j++)c[j]+=(1.f-c[j])*w;
    }
-   for(int j=0;j<3;j++){float v=powf(fmaxf(c[j],0.f),1.f/2.2f);v=(v-.5f)*kc+.5f;v=fmaxf(v-.018f,0.f);c[j]=v;}
+   for(int j=0;j<3;j++){float v=powf(fmaxf(c[j],0.f),1.f/2.2f);v=(v-.5f)*kc+.5f;v=fmaxf(v-.018f,0.f);c[j]=v*s->last_fade;}
   }
+ }
+ if(g_cap.fl && bh_film_begin(s,g_cap.W,g_cap.H)){
+  float *strip=(float*)g_cap.row;
+  glBindTexture(GL_TEXTURE_2D,s->film_tex);
+  for(int y=0;y<g_cap.H;y+=64){int rows=g_cap.H-y<64?g_cap.H-y:64;
+   for(int j=0;j<rows*g_cap.W;j++){size_t k=(size_t)y*g_cap.W+j;for(int c=0;c<3;c++)strip[4*j+c]=g_cap.acc[3*k+c];strip[4*j+3]=1;}
+   glTexSubImage2D(GL_TEXTURE_2D,0,0,y,g_cap.W,rows,GL_RGBA,GL_FLOAT,strip);
+  }
+  bh_film_end(s,g_cap.fbo);
+  for(int y=0;y<g_cap.H;y+=64){int rows=g_cap.H-y<64?g_cap.H-y:64;
+   glReadPixels(0,y,g_cap.W,rows,GL_RGBA,GL_FLOAT,strip);
+   for(int j=0;j<rows*g_cap.W;j++){size_t k=(size_t)y*g_cap.W+j;for(int c=0;c<3;c++)g_cap.acc[3*k+c]=strip[4*j+c];}
+  }
+ }
+ if(g_b.telemetry){
+  GLuint displayTex,displayFbo;
+  glGenTextures(1,&displayTex);glBindTexture(GL_TEXTURE_2D,displayTex);
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,g_cap.W,g_cap.H,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+  unsigned char *rgba=malloc(np*4);
+  if(!rgba){glDeleteTextures(1,&displayTex);fprintf(stderr,"blackhole: telemetry capture buffer failed\n");ncz_harness_die(1);return 1;}
+  glGenFramebuffers(1,&displayFbo);glBindFramebuffer(GL_FRAMEBUFFER,displayFbo);
+  glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,displayTex,0);
+  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
+   free(rgba);glDeleteFramebuffers(1,&displayFbo);glDeleteTextures(1,&displayTex);
+   fprintf(stderr,"blackhole: telemetry capture framebuffer incomplete\n");ncz_harness_die(1);return 1;
+  }
+  glViewport(0,0,g_cap.W,g_cap.H);
+  glDisable(GL_SCISSOR_TEST);glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT);
+  g_bho_valid=0;
+  bh_draw_telemetry(s,g_cap.W,g_cap.H,bt,s->cam_rs);
+  glReadPixels(0,0,g_cap.W,g_cap.H,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
+  for(size_t i=0;i<np;i++)for(int j=0;j<3;j++)g_cap.acc[3*i+j]=rgba[4*i+j]/255.f+g_cap.acc[3*i+j]*(1.f-rgba[4*i+3]/255.f);
+  free(rgba);glDeleteFramebuffers(1,&displayFbo);glDeleteTextures(1,&displayTex);
  }
  glBindFramebuffer(GL_FRAMEBUFFER,0);
  char path[512];snprintf(path,sizeof path,g_cap.pat,g_cap.i);
- if(png16(path,g_cap.acc,g_cap.W,g_cap.H))fprintf(stderr,"[capture] cannot write %s\n",path);
- else fprintf(stderr,"[capture] frame %d t=%.3f seed=%u -> %s\n",g_cap.i,bt,s->launch_seed,path);
- if(++g_cap.i>=g_cap.n){fprintf(stderr,"[capture] done\n");fflush(stderr);exit(0);}
- glViewport(0,0,16,16);glClear(GL_COLOR_BUFFER_BIT);   /* keep the swap chain moving */
+ if(png16(path,g_cap.acc,g_cap.W,g_cap.H)){fprintf(stderr,"[capture] cannot write %s\n",path);ncz_harness_die(1);return 1;}
+ else fprintf(stderr,"[capture] frame %d t=%.3f seed=%u capture_wall_ms=%.3f -> %s\n",g_cap.i,bt,s->launch_seed,(now()-frame_started)*1000.,path);
+ if(++g_cap.i>=g_cap.n){fprintf(stderr,"[capture] done\n");fflush(stderr);ncz_harness_die(0);}
+ glBindFramebuffer(GL_FRAMEBUFFER,g_cap.fbo);
+ glViewport(0,0,16,16);glClear(GL_COLOR_BUFFER_BIT); /* surfaceless EGL has no default framebuffer */
  return 1;
 }
-static void free_blackhole(ModeInfo*m){State*s=m->data;if(!s)return;if(s->kerr_tx)glDeleteTextures(1,&s->kerr_tx);if(s->vbo)glDeleteBuffers(1,&s->vbo);if(s->program)glDeleteProgram(s->program);free(s);m->data=0;}
+static void free_blackhole(ModeInfo*m){
+ State*s=m->data;if(!s)return;
+ /* Detach ownership first: a repeated cleanup performs no GL dispatch. */
+ m->data=NULL;
+ bho_release();
+ glDeleteProgram(s->film_program);glDeleteFramebuffers(1,&s->film_fbo);glDeleteTextures(1,&s->film_tex);
+ glDeleteProgram(s->taa.program);
+ glDeleteFramebuffers(1,&s->taa.fbo);
+ glDeleteTextures(1,&s->taa.current);glDeleteTextures(1,&s->taa.history);
+ glDeleteFramebuffers(1,&s->observer_fbo);glDeleteTextures(1,&s->observer_tx);
+ glDeleteTextures(3,s->trajectory_tx);
+ if(s->noise_tx)glDeleteTextures(1,&s->noise_tx);
+ if(s->galaxy_tx)glDeleteTextures(1,&s->galaxy_tx);
+ if(s->galaxy_near_tx)glDeleteTextures(1,&s->galaxy_near_tx);
+ if(s->sky_tx)glDeleteTextures(1,&s->sky_tx);
+ if(s->vbo)glDeleteBuffers(1,&s->vbo);
+ if(s->program)glDeleteProgram(s->program);
+ glDeleteFramebuffers(1,&g_cap.fbo);glDeleteTextures(1,&g_cap.tex);
+ free(g_cap.acc);free(g_cap.row);memset(&g_cap,0,sizeof g_cap);
+ memset(s,0,sizeof *s);free(s);
+}
 static void reshape_blackhole(ModeInfo*m,int w,int h){(void)m;(void)w;(void)h;}
 static Bool blackhole_handle_event(ModeInfo*m,XEvent*e){(void)m;(void)e;return False;}
 static void release_blackhole(ModeInfo*m){(void)m;}

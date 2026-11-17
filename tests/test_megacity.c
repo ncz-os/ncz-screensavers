@@ -152,7 +152,12 @@ static void test_ships(void) {
     for (int j = 0; j < MC_NCRAFT; j++) {
         mc_craft c = mc_craft_at(3, j, 1000.0, 0, 34000.0, 2.f);
         mc_craft d = mc_craft_at(3, j, 1000.0, 0, 34000.0, 2.f);
-        CHECK(memcmp(&c, &d, sizeof c) == 0, "craft not deterministic");
+        /* Compare the values, not the object bytes: mc_craft is 40 bytes with id ending at
+         * 36, so memcmp() would also compare 4 bytes of tail padding whose value is
+         * indeterminate. That made this check pass on amd64 and fail on arm64 without any
+         * difference in the values produced. */
+        CHECK(c.x == d.x && c.y == d.y && c.z == d.z && c.dir == d.dir &&
+              c.fade == d.fade && c.id == d.id, "craft not deterministic");
         if (c.fade > 0) live++;
         CHECK(fabs(c.x) < 700.0 && c.y > 40 && c.y < 330, "craft lane %f %f", c.x, c.y);
     }

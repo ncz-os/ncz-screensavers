@@ -4,13 +4,14 @@
 # library can be LOOKED AT. Any subset of ids may be given.
 set -u
 J=${1:?templates.json}; OUT=${2:?outdir}; shift 2
+J="$(realpath "$J")"
 BIN=${BIN:-/usr/lib/ncz-screensavers/blackhole_gles3}
 mkdir -p "$OUT"
+OUT="$(realpath "$OUT")"
 cd "$(dirname "$0")" || exit 1
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 export WAYLAND_DISPLAY=$(basename "$(ls /run/user/$(id -u)/wayland-* 2>/dev/null | head -1)")
-ids="$*"
-python3 - "$J" "$OUT" "$BIN" $ids <<'PY'
+python3 - "$J" "$OUT" "$BIN" "$@" <<'PY'
 import json, subprocess, sys, os, zlib
 jf, out, binp = sys.argv[1], sys.argv[2], sys.argv[3]
 want = set(sys.argv[4:])

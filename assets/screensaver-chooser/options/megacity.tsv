@@ -28,6 +28,6 @@ altitude	float	1	0.5	2		Altitude	Multiplier on the camera height (about 100 to 3
 sway	float	1	0	2		Sway	Multiplier on the sideways drift of the camera along the boulevard.	Camera	NCZ_MEGACITY_SWAY
 frame-x	float	0	-1	1		Frame shift X	Shifts the composition sideways with a lens shift (verticals stay vertical). Positive moves the scene right.	Camera	NCZ_MEGACITY_FRAME_X
 frame-y	float	0	-1	1		Frame shift Y	Shifts the composition vertically with a lens shift. Positive moves the horizon up the screen, showing more street; negative shows more sky.	Camera	NCZ_MEGACITY_FRAME_Y
-seed	int	0	0	4.29497e+09		Random seed	Fixes the city, weather, ships and camera so a run can be repeated. 0 = a new city every launch.	System	NCZ_MEGACITY_SEED
+seed	int	0	0	4294967295		Random seed	Fixes the city, weather, ships and camera so a run can be repeated. 0 = a new city every launch.	System	NCZ_MEGACITY_SEED
 time-offset	float	0	0	864000		Start time (s)	Testing: begin this many scene seconds into the run (everything is a function of time, so this lands exactly there).	System	NCZ_MEGACITY_TIME_OFFSET
 flash-hold	bool	false				Hold flash at peak	Testing only: hold a lightning flash at its peak amplitude to measure the luminance delta.	System	NCZ_MEGACITY_FLASH_HOLD

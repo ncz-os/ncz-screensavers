@@ -13,6 +13,7 @@ choices.
 No binary is needed: both files are parsed as text.
 """
 
+import csv
 import pathlib
 import re
 
@@ -56,14 +57,14 @@ def _expanded_choices(raw):
     if not name:
         return ""
     if name.isupper() or "_" in name:
-        defines = dict(
-            (m.group(1), m.group(2))
+        defines = {
+            m.group(1): m.group(2)
             for m in re.finditer(
                 r'^#define\s+([A-Za-z_][A-Za-z0-9_]*)\s+"([^"]*)"',
-                OPTS_H.read_text(),
+                OPTS_H.read_text() + (ROOT / "src/blackhole_scenes.h").read_text(),
                 re.MULTILINE,
             )
-        )
+        }
         if name in defines:
             return defines[name]
     return name
@@ -94,18 +95,10 @@ def parse_opts_h():
         else:
             break
         body = src[i + 1 : j]
-        fields, cur, depth = [], "", 0
-        for ch in body:
-            if ch == "," and depth == 0:
-                fields.append(cur.strip())
-                cur = ""
-                continue
-            if ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-            cur += ch
-        fields.append(cur.strip())
+        fields = [
+            v.strip()
+            for v in next(csv.reader([body.replace("\n", " ")], skipinitialspace=True))
+        ]
         if len(fields) >= 5:
             name = _unquote(fields[0])
             if name and name != "NULL" and fields[1].startswith("NCZ_OPT_"):
@@ -172,7 +165,7 @@ def test_new_options_present_in_both_sources():
 
 def _norm_type(t):
     """The TSV spells the C enum without its prefix (NCZ_OPT_FLOAT -> float)."""
-    return t[len("NCZ_OPT_"):].lower() if t.startswith("NCZ_OPT_") else t.lower()
+    return t[len("NCZ_OPT_") :].lower() if t.startswith("NCZ_OPT_") else t.lower()
 
 
 def test_new_options_match_defaults_and_ranges():
@@ -194,21 +187,34 @@ def test_new_options_match_defaults_and_ranges():
         assert _norm_type(c["type"]) == _norm_type(t["type"])
         for field in ("default", "min", "max", "choices"):
             # Enum bounds are not applicable and are blank in the TSV schema.
-            cv = "" if c["type"] == "NCZ_OPT_ENUM" and field in ("min", "max") else c[field]
+            cv = (
+                ""
+                if c["type"] == "NCZ_OPT_ENUM" and field in ("min", "max")
+                else c[field]
+            )
             assert cv == t[field], f"{key}: {field} differs"
     assert c_rows["flow"]["default"] == "disk"
     assert c_rows["flow"]["choices"] == "disk,torus,riaf,spherical"
     assert c_rows["flow-extent"]["default"] == "0.5"
-    assert (float(c_rows["flow-extent"]["min"]), float(c_rows["flow-extent"]["max"])) == (0., 1.)
+    assert (
+        float(c_rows["flow-extent"]["min"]),
+        float(c_rows["flow-extent"]["max"]),
+    ) == (0.0, 1.0)
     for key in STAGE4_KEYS:
         c, t = c_rows[key], t_rows[key]
         assert _norm_type(c["type"]) == _norm_type(t["type"])
         for field in ("default", "min", "max", "choices"):
             assert c[field] == t[field], f"{key}: {field} differs"
     assert c_rows["disk-emission"]["default"] == "1"
-    assert (float(c_rows["disk-emission"]["min"]), float(c_rows["disk-emission"]["max"])) == (0., 1.)
+    assert (
+        float(c_rows["disk-emission"]["min"]),
+        float(c_rows["disk-emission"]["max"]),
+    ) == (0.0, 1.0)
     assert c_rows["turbulence"]["default"] == "0"
-    assert (float(c_rows["turbulence"]["min"]), float(c_rows["turbulence"]["max"])) == (0., 1.)
+    assert (float(c_rows["turbulence"]["min"]), float(c_rows["turbulence"]["max"])) == (
+        0.0,
+        1.0,
+    )
 
 
 def test_new_options_use_the_auto_sentinel():
@@ -279,14 +285,19 @@ def test_stage4_emission_gating_and_zero_turbulence_branch():
     # Both volumetric and plane-crossing disk paths route their color through disk_color.
     assert "disk_color(p,vec3(0.,0.,1.),drama)*vertical*radial" in shader
     assert "shadePlane(X,drama)" in shader
-    assert shader.count("u_disk_emission;") >= 3  # thin-lens + rich opacity and legacy crossing
+    assert (
+        shader.count("u_disk_emission;") >= 3
+    )  # thin-lens + rich opacity and legacy crossing
     assert "if(u_turbulence>0.)" in shader
     assert "float turbulent=1.;" in shader
     preset = parse_preset(PRESETS / "dark-lens.conf")
     assert preset["disk-emission"] == "0"
     assert preset["flow"] == "disk"
     assert set(preset) <= set(parse_opts_h())
-    assert "u_disk_emission" not in shader[shader.index("if(!captured){"):shader.index("}else if(hzM")]
+    assert (
+        "u_disk_emission"
+        not in shader[shader.index("if(!captured){") : shader.index("}else if(hzM")]
+    )
     assert '{"flow", NCZ_OPT_ENUM, "disk"' in OPTS_H.read_text()
     assert "max(u_isco,1e-4)" in shader  # zero-ISCO guard regression
     assert "flow_local_position" in shader

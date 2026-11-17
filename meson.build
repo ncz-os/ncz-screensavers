@@ -13,7 +13,7 @@ project(
         'warning_level=2',
         # Default -O0/-g; downstream packagers usually override.
     ],
-    version: '0.8.18',
+    version: '0.8.21',
     license: 'Apache-2.0',
 )
 
@@ -733,6 +733,22 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_audio_options.py')],
          timeout: 120,
          is_parallel: false)
+    # tools-catalog: the ship set, hacks.tsv freshness/determinism,
+    # the per-hack options-schema-or-marker rule and the
+    # schema-tsv-to-json round trip. Pure source reads; no GPU.
+    test('tools-catalog',
+         pytest,
+         args: ['-q', files('tools/tests/test_tools_catalog_20261103.py')],
+         timeout: 120,
+         is_parallel: false)
+    # MEMORY BOUND: the savers are children of ncz-screensaver-idled, so the
+    # unit MemoryMax is what keeps a saver leak from OOM-killing the session
+    # (the test host 7.3.0 died that way at 26 h). Pure source read.
+    test('screensaver-unit-memory',
+         pytest,
+         args: ['-q', files('tools/tests/test_screensaver_unit_memory.py')],
+         timeout: 60,
+         is_parallel: false)
 endif
 
 # MIT Schwarzschild raytracer port; see vendor/blackhole-PORTED.md.
@@ -742,6 +758,11 @@ blackhole_exe = executable(
         'src/gles3_harness.c',
         'src/gles3_blackhole.c',
         'src/blackhole_randomize.c',
+        'src/bh_noise_bake.c',
+        # The four-corner telemetry overlay the engine draws itself (it
+        # replaced the old GTK intro card), and its compiled-in font.
+        'src/blackhole_overlay.c',
+        'src/bho_glyphs.c',
     ]) + gen_sources,
     include_directories: inc,
     dependencies: common_gles3_deps,
@@ -908,9 +929,12 @@ gles3_megacity_smoke = executable(
 # paperback look or the rain-soaked neon palette trips the gate in CI rather
 # than slipping through to the contact sheet review.
 if not meson.is_cross_build()
+    # The audit dump goes under the meson build dir (a real-fs sibling of the
+    # workspace). The smoke tester creates the directory if it is missing.
+    megacity_audit_dir = meson.current_build_dir() / 'megacity-coverage-audit'
     test('megacity-coverage',
          gles3_megacity_smoke,
-         args: ['night', 'audit', '/tmp/megacity-coverage-audit', '--coverage-audit'],
+         args: ['night', 'audit', megacity_audit_dir, '--coverage-audit'],
          timeout: 600,
          is_parallel: false)
 endif
@@ -1228,6 +1252,31 @@ test_blackhole_randomize = executable(
     install: false,
 )
 test('blackhole-randomize-roll', test_blackhole_randomize)
+# Baked noise field (src/bh_noise_bake.c): the Black Hole shader's four-octave
+# value-noise fbm is now baked once on the CPU into a tileable RGBA8 texture
+# instead of being hashed per pixel. The test pins the properties the shader
+# and the upload path depend on: determinism from the seed, exact tileability
+# (GL_REPEAT must not show a seam), the fbm sum's mean and spread against the
+# shader's gains, and argument validation.
+test_bh_noise_bake = executable(
+    'test_bh_noise_bake',
+    files(['tests/test_bh_noise_bake.c', 'src/bh_noise_bake.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+# blackhole bipolar jets: the four new jet options and the two new rolled
+# fields (jet-beaming, jet-width) inside their envelope, over 5000 seeds.
+test_blackhole_bipolar = executable(
+    'test_blackhole_bipolar',
+    files(['tests/test_blackhole_bipolar.c', 'src/blackhole_randomize.c', 'src/ncz_options.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-baked-noise', test_bh_noise_bake)
 # blackhole cadence predicate / transition: the adaptive-quality controller
 # must classify a frame's inter-draw dt against the ACTIVE feed budget
 # (warm-15, capped-30, capped-60), not just the panel refresh. This test
@@ -1258,6 +1307,51 @@ test_blackhole_probe = executable(
 )
 test('blackhole-probe', test_blackhole_probe)
 
+# Black Hole telemetry overlay: the layout and the text composition are pure C
+# over floats and strings (no GL), so the corner anchors, the minimum glyph
+# size at 720p/1080p/4K/render-scale 0.5, the omitted fields, the truncation
+# and the hex seed are all covered here.
+test_blackhole_overlay = executable(
+    'test_blackhole_overlay',
+    files(['tests/test_blackhole_overlay.c', 'src/blackhole_overlay.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-telemetry-layout', test_blackhole_overlay)
+
+# The overlay's pixels: toggle off reproduces the engine's frame byte for byte,
+# toggle on may differ only inside the four corner rectangles the layout
+# reserves (so the scene is provably untouched). CPU-side: it drives the
+# shipped layout and the same rectangle test the GL pass is built on, so it
+# runs on a machine with no GLES3 driver.
+test_blackhole_overlay_render = executable(
+    'test_blackhole_overlay_render',
+    files(['tests/test_blackhole_overlay_render.c', 'src/blackhole_overlay.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-telemetry-render', test_blackhole_overlay_render)
+
+# The `telemetry` option itself: default on, CLI (--telemetry /
+# --no-telemetry), environment, key file, precedence, and the two presets that
+# turn it on. Drives the REAL option table through the shared parser on a
+# temporary tree.
+test_blackhole_telemetry_opt = executable(
+    'test_blackhole_telemetry_opt',
+    files(['tests/test_blackhole_telemetry_opt.c', 'src/ncz_options.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-telemetry-option', test_blackhole_telemetry_opt,
+     args: [meson.project_source_root()])
+
+test('blackhole-bipolar-opts', test_blackhole_bipolar)
 # magmasimplex goo: several distinct wax masses at 20/60/120/300 s and never
 # fewer than two, over 240 seeded runs (the operator's blob gate).
 test_magmasimplex_goo = executable(
@@ -1570,6 +1664,14 @@ if not meson.is_cross_build()
          find_program('sh'),
          args: ['-c', 'cd "$1" && test "$($0 --preset=kerr --print-config | grep ^spin=)" = "spin=0.998" && test "$(NCZ_BLACKHOLE_SPIN=0.5 $0 --preset=kerr --print-config | grep ^spin=)" = "spin=0.5" && test "$(NCZ_BLACKHOLE_SPIN=0.5 $0 --preset=kerr --spin=0.7 --print-config | grep ^spin=)" = "spin=0.7" && test "$($0 --preset=nope --print-config 2>/dev/null | grep ^spin=)" = "spin=0"',
                 blackhole_exe.full_path(), meson.project_source_root()])
+    # Capture-vs-live parity (2026-11-14 investigation): SKIPs cleanly without
+    # a display/GL, so it is green everywhere and proves parity where a session
+    # exists (the NCZ_BLACKHOLE_T0/LONGCAP test hooks do the rest).
+    test('blackhole-capture-live-parity',
+         find_program('tests/test_bh_capture_live_parity.sh'),
+         args: [blackhole_exe.full_path(), '1536x960'],
+         timeout: 120,
+         is_parallel: false)
     test('magmasimplex-schema-in-sync',
          find_program('sh'),
          args: ['-c', '"$0" --dump-schema | diff -u "$1" -',
@@ -1795,3 +1897,69 @@ foreach cname : classics_shader_ported
         install: ncz_ship_bins.contains(classics_ids.get(cname, cname) + '_gles3'), install_dir: ncz_libdir,
     )
 endforeach
+
+trajectory_test = executable('test_bh_trajectory', 'tests/test_bh_trajectory.c',
+    include_directories: include_directories('src'), dependencies: dep_m)
+test('blackhole-trajectory', trajectory_test, timeout: 120)
+overlay_gl_test = executable('test_blackhole_overlay_gl',
+    ['tests/test_blackhole_overlay_gl.c', 'src/blackhole_overlay.c', 'src/bho_glyphs.c'],
+    include_directories: include_directories('src'),
+    c_args: ['-DNCZ_GLES3_BUILD=1'], dependencies: [dep_egl, dep_glesv2, dep_m])
+test('blackhole-overlay-gl', overlay_gl_test, timeout: 60,
+    env: ['MESA_SHADER_CACHE_DISABLE=true'])
+framebuffer_test = executable('test_bh_framebuffer', 'tests/test_bh_framebuffer.c',
+    include_directories: include_directories('src'), dependencies: [dep_egl, dep_glesv2, dep_m])
+test('blackhole-framebuffer', framebuffer_test,
+    args: [meson.project_source_root() / 'vendor/blackhole/blackhole.frag'],
+    env: ['MESA_SHADER_CACHE_DISABLE=true'], timeout: 120)
+if pytest.found()
+    test('blackhole-shader-egl', pytest,
+        args: ['-q', files('tools/tests/test_blackhole_shader_egl.py')],
+        env: ['MESA_SHADER_CACHE_DISABLE=true'], timeout: 60)
+endif
+
+if pytest.found()
+  test('blackhole-pass2-glsl', pytest,
+       args: ['-q', files('tools/tests/test_blackhole_pass2.py')], timeout: 120)
+endif
+test('blackhole-flyby-captures', find_program('python3'),
+     args: [files('tools/bh-parity/render.py'), '--binary', blackhole_exe.full_path(),
+            '--out', meson.current_build_dir() / 'bh-parity-regression', '--flybys-only'],
+     timeout: 600, is_parallel: false)
+
+if pytest.found()
+  test('blackhole-shutdown', pytest,
+       args: ['-q', files('tools/tests/test_blackhole_shutdown.py')], timeout: 60)
+endif
+
+if pytest.found()
+  test('blackhole-pass3-fixtures', pytest,
+       args: ['-q', '-s', files('tools/tests/test_blackhole_pass3.py'), files('tools/tests/test_blackhole_capture_ramp.py')],
+       env: ['MESA_SHADER_CACHE_DISABLE=true'], timeout: 120)
+endif
+
+# Integrated camera bounds, deterministic stepping, aberration and iris.
+test_blackhole_flight = executable('test_blackhole_flight',
+  'tests/test_blackhole_flight.c', include_directories: include_directories('src'),
+  dependencies: [cc.find_library('m', required: true)])
+test('blackhole-flight', test_blackhole_flight, timeout: 120)
+
+if pytest.found()
+  test('blackhole-flight-glsl', pytest, args: ['-q', files('tools/tests/test_blackhole_flight.py')],
+       env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()], timeout: 120)
+endif
+
+# PASS 6: shared mass/galaxy laws and production sky bake readbacks.
+test_blackhole_pass6 = executable('test_blackhole_pass6',
+    files('tests/test_blackhole_pass6.c'), include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'], dependencies: [dep_m], install: false)
+test('blackhole-pass6-laws', test_blackhole_pass6)
+if pytest.found()
+  test('blackhole-pass6-glsl', pytest,
+    args: ['-q', '-s', files('tools/tests/test_blackhole_pass6.py')], timeout: 120)
+endif
+
+if pytest.found()
+  test('blackhole-pass7-glsl', pytest,
+    args: ['-q', '-s', files('tools/tests/test_blackhole_pass7.py')], timeout: 120)
+endif

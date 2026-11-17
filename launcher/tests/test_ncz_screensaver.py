@@ -58,6 +58,35 @@ class ParserTests(unittest.TestCase):
 
 
 class EnvTests(unittest.TestCase):
+    def test_blackhole_telemetry_bridge(self):
+        # The schema-level key seeds the `telemetry` option when hack-options
+        # does not already carry it; an explicit hack-options value wins.
+        opts = tempfile.mkdtemp(prefix="ncz-bh-tele-")
+        Path(opts, "blackhole.tsv").write_text(
+            "telemetry\tbool\tfalse\t\t\t\tTelemetry overlay\tCorner readout.\tLook\tNCZ_BLACKHOLE_TELEMETRY\n"
+        )
+        self.addCleanup(shutil.rmtree, opts, True)
+        with mock.patch.dict(os.environ, {"NCZ_SCREENSAVER_OPTIONS": opts}):
+            settings = {"hack-options": {"blackhole_gles3": {}}}
+            env = ns.hack_option_env(
+                "blackhole_gles3", {**settings, "blackhole-telemetry": True}, {}
+            )
+            self.assertEqual(env.get("NCZ_BLACKHOLE_TELEMETRY"), "true")
+            env = ns.hack_option_env(
+                "blackhole_gles3", {**settings, "blackhole-telemetry": False}, {}
+            )
+            self.assertNotEqual(env.get("NCZ_BLACKHOLE_TELEMETRY"), "true")
+            env = ns.hack_option_env(
+                "blackhole_gles3",
+                {
+                    **settings,
+                    "blackhole-telemetry": True,
+                    "hack-options": {"blackhole_gles3": {"telemetry": "false"}},
+                },
+                {},
+            )
+            self.assertEqual(env.get("NCZ_BLACKHOLE_TELEMETRY"), "false")
+
     def test_blackhole_color_mapping(self):
         base = {"XDG_RUNTIME_DIR": "/nonexistent", "NCZ_BLACKHOLE_COLORS": "old"}
         env = ns.build_child_env(

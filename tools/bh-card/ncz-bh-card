@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""ncz-bh-card -- show the "probe telemetry" intro card at every scene start.
+"""ncz-bh-card -- DEPRECATED: show the "probe telemetry" intro card at every scene start.
+
+DEPRECATED 2026-11-02. The Black Hole screensaver now draws a four-corner
+telemetry overlay itself (src/blackhole_overlay.{c,h}, the `telemetry` option),
+in its own GL context, as the last pass of the frame. This separate GTK4 window
+measured on the test host exited after 0.24 s instead of 6 s -- Gtk.Window was never
+added to the Gtk.Application, so app.run returned at once and it never reliably
+showed -- and it is a second client fighting the saver for the screen. It is
+kept, unfixed, for reference only and is no longer installed or enabled.
+tools/bh-card/make-card.py still renders stills.
 
 HOW IT KNOWS WHAT TO PRINT
 The saver's supervisor already writes the engine's diagnostics to
@@ -96,7 +105,8 @@ def draw(cr, w, h, d, phosphor, font_path):
     cr.paint()
     def face(sz):
         if font_path:
-            return cairo.ToyFontFace(font_path, cairo.FONT_SLANT_NORMAL,
+            family = os.path.basename(font_path).split("-")[0].rsplit(".", 1)[0]
+            return cairo.ToyFontFace(family, cairo.FONT_SLANT_NORMAL,
                                      cairo.FONT_WEIGHT_NORMAL), sz
         return cairo.ToyFontFace("monospace"), sz
     x0, y = w * 0.085, h * 0.20

@@ -130,8 +130,8 @@ static void dump_schema(const ncz_opt_def *defs, size_t n, const char *prefix) {
                         d->type == NCZ_OPT_FLOAT ? "float" : d->type == NCZ_OPT_ENUM ? "enum" : "string";
         char mn[32] = "", mx[32] = "", en[128], *q = en;
         if (d->type == NCZ_OPT_INT || d->type == NCZ_OPT_FLOAT) {
-            snprintf(mn, sizeof mn, "%g", d->min);
-            snprintf(mx, sizeof mx, "%g", d->max);
+            snprintf(mn, sizeof mn, d->type == NCZ_OPT_INT ? "%.0f" : "%g", d->min);
+            snprintf(mx, sizeof mx, d->type == NCZ_OPT_INT ? "%.0f" : "%g", d->max);
         }
         for (const char *p = prefix; *p && q < en + 60; p++) *q++ = *p;
         for (const char *p = d->name; *p && q < en + 120; p++)

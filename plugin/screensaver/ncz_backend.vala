@@ -11,7 +11,7 @@ public class NczScreensaverBackend : Object, ScreensaverBackend {
         "mode", "hack-id", "random-hacks", "hack-idle-delay", "cycle-delay", "lock-enabled",
         "lock-delay", "lock-on-suspend", "display-off-delay", "gpu-offload", "pool-gpu-class",
         "show-all-hacks", "render-scale-mode", "render-scale", "max-render-height",
-        "hack-options", "blackhole-color-mode", "verify-render",
+        "hack-options", "blackhole-color-mode", "blackhole-telemetry", "verify-render",
         "audio-reactive", "audio-intensity"
     };
     private const string TIERS = DATA_DIR + "/tiers.tsv";

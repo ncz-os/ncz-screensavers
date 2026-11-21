@@ -4,7 +4,7 @@ Original work, GLES3-native. One fragment shader, one driver .c, a
 half-resolution RGBA8 feedback FBO ping-pong, and a fade-and-rotate
 pass that spirals the trails each frame.
 
-See an internal design note that is not in this repository
+See `docs/superpowers/specs/2026-09-25-genxvectorcade-vision.md`
 for the creative spine this is part of. Differs from the
 `neonspacewar` Round-18 piece in that there is no game and no
 geometry to model — the journey itself is the artwork.
@@ -87,9 +87,9 @@ fractal ghosting without any extra geometry.
 | NVIDIA RTX 2060       | ~60 fps (16.7ms) | ~60 fps (16.7ms, still vsync-locked at compositor) |
 | AMD Radeon (navi14)   | ~60 fps (16.7ms) | ~600-1100 fps (0.9-1.7ms) |
 
-Measured on test host A (Intel + NVIDIA via EGL vendor override) and
-test host B2 (AMD Radeon). The compositor on test host A caps the frame
-rate at the panel refresh even with vblank_mode=0; test host B2's
+Measured on PEGASUS (Intel + NVIDIA via EGL vendor override) and
+MEDUSA (AMD Radeon). The compositor on PEGASUS caps the frame
+rate at the panel refresh even with vblank_mode=0; MEDUSA's
 compositor permits full unconstrained throughput.
 
 Trail buffer is half-resolution RGBA8 (`NCZ_GVC_FB_SCALE=0.5` by
@@ -134,7 +134,7 @@ The shader is at
 4. `/usr/share/ncz-screensavers/shaders/genxvectorcade.frag`
    (installed)
 
-Verified working from `/` cwd on test host A (Intel UHD). The
+Verified working from `/` cwd on PEGASUS (Intel UHD). The
 cwd-relative-only path was a real ship-blocker on the flagship
 blackhole hack (it died instantly when launched from any directory
 other than the build tree while still passing the validation
@@ -142,7 +142,7 @@ gate). The installed-path lookup prevents that here.
 
 ## Verification (real hardware)
 
-**test host A, Intel UHD (CML GT2):**
+**PEGASUS, Intel UHD (CML GT2):**
 ```
 [diag] GL_VERSION=OpenGL ES 3.2 Mesa 26.1.6-1
 RENDERER=Mesa Intel(R) UHD Graphics (CML GT2)
@@ -153,7 +153,7 @@ RENDERER=Mesa Intel(R) UHD Graphics (CML GT2)
 ```
 vblank_mode=0: ~90-110 fps (9-11ms).
 
-**test host A, NVIDIA RTX 2060 (EGL vendor override):**
+**PEGASUS, NVIDIA RTX 2060 (EGL vendor override):**
 ```
 [diag] GL_VERSION=OpenGL ES 3.2 NVIDIA 615.71.09
 RENDERER=NVIDIA GeForce RTX 2060/PCIe/SSE2
@@ -164,7 +164,7 @@ RENDERER=NVIDIA GeForce RTX 2060/PCIe/SSE2
 ```
 vblank_mode=0: still capped at the panel refresh (~60 fps).
 
-**test host B2, AMD Radeon (navi14):**
+**MEDUSA, AMD Radeon (navi14):**
 ```
 [diag] GL_VERSION=OpenGL ES 3.2 Mesa 26.1.6-1
 RENDERER=AMD Radeon Graphics (radeonsi, navi14, ACO, DRM 3.64, 7.2.7-2-t2-trixie)
@@ -218,7 +218,7 @@ meson compile -C ~/build-tmp/ncz-screensavers-build genxvectorcade_gles3
 
 ## Phase 2 additions
 
-Per an internal design note that is not in this repository:
+Per `docs/superpowers/specs/2026-09-25-genxvectorcade-design.md`:
 
 * **Life simulation** — Gray-Scott reaction-diffusion on a low-res
   state texture (default 320x180, RGBA8). Ping-pong FBO. Genome in

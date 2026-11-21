@@ -2,7 +2,7 @@
 # perf-matrix.sh NEWDIR OUTDIR SECS : classic vs enhanced perf matrix (no frame dumps)
 #
 # The legacy baseline loop is gone: the GL1/emulation builds were retired
-# (docs/CLASSICS-SHADER-PORT.md). The old perf
+# (docs/CLASSICS-SHADER-PORT.md, docs/archive/gl1-era/). The old perf
 # tables that were collected against those builds are kept as history.
 NB=$1; OUT=$2; S=$3
 PORTED="voronoi gravitywell hexstrut cubestorm crackberg cityflow noof geodesic gibson"

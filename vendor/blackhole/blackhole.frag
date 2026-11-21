@@ -1,6 +1,136 @@
 #version 300 es
 precision highp float;
 precision highp int;
+// Observer sightline to static tetrad.
+vec3 flightAberration(vec3 n,vec3 beta,out float doppler){
+ float b2=dot(beta,beta),g=inversesqrt(max(1.-b2,1e-6)),bn=dot(beta,n);
+ doppler=1./(g*(1.-bn));
+ return (n+((g-1.)*bn/max(b2,1e-20)-g)*beta)/(g*(1.-bn));
+}
+
+// Analytic blackbody colour over approximately 1000 to 40000 K.
+vec3 blackbodyRGB(float kelvin){
+ float t=clamp(kelvin,1000.,40000.)/100.;
+ float r,g,b;
+ if(t<=66.) r=1.; else r=clamp(1.292936186*pow(t-60.,-0.1332047592),0.,1.);
+ if(t<=66.) g=clamp(0.3900815788*log(max(t,1.))-0.6318414438,0.,1.);
+ else       g=clamp(1.129890861*pow(t-60.,-0.0755148492),0.,1.);
+ if(t>=66.)      b=1.;
+ else if(t<=19.) b=0.;
+ else            b=clamp(0.5432067892*log(t-10.)-1.196254089,0.,1.);
+ return vec3(r,g,b);
+}
+
+vec3 g_photon=vec3(0.);
+float g_observer=1.;
+uniform highp sampler2DArray u_tr_forward,u_tr_inverse;
+uniform highp sampler2D u_tr_ends;
+float trTex(highp sampler2DArray atlas,int x,int row){
+ return texelFetch(atlas,ivec3(x,row%2048,row/2048),0).r;
+}
+float trSample(highp sampler2DArray atlas,float x,float row){
+ vec2 q=vec2(clamp(x,0.,1.)*511.,row);
+ ivec2 a=ivec2(floor(q));vec2 w=fract(q);
+ int y1=min(a.y+1,a.y<2048?2047:4095);
+ return mix(mix(trTex(atlas,a.x,a.y),trTex(atlas,min(a.x+1,511),a.y),w.x),
+            mix(trTex(atlas,a.x,y1),trTex(atlas,min(a.x+1,511),y1),w.x),w.y);
+}
+vec2 trEnds(float row){
+ int y=int(floor(row)),y1=min(y+1,y<2048?2047:4095);
+ return mix(texelFetch(u_tr_ends,ivec2(y%2048,y/2048),0).rg,texelFetch(u_tr_ends,ivec2(y1%2048,y1/2048),0).rg,fract(row));
+}
+float trRow(float b){
+ float delta=b/2.598076211353316-1.;
+ float t=(log(max(abs(delta),exp(-16.)))+16.)/(delta>0.?23.6246189861594:15.999999);
+ return (delta>0.?2048.:0.)+clamp(t,0.,1.)*2047.;
+}
+// Shared bolometric Liouville transport (static Schwarzschild observer).
+float transportG4(float doppler,float metric){
+ float g=doppler*sqrt(max(metric,0.)/g_observer);float g2=g*g;return g2*g2;
+}
+#ifdef BH_AMBIENT_VOLUMES
+uniform highp sampler2D u_nucleus_noise;
+uniform vec4 u_nucleus; // disk radius, sin(half-thickness), density, sample count
+uniform vec2 u_dust_seed;
+uniform float u_cluster_dust;
+
+vec2 dustChord(vec3 o, vec3 d, float radius){
+ float mid=-dot(o,d);
+ vec3 nearest=o+mid*d;
+ float h=sqrt(max(0.,radius*radius-dot(nearest,nearest)));
+ return vec2(mid-h,mid+h);
+}
+
+float dustClump(vec3 p){
+ // Oblique projection of the seeded disk fBm bake. Explicit LOD also
+ // gives the same field in the particle vertex pass.
+ vec2 uv=(mat3(1.,.2,.3,-.2,1.,.5,.6,-.4,1.)*p).xy;
+ uv=uv*.047+u_dust_seed;
+ return textureLod(u_nucleus_noise,uv,0.).g;
+}
+
+void dustSegment(vec3 o,vec3 d,vec3 axis,vec2 span,int count,
+                 inout vec3 transmission,inout vec3 glow){
+ float ds=(span.y-span.x)/float(count);
+ if(ds<=0.)return;
+ const vec3 extinction=vec3(.82,1.16,1.65);
+ for(int i=0;i<8;i++){
+  if(i>=count)break;
+  vec3 p=o+d*(span.x+(float(i)+.5)*ds);
+  float r=length(p),z=dot(p,axis);
+  float angular=smoothstep(0.,.26,1.-abs(z)/max(r*u_nucleus.y,.0001));
+  float rim=smoothstep(3.,3.65,r)*(1.-smoothstep(5.15,6.,r));
+  float density=u_nucleus.z*angular*rim;
+  if(density>.0001){
+   float n=dustClump(p);
+   density*=mix(.26,1.55,smoothstep(.25,.73,n));
+   vec3 stepT=exp(-ds*3.4*density*extinction);
+   vec3 warm=mix(vec3(.003,.005,.009),vec3(.052,.020,.008),
+                 (1.-smoothstep(3.15,4.65,r))*(.45+.55*n));
+   glow+=transmission*(1.-stepT)*warm;
+   transmission*=stepT;
+  }
+ }
+}
+
+void ambientVolumes(vec3 camera,vec3 ray,vec3 axis,float limit,
+                    out vec3 transmission,out vec3 glow){
+ transmission=vec3(1.);glow=vec3(0.);
+ vec3 o=camera/u_nucleus.x;
+ float stop=limit/u_nucleus.x;
+ if(u_nucleus.z>0.){
+  vec2 outer=dustChord(o,ray,6.);
+  vec2 inner=dustChord(o,ray,3.);
+  outer=clamp(outer,0.,stop);
+  inner=clamp(inner,outer.x,outer.y);
+  dustSegment(o,ray,axis,vec2(outer.x,inner.x),int(u_nucleus.w),transmission,glow);
+  dustSegment(o,ray,axis,vec2(inner.y,outer.y),int(u_nucleus.w),transmission,glow);
+ }
+ // A thin structured layer outside the bright disk supplies dust lanes
+ // across the cluster even with the thick torus switched off.
+ float dz=dot(ray,axis);
+ if(u_cluster_dust>0.&&abs(dz)>.002){
+  float t=-dot(o,axis)/dz;
+  if(t>0.&&t<stop){
+   vec3 p=o+t*ray;
+   float r=length(p);
+   float band=smoothstep(1.4,2.2,r)*(1.-smoothstep(5.8,7.,r));
+   if(band>0.){
+    float clump=dustClump(p+axis*.74);
+    vec3 across=normalize(cross(axis,abs(axis.z)<.9?vec3(0,0,1):vec3(0,1,0)));
+    vec3 along=cross(axis,across);
+    float wave=1.1*dot(p,across)+6.28*u_dust_seed.x;
+    wave+=.48*sin(.8*dot(p,along))+clump;
+    float lane=1.-smoothstep(.12,.52,abs(sin(wave)));
+    float tau=.34*band*lane*clump/max(.32,abs(dz));
+    transmission*=exp(-tau*vec3(.82,1.16,1.65));
+   }
+  }
+ }
+}
+#endif
+
+#ifndef BH_INFALL_SPRITE
 // Scene specialization (defined by blackhole_gles3 after the #version line):
 // BH_SCENE 0 single, 1 binary, 2 merger, 3 tidal-disruption, 4 galaxy-zoom,
 // 5 three-body; BH_LIGHT 1 selects the thin-lens light mode for weak GPUs.
@@ -9,6 +139,44 @@ precision highp int;
 #endif
 #ifndef BH_LIGHT
 #define BH_LIGHT 0
+#endif
+#ifndef BH_THERMAL
+#define BH_THERMAL 1
+#endif
+#ifndef BH_FROST
+#define BH_FROST 0
+#endif
+#if BH_FROST
+#ifndef BH_FROST_TRANSPORT
+#define BH_FROST_TRANSPORT 0.6
+#endif
+const float BH_PALETTE_FROST = 11.;
+uniform float u_frost_exposure;
+#endif
+#ifndef BH_DISK_STREAKS
+#define BH_DISK_STREAKS 0
+#endif
+#if BH_DISK_STREAKS
+#define BH_RADIAL_FREQ(x) ((x)*BH_STREAK_RADIAL)
+#define BH_AZIMUTH_FREQ(x) ((x)*BH_STREAK_AZIMUTH)
+#else
+#define BH_RADIAL_FREQ(x) x
+#define BH_AZIMUTH_FREQ(x) x
+#endif
+#ifdef BH_EMBER_TRANSPORT
+const float BH_PALETTE_EMBER = 10.;
+uniform float u_ember_exposure;
+#endif
+#if (defined(BH_EMBER_TRANSPORT) || BH_FROST) && (BH_SCENE==0 || BH_SCENE==4)
+// Kerr ray-tracing state uploaded from the CPU (gles3_blackhole.c). It is 0
+// while the rendered shadow is the circular Schwarzschild one, as in this row;
+// the Kerr ray-tracing row uploads 1 when it bends the shadow non-circular so
+// the neutral foreground ring in main() is suppressed rather than drifting off
+// the Kerr shadow edge.
+uniform float u_kerr_ray;
+#endif
+#ifndef BH_INFALL_CAMERA
+#define BH_INFALL_CAMERA 0
 #endif
 #if BH_SCENE==1 || BH_SCENE==2 || BH_SCENE==5
 #define BH_MULTI 1
@@ -29,23 +197,33 @@ uniform float u_inclination, u_orbit_rate, u_jet, u_star_density;
 uniform float u_camera_mode, u_palette, u_approach, u_periapsis;
 uniform float u_palette_phase, u_palette_rate, u_palette_contrast;
 // Disk colour model. 0 = stylised palette (default, our own art direction).
-// 1 = kipthorne: warm blackbody colours. All palettes share physical intensity transport.
-// 2 = faithful: blackbody with gravitational redshift AND relativistic
-//     Doppler folded into the observed temperature, plus beaming on
-//     brightness. Physically correct and visibly asymmetric.
-// Colour model derived from hydrogendeuteride/BlackHoleRayTracer (MIT).
-// The Planck curve is evaluated analytically rather than sampled from a
-// blackbody LUT texture, so no binary asset is required.
-// Palettes (ids): 0 stylized, 1 kipthorne, 2 faithful, 3 singularity,
+// Kipthorne uses an artistic amber fit. Thermal looks up visible Planck
+// radiance at the observed colour temperature in a CPU-baked linear RGB table.
+// Palettes (ids): 0 stylized, 1 kipthorne, 2 thermal, 3 singularity,
 // 4 slingshot, 5 whitehole. u_pal_a/u_pal_b/u_pal_mix cross-fade two palettes
-// (mix = 0 renders only palette a).
+// (mix = 0 renders only palette a). Ember and frost are ids 10 and 11.
 uniform float u_pal_a, u_pal_b, u_pal_mix;
 // Options (see docs/BLACKHOLE-OPTIONS.md). All default to the previous look.
+uniform highp sampler2D u_thermal;
+uniform float u_hardening,u_shear,u_delay_on,u_radio;
+uniform float u_thermal_exposure;
+uniform vec4 u_shear_phase[16];
+uniform highp sampler2DArray u_delay;
+float g_delay=0.;
+#ifdef BH_KERR
+uniform highp sampler2DArray u_kerr_atlas;
+uniform vec2 u_kerr_geometry; // radius in M, inclination in radians
+uniform float u_kerr_inclination; // negative uses the resolved spin axis
+uniform float u_kerr_edge,u_kerr_direction;
+uniform float u_kerr_grid;
+float g_kerr_g=0.,g_kerr_lapse=1.,g_sky_coverage=1.;
+#endif
+
 uniform float u_spin, u_isco, u_exposure, u_beaming, u_bloom, u_fringe;
 uniform float u_doppler, u_doppler_shift, u_jet_axis, u_jet_opening, u_jet_asymmetry;
 float dopplerStrength(){
- if(u_doppler<.5)return 0.;       // off: no Doppler asymmetry or colour shift
- if(u_doppler<1.5)return 1.;      // on: today's full behaviour
+ if(u_doppler<.5)return 0.;       // off: suppress the palette Doppler shift
+ if(u_doppler<1.5)return 1.;      // on: full palette Doppler shift
  return .25;                      // cinematic: one quarter strength
 }
 uniform vec4 u_flight_view;
@@ -140,10 +318,11 @@ uniform float u_nebula_scheme;
 // to ~90° away from the axis. This is what makes edge-on views reachable
 // independently of where the camera is.
 uniform vec4 u_disk_axis;
-// Slow disk precession (Lense-Thirring frame dragging). The disk normal
+// Slow procedural disk precession. The disk normal
 // swings around u_disk_precess.xyz at rate u_disk_precess.w rad/s. Typical
 // launches run 0.02..0.08 rad/s so a minute of capture shows visible but
-// unhurried change. The precession axis and rate are both drawn per launch.
+// unhurried change. Automatic tilts precess about the spin axis; explicit
+// tilts use the per-launch precession axis.
 uniform vec4 u_disk_precess;
 // Handoff viewing geometry (docs/BLACKHOLE-OPTIONS.md). x = observer
 // inclination to the disk plane in degrees (0 face-on, 90 edge-on), y = sky
@@ -224,7 +403,7 @@ uniform float u_noise_on; /* u_noise_size removed: declared here but never read 
 // the procedural noise() took); the bake's octave 0 has exactly that period.
 // The wrap-around tent (centre + the four axis neighbours at one texel)
 // smooths the bake's 8-bit dither/quantisation residual; without it the
-// baked path shows radial luma steps the seam check (pass3) rejects, while
+// baked path shows radial luma steps the seam gate (pass3) rejects, while
 // the unquantised procedural path passes. The bake tile repeats, so the
 // taps wrap seamlessly wherever the sampler is set to GL_REPEAT.
 vec4 bakedFetch(vec2 uv){
@@ -312,12 +491,6 @@ vec3 palette(float t){
 
 // Direction-space noise has no longitude seam or pole singularity.
 float flightStreak(float speed){return .035*clamp(speed,0.,2.);}
-// Observer sightline -> static tetrad; exact inverse Lorentz aberration.
-vec3 flightAberration(vec3 n,vec3 beta,out float doppler){
- float b2=dot(beta,beta),g=inversesqrt(max(1.-b2,1e-6)),bn=dot(beta,n);
- doppler=1./(g*(1.-bn));
- return (n+((g-1.)*bn/max(b2,1e-20)-g)*beta)/(g*(1.-bn));
-}
 float skyHash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float skyNoise(vec3 p){
  vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -353,7 +526,7 @@ vec3 spectralStar(float bv){
  mix(vec3(1.),vec3(1.,.32,.10),clamp((bv-.45)/1.55,0.,1.));
 }
 // Star placement hashes. hash21 (fract(p*const) then a dot-product fold) leaves lattice correlations between the
-// independent jitter lookups, which showed up as rows/columns of identical dots (repetitive dot pattern).
+// independent jitter lookups, which showed up as rows/columns of identical dots ("old Atari" look, operator 2026-11-08).
 float sh1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec2 sh2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 // One star layer on an equal-angle cube-map grid of K x K cells per face. dens = probability a cell holds a star;
@@ -415,13 +588,12 @@ vec3 stars(vec3 d,float fw,float arcStretch,vec2 screenT){
 //   2. Slow precession about u_disk_precess.xyz at rate u_disk_precess.w.
 // Both motions are physically motivated: a BH's spin axis is fixed on a
 // human time scale; the DISK misaligns with the spin axis and precesses
-// via Lense-Thirring frame dragging. Keeping the precession slow means a
+// in the procedural precession model. Keeping the precession slow means a
 // viewer notices it over a minute, not as a tumble.
 vec3 diskNormalAtTime(float t){
  // The resolved spin axis (u_spin_axis.xyz) and the resolved tilt between the
  // disk normal and that axis (u_spin_axis.w). With the automatic values these
- // are exactly the per-launch draws above (wobble * pi/2), so the motion - and
- // the image - are unchanged; the options pin them instead.
+ // use a small seeded tilt; explicit options can set a larger tilt.
  vec3 spin=u_spin_axis.xyz;
  vec3 ref=abs(spin.z)>.97?vec3(1.,0.,0.):vec3(0.,0.,1.);
  vec3 perp=cross(spin,ref);
@@ -521,19 +693,6 @@ vec3 toDiskLocal(vec3 p,vec3 n){
  float c=cos(ang),s=sin(ang);
  return p*c + cross(axis,p)*s + axis*dot(axis,p)*(1.-c);
 }
-// Analytic blackbody colour over ~1000K..40000K, approximating the Planck
-// locus in sRGB - the same curve a blackbody LUT texture bakes.
-vec3 blackbodyRGB(float kelvin){
- float t=clamp(kelvin,1000.,40000.)/100.;
- float r,g,b;
- if(t<=66.) r=1.; else r=clamp(1.292936186*pow(t-60.,-0.1332047592),0.,1.);
- if(t<=66.) g=clamp(0.3900815788*log(max(t,1.))-0.6318414438,0.,1.);
- else       g=clamp(1.129890861*pow(t-60.,-0.0755148492),0.,1.);
- if(t>=66.)      b=1.;
- else if(t<=19.) b=0.;
- else            b=clamp(0.5432067892*log(t-10.)-1.196254089,0.,1.);
- return vec3(r,g,b);
-}
 
 float g_hit=0.;   // index of the disk crossing being shaded (0 = primary image)
 vec3 srgbLin(vec3 c){return pow(c,vec3(2.2));}
@@ -569,34 +728,6 @@ vec3 mixOk(vec3 a,vec3 b,float k){
  float m=max(max(max(a.r,a.g),max(a.b,b.r)),max(max(b.g,b.b),1e-4));
  return max(oklab2lin(mix(lin2oklab(a/m),lin2oklab(b/m),k)),vec3(0.))*m;
 }
-// The exact single-hole tier shares one transport layer across every palette.
-vec3 g_photon=vec3(0.);
-float g_observer=1.;
-uniform highp sampler2DArray u_tr_forward,u_tr_inverse;
-uniform highp sampler2D u_tr_ends;
-float trTex(highp sampler2DArray atlas,int x,int row){
- return texelFetch(atlas,ivec3(x,row%2048,row/2048),0).r;
-}
-float trSample(highp sampler2DArray atlas,float x,float row){
- vec2 q=vec2(clamp(x,0.,1.)*511.,row);
- ivec2 a=ivec2(floor(q));vec2 w=fract(q);
- int y1=min(a.y+1,a.y<2048?2047:4095);
- return mix(mix(trTex(atlas,a.x,a.y),trTex(atlas,min(a.x+1,511),a.y),w.x),
-            mix(trTex(atlas,a.x,y1),trTex(atlas,min(a.x+1,511),y1),w.x),w.y);
-}
-vec2 trEnds(float row){
- int y=int(floor(row)),y1=min(y+1,y<2048?2047:4095);
- return mix(texelFetch(u_tr_ends,ivec2(y%2048,y/2048),0).rg,texelFetch(u_tr_ends,ivec2(y1%2048,y1/2048),0).rg,fract(row));
-}
-float trRow(float b){
- float delta=b/2.598076211353316-1.;
- float t=(log(max(abs(delta),exp(-16.)))+16.)/(delta>0.?23.6246189861594:15.999999);
- return (delta>0.?2048.:0.)+clamp(t,0.,1.)*2047.;
-}
-// Shared bolometric Liouville transport (static Schwarzschild observer).
-float transportG4(float doppler,float metric){
- float g=doppler*sqrt(max(metric,0.)/g_observer);float g2=g*g;return g2*g2;
-}
 vec3 palTint(float mode,float hm,float dop,float grav,float r,float a,float paletteT,float sector,float drama){
  float dopE=1.;
  if(mode<.5){
@@ -605,7 +736,7 @@ vec3 palTint(float mode,float hm,float dop,float grav,float r,float a,float pale
   return palette(paletteT)*dopE*dopE*boost;
  }
  if(mode<1.5){
-  // kipthorne: symmetric warm blackbody, no Doppler, redshift or beaming
+  // kipthorne: symmetric warm tint before bolometric transport
   return satBoost(blackbodyRGB(mix(1900.,4300.,hm)),1.4)*(.85+.35*hm);
  }
  // Colour response receives the same local Doppler factor as transport.
@@ -613,20 +744,53 @@ vec3 palTint(float mode,float hm,float dop,float grav,float r,float a,float pale
  float Dcolor=mix(1.,D,u_doppler_shift*dopplerStrength());
  // Extrapolation at shift > 1 can cross zero on the receding side.
  Dcolor=max(Dcolor,.001);
+#if BH_THERMAL
  if(mode<2.5){
-  float gColor=Dcolor*grav;
-  // One shift factor g = D * sqrt(1 - r_s/r) for both the spectrum (observed
-  // temperature ~ g, drawn through g^2 for legibility) and the intensity
-  // (bolometric ~ g^4); the clamp is wide and the luminance tone map carries
-  // the lopsided crescent.
-  // Photographic material: continuous linear-light red-brown -> amber ->
-  // white-blue, with the observed temperature moving under Doppler shift.
-  float h=smoothstep(.0,1.,clamp((hm-.28)*1.65*gColor,0.,1.));
-  vec3 c=ramp5(h,srgbLin(vec3(.13,.025,.012)),srgbLin(vec3(.48,.105,.035)),
-               srgbLin(vec3(.90,.38,.11)),srgbLin(vec3(1.,.82,.56)),
-               srgbLin(vec3(.88,.94,1.)));
-  return c*.75;
+  float hardening=max(u_hardening,1.);
+  float kelvin=6500.*hm*Dcolor*grav*hardening;
+  float width=float(textureSize(u_thermal,0).x);
+  float coord=(.5+(width-1.)*clamp(kelvin/40000.,0.,1.))/width;
+  float f2=hardening*hardening;
+  return texture(u_thermal,vec2(coord,.5)).rgb*u_thermal_exposure/(f2*f2);
  }
+#ifdef BH_EMBER_TRANSPORT
+ if(mode==BH_PALETTE_EMBER){
+  // Visual temperature ramp and reduced transport, mirrored in bh_hybrid_sample.
+  float radial=clamp((r-u_isco)/max(g_dout-u_isco,.001),0.,1.);
+  float transverse=sqrt(1.-.5/max(r-1.,2.));
+  float projected=clamp(1.-transverse/dop,-1./3.,1./3.);
+  float limitedDop=transverse/(1.-projected);
+  float lapse=pow(grav,BH_EMBER_TRANSPORT);
+  float colorDop=pow(max(.001,mix(1.,limitedDop,u_doppler_shift*dopplerStrength())),BH_EMBER_TRANSPORT);
+  float kelvin=6500.-3500.*radial+1800.*(colorDop-1.)+2000.*(lapse-1.);
+  float width=float(textureSize(u_thermal,0).x);
+  float coord=(.5+(width-1.)*clamp(kelvin,3000.,6500.)/40000.)/width;
+  vec3 rgb=texture(u_thermal,vec2(coord,.5)).rgb;
+  float y=(.045+.955*pow(1.-radial,1.65))*pow(limitedDop*grav,4.*BH_EMBER_TRANSPORT)*u_ember_exposure;
+  const vec3 weights=vec3(.2126,.7152,.0722);
+  return (rgb/dot(rgb,weights))*y;
+ }
+#endif
+#if BH_FROST
+ if(mode==BH_PALETTE_FROST){
+  // Visual temperature ramp and reduced transport, mirrored in bh_hybrid_sample.
+  float radial=clamp((r-u_isco)/max(g_dout-u_isco,.001),0.,1.);
+  float transverse=sqrt(1.-.5/max(r-1.,2.));
+  float projected=clamp((1.-transverse/dop)*1.2,-1./3.,1./3.);
+  float limitedDop=transverse/(1.-projected);
+  float lapse=pow(grav,BH_FROST_TRANSPORT);
+  float colorDop=pow(max(.001,mix(1.,limitedDop,u_doppler_shift*dopplerStrength())),BH_FROST_TRANSPORT);
+  float kelvin=12000.-5500.*radial+1900.*(colorDop-1.)+2000.*(lapse-1.);
+  float width=float(textureSize(u_thermal,0).x);
+  float coord=(.5+(width-1.)*clamp(kelvin,6500.,12000.)/40000.)/width;
+  vec3 rgb=texture(u_thermal,vec2(coord,.5)).rgb;
+  float y=(.045+.955*pow(1.-radial,1.65))*pow(limitedDop*grav,4.*BH_FROST_TRANSPORT)*u_frost_exposure;
+  const vec3 weights=vec3(.2126,.7152,.0722);
+  rgb=mix(vec3(dot(rgb,weights)),rgb*vec3(.62,.82,1.),.25+.75*radial);
+  return (rgb/dot(rgb,weights))*y;
+ }
+#endif
+#endif
  if(mode<3.5){
   // singularity: the Singularity desktop look, white on black. Sampled from
   // its default wallpaper: background #000000, mark #ffffff, neutral greys.
@@ -689,11 +853,24 @@ vec3 palTint(float mode,float hm,float dop,float grav,float r,float a,float pale
  float d5=1.;
  return max(c,vec3(0.))*1.15*d5;
 }
+float shearAngle(float a,float r){
+ if(u_shear<=0.)return a;
+ float radius=max(r,1.1);
+ float band=64./(radius*sqrt(radius));
+ int i=int(band+.5);
+ float remainder=(band-float(i))*(.3/64.)*u_rotation*u_shear*u_time;
+ return a-u_shear_phase[i/4][i%4]-remainder+u_shear*u_rotation*(.3/64.)*band*g_delay;
+}
 // Page-Thorne Schwarzschild flux shape, x=sqrt(r/M)=sqrt(2r/rs).
 // Normalised to unit peak (r/rs approximately 4.775); zero torque at 3 rs.
 float pageThorneFlux(float r){
  // Enforce the zero-torque boundary before subtracting nearly equal fp32
  // terms; AMD can otherwise leave a positive residual at exactly 3 rs.
+#ifdef BH_KERR
+ if(g_kerr_g>0.)r*=3./u_kerr_edge;
+ else
+#endif
+ if(u_isco!=3.)r*=3./u_isco; // Rescaled Schwarzschild profile.
  if(r<=3.)return 0.;
  float x=sqrt(2.*max(r,3.)),x0=sqrt(6.),a=sqrt(3.);
  float integral=x-x0-.5*a*log(((x-a)/(x+a))*((x0+a)/(x0-a)));
@@ -707,6 +884,11 @@ vec3 disk_color(vec3 p,vec3 diskN,float drama){
  // periodic in it.
  vec3 pL=toDiskLocal(p,diskN);
  float r=length(pL.xy),a=atan(pL.y,pL.x);
+#ifdef BH_KERR
+ float diskEdge=g_kerr_g>0.?u_kerr_edge:u_isco;
+#else
+ #define diskEdge u_isco
+#endif
  // Differential (Keplerian) rotation winds any texture tighter without end:
  // after tens of minutes the disk turned into fine concentric stripes that
  // shimmered from frame to frame (30-minute captures, 2026-09-29). The shear
@@ -714,29 +896,34 @@ vec3 disk_color(vec3 p,vec3 diskN,float drama){
  // TW/2, so it is mid-window then) cross-fades in over FW seconds and hides
  // the reset. Outside those windows only one copy is evaluated, so the cost
  // stays that of the original texture about 90 percent of the time.
+ float emitTime=u_time-g_delay;
  const float TW=80.,FW=4.;
  float omr=u_rotation*.3/pow(max(r,1.1),1.5);
- float uA=mod(u_time,TW),uB=mod(u_time+.5*TW,TW);
+#ifdef BH_KERR
+ if(g_kerr_g>0.)
+  omr=u_rotation*.3/(r*sqrt(r)+u_kerr_direction*u_spin*.35355339);
+#endif
+ float uA=mod(emitTime,TW),uB=mod(emitTime+.5*TW,TW);
  float wA=smoothstep(.5*FW,1.5*FW,min(uA,TW-uA));
- float phA=a-omr*uA+1.7*floor(u_time/TW),phB=a-omr*uB+1.7*floor(u_time/TW+.5)+.9;
- // Stretch existing noise along the orbit without extra noise samples.
- float detail=u_disk_detail>.5?4.:1.;
+ float phA=a-omr*uA+1.7*floor(emitTime/TW),phB=a-omr*uB+1.7*floor(emitTime/TW+.5)+.9;
+ // Scale disk noise frequencies without adding samples.
+ float detail=u_disk_detail>.5?BH_RADIAL_FREQ(4.):BH_RADIAL_FREQ(1.);
  float originalR=r;
  r*=detail;
  float n,s3ph;
  if(wA>.999){
-  n=mix(fbm(vec2(r*2.7+cos(phA)*5.,sin(phA)*5.+u_time*.08+noiseSeed()*.01)),fbm(vec2(r*9.+cos(phA)*13.,sin(phA)*13.-u_time*.17)),.42);
+  n=mix(fbm(vec2(r*2.7+cos(phA)*BH_AZIMUTH_FREQ(5.),sin(phA)*BH_AZIMUTH_FREQ(5.)+emitTime*.08+noiseSeed()*.01)),fbm(vec2(r*9.+cos(phA)*BH_AZIMUTH_FREQ(13.),sin(phA)*BH_AZIMUTH_FREQ(13.)-emitTime*.17)),.42);
   s3ph=sin(phA*3.);
  }else{
-  float nA=mix(fbm(vec2(r*2.7+cos(phA)*5.,sin(phA)*5.+u_time*.08+noiseSeed()*.01)),fbm(vec2(r*9.+cos(phA)*13.,sin(phA)*13.-u_time*.17)),.42);
-  float nB=mix(fbm(vec2(r*2.7+cos(phB)*5.,sin(phB)*5.+u_time*.08+noiseSeed()*.01+3.1)),fbm(vec2(r*9.+cos(phB)*13.,sin(phB)*13.-u_time*.17+5.3)),.42);
+  float nA=mix(fbm(vec2(r*2.7+cos(phA)*BH_AZIMUTH_FREQ(5.),sin(phA)*BH_AZIMUTH_FREQ(5.)+emitTime*.08+noiseSeed()*.01)),fbm(vec2(r*9.+cos(phA)*BH_AZIMUTH_FREQ(13.),sin(phA)*BH_AZIMUTH_FREQ(13.)-emitTime*.17)),.42);
+  float nB=mix(fbm(vec2(r*2.7+cos(phB)*BH_AZIMUTH_FREQ(5.),sin(phB)*BH_AZIMUTH_FREQ(5.)+emitTime*.08+noiseSeed()*.01+3.1)),fbm(vec2(r*9.+cos(phB)*BH_AZIMUTH_FREQ(13.),sin(phB)*BH_AZIMUTH_FREQ(13.)-emitTime*.17+5.3)),.42);
   n=.5+(wA*nA+(1.-wA)*nB-.5)/sqrt(wA*wA+(1.-wA)*(1.-wA));   // variance-preserving blend
   s3ph=wA*sin(phA*3.)+(1.-wA)*sin(phB*3.);
  }
  r=originalR;
  bool photoDisk=u_pal_a>1.5&&u_pal_a<2.5;
  float innerWidth=max(.24,1.6*g_fw*length(g_cam));
- float inner=photoDisk?smoothstep(u_isco,u_isco+innerWidth,r):smoothstep(u_isco,u_isco+.7,r);
+ float inner=photoDisk?smoothstep(diskEdge,diskEdge+innerWidth,r):smoothstep(diskEdge,diskEdge+.7,r);
  float edge=inner*(1.-smoothstep(g_dout-1.5*g_soft,g_dout+.5*g_soft,r));
  // Structure that moves legibly: a few hot spots riding Keplerian orbits
  // (angular speed ~ r^-1.5, the same flow as the texture, so they shear with
@@ -746,21 +933,27 @@ vec3 disk_color(vec3 p,vec3 diskN,float drama){
  if(u_structure>0.){
   for(int i=0;i<4;i++){
    float fi=float(i);
-   float ri=u_isco+1.3+fi*1.9*(g_dout-u_isco)/9.;
-   float phi=fract(sin(fi*12.9898+u_seed*.001)*43758.5453)*6.2831853+u_rotation*u_time*.3/pow(max(ri,1.1),1.5);
+   float ri=diskEdge+1.3+fi*1.9*(g_dout-diskEdge)/9.;
+   float phi=fract(sin(fi*12.9898+u_seed*.001)*43758.5453)*6.2831853+u_rotation*emitTime*.3/pow(max(ri,1.1),1.5);
    float ch=2.*ri*sin(.5*(a-phi));             // chord length along the orbit
    float dr=r-ri,w=.35+.09*ri;
-   spots+=exp(-(dr*dr+ch*ch)/(w*w))*(.7+.3*sin(u_time*.4+fi*2.1));
+   spots+=exp(-(dr*dr+ch*ch)/(w*w))*(.7+.3*sin(emitTime*.4+fi*2.1));
   }
-  float wave=.5+.5*cos(2.*a-u_rotation*u_time*.3/pow(6.,1.5)*2.-3.2*log(max(r,1.)));
+  float wave=.5+.5*cos(2.*a-u_rotation*emitTime*.3/pow(6.,1.5)*2.-3.2*log(max(r,1.)));
   spots=u_structure*(1.1*spots+.35*(wave-.5));
  }
  float sourceFlux=u_temperature_profile>.5?pageThorneFlux(r):1.;
- float heat=clamp((u_temperature_profile>.5?pow(sourceFlux,.25):pow(3./max(r,u_isco),.75))*u_temperature,0.,1.);
+ float heat=clamp((u_temperature_profile>.5?pow(sourceFlux,.25):pow(3./max(r,diskEdge),.75))*u_temperature,0.,1.);
  float beta=sqrt(.5/max(r-1.,2.));
  vec3 velocity=normalize(cross(diskN,normalize(p)))*(u_rotation<0.?-beta:beta);
  float dop=sqrt(1.-beta*beta)/max(1.-dot(velocity,g_photon),.001);
  float grav=sqrt(max(1.-1./max(r,1.001),.02)/g_observer);
+#ifdef BH_KERR
+ if(g_kerr_g>0.){
+  grav=g_kerr_lapse;
+  dop=g_kerr_g/grav;
+ }
+#endif
  float shift=dop*grav;
  // Oil-slick iridescence: hue shifts with orbital angle and Doppler term so
  // a single frame carries several bands. Slow radius offset avoids the hue
@@ -782,13 +975,50 @@ vec3 disk_color(vec3 p,vec3 diskN,float drama){
  // narrow lobe and read as a searchlight sweeping the disk (reported on
  // an Intel + NVIDIA laptop 2026-09-28, visible in ALL colour modes). Widened to cos^2 and
  // cut to 0.22 so it is a broad brightening rather than a spotlight.
- float sector=max(cos(a-(.22*u_time+.00001*u_seed)),0.);
+ float sector=max(cos(a-(.22*emitTime+.00001*u_seed)),0.);
  sector*=sector;
  // The physical colour modes derive their asymmetry from Doppler beaming
  // (dop) which is already applied; an artistic hot sector on top of that is
  // double-counting, so it is stylised-only.
  float hm=clamp(heat,0.,1.);
  vec3 cA=palTint(u_pal_a,hm,dop,grav,r,a,paletteT,sector,drama);
+ float transport=sourceFlux*transportG4(dop,max(1.-1./max(r,1.001),.02));
+#ifdef BH_KERR
+ if(g_kerr_g>0.){
+  float g2=g_kerr_g*g_kerr_g;
+  transport=sourceFlux*g2*g2;
+ }
+#endif
+#if BH_THERMAL
+#ifdef BH_EMBER_TRANSPORT
+ bool thermalA=u_pal_a==2.||u_pal_a==BH_PALETTE_EMBER;
+ bool thermalB=u_pal_mix>.001&&(u_pal_b==2.||u_pal_b==BH_PALETTE_EMBER);
+#else
+ bool thermalA=u_pal_a==2., thermalB=u_pal_mix>.001&&u_pal_b==2.;
+#endif
+#if BH_FROST
+ thermalA=thermalA||u_pal_a==BH_PALETTE_FROST;
+ thermalB=thermalB||(u_pal_mix>.001&&u_pal_b==BH_PALETTE_FROST);
+#endif
+ if(thermalA||thermalB){
+  if(u_pal_mix>.001){
+   vec3 cB=palTint(u_pal_b,hm,dop,grav,r,a,paletteT,sector,drama);
+   float emittedT=clamp(heat,0.,1.)+bandHue-.04*(dopColor-1.)/1.45+radiusHue;
+   const vec3 weights=vec3(.2126,.7152,.0722);
+   if(!thermalA||!thermalB){
+    vec3 art=thermalA?cB:cA;
+    float emitted=u_temperature_profile>.5?1.:dot(palTint(thermalA?u_pal_b:u_pal_a,hm,1.,1.,r,a,emittedT,sector,drama),weights);
+    float lum=dot(art,weights);
+    art=transport*(lum>1e-8?art*(emitted/lum):vec3(emitted));
+    if(thermalA)cB=art;else cA=art;
+   }
+   cA=mixOk(cA,cB,u_pal_mix);
+  }
+  // Planck(T_obs) already includes the spectral shift.
+  transport=1.;
+ }else
+#endif
+ {
  if(u_pal_mix>.001){
   vec3 cB=palTint(u_pal_b,hm,dop,grav,r,a,paletteT,sector,drama);
   cA=mixOk(cA,cB,u_pal_mix);
@@ -802,29 +1032,31 @@ vec3 disk_color(vec3 p,vec3 diskN,float drama){
  const vec3 bolometricWeights=vec3(.2126,.7152,.0722);
  float emittedLuma=u_temperature_profile>.5?1.:dot(emittedTint,bolometricWeights),observedLuma=dot(cA,bolometricWeights);
  cA=observedLuma>1e-8?cA*(emittedLuma/observedLuma):vec3(emittedLuma);
+ }
  float turbulent=1.;
  if(u_turbulence>0.){
   // Bounded, advected domain-warped noise; procedural variability, not fluid dynamics.
-  vec2 q=vec2(r*.73+cos(a)*2.1,sin(a)*2.1);
+  float phase=shearAngle(a,r);
+  vec2 q=vec2(r*BH_RADIAL_FREQ(.73)+cos(phase)*BH_AZIMUTH_FREQ(2.1),sin(phase)*BH_AZIMUTH_FREQ(2.1));
   vec2 qv=q*g_diskFreq;
-  vec2 warp=vec2(fbm(qv+vec2(u_time*.037,noiseSeed()*.013)),fbm(qv.yx+vec2(-u_time*.029,noiseSeed()*.021)))-.5;
-  float n0=fbm(qv+2.2*warp+vec2(u_time*.071,0.));
-  float n1=fbm(qv*2.03+3.4*warp+vec2(0.,-u_time*.053));
-  float n2=fbm(qv*4.11+5.1*warp+vec2(u_time*.031,u_time*.019));
+  vec2 warp=vec2(fbm(qv+vec2(emitTime*.037,noiseSeed()*.013)),fbm(qv.yx+vec2(-emitTime*.029,noiseSeed()*.021)))-.5;
+  float n0=fbm(qv+2.2*warp+vec2(emitTime*.071,0.));
+  float n1=fbm(qv*2.03+3.4*warp+vec2(0.,-emitTime*.053));
+  float n2=fbm(qv*4.11+5.1*warp+vec2(emitTime*.031,emitTime*.019));
   float variation=clamp((.5*n0+.32*n1+.18*n2-.5)*2.4,-.65,.65);
   turbulent=clamp(1.+u_turbulence*variation,.35,1.65);
  }
  float streak=1.;
- if(u_pal_a>1.5&&u_pal_a<2.5)streak=.86+.28*n+.055*sin(34.*a+3.2*r-.09*u_time*u_rotation);
+ if(u_pal_a>1.5&&u_pal_a<2.5)streak=.86+.28*n+.055*sin(34.*a+3.2*r-.09*emitTime*u_rotation);
  float material=1.;
  if(u_ejecta>0.&&u_ejecta_rate>0.){
-  float stream=exp(-18.*pow(sin(3.*a+2.*sqrt(r)+u_time*u_ejecta_rate*.3),2.));
+  float stream=exp(-18.*pow(sin(3.*a+2.*sqrt(r)+emitTime*u_ejecta_rate*.3),2.));
   float grazing=1.-smoothstep(.06,.3,abs(dot(diskN,g_photon)));
   float heatUp=exp(-max(r-3.,0.)*.22);
   material=(1.+.35*u_ejecta*stream*heatUp)*
            (1.-.35*min(u_ejecta,1.5)*grazing*stream*(1.-heatUp));
  }
- return sourceFlux*transportG4(dop,max(1.-1./max(r,1.001),.02))*cA*edge*max(.32+1.2*g_diskTurb*n+spots*(.6+.8*n),.05)*streak*u_density*u_disk_emission*turbulent*material;
+ return transport*cA*edge*max(.32+1.2*g_diskTurb*n+spots*(.6+.8*n),.05)*streak*u_density*u_disk_emission*turbulent*material;
 }
 // Convert a world-space sample to the local Schwarzschild-radius units used
 // by flow_sample. Keep this shared by both integrators.
@@ -867,7 +1099,13 @@ vec3 jet_tint(){
  vec3 c=hsl2rgb(vec3(hot.h,.9,.58));
  // Physical colour modes: relativistic jets are non-thermal synchrotron
  // emission, cool blue-white, not part of the blackbody disk palette.
- if(u_pal_a>8.5)return srgbLin(vec3(.133,.827,.933))*1.3;
+ // Ember (10) and frost (11) keep their own warm / steel-blue identity;
+ // the Cygnus test is bounded so it cannot swallow the higher ids. Ranges
+ // are contiguous (>=9.5, >=10.5) so no value falls into a gap, and frost
+ // is capped at <11.5 so a future id does not inherit its tint.
+ if(u_pal_a>=9.5&&u_pal_a<10.5)return srgbLin(vec3(1.,.62,.30))*1.3;
+ if(u_pal_a>=10.5&&u_pal_a<11.5)return srgbLin(vec3(.62,.78,1.))*1.2;
+ if(u_pal_a>8.5&&u_pal_a<9.5)return srgbLin(vec3(.133,.827,.933))*1.3;
  if(u_pal_a>7.5)return vec3(.35,.95,1.);
  if(u_pal_a>6.5)return hsl2rgb(vec3(fract(u_time*.05+u_palette_phase),.95,.6));
  return (u_pal_a<.5)?c:(u_pal_a<3.5&&u_pal_a>2.5)?vec3(1.):(u_pal_a>5.5)?vec3(1.,.72,.42):vec3(.55,.72,1.);
@@ -943,7 +1181,7 @@ vec3 jet_emission(vec3 p,vec3 axis,vec3 photon){
 // Corona colour: the thermal bremsstrahlung peak of a hot corona sits at the
 // hard X-ray edge and lands at the short end of the visible band, so
 // u_corona_temp shifts a blue-white base toward the cool end of the blackbody
-// locus (the same curve the faithful disk colours ride). Independent of the
+// locus using the artistic colour fit. Independent of the
 // disk temperature option: the corona is a separate component.
 vec3 corona_color(float r){
  float k=mix(9500.,2400.,.8*(1.-clamp(.5*u_corona_temp,0.,1.)));
@@ -954,7 +1192,7 @@ vec3 corona_color(float r){
 // length, and it falls off radially (hot gas concentrated at the ISCO) with
 // a vertical Gaussian so the halo extends above and below the disk plane.
 // The caller supplies the local frame: world->hole position, the hole's r_s.
-// The caller must check on if(u_corona>0.) so the default costs nothing.
+// The caller must gate on if(u_corona>0.) so the default costs nothing.
 vec3 corona_sample(vec3 p,float dt){
  float isco=max(u_isco,1e-4);
  float r=length(p.xy);
@@ -984,7 +1222,7 @@ vec3 jet_color(){
 // This replaces a screen-fixed cone test (smoothstep on |dot(ray,axis)|) that
 // painted a large ellipse wherever the view direction was within ~13 degrees of
 // the axis, textured by screen-space noise: the "searchlight with large dots"
-// artifact reported on the test host (an Intel + NVIDIA laptop) 2026-09-28 in ALL
+// artifact reported on PEGASUS (an Intel + NVIDIA laptop) 2026-09-28 in ALL
 // colour modes.
 //
 // The two poles are evaluated EXPLICITLY and summed, each with its own signed
@@ -1123,10 +1361,20 @@ void compInit(vec3 cam,vec3 diskN){
  // colours: the star stays a hot blue-white supergiant tinted by the active palette;
  // the gas runs from the star's colour to the palette's hot colour and is kept saturated.
  vec3 bluish=srgbLin(vec3(.56,.74,1.));
- if(u_pal_a>8.5){
+ if(u_pal_a>8.5&&u_pal_a<9.5){
   vec3 cy=srgbLin(vec3(.133,.827,.933)),mg=srgbLin(vec3(.878,.188,.620));
   g_cStar=mixOk(blackbodyRGB(starT),cy,.35);g_cGas=mg;
   g_cHot=satBoost(mixOk(mg,srgbLin(vec3(1.,.55,.80)),.35),1.2);
+ }else if(u_pal_a>=9.5&&u_pal_a<10.5){
+  // ember: warm amber star tint, gas and hot stop on the palette's warm ramp
+  vec3 warm=srgbLin(vec3(1.,.62,.30));
+  g_cStar=mixOk(blackbodyRGB(starT),warm,.35);g_cGas=warm;
+  g_cHot=satBoost(mixOk(warm,srgbLin(vec3(1.,.88,.60)),.45),1.2);
+ }else if(u_pal_a>=10.5&&u_pal_a<11.5){
+  // frost: steel-blue star tint, gas and hot stop on the palette's cool ramp
+  vec3 cool=srgbLin(vec3(.62,.78,1.));
+  g_cStar=mixOk(blackbodyRGB(starT),cool,.35);g_cGas=cool;
+  g_cHot=satBoost(mixOk(cool,srgbLin(vec3(.88,.94,1.)),.45),1.2);
  }else{
   // the gas takes the colour of the disk it falls onto: sample that palette's own disk
   // colour (receding side, mid heat) and keep only its hue and saturation
@@ -1139,7 +1387,7 @@ void compInit(vec3 cam,vec3 diskN){
   g_cGas=satBoost(warm/max(max(warm.r,max(warm.g,warm.b)),1e-3)*.85,(u_pal_a>2.5&&u_pal_a<3.5)?1.:2.);
   g_cHot=satBoost(hotc/max(max(hotc.r,max(hotc.g,hotc.b)),1e-3)*1.1,1.25);
  }
- g_cMid=mixOk(g_cStar,g_cGas,u_pal_a>8.5?.5:.7);
+ g_cMid=mixOk(g_cStar,g_cGas,(u_pal_a>8.5&&u_pal_a<9.5)?.5:.7);
  g_cGlow=g_cStar*(.10+.22*min(u_bloom,1.2));
 }
 // One integration step a->b of the bent ray. Adds the star's glow, its limb-darkened
@@ -1234,6 +1482,12 @@ bool compSeg(vec3 a,vec3 b,inout vec3 color,inout float trans){
 void palSky(float mode,out float neb,out vec3 base,out vec3 stint,out vec3 ntint,out vec3 halo,out float pbloom,out float haze){
  neb=1.;base=vec3(.002,.003,.007);stint=vec3(1.);ntint=vec3(1.);halo=vec3(1.);pbloom=0.;haze=0.;
  if(mode<2.5)return;
+#ifdef BH_EMBER_TRANSPORT
+ if(mode==BH_PALETTE_EMBER){neb=0.;base=vec3(0.);return;}
+#endif
+#if BH_FROST
+ if(mode==BH_PALETTE_FROST){neb=0.;base=vec3(.0002,.0006,.0018);return;}
+#endif
  if(mode<3.5){neb=0.;base=vec3(0.);stint=vec3(1.);halo=vec3(1.);pbloom=.15;return;}
  if(mode<4.5){neb=.30;base=vec3(.0035,.0055,.0135);stint=vec3(.85,.92,1.15);ntint=vec3(.55,.75,1.3);halo=vec3(1.,.62,.30);pbloom=.9;return;}
  if(mode>8.5){neb=.7;base=vec3(.0034,.0021,.0070);stint=vec3(.85,.95,1.15);ntint=vec3(1.1,.45,1.5);halo=vec3(.85,.25,.75);pbloom=.8;return;}
@@ -1560,7 +1814,11 @@ float tdeStream(vec2 X){
  return dens*grow*(.4+.8*exp(-max(tau,0.)/25.));
 }
 vec3 tdeStreamColor(float r){
- if(u_pal_a>8.5)return mixOk(srgbLin(vec3(.878,.188,.620)),srgbLin(vec3(.133,.827,.933)),clamp(1.3-r*.06,0.,1.))*1.8;
+ // ember/frost keep their own warm / steel-blue stream; Cygnus is id 9 only.
+ // Contiguous ranges; frost capped at <11.5 for future ids.
+ if(u_pal_a>=9.5&&u_pal_a<10.5)return mixOk(srgbLin(vec3(1.,.42,.14)),srgbLin(vec3(1.,.85,.55)),clamp(1.3-r*.06,0.,1.))*1.8;
+ if(u_pal_a>=10.5&&u_pal_a<11.5)return mixOk(srgbLin(vec3(.42,.60,.95)),srgbLin(vec3(.80,.90,1.)),clamp(1.3-r*.06,0.,1.))*1.8;
+ if(u_pal_a>8.5&&u_pal_a<9.5)return mixOk(srgbLin(vec3(.878,.188,.620)),srgbLin(vec3(.133,.827,.933)),clamp(1.3-r*.06,0.,1.))*1.8;
  if(u_pal_a<.5||u_pal_a>6.5)return palette(clamp(.95-r*.03,.3,.95))*1.6;
  if(u_pal_a>2.5&&u_pal_a<3.5)return vec3(1.);
  return blackbodyRGB(mix(4500.,14000.,clamp(1.6/max(r*.25,.4),0.,1.)))*1.4;
@@ -1574,7 +1832,11 @@ vec3 tdeStreamColor(float r){
 // the disk the same slab reads as a band across the sky.
 vec3 galTint(vec3 c){
  if(u_pal_a>2.5&&u_pal_a<3.5)return vec3(dot(c,vec3(.3,.59,.11)));
- if(u_pal_a>8.5)return mix(c,dot(c,vec3(.3,.59,.11))*1.3*mixOk(srgbLin(vec3(.878,.188,.620)),srgbLin(vec3(.133,.827,.933)),.35),.6);
+ // ember warms the galaxy, frost cools it to steel blue; Cygnus is id 9 only.
+ // Contiguous ranges; frost capped at <11.5 for future ids.
+ if(u_pal_a>=9.5&&u_pal_a<10.5)return mix(c,dot(c,vec3(.3,.59,.11))*1.3*srgbLin(vec3(1.,.62,.32)),.6);
+ if(u_pal_a>=10.5&&u_pal_a<11.5)return mix(c,dot(c,vec3(.3,.59,.11))*1.3*srgbLin(vec3(.62,.78,1.)),.6);
+ if(u_pal_a>8.5&&u_pal_a<9.5)return mix(c,dot(c,vec3(.3,.59,.11))*1.3*mixOk(srgbLin(vec3(.878,.188,.620)),srgbLin(vec3(.133,.827,.933)),.35),.6);
  if(u_pal_a<.5||u_pal_a>6.5)return mix(c,c.g*1.3*palette(.7),.45);
  return c;
 }
@@ -1647,11 +1909,108 @@ vec3 galaxy(vec3 o,vec3 d){
 }
 #endif
 
-#if BH_SCENE==0 || BH_SCENE==4
+#if BH_SCENE==0 || BH_SCENE==4 || (BH_SCENE==6 && defined(BH_AMBIENT_VOLUMES))
+// Grey absorption and optically thin emissivity for spectral index one.
+vec2 radioSegment(float density,float radialTemperature,float g,float lengthRs){
+ float tau=.04*density*lengthRs;
+ float opacity=tau<.001?tau*(1.-.5*tau):1.-exp(-tau);
+ return vec2(opacity*25.*density*radialTemperature*g*g*g,1.-opacity);
+}
+#ifdef BH_KERR
+vec3 kerrSkyDirection(vec2 oct){
+ vec3 v=vec3(oct,1.-abs(oct.x)-abs(oct.y));
+ if(v.z<0.)v.xy=(1.-abs(v.yx))*mix(vec2(-1.),vec2(1.),greaterThanEqual(v.xy,vec2(0.)));
+ return normalize(v);
+}
+// Invert the ZAMO tetrad at the current eye to recover the Bardeen
+// coordinates. Alpha is positive along the local increasing-phi direction.
+bool traceKerr(vec3 cam, vec3 ray, vec3 axis, vec3 north, float drama,
+               out vec3 color, out float trans, out bool captured,
+               out float impact, out vec3 sky, out vec3 origin, inout float diskDepth){
+ float r=2.*length(cam), theta=acos(clamp(dot(normalize(cam),axis),-1.,1.));
+ if(u_kerr_geometry.x<=0. || abs(r/u_kerr_geometry.x-1.)>.02 ||
+    abs(theta-u_kerr_geometry.y)>.017453293 || dot(cam,ray)>=0.)return false;
+ float a=u_spin, mu=cos(theta), si=sin(theta);
+ vec3 radial=normalize(cam-axis*dot(cam,axis)), east=cross(axis,radial);
+ float sigma=r*r+a*a*mu*mu, delta=r*r-2.*r+a*a;
+ float area=pow(r*r+a*a,2.)-a*a*delta*si*si;
+ float lapse=sqrt(sigma*delta/area), omega=2.*a*r/area;
+ // The future-directed momentum points opposite the traced ray.
+ float angular=-sqrt(area/sigma)*si*dot(ray,east);
+ float energy=lapse+omega*angular;
+ float lambda=angular/energy, beta=sqrt(sigma)*dot(ray,north)/energy;
+ vec2 celestial=vec2(-lambda/si,beta);
+ vec2 uv=.5+.5*asinh(celestial/4.)/u_kerr_grid;
+ if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return false;
+ int size=textureSize(u_kerr_atlas,0).x;
+ vec2 grid=uv*float(size-1);
+ ivec2 nearest=ivec2(round(grid));
+ vec4 meta=texelFetch(u_kerr_atlas,ivec3(nearest,0),0);
+ if(meta.y<0.)return false;
+
+ color=vec3(0.);trans=1.;diskDepth=1e9;
+ origin=cam;impact=length(celestial)*.5;
+ ivec2 lo=min(ivec2(grid),ivec2(size-2));
+ vec2 f=grid-vec2(lo);
+ // Split each cell along its diagonal. The nearest corner lies in the
+ // selected triangle, so the footprint needs two additional reads.
+ bool upper=f.x+f.y>1.;
+ ivec2 corner=upper?lo+ivec2(1):lo;
+ ivec2 xCorner=lo+ivec2(1,0), yCorner=lo+ivec2(0,1);
+ vec4 m0=all(equal(corner,nearest))?meta:texelFetch(u_kerr_atlas,ivec3(corner,0),0);
+ vec4 mx=all(equal(xCorner,nearest))?meta:texelFetch(u_kerr_atlas,ivec3(xCorner,0),0);
+ vec4 my=all(equal(yCorner,nearest))?meta:texelFetch(u_kerr_atlas,ivec3(yCorner,0),0);
+ vec2 w=upper?1.-f.yx:f;
+ vec3 weight=vec3(1.-w.x-w.y,w);
+ float margin=dot(weight,vec3(m0.x,mx.x,my.x));
+ vec2 slope=upper?vec2(m0.x-my.x,m0.x-mx.x):vec2(mx.x-m0.x,my.x-m0.x);
+ vec2 spacing=8.*u_kerr_grid/float(size-1)*sqrt(1.+(celestial/4.)*(celestial/4.));
+ float width=max(.00001,length(slope/spacing)*r*g_fw*.5);
+ g_sky_coverage=1.-smoothstep(-width,width,margin);
+ sky=ray;
+ if(g_sky_coverage>0.){
+  vec3 escape=vec3(m0.x<0.&&m0.y>0.,mx.x<0.&&mx.y>0.,my.x<0.&&my.y>0.);
+  vec3 blend=max(weight,vec3(1e-5))*escape;
+  if(dot(blend,vec3(1.))>0.){
+   vec3 direction=blend.x*kerrSkyDirection(m0.zw)+blend.y*kerrSkyDirection(mx.zw)
+                 +blend.z*kerrSkyDirection(my.zw);
+   if(dot(direction,direction)>1e-12)
+    sky=normalize(radial*direction.x+east*direction.y+axis*direction.z);
+  }else g_sky_coverage=0.;
+ }
+ captured=g_sky_coverage<=0.;
+
+ if(u_disk_emission>0.){
+  for(int k=0;k<3;k++){
+   vec4 hit=texelFetch(u_kerr_atlas,ivec3(nearest,k+1),0);
+   if(hit.x<2.*u_kerr_edge||hit.x>2.*u_disk_out)continue;
+   float re=hit.x;
+   float orbit=u_kerr_direction/(re*sqrt(re)+u_kerr_direction*a);
+   float gtt=-(1.-2./re), gtphi=-2.*a/re;
+   float gphiphi=re*re+a*a+2.*a*a/re;
+   g_kerr_lapse=sqrt(max(1.e-8,-gtt+gtphi*gtphi/gphiphi))/energy;
+   g_kerr_g=sqrt(max(1.e-8,-gtt-orbit*(2.*gtphi+orbit*gphiphi)))/
+            (energy*max(1.e-6,1.-orbit*lambda));
+   if(u_delay_on>.5)
+    g_delay=hit.z*.35355339/(.3*(abs(u_rotation)>1.e-6?abs(u_rotation):1.));
+   g_hit=float(k);
+   vec3 point=.5*re*(radial*cos(hit.y)+east*sin(hit.y));
+   diskDepth=max(0.,dot(point-cam,ray));
+   // Use the physical ISCO in the common thin-disk shading function.
+   float orderGain=k<2?1.:1.+u_photon_ring+.25*u_images;
+   color=orderGain*disk_color(point,axis,drama);
+   g_kerr_g=0.;g_delay=0.;trans=0.;
+   break;
+  }
+ }
+ return true;
+}
+#endif
+
 void traceSingle(vec3 cam,vec3 ray,vec3 diskN,vec3 right,float closeFX,
                  out vec3 color,out float trans,out bool captured,
-                 out float impact,out vec3 dsky,out vec3 osky){
- color=vec3(0.);trans=1.;g_cam=cam;
+                 out float impact,out vec3 dsky,out vec3 osky,out vec3 dust){
+ color=vec3(0.);trans=1.;dust=vec3(1.);g_cam=cam;
  // A static observer tetrad: Euclidean ray components are LOCAL directions.
  float R=length(cam),observerMetric=max(1.-1./R,1e-6);
  vec3 normal=cam/R,perp=ray-normal*dot(ray,normal);
@@ -1671,6 +2030,9 @@ void traceSingle(vec3 cam,vec3 ray,vec3 diskN,vec3 right,float closeFX,
  captured=(!scatter&&inward)||unresolved;
  g_observer=observerMetric;
  float visibleExtent=extent;
+#ifdef BH_AMBIENT_VOLUMES
+ float dustStop=captured?dot(-cam,ray):1e10;
+#endif
  float crossing=atan(-dot(diskN,normal),dot(diskN,tangent));
  crossing=mod(crossing,PI);
  if(crossing<1e-6)crossing+=PI;
@@ -1678,14 +2040,14 @@ void traceSingle(vec3 cam,vec3 ray,vec3 diskN,vec3 right,float closeFX,
  bool coplanar=abs(dot(diskN,normal))+abs(dot(diskN,tangent))<1e-7;
  for(int k=0;k<12;k++){
   float phi=crossing+float(k)*PI;
-  if(phi>=extent||coplanar||unresolved)break;
+  if(u_radio>.5||phi>=extent||coplanar||unresolved)break;
   float phase=phase0+direction*phi;
   float folded=scatter?min(phase,2.*end.y-phase):phase;
   float u=trSample(u_tr_inverse,folded/end.y,row);
   float r=1./max(u,1e-10);
   // Count geometric crossings, including the central gap. The surface is
   // opaque: only the nearest intersection in the emitting annulus is seen.
-  if(r>=3.&&r<=u_disk_out&&u_disk_emission>0.){
+  if(r>=u_isco&&r<=u_disk_out&&u_disk_emission>0.){
    vec3 radial=normal*cos(phi)+tangent*sin(phi);
    vec3 angular=-normal*sin(phi)+tangent*cos(phi);
    float nt=clamp(impact*u*sqrt(max(1.-u,0.)),0.,1.);
@@ -1694,10 +2056,32 @@ void traceSingle(vec3 cam,vec3 ray,vec3 diskN,vec3 right,float closeFX,
    g_photon=-backwards;
    g_hit=float(k);
    float orderGain=k<2?1.:1.+u_photon_ring+.25*u_images;
+   if(u_delay_on>.5){
+    float d0=trSample(u_delay,start/end.y,row);
+    float d1=trSample(u_delay,folded/end.y,row);
+    float t0=R+log(R-1.),t1=r+log(r-1.);
+    float delay=abs(t1-t0)+abs(d1-d0);
+    if(scatter&&inward&&phase>end.y){
+     float turn=1./end.x;
+     delay=t0+t1-2.*(turn+log(turn-1.))+2.*trSample(u_delay,1.,row)-d0-d1;
+    }
+    // Match the pattern clock to Omega=1/sqrt(2*r^3) in rs/c units.
+    g_delay=delay*.70710678/(.3*(abs(u_rotation)>1e-6?abs(u_rotation):1.));
+   }
    color=orderGain*disk_color(radial*r,diskN,closeFX);
-   visibleExtent=phi;trans=0.;break;
+#ifdef BH_AMBIENT_VOLUMES
+   dustStop=max(0.,dot(radial*r-cam,ray));
+#endif
+   g_delay=0.;visibleExtent=phi;trans=0.;break;
   }
  }
+#ifdef BH_AMBIENT_VOLUMES
+ // At the dust radii a straight chord is cheap and preserves foreground
+ // ordering. The bent path still determines where the opaque disk ends it.
+ vec3 dustGlow;
+ ambientVolumes(cam,ray,diskN,max(0.,dustStop),dust,dustGlow);
+ color=color*dust+u_disk_emission*dustGlow;
+#endif
  // Integrate only the visible bent path, stopping at the first opaque disk
  // crossing or horizon. No straight-ray overlay and no work when jet=0.
  if(u_jet>0.&&u_jet_duty>0.&&!unresolved){
@@ -1726,8 +2110,47 @@ void traceSingle(vec3 cam,vec3 ray,vec3 diskN,vec3 right,float closeFX,
    bool incoming=scatter?phase<end.y:inward;
    vec3 photon=-((incoming?-1.:1.)*sqrt(max(1.-nt*nt,0.))*radial+nt*angular);
    float properLength=r*stepPhi/max(nt,1e-6);
-   color+=u_jet*u_jet_duty*properLength*jet_emission(radial*r,axis,photon);
+   vec3 jetLight=jet_emission(radial*r,axis,photon);
+#ifdef BH_AMBIENT_VOLUMES
+   if(any(greaterThan(jetLight,vec3(0.))) && any(lessThan(dust,vec3(.999)))){
+    // Use the path to this emitter, so a near jet can stand in front.
+    vec3 jetT,unusedGlow;
+    ambientVolumes(cam,ray,diskN,max(0.,dot(radial*r-cam,ray)),jetT,unusedGlow);
+    jetLight*=jetT;
+   }
+#endif
+   color+=u_jet*u_jet_duty*properLength*jetLight;
   }
+ }
+ if(u_radio>.5&&!unresolved&&u_disk_emission>0.){
+  float edgePhase=trSample(u_tr_forward,1.-sqrt(max(1.-1./(u_disk_out*end.x),0.)),row);
+  float begin=max(0.,inward?edgePhase-phase0:0.);
+  float stop=min(extent,scatter?2.*end.y-edgePhase-phase0:inward?extent:phase0-edgePhase);
+#if BH_LIGHT
+  const int samples=12;
+#else
+  const int samples=24;
+#endif
+  float stepPhi=max(stop-begin,0.)/float(samples),intensity=0.;
+  for(int j=0;j<samples;j++){
+   float phi=begin+(float(j)+.5)*stepPhi,phase=phase0+direction*phi;
+   float folded=scatter?min(phase,2.*end.y-phase):phase;
+   float r=1./max(trSample(u_tr_inverse,folded/end.y,row),1e-8);
+   if(r<u_isco||r>u_disk_out)continue;
+   vec3 radial=normal*cos(phi)+tangent*sin(phi);
+   float height=dot(radial,diskN)/max(.25,u_flow_extent);
+   float density=exp(-height*height)*pow(u_isco/r,1.5);
+   float metric=1.-1./r,nt=clamp(impact/r*sqrt(metric),0.,1.);
+   vec3 orbit=cross(diskN,radial);
+   float beta=sign(u_rotation)*sqrt(.5/max(r-1.,2.));
+   float projected=-nt*dot(orbit,-normal*sin(phi)+tangent*cos(phi))/max(length(orbit),1e-6);
+   float g=sqrt(metric*(1.-beta*beta)/g_observer)/(1.-beta*projected);
+   float dl=r*stepPhi/max(nt,1e-6);
+   vec2 segment=radioSegment(density,u_isco/r,g,dl);
+   intensity+=trans*segment.x;
+   trans*=segment.y;
+  }
+  color+=intensity*u_disk_emission*palTint(6.,clamp(intensity,0.,1.),1.,1.,3.,0.,0.,0.,0.);
  }
  float skyPhi=extent;
  dsky=normalize(normal*cos(skyPhi)+tangent*sin(skyPhi));
@@ -1887,8 +2310,15 @@ void main(){
   rr=max(rr,u_dmin);
   vec3 e1=vec3(cos(Om),sin(Om),0.),e2=vec3(-sin(Om)*cos(ii),cos(Om)*cos(ii),sin(ii));
   camV=rr*(cos(nu)*e1+sin(nu)*e2);
+#if BH_SCENE==6 && defined(BH_AMBIENT_VOLUMES)
+  // A quasar preset's elevation describes its sightline to the nucleus.
+  float az=all(equal(camV.xy,vec2(0.)))?Om:atan(camV.y,camV.x);
+  camV=rr*vec3(cos(az)*cos(ii),sin(az)*cos(ii),sin(ii));
+  upH=abs(sin(ii))>.98?vec3(-sin(az),cos(az),0.):vec3(0.,0.,1.);
+#else
   vec3 nn=normalize(cross(e1,e2));if(nn.z<0.)nn=-nn;
   upH=nn;                                    // plane normal is "up": stable horizon
+#endif
   dist=rr;
   float cl=1.-clamp((rr-u_dmin)/(u_dmin*3.),0.,1.);
   closeFX=cl*cl;arrivalFX=4.*cl*(1.-cl);
@@ -2001,6 +2431,20 @@ void main(){
   if(u_framing<1.5)diskN=vec3(0.,0.,1.);
  }
  ViewXform vx=viewXform(cam);
+#ifdef BH_KERR
+ vec3 eye=normalize(cam), kerrAxis=normalize(u_spin_axis.xyz);
+ vec3 kerrNorth=kerrAxis-eye*dot(kerrAxis,eye);
+ if(u_kerr_inclination>=0.)kerrNorth=vx.up-eye*dot(vx.up,eye);
+ kerrNorth=length(kerrNorth)>1e-5?normalize(kerrNorth):normalize(cross(vx.right,eye));
+ float kerrTheta=u_kerr_inclination>=0.?u_kerr_inclination:
+                 acos(clamp(dot(kerrAxis,eye),-1.,1.));
+ kerrTheta=clamp(kerrTheta,.004363323,PI-.004363323);
+ kerrAxis=normalize(cos(kerrTheta)*eye+sin(kerrTheta)*kerrNorth);
+ if(u_observer_probe>2.5){
+  fragColor=vec4(length(cam),u_radius,degrees(kerrTheta),1.);
+  return;
+ }
+#endif
  // Keep the path's actual eye. Replacing it with vx.cam discarded all
  // tangential motion when the viewing angles were pinned, leaving circular
  // paths at a constant radius completely static.
@@ -2067,7 +2511,12 @@ void main(){
  else aim=clamp(aim,primaryP-vec2(safe),primaryP+vec2(safe));
 #endif
  lensP+=aim-rawCenter;
- if(u_observer_probe>.5){fragColor=vec4(length(cam),u_radius,0.,1.);return;}
+ if(u_observer_probe>.5){
+  if(BH_INFALL_CAMERA==0||u_observer_probe<1.5){
+   fragColor=vec4(length(cam),u_radius,degrees(acos(clamp(dot(normalize(cam),diskN),-1.,1.))),1.);
+   return;
+  }
+ }
  if(u_flight_view.w>.5){
   float az=u_flight_view.x,el=u_flight_view.y,bank=u_flight_view.z;
   vx.los=vec3(cos(el)*cos(az),cos(el)*sin(az),sin(el));
@@ -2075,6 +2524,22 @@ void main(){
   vx.right=cos(bank)*rr+sin(bank)*uu;vx.up=-sin(bank)*rr+cos(bank)*uu;
   lensP=p-u_drift;right=vx.right;up=vx.up;
  }
+#if BH_INFALL_CAMERA
+ // Expose the resolved camera to the infall vertex pass without readback.
+ if(u_observer_probe>1.5){
+  bool flight=u_flight_view.w>.5;
+  vec2 offset=flight?-u_drift:aim-rawCenter+closeFX*vec2(u_path_sign*.12*sin(2.*PI*shot),.06);
+  int slot=int(gl_FragCoord.x);
+  if(slot==0)fragColor=vec4(cam,u_radius);
+  else if(slot==1)fragColor=vec4(vx.right,u_disk_out);
+  else if(slot==2)fragColor=vec4(vx.up,u_radio>.5||u_disk_emission<=0.?0.:u_disk_out);
+  else if(slot==3)fragColor=vec4(vx.los,u_isco);
+  else if(slot==4)fragColor=vec4(offset,flight?0.:.035*arrivalFX,u_pal_a);
+  else if(slot==5)fragColor=vec4(diskN,u_drift.x);
+  else fragColor=vec4(flight?u_flight_beta:vec3(0.),u_drift.y);
+  return;
+ }
+#endif
  vec3 ray=normalize(toWorld(vx,vec3(lensP.x,lensP.y,1.)));
  float observerD=1.;
  if(u_flight_view.w>.5)ray=flightAberration(ray,u_flight_beta,observerD);
@@ -2090,9 +2555,14 @@ void main(){
 
 
  }
- vec3 color=vec3(0);float trans=1.;bool captured;float impact;vec3 dsky,osky;
+ vec3 color=vec3(0);float trans=1.;bool captured;float impact;vec3 dsky,osky,dust=vec3(1.);
  float tdisk=1e9;   // distance along the ray to the FIRST disk crossing (1e9 = none)
  g_cam=cam;
+ // Declared in every class and scene: the Kerr shadow does not sit at the
+ // Schwarzschild critical impact 2.598, so any critical-curve highlight
+ // (the ember/frost ring included) must gate on !kerrRay. False whenever
+ // the Kerr atlas did not trace this pixel.
+ bool kerrRay=false;
 #if BH_MULTI
  // Gravitational-wave ripples: the straight view ray meets the orbital plane;
  // the quadrupole field there nudges the ray (a lensing shimmer of everything
@@ -2122,20 +2592,30 @@ void main(){
   impact=min(impact,length(cross(u_holes[k].xyz-cam,ray))/u_holes[k].w);
  }
 #else
-#if BH_SCENE==0 || BH_SCENE==4
+#if BH_SCENE==0 || BH_SCENE==4 || (BH_SCENE==6 && defined(BH_AMBIENT_VOLUMES))
 #if BH_SCENE==4
  // At galactic distances, rays missing the entire emitting volume can use
  // the finite-observer weak-field expansion. With b>=256 rs, the omitted
  // second-order term is <4.5e-5 rad (<0.04 px at the default 1508x848 lens).
  // All disk/jet crossings and strong lensing retain the trajectory atlas.
  float distantImpact=length(cross(cam,ray));
- if(length(cam)>600.&&distantImpact>max(256.,max(u_disk_out+1.,4.*u_jet_len))){
+ if(length(cam)>600.&&distantImpact>max(256.,max(u_disk_out+1.,4.*u_jet_len))
+#ifdef BH_AMBIENT_VOLUMES
+    &&distantImpact>7.*u_disk_out
+#endif
+ ){
   impact=distantImpact;captured=false;color=vec3(0.);trans=1.;osky=cam;
   vec3 offset=cam-ray*dot(cam,ray);
   dsky=normalize(ray-offset*(1.+clamp(-dot(cam,ray)/length(cam),-1.,1.))/(impact*impact));
  }else
 #endif
- traceSingle(cam,ray,diskN,right,closeFX,color,trans,captured,impact,dsky,osky);
+#ifdef BH_KERR
+ kerrRay=traceKerr(cam,ray,kerrAxis,kerrNorth,closeFX,color,trans,captured,
+                   impact,dsky,osky,tdisk);
+ if(kerrRay)jetAxis=kerrAxis;
+ else
+#endif
+ traceSingle(cam,ray,diskN,right,closeFX,color,trans,captured,impact,dsky,osky,dust);
 #else
  impact=length(cross(cam,ray));captured=true; // until escape is observed
  // The companion and its stream live in the disk plane and are evaluated at
@@ -2240,6 +2720,18 @@ void main(){
  float fw=length(fwidth(dsky));
  float criticalWidth=fwidth(impact);
  vec3 rayDx=dFdx(ray),rayDy=dFdy(ray);
+#if defined(BH_EMBER_TRANSPORT) || BH_FROST
+#if BH_FROST
+ float hybridA=float(u_pal_a==BH_PALETTE_FROST),hybridB=float(u_pal_b==BH_PALETTE_FROST);
+#ifdef BH_EMBER_TRANSPORT
+ hybridA+=float(u_pal_a==BH_PALETTE_EMBER);
+ hybridB+=float(u_pal_b==BH_PALETTE_EMBER);
+#endif
+ float hybrid=mix(hybridA,hybridB,u_pal_mix);
+#else
+ float hybrid=mix(float(u_pal_a==BH_PALETTE_EMBER),float(u_pal_b==BH_PALETTE_EMBER),u_pal_mix);
+#endif
+#endif
  {
   float nA,pbA,hzA;vec3 bsA,stA,ntA,hlA;
   palSky(u_pal_a,nA,bsA,stA,ntA,hlA,pbA,hzA);
@@ -2258,35 +2750,47 @@ void main(){
   if(!captured){
    float starArc=0.; // lensed sky coordinates supply stretching, not a palette mask
    vec4 sky=skySample(dskyW);
-   color+=trans*skyShift*(sky.a*stM*stars(dskyW,fw,starArc,normalize(vec2(-p.y,p.x)+vec2(1e-5)))+nM*ntM*sky.rgb*(BH_SCENE==4?u_zoom.z:1.)+bsM);
+   color+=dust*trans*skyShift*
+#ifdef BH_KERR
+     g_sky_coverage*
+#endif
+     (sky.a*stM*stars(dskyW,fw,starArc,normalize(vec2(-p.y,p.x)+vec2(1e-5)))+nM*ntM*sky.rgb*(BH_SCENE==4?u_zoom.z:1.)+bsM);
 #if BH_SCENE==4
    // At galactic distances the lens has negligible angular extent. Start
    // the galaxy ray at the real observer, not the asymptote's closest point:
    // that point can lie inside the galaxy and discarded the near half.
    // Retain the actual observer at every distance; blend only directions.
    float galBlend=smoothstep(60.,400.,length(cam));
-   color+=trans*galaxy(cam,normalize(mix(dskyW,ray,galBlend)));
+   color+=dust*trans*galaxy(cam,normalize(mix(dskyW,ray,galBlend)));
 #endif
   }else if(hzM>.001&&BH_SCENE!=0){
    // whitehole: hazy blue-gray vortex interior instead of a black disc
    float ang=atan(p.y,p.x);   // periodic sampling: no seam at +-pi
    float sw=noise(vec2(cos(ang)*1.8+impact*2.-u_time*.05,sin(ang)*1.8+impact*3.+u_time*.07));
    vec3 hz=mix(srgbLin(vec3(.12,.29,.36)),srgbLin(vec3(.24,.45,.52)),sw);
+#if defined(BH_EMBER_TRANSPORT) || BH_FROST
+   // The horizon backdrop fades independently of traced foreground emission.
+   hzM*=1.-hybrid;
+#endif
    color+=trans*hzM*hz*(.35+.65*sw)*.55*(1.-.6*smoothstep(1.2,2.6,impact));
   }
 
 
-#if BH_SCENE==0 || BH_SCENE==4
+#if BH_SCENE==0 || BH_SCENE==4 || (BH_SCENE==6 && defined(BH_AMBIENT_VOLUMES))
   // Four radiance samples only at the critical pixel footprint. Dedicated
   // captures already jitter and average the full scene in linear light.
-  if(u_dither>=-.5&&abs(impact-2.598076211353316)<1.5*criticalWidth){
+  // The Kerr shadow is not at the Schwarzschild critical impact, so its
+  // pixels keep the atlas result (and any critical-curve highlight, such
+  // as the ember/frost ring, must gate on !kerrRay the same way).
+  if(!kerrRay&&
+     u_dither>=-.5&&abs(impact-2.598076211353316)<1.5*criticalWidth){
    vec3 filtered=vec3(0.);
    for(int sampleIndex=0;sampleIndex<4;sampleIndex++){
     vec2 offset=vec2((sampleIndex&1)==0?-.25:.25,(sampleIndex&2)==0?-.25:.25);
     vec3 sampleRay=normalize(ray+offset.x*rayDx+offset.y*rayDy);
-    vec3 emission,skyDir,skyOrigin;float transmission,b;bool hitHorizon;
-    traceSingle(cam,sampleRay,diskN,right,closeFX,emission,transmission,hitHorizon,b,skyDir,skyOrigin);
-    if(!hitHorizon){skyDir=boostSky(sampleRay,skyDir);vec4 sky=skySample(skyDir);emission+=transmission*skyShift*(sky.a*stM*stars(skyDir,fw,0.,vec2(1.,0.))+
+    vec3 emission,skyDir,skyOrigin,sampleDust;float transmission,b;bool hitHorizon;
+    traceSingle(cam,sampleRay,diskN,right,closeFX,emission,transmission,hitHorizon,b,skyDir,skyOrigin,sampleDust);
+    if(!hitHorizon){skyDir=boostSky(sampleRay,skyDir);vec4 sky=skySample(skyDir);emission+=sampleDust*transmission*skyShift*(sky.a*stM*stars(skyDir,fw,0.,vec2(1.,0.))+
        nM*ntM*sky.rgb*(BH_SCENE==4?u_zoom.z:1.)+bsM);}
     filtered+=emission;
    }
@@ -2314,7 +2818,11 @@ void main(){
  // test alone: a lobe behind the hole must not cover the shadow just because
  // the ray misses the disk) or when enhanced occlusion is on, so an oblique
  // view keeps both lobes instead of losing one.
- if(BH_SCENE!=0&&BH_SCENE!=4&&u_jet>0.&&jetK>0.){
+ if((BH_SCENE!=0||kerrRay)&&BH_SCENE!=4
+#ifdef BH_AMBIENT_VOLUMES
+    &&BH_SCENE!=6
+#endif
+    &&u_jet>0.&&jetK>0.){
   float tHole=dot(-cam,ray),bj=dot(ray,jetAxis),dj=dot(ray,cam),ej=dot(jetAxis,cam);
   float tJet=(bj*ej-dj)/max(1.-bj*bj,1e-4);
   bool nearLobe=(tJet>0.&&tJet<tdisk);
@@ -2349,6 +2857,18 @@ void main(){
    color+=vec3(.20,.22,.25)*point*fade*min(u_flight_dust,1.)*step(.86,h.x);
   }
  }
+#if (defined(BH_EMBER_TRANSPORT) || BH_FROST) && (BH_SCENE==0 || BH_SCENE==4)
+ // Keep the circular highlight on rays that used Schwarzschild bending.
+ bool ringKerrRay=u_kerr_ray>1.5||(u_kerr_ray>.5&&kerrRay);
+ if(hybrid>0.&&!captured&&!ringKerrRay&&u_radio<.5&&u_disk_emission>0.){
+  // Neutral highlight just outside the critical curve, with a short exterior halo.
+  float width=max(criticalWidth,1e-5);
+  float q=max(impact-2.598076211353316,0.)/width;
+  float ring=exp(-q*q);
+  float halo=.045*min(u_bloom,1.)*exp(-q*q*.16);
+  color=mix(color,vec3(6.),hybrid*ring)+vec3(hybrid*halo);
+ }
+#endif
  color*=u_exposure;
  if(u_flight_view.w>.5){
   vec2 edge=(gl_FragCoord.xy/u_resolution-.5)*2.;
@@ -2380,3 +2900,283 @@ void main(){
  color+=u_dither*(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
  fragColor=vec4(clamp(color*u_fade,0.,1.),1);
 }
+
+#else
+uniform highp sampler2D u_bodies, u_camera;
+uniform vec2 u_size, u_sprite_jitter;
+uniform float u_linear, u_companion, u_clock, u_phase, u_fade;
+uniform int u_count;
+#ifdef BH_AMBIENT_VOLUMES
+uniform int u_nucleus_offset,u_cluster_points;
+uniform float u_cloud_light;
+#endif
+flat out float v_cloud_seed;
+out vec2 v_shape;
+flat out vec3 v_light;
+flat out float v_kind,v_curve;
+
+const float BHI_PI=3.141592653589793;
+const float BHI_CRIT=2.598076211353316;
+
+float bodyPhase(float r, vec2 end, float row){
+ return trSample(u_tr_forward,1.-sqrt(max(1.-1./(r*end.x),0.)),row);
+}
+
+// Direct paths stay on one radial leg. Turning paths join two legs at
+// periapsis. Each branch is monotone in impact parameter.
+float pathAngle(float b,float R,float r,bool turn){
+ float row=trRow(b);vec2 end=trEnds(row);
+ float a=bodyPhase(R,end,row),z=bodyPhase(r,end,row);
+ return turn ? 2.*end.y-a-z : abs(a-z);
+}
+
+bool bodyImpact(float R,float r,float angle,out float b,out bool turn){
+ float outer=min(R,r);
+ // Below the photon sphere only a captured ray from the external observer
+ // reaches the emitter; its impact is bounded by the critical trajectory.
+ float high=outer<=1.5 ? BHI_CRIT*(1.-2e-7) : outer*inversesqrt(1.-1./outer);
+ float join=pathAngle(high,R,r,false);
+ turn=outer>1.5&&angle>join;
+ float lo=turn?BHI_CRIT*(1.+2e-7):.00001,hi=high;
+ if(angle>pathAngle(turn?lo:hi,R,r,turn)+.0005)return false;
+ for(int i=0;i<21;i++){
+  float m=.5*(lo+hi);
+  if((pathAngle(m,R,r,turn)<angle)!=turn)lo=m;else hi=m;
+ }
+ b=.5*(lo+hi);
+ return true;
+}
+
+bool occulted(vec3 normal,vec3 tangent,vec3 disk,vec2 annulus,float R,
+              float b,float angle,bool inward){
+ if(annulus.y<=annulus.x)return false;
+ float row=trRow(b);vec2 end=trEnds(row);
+ bool scatter=b>BHI_CRIT;
+ float start=bodyPhase(R,end,row);
+ float phase0=scatter&&!inward?2.*end.y-start:start;
+ float direction=!scatter&&!inward?-1.:1.;
+ float n=dot(disk,normal),t=dot(disk,tangent);
+ if(abs(n)+abs(t)<1e-7)return false;
+ float phi=mod(atan(-n,t),BHI_PI);
+ if(phi<1e-6)phi+=BHI_PI;
+ for(int i=0;i<3;i++,phi+=BHI_PI){
+  if(phi>=angle)break;
+  float phase=phase0+direction*phi;
+  float folded=scatter?min(phase,2.*end.y-phase):phase;
+  float r=1./max(1e-10,trSample(u_tr_inverse,folded/end.y,row));
+  if(r>=annulus.x&&r<=annulus.y)return true;
+ }
+ return false;
+}
+
+vec2 bodyScreen(vec3 ray,vec3 right,vec3 up,vec3 los,vec4 warp,float lens){
+ float depth=dot(ray,-los);
+ if(depth<=.001)return vec2(1e5);
+ vec2 target=vec2(dot(ray,right),dot(ray,up))/depth-warp.xy;
+ vec2 p=target;
+ for(int i=0;i<3;i++){
+  float r2=dot(p,p);p=target/(1.+warp.z*r2/(1.+r2));
+ }
+ vec2 drift=vec2(texelFetch(u_camera,ivec2(5,0),0).w,
+                 texelFetch(u_camera,ivec2(6,0),0).w);
+ return (p-drift)*(.5*u_size.y*lens);
+}
+
+vec3 companionPosition(int index,vec3 disk,float outer,out vec3 velocity){
+ vec3 ex=normalize(cross(disk,abs(disk.z)<.9?vec3(0,0,1):vec3(0,1,0)));
+ vec3 ey=cross(disk,ex);
+ bool other=index==10;
+ float f=other?0.:float(index)/9.;
+ float r=mix(outer*1.7,outer*1.01,f)*(other?1.43:1.);
+ float phase=u_phase+(other?2.1:0.)+(.035/(other?1.7:1.))*u_clock-1.15*f*f;
+ velocity=(-sin(phase)*ex+cos(phase)*ey)*sqrt(.5/max(r-1.,2.));
+ return r*(cos(phase)*ex+sin(phase)*ey)+disk*sin(f*BHI_PI)*outer*.06;
+}
+
+void main(){
+ gl_Position=vec4(2.,2.,0.,1.);
+ int index=gl_InstanceID/2;
+ bool secondary=(gl_InstanceID%2)==1;
+ v_cloud_seed=0.;
+#ifdef BH_AMBIENT_VOLUMES
+ if(u_cluster_points!=0){
+  gl_PointSize=1.;
+  index=u_nucleus_offset+gl_InstanceID;
+  secondary=false;
+ }
+#endif
+ vec4 eye=texelFetch(u_camera,ivec2(0,0),0);
+ if(eye.w<=0.)return;
+ vec4 xr=texelFetch(u_camera,ivec2(1,0),0);
+ vec4 yr=texelFetch(u_camera,ivec2(2,0),0);
+ vec4 zr=texelFetch(u_camera,ivec2(3,0),0);
+ vec4 warp=texelFetch(u_camera,ivec2(4,0),0);
+ vec4 disk=texelFetch(u_camera,ivec2(5,0),0);
+ vec3 beta=texelFetch(u_camera,ivec2(6,0),0).xyz;
+ float R=length(eye.xyz);
+ vec4 pos,vel,emit;
+ float temperature;
+ if(index<u_count
+#ifdef BH_AMBIENT_VOLUMES
+    ||u_cluster_points!=0
+#endif
+ ){
+  pos=texelFetch(u_bodies,ivec2(0,index),0);
+  vel=texelFetch(u_bodies,ivec2(1,index),0);
+  emit=texelFetch(u_bodies,ivec2(2,index),0);
+  vec4 material=texelFetch(u_bodies,ivec2(3,index),0);
+  temperature=material.x;
+#ifdef BH_AMBIENT_VOLUMES
+  if(vel.w==5.)v_cloud_seed=material.y;
+#endif
+ }else{
+  int part=index-u_count;
+  vec3 v;
+  pos.xyz=companionPosition(part,disk.xyz,xr.w,v);
+  bool companion=part==0||part==10;
+  pos.w=companion?(part==0?52.:27.):mix(40.,19.,float(part)/9.);
+  vel=vec4(v,companion?0.:1.);
+  emit=vec4(companion?vec3(.37,.62,1.):vec3(.2,.63,1.),u_companion*(companion?4.:.42));
+  temperature=companion?22000.:11000.;
+ }
+#ifdef BH_AMBIENT_VOLUMES
+ if(vel.w>=5.) {
+  vec3 ex=normalize(cross(disk.xyz,abs(disk.z)<.9?vec3(0,0,1):vec3(0,1,0)));
+  vec3 ey=cross(disk.xyz,ex);
+  pos.xyz=mat3(ex,ey,disk.xyz)*pos.xyz;
+  vel.xyz=mat3(ex,ey,disk.xyz)*vel.xyz;
+ }
+ if(u_cluster_points!=0){
+  vec3 delta=pos.xyz-eye.xyz;
+  float distance=length(delta),r=length(pos.xyz);
+  if(distance<1e-4)return;
+  vec3 ray=delta/distance;
+  float z=dot(eye.xyz,disk.xyz),dz=dot(ray,disk.xyz);
+  float t=abs(dz)>1e-5?-z/dz:-1.;
+  if(t>0.&&t<distance&&length(eye.xyz+t*ray)<yr.w&&
+                        length(eye.xyz+t*ray)>zr.w)return;
+  float behind=dot(-eye.xyz,ray);
+  if(behind>0.&&behind<distance&&length(eye.xyz+behind*ray)<2.598)return;
+  vec3 dustT,unusedGlow;
+  ambientVolumes(eye.xyz,ray,disk.xyz,distance,dustT,unusedGlow);
+  float flightShift=1.;
+  if(dot(beta,beta)>0.)ray=flightAberration(ray,-beta,flightShift);
+  vec2 pixel=bodyScreen(ray,xr.xyz,yr.xyz,zr.xyz,warp,eye.w)-u_sprite_jitter;
+  gl_Position=vec4(2.*pixel/u_size,0.,1.);
+  gl_PointSize=max(1.,pos.w*u_size.y/540.);
+  g_observer=1.-1./R;
+  float doppler=sqrt(1.-dot(vel.xyz,vel.xyz))/max(.001,1.+dot(vel.xyz,delta/distance));
+  float g4=transportG4(doppler,1.-1./r)/pow(flightShift,4.);
+  float g=sqrt(sqrt(g4));
+  vec3 tint=emit.rgb*(blackbodyRGB(temperature*g)+.15)/(blackbodyRGB(temperature)+.15);
+  v_light=tint*emit.w*g4*dustT;
+  if(u_linear<.5)v_light=pow(max(v_light,vec3(0.)),vec3(1./2.2))*u_fade;
+  v_kind=6.;v_curve=0.;v_shape=vec2(0.);
+  return;
+ }
+ if(vel.w==5.&&secondary)return;
+#endif
+ if(emit.w<=0.)return;
+ float r=length(pos.xyz);
+ vec3 normal=eye.xyz/R,radial=pos.xyz/r;
+ float cosine=clamp(dot(normal,radial),-1.,1.);
+ vec3 sideways=radial-normal*cosine;
+ float alignment=length(sideways);
+ vec3 tangent=alignment>1e-6?sideways/alignment:xr.xyz;
+ float angle=atan(alignment,cosine),b;
+ if(secondary){tangent=-tangent;angle=2.*BHI_PI-angle;}
+ bool turn;
+ if(!bodyImpact(R,r,angle,b,turn))return;
+ bool inward=turn||r<R;
+ if(occulted(normal,tangent,disk.xyz,vec2(zr.w,yr.w),R,b,angle,inward))return;
+ float observerMetric=1.-1./R;
+ float nt=clamp(b/R*sqrt(observerMetric),0.,1.);
+ vec3 ray=normal*((inward?-1.:1.)*sqrt(max(0.,1.-nt*nt)))+tangent*nt;
+#ifdef BH_AMBIENT_VOLUMES
+ vec3 dustRay=ray;
+#endif
+ float flightShift=1.;
+ if(dot(beta,beta)>0.)ray=flightAberration(ray,-beta,flightShift);
+ vec2 center=bodyScreen(ray,xr.xyz,yr.xyz,zr.xyz,warp,eye.w);
+ if(any(greaterThan(abs(center),.5*u_size+u_size.y*.35)))return;
+
+ float f=max(1.-1./r,1e-6);
+ float localT=clamp(b/r*sqrt(f),0.,1.);
+ vec3 localAngular=-normal*sin(angle)+tangent*cos(angle);
+ vec3 photon=radial*((turn||!inward?-1.:1.)*sqrt(max(0.,1.-localT*localT)))-localAngular*localT;
+ float doppler=sqrt(max(1e-6,1.-dot(vel.xyz,vel.xyz)))/
+               max(1.-dot(vel.xyz,photon),.001);
+ g_observer=observerMetric;
+ float g4=transportG4(doppler,f)/pow(flightShift,4.);
+ float g=sqrt(sqrt(g4));
+ float heat=(1.-smoothstep(2.6,14.,r))*step(.5,vel.w);
+#ifdef BH_AMBIENT_VOLUMES
+ if(vel.w==5.)heat=0.;
+#endif
+ float emittedT=mix(temperature,16000.,heat);
+ vec3 shifted=blackbodyRGB(max(1300.,emittedT*g));
+ vec3 unshifted=blackbodyRGB(emittedT);
+ vec3 chromatic=clamp((shifted+.15)/(unshifted+.15),.25,2.);
+ vec3 tint=mix(emit.rgb,vec3(.78,.9,1.),.65*heat)*mix(vec3(1.),chromatic,.75);
+ if(warp.w>2.5&&warp.w<3.5)tint=vec3(dot(tint,vec3(.2126,.7152,.0722)));
+ if(warp.w>5.5&&warp.w<6.5)tint=mix(tint,vec3(1.,.35,.07),.7);
+ v_light=tint*emit.w*g4*(1.+2.*heat)*(secondary?.34:1.);
+#ifdef BH_AMBIENT_VOLUMES
+ if(vel.w==5.){
+  // Display-space approximation to moving H-alpha and [O III] lines.
+  // A broad display response keeps the three families visible as they shift.
+  vec3 centers=vec3(620.,537.,459.);
+  vec3 h=exp(-pow(abs(centers-656.3/max(g,.1))/72.,vec3(2.)));
+  vec3 o=exp(-pow(abs(centers-500.7/max(g,.1))/61.,vec3(2.)));
+  vec3 lines=temperature<.5?h:temperature<1.5?o:.56*h+.72*o;
+  tint=mix(emit.rgb,lines,.48);
+  v_light=tint*emit.w*g4*u_cloud_light;
+ }
+ float dustDistance=max(0.,dot(pos.xyz-eye.xyz,dustRay));
+ vec3 dustT,unusedGlow;
+ ambientVolumes(eye.xyz,dustRay,disk.xyz,dustDistance,dustT,unusedGlow);
+ v_light*=dustT;
+#endif
+ v_kind=vel.w;
+
+ vec2 tangentScreen=vec2(dot(vel.xyz,xr.xyz),dot(vel.xyz,yr.xyz));
+ float elongation=vel.w<.5?1.:1.+(vel.w>3.5?11.:vel.w>2.5?3.:2.)*
+                 (1.-smoothstep(3.,32.,r));
+ if(cosine<-.96){
+  vec2 direction=vec2(dot(tangent,xr.xyz),dot(tangent,yr.xyz));
+  tangentScreen=vec2(-direction.y,direction.x);
+  elongation=max(elongation,min(18.,.35/max(alignment,.018)));
+ }
+ vec2 along=length(tangentScreen)>1e-5?normalize(tangentScreen):vec2(1,0);
+ float size=max(.75,pos.w*u_size.y/1080.);
+ // Local angular magnification transverse to the great circle.
+ float unlensed=max(.01,length(pos.xyz-eye.xyz));
+ float mag=nt*unlensed/(r*max(alignment,.015));
+ size*=clamp(mag,.62,2.5);
+#ifdef BH_AMBIENT_VOLUMES
+ if(vel.w==5.){
+  size=clamp(pos.w*.5*u_size.y*eye.w/unlensed,2.,.085*u_size.y);
+  elongation=1.25;
+ }
+#endif
+ if(secondary)size=max(.7,size*.72);
+ vec2 across=vec2(-along.y,along.x);
+ v_curve=0.;
+ if(cosine<-.96){
+  vec3 central=-normal;
+  if(dot(beta,beta)>0.)central=flightAberration(central,-beta,flightShift);
+  vec2 offset=center-bodyScreen(central,xr.xyz,yr.xyz,zr.xyz,warp,eye.w);
+  float ringRadius=length(offset);
+  if(ringRadius>1.&&ringRadius<u_size.y){
+   float sag=min(1.5,size*elongation*elongation/(2.*ringRadius));
+   v_curve=sag*dot(offset/ringRadius,across);
+  }
+ }
+ vec2 corner=vec2((gl_VertexID&1)==0?-1.:1.,(gl_VertexID&2)==0?-1.:1.);
+ vec2 pixel=center-u_sprite_jitter+
+            size*(corner.x*along*elongation+corner.y*across*(1.+abs(v_curve)));
+ gl_Position=vec4(2.*pixel/u_size,0.,1.);
+ v_shape=corner;
+ if(u_linear<.5)v_light=pow(max(v_light,vec3(0.)),vec3(1./2.2))*u_fade;
+}
+#endif // BH_INFALL_SPRITE

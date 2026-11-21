@@ -166,8 +166,26 @@ if [ -z "$DESTDIR" ]; then
         || { cat "$WORK/install.log" >&2; exit 3; }
 fi
 # The Debian rules build with -Dprefix=/usr; meson-lint shows the build was
-# configured with /usr/local by default. Probe both layouts so the gate is
-# reusable from a Fedora arm64 build host and from a Debian/Ubuntu arm64 host.
+# configured with /usr/local by default, and the metal bundle uses /opt/<name>.
+# Probe the CONFIGURED prefix first, then the two historical layouts, so the
+# gate is reusable from a Fedora arm64 build host, a Debian/Ubuntu arm64 host
+# and a custom-prefix build. Without the configured prefix a correct install
+# tree under /opt was reported as missing.
+PREFIX=$(meson introspect "$BUILD" --buildoptions 2>/dev/null | python3 -c '
+import json, sys
+try:
+    opts = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for o in opts:
+    if o.get("name") == "prefix":
+        print(o.get("value") or "")
+        break
+' 2>/dev/null) || PREFIX=""
+case "$PREFIX" in
+    /*) ;;
+    *) PREFIX="" ;;
+esac
 find_path() {
     for p in "$@"; do
         if [ -e "$p" ]; then
@@ -178,19 +196,24 @@ find_path() {
     return 1
 }
 LIB_DIR=$(find_path \
+    "$DESTDIR$PREFIX/lib/ncz-screensavers" \
     "$DESTDIR/usr/local/lib/ncz-screensavers" \
     "$DESTDIR/usr/lib/ncz-screensavers") \
     || { printf 'FAIL install tree: no ncz-screensavers hack lib dir under %s\n' "$DESTDIR" >&2; fail=$((fail + 1)); LIB_DIR=""; }
 BIN_DIR=$(find_path \
+    "$DESTDIR$PREFIX/bin" \
     "$DESTDIR/usr/local/bin" \
     "$DESTDIR/usr/bin")
 LIBEXEC_DIR=$(find_path \
+    "$DESTDIR$PREFIX/libexec" \
     "$DESTDIR/usr/local/libexec" \
     "$DESTDIR/usr/libexec")
 SYSTEMD_DIR=$(find_path \
+    "$DESTDIR$PREFIX/lib/systemd/user" \
     "$DESTDIR/usr/local/lib/systemd/user" \
     "$DESTDIR/usr/lib/systemd/user")
 SHARE_DIR=$(find_path \
+    "$DESTDIR$PREFIX/share/ncz-screensavers" \
     "$DESTDIR/usr/local/share/ncz-screensavers" \
     "$DESTDIR/usr/share/ncz-screensavers")
 

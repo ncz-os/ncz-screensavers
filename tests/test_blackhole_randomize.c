@@ -70,7 +70,7 @@ static const BhRandomPreset CAT[] = {
 #define NCAT (sizeof CAT / sizeof CAT[0])
 
 static int palette_ok(const char *p) {
-    static const char *P[10] = {"stylized","kipthorne","faithful","singularity","slingshot",
+    static const char *P[10] = {"stylized","kipthorne","thermal","singularity","slingshot",
                                 "whitehole","eht","psychedelic","synthwave","cygnus"};
     for (int i = 0; i < 10; i++) if (!strcmp(p, P[i])) return 1;
     return 0;
@@ -184,7 +184,7 @@ static void test_composition_envelope(void) {
         CHECK(scene == 0, "composition envelope violated seed=%u picked '%s' (scene preset)", s, r.preset);
     }
     /* Opt-in (allow_scene_presets=1): scene presets become reachable again
-     * (both-ways proof of the check). */
+     * (both-ways proof of the gate). */
     long scene_hits = 0;
     for (uint32_t s = 1; s <= 10000u; s++) {
         BhRandomRoll r;
@@ -213,18 +213,49 @@ static void test_composition_envelope(void) {
 static void test_catalogue_scene(void) {
     /* The catalogue must read each preset's [blackhole] scene= (empty when
      * unset) so the roll can apply the composition envelope. */
-    char dir[] = "/tmp/bh-rand-cat-XXXXXX";
-    if (!mkdtemp(dir)) { CHECK(0, "mkdtemp failed"); return; }
+    const char *work = getenv("TMPDIR");
+    if (!work || !*work) work = ".";
+    char dir[512];
+    int len = snprintf(dir, sizeof dir, "%s/bh-rand-cat-XXXXXX", work);
+    if (len < 0 || (size_t)len >= sizeof dir || !mkdtemp(dir)) {
+        CHECK(0, "mkdtemp failed"); return;
+    }
     struct { const char *name, *body; } F[] = {
         {"fx-single.conf", "[preset]\nname=Fx single\nmin-gpu-class=weak\n[blackhole]\nflyby=drift\n"},
         {"fx-scene.conf", "[preset]\nname=Fx scene\nmin-gpu-class=weak\n[blackhole]\nscene=binary\n"},
+        /* Exclusion is the preset's own randomize=off key, not a hard-coded
+         * id list: ember/frost declare it, fx-optin carries the same explicit
+         * palette without the key and must stay rollable. */
+        {"ember.conf", "[preset]\nname=Ember\nmin-gpu-class=weak\nrandomize=off\n[blackhole]\npalette=ember\n"},
+        {"frost.conf", "[preset]\nname=Frost\nmin-gpu-class=weak\nrandomize=off\n[blackhole]\npalette=frost\n"},
+        {"fx-optin.conf", "[preset]\nname=Fx opt-in\nmin-gpu-class=weak\n[blackhole]\npalette=ember\n"},
+        /* randomize=off is only honored inside [preset]: in [blackhole] or at
+         * top level it must not exclude the preset (and must not crash). */
+        {"fx-wrongsec.conf", "[preset]\nname=Fx wrongsec\nmin-gpu-class=weak\n[blackhole]\nrandomize=off\nflyby=drift\n"},
+        {"fx-nosection.conf", "randomize=off\nname=Fx nosection\nmin-gpu-class=weak\n"},
+        /* CRLF line endings, a trailing tab on the [preset] header and trailing
+         * space on the key: trim_trailing must strip all of it so the header
+         * matches and randomize=off still excludes the preset. */
+        {"fx-crlf.conf", "[preset]\t\r\nname=Fx crlf\r\nmin-gpu-class=weak\r\nrandomize=off \r\n[blackhole]\r\npalette=ember\r\n"},
     };
-    for (size_t i = 0; i < 2; i++) {
-        char p[512];
+    for (size_t i = 0; i < sizeof F / sizeof *F; i++) {
+        char p[640];
         snprintf(p, sizeof p, "%s/%s", dir, F[i].name);
         FILE *f = fopen(p, "w");
-        if (!f) { CHECK(0, "cannot write %s", p); return; }
+        if (!f) { CHECK(0, "cannot write %s", p); goto cleanup; }
         fputs(F[i].body, f);
+        fclose(f);
+    }
+    /* A first line longer than preset_randomize_off's 600-byte buffer must be
+     * read safely in chunks (bounded fgets) without crashing or leaking the
+     * file handle; the preset still parses and stays rollable. */
+    {
+        char p[640];
+        snprintf(p, sizeof p, "%s/fx-garbage.conf", dir);
+        FILE *f = fopen(p, "w");
+        if (!f) { CHECK(0, "cannot write %s", p); goto cleanup; }
+        for (int j = 0; j < 700; j++) fputc('x', f);
+        fputs("\n[preset]\nname=Fx garbage\nmin-gpu-class=weak\n", f);
         fclose(f);
     }
     setenv("NCZ_PRESET_DIR", dir, 1);
@@ -243,6 +274,40 @@ static void test_catalogue_scene(void) {
         }
     }
     CHECK(saw_single && saw_scene, "fixture presets missing from catalogue (n=%zu)", n);
+    int saw_optin = 0;
+    for (size_t k = 0; k < n; k++) {
+        if (!strcmp(cat[k].id, "fx-optin")) saw_optin = 1;
+        CHECK(strcmp(cat[k].id, "ember") && strcmp(cat[k].id, "frost") &&
+              strcmp(cat[k].id, "fx-crlf"),
+              "randomize=off preset entered catalogue: %s", cat[k].id);
+    }
+    CHECK(saw_optin, "palette preset without randomize=off must stay rollable");
+    int saw_wrongsec = 0, saw_garbage = 0, saw_nosection = 0;
+    for (size_t k = 0; k < n; k++) {
+        if (!strcmp(cat[k].id, "fx-wrongsec")) saw_wrongsec = 1;
+        if (!strcmp(cat[k].id, "fx-garbage")) saw_garbage = 1;
+        if (!strcmp(cat[k].id, "fx-nosection")) saw_nosection = 1;
+    }
+    CHECK(saw_wrongsec && saw_garbage && saw_nosection,
+          "malformed conf robustness: wrongsec=%d garbage=%d nosection=%d",
+          saw_wrongsec, saw_garbage, saw_nosection);
+    const int modes[] = {BH_RAND_LOOK, BH_RAND_EVERYTHING};
+    for (size_t mode = 0; mode < sizeof modes / sizeof *modes; mode++) {
+        for (size_t ci = 0; ci < sizeof CLASSES / sizeof *CLASSES; ci++) {
+            for (uint32_t seed = 1; seed <= 1000; seed++) {
+                BhRandomRoll roll;
+                int rc = bh_randomize_roll(seed, modes[mode], CLASSES[ci],
+                                           0, cat, n, NULL, &roll);
+                CHECK(rc == 0 && palette_ok(roll.palette) &&
+                      strcmp(roll.preset, "ember") && strcmp(roll.preset, "frost"),
+                      "explicit palette or preset in class %s mode %d seed %u",
+                      CLASSES[ci], modes[mode], seed);
+            }
+        }
+    }
+    if (!failures)
+        fprintf(stderr, "ember and frost excluded in 6000 look/everything rolls\n");
+
     /* Every real blackhole preset that declares a scene must carry a
      * non-single value so the envelope can see it. Only enforced when the
      * shipped catalogue is visible from the cwd (meson runs tests from the
@@ -257,10 +322,35 @@ static void test_catalogue_scene(void) {
          * merger, three-body, tidal-disruption) + the fx-scene fixture. */
         CHECK(real_scenes >= 7, "expected the 6 shipped scene presets + fixture, got %d", real_scenes);
     }
+cleanup:
+    for (size_t i = 0; i < sizeof F / sizeof *F; i++) {
+        char p[512];
+        snprintf(p, sizeof p, "%s/%s", dir, F[i].name);
+        if (access(p, F_OK) == 0) CHECK(unlink(p) == 0, "cannot remove %s", p);
+    }
+    {
+        char p[512];
+        snprintf(p, sizeof p, "%s/fx-garbage.conf", dir);
+        if (access(p, F_OK) == 0) CHECK(unlink(p) == 0, "cannot remove %s", p);
+    }
+    CHECK(rmdir(dir) == 0, "cannot remove %s", dir);
+}
+
+static void test_infall_roll(void) {
+    double reference[5], sample[5];
+    double density = bh_randomize_infall(123, reference, 5);
+    CHECK(density == bh_randomize_infall(123, sample, 5) &&
+          !memcmp(reference, sample, sizeof sample), "infall roll drift");
+    CHECK(density != bh_randomize_infall(124, sample, 5) &&
+          memcmp(reference, sample, sizeof sample), "infall seed ignored");
+    CHECK(density >= .72 && density <= 1, "infall density outside range");
+    for (size_t i = 0; i < 5; i++)
+        CHECK(sample[i] >= .65 && sample[i] <= 1.4, "infall weight outside range");
 }
 
 int main(void) {
     test_determinism();
+    test_infall_roll();
     test_envelope();
     test_class_gating();
     test_pinning();

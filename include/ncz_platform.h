@@ -1,7 +1,7 @@
 /* ncz_platform.h — minimal platform abstraction for ncz-screensavers.
  *
- * Per the platform abstraction rule (an internal design
- * note that is not in this repository), hack code is pure C plus
+ * Per the platform abstraction rule (docs/superpowers/specs/
+ * 2026-09-25-platform-abstraction-rule.md), hack code is pure C plus
  * GLSL ES 3.00 and never touches platform headers, POSIX-only time/
  * process/IO or filesystem directly. Everything platform-specific
  * sits behind this interface, with one backend per target

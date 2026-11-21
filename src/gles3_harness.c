@@ -479,8 +479,8 @@ static void surface_configured(struct app *a, uint32_t w, uint32_t h) {
         guard_renderer("surface");
 
         /* Explicitly request vblank-paced eglSwapBuffers. Measured
-         * 2026-09-22 on all three platforms (O6N/Mali, test host B2/radeonsi,
-         * test host A/iris): with or without this call, boing_gles3 produced
+         * 2026-09-22 on all three platforms (O6N/Mali, MEDUSA/radeonsi,
+         * PEGASUS/iris): with or without this call, boing_gles3 produced
          * exactly 120 frames in 3 seconds (~40 fps), so the Mesa/CIX
          * Wayland winsys appears to already pace via its own internal
          * wl_surface.frame. But making the request explicit is the
@@ -557,7 +557,7 @@ static const struct xdg_toplevel_listener xdg_top_listener = {
 
 /*
  * Root cause of the AMD64/Mesa (radeonsi, Intel iGPU) animation stall,
- * measured 2026-09-22 via WAYLAND_DEBUG=1 on test host B2: the old code here
+ * measured 2026-09-22 via WAYLAND_DEBUG=1 on MEDUSA: the old code here
  * called wl_surface_frame() itself AND used eglSwapBuffers() through
  * Mesa's EGL-Wayland platform, which ALSO issues its own internal
  * wl_surface.frame request as part of normal buffer presentation. Two
@@ -1152,7 +1152,7 @@ int main(int argc, char **argv) {
      * off removes one avenue for vendor drift and makes the harness
      * spec-conformant. After this call, report_framebuffer's
      * `srgb=ON|off` log will read `off` on every box. See
-     * an internal design note that is not in this repository §11. */
+     * docs/audit/blackhole-black-floor-evidence/ROOTCAUSE.md §11. */
     if (srgb_control_available())
         glDisable(GL_FRAMEBUFFER_SRGB);
 
@@ -1306,7 +1306,7 @@ shell_ready:
              * skipped frame 4 entirely — the validator's FIRST_FRAME=4
              * grep never matched and every rss-sdl2 hack got labeled
              * FAIL black despite rendering correctly. See
-             * an internal design note that is not in this repository */
+             * docs/superpowers/rounds/2026-09-26-rss-sdl2-rootcause.md. */
             unsigned long _report_idx = _nframes - 1;
             if (_report_idx < 5 || (_report_idx > 0 && (_report_idx % 60) == 0))
                 fprintf(stderr, "[diag] frame #%lu\n", _report_idx);

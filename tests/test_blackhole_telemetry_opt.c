@@ -18,6 +18,7 @@
 
 #include "ncz_options.h"
 #include "blackhole_opts.h"
+#include "blackhole_thermal.h"
 
 static int fails;
 
@@ -74,6 +75,17 @@ static void test_default_on(void) {
     resolve(&o, NULL, NULL, 0);
     check(ncz_opts_get_bool(&o, "telemetry"), "default is on (four corners with default settings)", ncz_opts_get(&o, "telemetry"));
     ok(!ncz_opts_is_set(&o, "telemetry"), "default is not marked as set");
+    ok(ncz_opts_get_float(&o,"spin")==0 && bh_disk_edge(ncz_opts_get_float(&o,"spin"),-1)==3.f,
+       "default spin preserves the Schwarzschild uniforms");
+    ok(!ncz_opts_get_bool(&o,"adapt") && !ncz_opts_get_bool(&o,"synchrotron") &&
+       !ncz_opts_get_bool(&o,"light-travel-time") && ncz_opts_get_float(&o,"shutter")==0 &&
+       ncz_opts_get_float(&o,"disk-shear")==0 && ncz_opts_get_float(&o,"hardening")==1,
+       "new effects are neutral by default");
+    ncz_opts_free(&o);
+    const char *argv[]={"--spin=0","--spin-direction=retrograde"};
+    resolve(&o,NULL,argv,2);
+    ok(ncz_opts_is_set(&o,"spin") && ncz_opts_get_float(&o,"spin")==0 &&
+       bh_disk_edge(ncz_opts_get_float(&o,"spin"),-1)==3.f,"explicit zero spin uploads the original edge");
     ncz_opts_free(&o);
 }
 
@@ -145,6 +157,56 @@ static void test_presets(const char *root) {
     ok(conf_has(p2, "telemetry") == 1, "enhanced preset turns telemetry on");
 }
 
+/* The `telemetry-contrast` option: automatic per-corner ink, default on.
+ * Same four channels as `telemetry` (default, key file, env, CLI). */
+static void test_contrast_row(void) {
+    const ncz_opt_def *d = row("telemetry-contrast");
+    ok(d != NULL, "telemetry-contrast is in the option table");
+    if (!d) return;
+    ok(d->type == NCZ_OPT_BOOL, "telemetry-contrast is a boolean");
+    ok(!strcmp(d->def, "true"), "telemetry-contrast defaults to true");
+    ok(strstr(d->label, "contrast") != NULL || strstr(d->label, "Contrast") != NULL,
+       "telemetry-contrast has a label");
+    ok(d->desc[0] != 0, "telemetry-contrast has a description");
+    ok(d->group && !strcmp(d->group, "Look"), "telemetry-contrast is in the Look group");
+}
+
+static void test_contrast_channels(void) {
+    ncz_opts o;
+    /* default on */
+    resolve(&o, NULL, NULL, 0);
+    check(ncz_opts_get_bool(&o, "telemetry-contrast"), "contrast defaults on",
+          ncz_opts_get(&o, "telemetry-contrast"));
+    ncz_opts_free(&o);
+    /* CLI off: --no-telemetry-contrast and --telemetry-contrast=false win */
+    {
+        const char *a1[] = {"--no-telemetry-contrast"};
+        resolve(&o, NULL, a1, 1);
+        check(!ncz_opts_get_bool(&o, "telemetry-contrast"), "--no-telemetry-contrast turns it off",
+              ncz_opts_get(&o, "telemetry-contrast"));
+        ncz_opts_free(&o);
+        const char *a2[] = {"--telemetry-contrast=false"};
+        resolve(&o, NULL, a2, 1);
+        check(!ncz_opts_get_bool(&o, "telemetry-contrast"), "--telemetry-contrast=false is read",
+              ncz_opts_get(&o, "telemetry-contrast"));
+        ncz_opts_free(&o);
+    }
+    /* environment off, CLI back on */
+    setenv("NCZ_BLACKHOLE_TELEMETRY_CONTRAST", "false", 1);
+    resolve(&o, NULL, NULL, 0);
+    check(!ncz_opts_get_bool(&o, "telemetry-contrast"), "env NCZ_BLACKHOLE_TELEMETRY_CONTRAST=false wins",
+          ncz_opts_get(&o, "telemetry-contrast"));
+    ncz_opts_free(&o);
+    {
+        const char *a[] = {"--telemetry-contrast"};
+        resolve(&o, NULL, a, 1);
+        check(ncz_opts_get_bool(&o, "telemetry-contrast"), "--telemetry-contrast beats the env off",
+              ncz_opts_get(&o, "telemetry-contrast"));
+        ncz_opts_free(&o);
+    }
+    unsetenv("NCZ_BLACKHOLE_TELEMETRY_CONTRAST");
+}
+
 static void test_font(void) {
     ncz_opts o;
     unsetenv("NCZ_BLACKHOLE_TELEMETRY_FONT");
@@ -165,8 +227,10 @@ static void test_font(void) {
 int main(int argc, char **argv) {
     test_font();
     test_table_row();
+    test_contrast_row();
     test_default_on();
     test_channels();
+    test_contrast_channels();
     if (argc > 1) test_presets(argv[1]);
     if (fails) {
         printf("%d telemetry option test(s) failed\n", fails);

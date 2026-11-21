@@ -1,4 +1,4 @@
-"""Preset drift checks for `docs/BLACKHOLE-PRESETS.md`.
+"""Preset drift gates for `docs/BLACKHOLE-PRESETS.md` (brief 11, FB183).
 
 `assets/screensaver-chooser/options/presets/blackhole/*.conf` is the source of
 truth for the presets; `src/blackhole_randomize.c` is what turns them into a
@@ -15,8 +15,8 @@ Pins:
     and nothing would say so;
   - `min-gpu-class` uses a class `bh_class_rank` actually ranks (anything else
     silently ranks as weak);
-  - the randomizer's palette array, its array size and its `% N` modulus all
-    agree with the header's palette choices, in order.
+  - the randomizer's palette array follows the header's palette order with
+    the explicit-only ember and frost palettes omitted and its draw modulus unchanged.
 
 The mutation test writes to `tmp_path` only: the committed doc is never edited
 by a test.
@@ -89,8 +89,17 @@ def parse_preset_conf(text):
             continue
         assert current, f"line {number}: value outside any section"
         key, _, value = line.partition("=")
-        sections[current][key.strip()] = value.strip()
+        key = key.strip()
+        assert key not in sections[current], f"line {number}: duplicate key {key!r}"
+        sections[current][key] = value.strip()
     return sections
+
+
+def test_parse_preset_conf_rejects_duplicate_keys():
+    text = "[preset]\nname=A\n[blackhole]\nspin=0.5\nspin=0.9\n"
+    with pytest.raises(AssertionError, match="duplicate key"):
+        parse_preset_conf(text)
+    assert parse_preset_conf("[blackhole]\nspin=0.5\n")["blackhole"] == {"spin": "0.5"}
 
 
 def read_catalogue(directory=PRESET_DIR):
@@ -307,7 +316,7 @@ def test_every_preset_min_gpu_class_is_ranked_by_the_randomizer():
 def test_randomizer_palette_list_matches_the_header():
     table = opt_table()
     size, palettes, modulus = randomizer_palettes()
-    assert palettes == table["palette"]["choices"].split(",")
+    assert table["palette"]["choices"].split(",") == [*palettes, "ember", "frost"]
     assert size == len(palettes)
     assert modulus == len(palettes), (
         f"the palette draw is modulo {modulus} over {len(palettes)} palettes"
@@ -315,7 +324,7 @@ def test_randomizer_palette_list_matches_the_header():
 
 
 # --------------------------------------------------------------------------
-# the checks fire: mutate copies, never the committed doc
+# the gates fire: mutate copies, never the committed doc
 # --------------------------------------------------------------------------
 
 
@@ -333,13 +342,15 @@ def test_mutating_a_copy_of_the_presets_doc_fires_in_both_directions(tmp_path):
         return copy
 
     # A preset the catalogue does not have.
-    copy = mutated("| m87-jet |", "| no-such-preset | artistic | x |\n| m87-jet |")
+    copy = mutated("| m87-jet | unmeasured |",
+                   "| no-such-preset | artistic | x |\n| m87-jet | unmeasured |")
     assert "preset documented but not in the catalogue: no-such-preset" in (
         preset_findings(parse_presets_doc(copy.read_text()), catalogue)
     )
 
-    # A catalogue preset with no row left (m87-jet is in one table only).
-    copy = mutated("| m87-jet |", "| not-a-row |")
+    # Remove both references to the catalogue preset.
+    copy = tmp_path / DOC.name
+    copy.write_text(re.sub(r"(?m)^\| m87-jet \|.*\n", "", original))
     assert "m87-jet" not in parse_presets_doc(copy.read_text())
     assert "preset in the catalogue but not documented: m87-jet" in preset_findings(
         parse_presets_doc(copy.read_text()), catalogue

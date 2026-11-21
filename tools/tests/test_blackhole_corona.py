@@ -176,7 +176,7 @@ def test_presets_pins_the_corona_and_keeps_the_disk():
     assert values.get("corona-temperature") == "1.8", "corona preset must set corona-temperature=1.8"
     # disk kept: no disk-emission=0
     assert values.get("disk-emission", "1") != "0", "corona preset must keep the disk"
-    assert values.get("palette") == "faithful", "corona preset must use the faithful palette"
+    assert values.get("palette") == "thermal", "corona preset must use the thermal palette"
     assert values.get("scene", "single") == "single", "corona preset must be a single scene"
 
 

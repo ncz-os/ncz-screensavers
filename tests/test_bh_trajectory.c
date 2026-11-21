@@ -100,5 +100,5 @@ int main(void) {
     printf("4000 off-grid disk samples: max phase error %.9g rad, max relative radius error %.9g\n",max_phase,max_radius);
     CHECK(max_phase<5e-5 && max_radius<2e-4);
     bht_free(&t);
-    puts("trajectory checks pass");return 0;
+    puts("trajectory gates pass");return 0;
 }

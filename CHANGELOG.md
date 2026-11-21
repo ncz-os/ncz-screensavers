@@ -4,6 +4,66 @@ Release history of `ncz-screensavers` (engine, launcher and lock-hosted feed).
 The Debian changelog in `debian/changelog` carries the same entries in package
 form, plus every release before 0.8.10.
 
+## Unreleased
+
+- Add a CPU-baked Kerr shadow and thin-disk lensing for spinning single black holes.
+  The new `--kerr=off|auto|on` option (default `auto`) ray-traces the shadow and
+  disk crossings on mid- and strong-class GPUs when the orbit is stable and the
+  thin disk is unpopulated; `on` forces it even on weak-class GPUs, `off` keeps
+  the Schwarzschild image. **INTENDED look change:** the `kerr` preset now shows
+  the spin-displaced Kerr shadow with the approaching disk half Doppler-brightened
+  at flyby inclinations. The bake is load-independent: captures and tests run
+  without a wall-clock budget, the interactive budget is calibrated from measured
+  row timing (a four-second floor, capped at sixteen so load cannot extend it
+  without bound), dismissal cancels the bake at the next row boundary, and two
+  failed bakes fall back to the Schwarzschild image for the launch.
+
+Default Black Hole scenes now have nearly aligned disks and jets. Pinned equatorial plans may be exactly aligned because plan jitter no longer imposes a minimum tilt.
+
+- **INTENDED look change.** With infall enabled, every supermassive single-hole
+  run adds a dusty torus, ionised line clouds and a nuclear star cluster. This
+  affects about half of auto-mass launches. Use `--environment=off` to disable
+  the environment or `--torus=off --clouds=off` to keep the cluster without dust
+  or line clouds.
+
+- Add the Black Hole frost palette and preset and an artistic disk streaks option.
+- Add the Black Hole ember palette and preset with a warm blackbody ramp and reduced relativistic transport.
+- Add seeded mass-dependent infall, rename the thermal palette and add an EHT telescope beam.
+  Single-hole presets default to normal infall, with exceptions such as the EHT presets.
+  The stellar environment suppresses the torus and nebula by default and preserves explicit settings.
+- Normalize faithful disk exposure with an unshifted, spin-aware reference annulus.
+- Correct Black Hole preset descriptions, option groups and uniform documentation.
+- Check disk beaming and Planck transport in software-rendered frames.
+- Floor spectral hardening at one in the renderer and shader.
+- Verify light-travel delay moves primary and secondary disk hot spots.
+- Check the radio shader’s emissivity and absorption across optical depths.
+- Wrap turbulence shear phases on the CPU to retain precision at long scene times.
+- Read exposure from one clipped 4×4 sample and meter captures on scene time.
+- Guard telemetry readbacks, clear failed observer results and clamp LUT texture edges.
+- Skip the thermal bake and shader branch when no active palette uses faithful.
+- Give ring-position tests tolerance above the measured atlas error.
+
+- A1. Corrected Black Hole option descriptions, preset accuracy labels and geometry readouts.
+- A2. Spin sets the disk ISCO with a Schwarzschild horizon floor and a circular shadow.
+- A3. Added CPU checks for the capture boundary, ISCO, beaming and zero-spin defaults.
+- A4. The thermal palette now uses visible Planck radiance. Unshifted colours change because the old colour ramp was artistic.
+- A5. Added optional light-travel delay for disk patterns on single-hole trajectories.
+- A6. Added thermal hardening and a false-colour radio flow with approximate absorption.
+- A7. Added turbulence shear and documented the flat-disk geometry limit.
+- A8. Identified thin-lens and summed-field approximations in multi-hole preset descriptions.
+- A9. Added a temporal-AA shutter and optional metered exposure adaptation.
+- A10. Documented the absence of polarized emission and transport.
+- A11. Measured single-hole shadow and ring-position errors across tier budgets.
+- A12. Added a physics status table with CPU measurements and rendering costs.
+- B. Fixed telemetry pixel-pack handling, framebuffer selection, contrast sampling and long clock gaps.
+
+## 0.8.22 (2026-11-18)
+
+- Lock-hosted saver: fixed the picture showing one magnified corner (the black
+  hole off in a corner, one telemetry block) when the GPU got warm. The thermal
+  resize recreated the feed's off-screen buffer without updating the hack's
+  window size, so the hack kept drawing at the old size.
+
 ## 0.8.21 (2026-11-17)
 
 * Platform GPU class: a SoC GPU such as the Sky1 Mali-G720 is no longer classed weak only because the GPU topology calls it integrated; the class follows the measured cache, then the renderer table, then the SoC hint. The lock-screen saver is no longer capped to 15 fps at half resolution on Sky1 before the calibration has run. The large-display render cap for integrated GPUs follows the same rule.
@@ -13,6 +73,11 @@ form, plus every release before 0.8.10.
 * Black Hole: four-corner telemetry overlay on by default; Settings toggle can turn it off; composition envelope keeps the singularity centred in the random look (quasar stays in). Release branch content missing from the Oct 29 0.8.19 packages is now packaged.
 
 ## Unreleased
+
+* ncz-console-saver: fix the evdev busy-loop on removed input devices (drop
+  fds on POLLERR/POLLHUP/POLLNVAL or ENODEV/EBADF, hotplug rescan, spin
+  backstop) and wire in the verified-free-VT selection (utmp + TIOCSCTTY
+  probe, immediate failover, automatic re-arm with doubling back-off).
 
 * Black Hole: `flyby=sweep`, a continuous inclination sweep (Black Hole spec
   item 11). The camera holds its azimuth and distance and sweeps the viewing

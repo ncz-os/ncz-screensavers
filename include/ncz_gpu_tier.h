@@ -1,7 +1,7 @@
 /* ncz_gpu_tier.h — shared GPU capability detection + adaptive quality tier.
  *
  * Per the catalogue doctrine
- * (an internal design note that is not in this repository),
+ * (docs/superpowers/specs/2026-09-25-screensaver-family-doctrine.md),
  * every engine exposes a quality ladder that ADDS on strong hardware, not
  * only subtracts. Today the ladders are aspirational — pieces declare
  * tiers in documentation but render the same thing regardless. This

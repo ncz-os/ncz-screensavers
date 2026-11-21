@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # test_bh_capture_live_parity.sh - capture-vs-live parity check for blackhole_gles3.
 #
-# Same-seed live draws match offline
+# Root-cause companion for the 2026-11-14 live-vs-capture investigation
+# (evidence: ~/ops/lieutenant-ncz/evidence-bh-live-offcenter-20261114/,
+# PARITY-VERDICT-20261114.md). Verdict was: same-seed live draws == offline
 # --capture draws (hole centroid within 0.003 of frame centre at t=6 and 10);
 # the reported "live off-centre" was the session-saver layer + measurement
 # artifacts, not a live-path divergence. This script makes that check
@@ -22,7 +24,7 @@
 #
 # usage: test_bh_capture_live_parity.sh [path-to-blackhole_gles3] [WxH]
 #   WxH is the live frame size used to map the centre crop into frame coords
-#   (default 1536x960, a representative display size).
+#   (default 1536x960, the CHIMERA eDP logical size from the evidence recipe).
 
 set -u
 EXE="${1:-${BLACKHOLE_EXE:-}}"

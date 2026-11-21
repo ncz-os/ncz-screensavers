@@ -1,3 +1,15 @@
+ncz-screensavers (0.8.22) unstable; urgency=medium
+
+  * Lock-hosted saver: fix the picture showing one magnified corner when the
+    GPU gets warm. When the thermal governor lowered the render size the feed
+    recreated its off-screen buffer but left the hack's window size at the old
+    value, so the hack kept drawing full size into the smaller buffer. The
+    window size now follows the buffer. The magnified corner appeared at a full
+    resolution divisor on a warm GPU and never at a divisor equal to the warm
+    divisor.
+
+ -- Jason Perlow <jperlow@gmail.com>  Wed, 18 Nov 2026 16:30:00 -0500
+
 ncz-screensavers (0.8.21) unstable; urgency=medium
 
   * Platform GPU class: a SoC GPU such as the Sky1 Mali-G720 is no longer classed
@@ -26,7 +38,7 @@ ncz-screensavers (0.8.20) unstable; urgency=medium
     opts back in. Includes the capture-vs-live parity check.
   * Everything from the 0.8.19 release branch that the Oct 29 packages missed:
     the telemetry overlay and HUD font, the land-pass7 engine, tools and
-    templates, and rendering fixes.
+    templates, and the pD tip review fixes.
 
  -- Jason Perlow <jperlow@gmail.com>  Sat, 14 Nov 2026 17:30:00 -0500
 

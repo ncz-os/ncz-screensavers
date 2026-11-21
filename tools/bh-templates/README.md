@@ -1,6 +1,6 @@
 # Black-hole template library
 
-The engine exposes **57 options** (see `engine-options.txt`). Random rolls explore
+The engine lists its current options in `engine-options.txt`. Random rolls explore
 that space badly — a roll can put a thick torus edge-on with no beaming and no
 jet, which reads as a smudge. A *template* here is a hand-designed **archetype**
 (a coherent group of geometry, flow, beaming and camera) crossed with a colour

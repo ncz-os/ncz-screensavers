@@ -3,8 +3,8 @@
  *
  * Why bodies instead of the grid fluid: the grid engine moved well but
  * rendered as matte plastic, and within half a minute diffused into a
- * smooth colour wash with no distinct masses (documented in an internal
- * design round that is not in this repository). Here the wax is a set of soft
+ * smooth colour wash with no distinct masses (docs/superpowers/rounds/
+ * 2026-09-26-magmasimplex-fluid-evidence/). Here the wax is a set of soft
  * bodies plus the heated pool. The renderer (vendor/magmasimplex/goo.frag)
  * draws the iso-surface of their summed field, so coalescence, necking and
  * pinch-off follow from the geometry, and nothing can diffuse away.

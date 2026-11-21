@@ -35,7 +35,7 @@ def taa_test(gpu):
 
 def profile_test(gpu):
  text=(ROOT/'vendor/blackhole/blackhole.frag').read_text();fn=text[text.index('float pageThorneFlux'):text.index('vec3 disk_color')]
- p=gpu.program('#version 300 es\nprecision highp float;out vec4 color;'+fn+'void main(){float r=3.+(gl_FragCoord.x-.5)*.1;color=vec4(pageThorneFlux(r));}')
+ p=gpu.program('#version 300 es\nprecision highp float;out vec4 color;const float u_isco=3.;'+fn+'void main(){float r=3.+(gl_FragCoord.x-.5)*.1;color=vec4(pageThorneFlux(r));}')
  a=gpu.draw()[0,:,0];assert a[0]==0
  # Independent quadrature of (E-Omega L) dL/dx = (x*x-6)/(x*x-3).
  ref=[]

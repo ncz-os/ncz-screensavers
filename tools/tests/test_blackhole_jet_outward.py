@@ -19,6 +19,8 @@ import math
 import os
 import subprocess
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # Commit that carried the sign(sa) phase; the negative control below must fail
 # against it.  Override with JET_BASE_REF when re-running on a later base.
@@ -28,9 +30,9 @@ FRAG = ROOT / "vendor" / "blackhole" / "blackhole.frag"
 
 
 def _knots_phase_expr() -> str:
-    """First argument of the noise() call inside jet_glow's knots line."""
+    """First argument of the noise() call inside the jet knots line."""
     body = FRAG.read_text()
-    body = body[body.index("vec3 jet_glow(") :]
+    body = body[body.index("vec3 jet_lobes(") :]
     line = next(l for l in body.splitlines() if l.strip().startswith("float knots="))
     return line[line.index("noise(vec2(") + len("noise(vec2(") : line.index(",atan")]
 
@@ -81,13 +83,15 @@ def test_both_poles_phase_outward():
 
 def test_pre_fix_shader_source_fails_the_same_check():
     """Negative control: the exact base-commit source must trip this check."""
-    base = subprocess.run(
+    shown = subprocess.run(
         ["git", "-C", str(ROOT), "show",
         "%s:vendor/blackhole/blackhole.frag" % BASE_REF,],
         capture_output=True,
         text=True,
-        check=True,
-    ).stdout
+    )
+    if shown.returncode != 0:
+        pytest.skip("base commit %s is not in this checkout" % BASE_REF)
+    base = shown.stdout
     body = base[base.index("vec3 jet_glow(") :]
     line = next(l for l in body.splitlines() if l.strip().startswith("float knots="))
     old = line[line.index("noise(vec2(") + len("noise(vec2(") : line.index(",atan")]
@@ -104,6 +108,6 @@ def test_jet_axis_is_free_to_rotate():
     expr = _knots_phase_expr()
     assert not re.search(r"\b(ray|cam|axis|gl_FragCoord|q)\b", expr), expr
     body = FRAG.read_text()
-    body = body[body.index("vec3 jet_glow(") :]
+    body = body[body.index("vec3 jet_lobes(") :]
     body = body[:body.index("float knots=")]
     assert "axis0" in body  # axis comes from the caller, per frame

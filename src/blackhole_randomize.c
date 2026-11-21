@@ -36,6 +36,15 @@ static double bh_rnd(uint32_t seed, const char *key, double lo, double hi) {
     return lo + (hi - lo) * bh_u01(bh_stream(seed, key));
 }
 
+double bh_randomize_infall(uint32_t seed, double *weight_scale, size_t classes) {
+    for (size_t i = 0; i < classes; i++) {
+        char key[40];
+        snprintf(key, sizeof key, "infall-class-%zu", i);
+        weight_scale[i] = bh_rnd(seed, key, .65, 1.40);
+    }
+    return bh_rnd(seed, "infall-density", .72, 1.);
+}
+
 int bh_class_rank(const char *name) {
     if (name && !strcmp(name, "strong")) return 2;
     if (name && !strcmp(name, "mid")) return 1;
@@ -55,14 +64,14 @@ int bh_randomize_pinned(const char *csv, const char *name) {
 }
 
 static const char *const BH_PALETTES[10] = {
-    "stylized", "kipthorne", "faithful", "singularity", "slingshot",
+    "stylized", "kipthorne", "thermal", "singularity", "slingshot",
     "whitehole", "eht", "psychedelic", "synthwave", "cygnus",
 };
 
 /* ---- the safe envelope -------------------------------------------------
  * Every range is inside the option's schema [min,max] AND inside the safety
  * envelope from docs/BLACKHOLE-RANDOMIZE.md and
- * an internal design note that is not in this repository Weak keeps bloom
+ * docs/audit/blackhole-black-floor-evidence/ROOTCAUSE.md. Weak keeps bloom
  * off and star/nebula density low; the render scale stays the launcher's
  * weak default (0.5, not rolled here). Returns 0 when the option is not
  * part of the roll. */
@@ -181,6 +190,20 @@ int bh_randomize_roll(uint32_t seed, int mode, const char *gpu_class, int heavy_
 
 /* ---- preset catalogue (filesystem) ------------------------------------ */
 
+/* Trim trailing whitespace (space, tab, CR, LF, VT, FF) in place. fgets keeps
+ * the line terminator, so section headers and keys must be matched after it is
+ * removed. The loop reads line[n-1] only while n>0 and stops at 0, so it never
+ * indexes below the buffer; a line that fills the buffer without a terminator
+ * is still NUL-terminated by fgets and trimmed safely. */
+static void trim_trailing(char *line) {
+    size_t n = strlen(line);
+    while (n > 0) {
+        char c = line[n-1];
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n' && c != '\v' && c != '\f') break;
+        line[--n] = '\0';
+    }
+}
+
 static void preset_min_class(const char *path, char *out, size_t sz) {
     snprintf(out, sz, "weak");
     FILE *f = fopen(path, "r");
@@ -188,8 +211,7 @@ static void preset_min_class(const char *path, char *out, size_t sz) {
     char line[600];
     int in = 0;
     while (fgets(line, sizeof line, f)) {
-        size_t n = strlen(line);
-        while (n && (line[n-1] == '\n' || line[n-1] == '\r' || line[n-1] == ' ')) line[--n] = 0;
+        trim_trailing(line);
         if (line[0] == '[') { in = (strcmp(line, "[preset]") == 0); continue; }
         if (!in) continue;
         if (!strncmp(line, "min-gpu-class=", 14)) { snprintf(out, sz, "%s", line + 14); break; }
@@ -206,13 +228,30 @@ static void preset_scene(const char *path, char *out, size_t sz) {
     char line[600];
     int in = 0;
     while (fgets(line, sizeof line, f)) {
-        size_t n = strlen(line);
-        while (n && (line[n-1] == '\n' || line[n-1] == '\r' || line[n-1] == ' ')) line[--n] = 0;
+        trim_trailing(line);
         if (line[0] == '[') { in = (strcmp(line, "[blackhole]") == 0); continue; }
         if (!in) continue;
         if (!strncmp(line, "scene=", 6)) { snprintf(out, sz, "%s", line + 6); break; }
     }
     fclose(f);
+}
+
+/* [preset] randomize=off opts a preset out of the randomize catalogue.
+ * Explicit palette presets (ember, frost) declare it so later palette
+ * presets need no C edit to stay out of the roll. */
+static int preset_randomize_off(const char *path) {
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    char line[600];
+    int in = 0, off = 0;
+    while (fgets(line, sizeof line, f)) {
+        trim_trailing(line);
+        if (line[0] == '[') { in = (strcmp(line, "[preset]") == 0); continue; }
+        if (!in) continue;
+        if (!strcmp(line, "randomize=off")) { off = 1; break; }
+    }
+    fclose(f);
+    return off;
 }
 
 /* Same search order as ncz_harness_cfg.c's preset_dirs(). */
@@ -246,12 +285,15 @@ size_t bh_randomize_catalogue(const char *group, BhRandomPreset *out, size_t cap
             if (l - 5 >= sizeof out[used].id) continue;
             char id[64];
             memcpy(id, e->d_name, l - 5); id[l - 5] = 0;
+            char path[1024];
+            snprintf(path, sizeof path, "%s/%s", dirs[i], e->d_name);
+            /* Presets declaring randomize=off (explicit palette presets such
+             * as ember and frost) stay out of the roll catalogue. */
+            if (preset_randomize_off(path)) continue;
             int dup = 0;
             for (size_t k = 0; k < used; k++)
                 if (!strcmp(out[k].id, id)) { dup = 1; break; }
             if (dup) continue;
-            char path[1024];
-            snprintf(path, sizeof path, "%s/%s", dirs[i], e->d_name);
             snprintf(out[used].id, sizeof out[used].id, "%s", id);
             preset_min_class(path, out[used].min_class, sizeof out[used].min_class);
             preset_scene(path, out[used].scene, sizeof out[used].scene);

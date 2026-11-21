@@ -76,6 +76,54 @@ def test_toggle_is_read_from_the_option_set():
     )
 
 
+def test_contrast_toggle_is_read_from_the_option_set():
+    assert 'ncz_opts_get_bool(&g_o,"telemetry-contrast")' in C_SRC, (
+        "the engine never reads the telemetry-contrast toggle"
+    )
+
+
+def test_contrast_off_keeps_amber_only():
+    """With telemetry-contrast off the pass draws exactly today's picture:
+    bho_draw (the all-amber entry), never the per-corner ink draw."""
+    draw = C_SRC[C_SRC.index("static void bh_draw_telemetry(State*s") :]
+    draw = draw[: draw.index("static int bh_flight_active")]
+    assert "if(!g_b.telemetry||w<1||h<1)return;" in draw
+    assert "bho_draw_ink(" in draw
+    assert "bho_contrast_feed(" in draw
+    # The off branch is the plain amber draw, and the ink state is cleared
+    # so re-enabling starts from the power-on state.
+    assert "bho_draw(&g_bho_lay,w,h);" in draw
+    assert "bho_contrast_reset_all(g_bho_ink)" in draw
+
+
+def test_contrast_sampling_is_small_and_not_per_frame():
+    """Read one clipped rectangle per corner at the telemetry cadence."""
+    draw = C_SRC.split("static float bh_telemetry_sample_corner",1)[1].split("static void bh_draw_telemetry",1)[0]
+    assert draw.count("bh_read_draw_pixels(") == 1
+    assert "bho_grid_luminance(px,rw,rh)" in draw
+    gate = C_SRC[C_SRC.index("static void bh_draw_telemetry(State*s") :]
+    assert "BHO_CONTRAST_DT" in gate
+    assert "bho_contrast_tick(" in gate, (
+        "the cadence gate lives in the pure-C module so it is unit-testable"
+    )
+
+
+def test_contrast_option_row_in_table():
+    m = re.search(r'\{"telemetry-contrast",\s*NCZ_OPT_BOOL,\s*"true"', OPTS_H)
+    assert m, "telemetry-contrast is not an on-by-default boolean in BH_OPTS"
+
+
+def test_contrast_option_row_in_tsv():
+    for line in TSV.splitlines():
+        f = line.split("\t")
+        if f and f[0] == "telemetry-contrast":
+            assert f[1] == "bool", "TSV type"
+            assert f[2] == "true", "TSV default"
+            assert f[-1] == "NCZ_BLACKHOLE_TELEMETRY_CONTRAST", "TSV env alias"
+            return
+    raise AssertionError("telemetry-contrast missing from blackhole.tsv")
+
+
 def test_toggle_off_skips_the_pass_entirely():
     """Off means: no GL calls, so the scene pixels cannot change."""
     assert "if(!g_b.telemetry||w<1||h<1)return;" in C_SRC, (
@@ -200,30 +248,36 @@ def test_overlay_restores_every_gl_state_it_changes():
     """The pass must leave the GL context exactly as it found it: every state
     it sets is queried before and put back after, or the next frame of the
     scene renders with the overlay's blend equation / depth test."""
-    body = OVERLAY_C[OVERLAY_C.index("void bho_draw(") :]
+    body = OVERLAY_C[OVERLAY_C.index("static void bho_draw_pass(") :]
     body = body[: body.index("\n#else")]
+    ink_body = OVERLAY_C[OVERLAY_C.index("void bho_draw_ink(") :]
+    ink_body = ink_body[: ink_body.index("\n#else")]
+    pass_body = OVERLAY_C[OVERLAY_C.index("static void bho_draw_pass(") :]
+    pass_body = pass_body[: pass_body.index("static int bho_init(")]
     # Blend factors: the RGB pnames are the queryable state. The *_ALPHA
     # tokens are glBlendFunc factors, not glGetIntegerv pnames.
-    assert "glGetIntegerv(GL_BLEND_SRC_RGB" in body
-    assert "glGetIntegerv(GL_BLEND_DST_RGB" in body
-    assert "glGetIntegerv(GL_BLEND_SRC_ALPHA" in body
-    assert "glGetIntegerv(GL_BLEND_DST_ALPHA" in body
-    # Equation and depth test are set, so they must be saved and restored.
-    assert "glBlendEquation(GL_FUNC_ADD)" in body
-    assert "GL_BLEND_EQUATION_RGB" in body
-    assert "glBlendEquationSeparate((GLenum)prev_eq, (GLenum)prev_eq_a)" in body
-    assert "glDisable(GL_DEPTH_TEST)" in body
-    assert "glIsEnabled(GL_DEPTH_TEST)" in body, (
+    assert "glGetIntegerv(GL_BLEND_SRC_RGB" in ink_body
+    assert "glGetIntegerv(GL_BLEND_DST_RGB" in ink_body
+    assert "glGetIntegerv(GL_BLEND_SRC_ALPHA" in ink_body
+    assert "glGetIntegerv(GL_BLEND_DST_ALPHA" in ink_body
+    # Equation and depth test are set (in the per-ink pass), so they must be
+    # saved and restored (in the ink entry that owns the GL state).
+    assert "glBlendEquation(GL_FUNC_ADD)" in pass_body
+    assert "GL_BLEND_EQUATION_RGB" in ink_body
+    assert "glBlendEquationSeparate((GLenum)prev_eq, (GLenum)prev_eq_a)" in ink_body
+    assert "glDisable(GL_DEPTH_TEST)" in pass_body
+    assert "glIsEnabled(GL_DEPTH_TEST)" in ink_body, (
         "the depth test is disabled but never saved"
     )
-    assert "glEnable(GL_DEPTH_TEST)" in body, (
+    assert "glEnable(GL_DEPTH_TEST)" in ink_body, (
         "the depth test is disabled but never restored"
     )
 
 
 def test_overlay_symbols_resolve_to_real_declarations():
     """Every symbol the overlay block uses is declared in the file that owns
-    it. Check the scene config, camera distance and resource cleanup symbols."""
+    it. (Reviewers kept reporting sc/cam_rs/bho_release as undefined: they are
+    all present, so pin them and stop the churn.)"""
     # BhOpts owns the scene config the encounter corner reads.
     opts_blk = C_SRC[C_SRC.index("} BhOpts;") - 2000 : C_SRC.index("} BhOpts;")]
     assert "BhSceneCfg sc;" in opts_blk, "BhOpts has no sc member"

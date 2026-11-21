@@ -60,8 +60,9 @@ jet knots, heavy debris infall, a rich seeded background) is what gets rolled.
 
 ## Composition envelope (2026-11-14)
 
-Live-vs-capture testing
-confirmed the same-seed live path matches the offline `--capture` path exactly —
+The 2026-11-14 live-vs-capture investigation on CHIMERA (evidence:
+`~/ops/lieutenant-ncz/evidence-bh-live-offcenter-20261114/PARITY-VERDICT-20261114.md`)
+proved the same-seed live path matches the offline `--capture` path exactly —
 but also showed that under the shipped `randomize: 'everything'` default a
 start can roll a preset whose `[blackhole] scene=` is not the default
 `single`: `binary`, `binary-quasars` (two holes), `galaxy-zoom`, `merger`,
@@ -77,7 +78,7 @@ The default (`everything` without the opt-in) keeps every roll inside the
 single-hole composition — the look still varies across the whole palette and
 tuning envelope. If the envelope leaves no eligible preset, the roll is
 refused and the engine runs with the user's settings (same rule as the class
-check).
+gate).
 
 `tests/test_blackhole_randomize.c` pins both directions over 10 000 seeded
 rolls (no scene preset without the opt-in; reachable with it) and the
@@ -130,7 +131,7 @@ which options the roll changed.
 
 Every rolled value is inside the option's schema `[min,max]` **and** inside the
 safety envelope from the black-floor audit
-and the weak-GPU
+(`docs/audit/blackhole-black-floor-evidence/ROOTCAUSE.md`) and the weak-GPU
 defaults in `docs/GPU-CLASSES.md` (render scale 0.5, no bloom, halved
 density). The unit test pins this table (`tests/test_blackhole_randomize.c`)
 and checks 30 000 seeded rolls.

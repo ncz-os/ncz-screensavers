@@ -104,4 +104,7 @@ int bh_class_rank(const char *name);
  * catalogue entries (sorted by id). Returns the number written, or 0. */
 size_t bh_randomize_catalogue(const char *group, BhRandomPreset *out, size_t cap);
 
+/* Named streams keep new population rolls independent of the existing look. */
+double bh_randomize_infall(uint32_t seed, double *weight_scale, size_t classes);
+
 #endif /* BLACKHOLE_RANDOMIZE_H */

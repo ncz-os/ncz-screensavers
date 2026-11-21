@@ -36,14 +36,14 @@ def main():
         sky=capture(binary,out/'sky.png',opts,samples=args.samples)
         capture(binary,out/'repeat.png',opts,samples=args.samples)
         assert (out/'sky.png').read_bytes()==(out/'repeat.png').read_bytes(),'fixed-seed nondeterminism'
-        h,w=sky.shape[:2];lum=sky @ np.array([.2126,.7152,.0722]);yy,xx=np.mgrid[:h,:w]
+        h,w=sky.shape[:2];lum=sky@np.array([.2126,.7152,.0722]);yy,xx=np.mgrid[:h,:w]
         # Aim is bounded to 4% of height; this small central circle lies inside shadow.
         core=(xx-w/2)**2+(yy-h/2)**2<(h*.06)**2
         assert lum[core].max()<.01,'illuminated shadow interior'
         patch=lum[:h//5];stars=int(np.sum(patch>.03));assert stars>=20,f'too few sky star pixels: {stars}'
         # Ring on face-on disk image: compare an annulus just outside critical radius with empty core.
         disk=np.asarray(Image.open(out/'kipthorne-face-on.png').convert('RGB'),float)/255
-        dl=disk @ np.array([.2126,.7152,.0722]);r=np.hypot(xx-w/2,yy-h/2)/h
+        dl=disk@np.array([.2126,.7152,.0722]);r=np.hypot(xx-w/2,yy-h/2)/h
         ring=float(np.quantile(dl[(r>.13)&(r<.22)],.95));assert ring>.1,'missing bright near-shadow image'
         results['numeric']={'shadow_max':float(lum[core].max()),'sky_lit_pixels':stars,'ring_p95':ring,'deterministic':True,'raw_float_finite':'checked by capture before PNG conversion'}
         tiles=[('upstream reference',args.reference),*shots];sheet=Image.new('RGB',(3*480,4*294))

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* test_blackhole_overlay_render.c - headless golden check for the Black Hole
+/* test_blackhole_overlay_render.c - headless golden gate for the Black Hole
  * telemetry overlay.
  *
  * The overlay must be provably harmless to the picture: with the toggle off the
@@ -146,6 +146,6 @@ int main(void) {
         printf("%d overlay render test(s) failed\n", fails);
         return 1;
     }
-    printf("blackhole overlay render check ok\n");
+    printf("blackhole overlay render gate ok\n");
     return 0;
 }

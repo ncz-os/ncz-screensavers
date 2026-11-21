@@ -2,6 +2,10 @@
 
 No vendor driver is needed. The simulated exit runs vendor teardown BEFORE
 application atexit, reproducing the NVIDIA handler registration order.
+
+The bake stub runs until the cancel flag is set: free_blackhole must store
+cancel before pthread_join, otherwise dismissal blocks for the whole bake
+(the join here would never return).
 """
 from pathlib import Path
 import re
@@ -33,13 +37,40 @@ def test_shutdown_dispatch(tmp_path):
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
+#include <stdatomic.h>
+#include <pthread.h>
+#include <time.h>
 typedef unsigned GLuint;
 typedef struct {void *data;} ModeInfo;
 typedef struct {GLuint program,fbo,current,history;} Taa;
-typedef struct {Taa taa;GLuint observer_fbo,observer_tx,trajectory_tx[3],noise_tx,sky_tx,galaxy_tx,galaxy_near_tx,vbo,program;} State;
+typedef struct {
+ void *cluster;Taa taa;
+ struct {atomic_int running,cancel;pthread_t worker;GLuint texture;float *data;} kerr;
+ GLuint observer_vao,observer_fbo,observer_tx,meter_fbo,meter_rb,delay_tx,thermal_tx,trajectory_tx[3],noise_tx,sky_tx,galaxy_tx,galaxy_near_tx,vbo,program;
+} State;
 static struct {int i,n;GLuint fbo,tex;float *acc,*row;} g_cap;
-static int current=1, calls=0, terminated=0;
+static int current=1, calls=0, terminated=0, joined=0;
 static void dispatch(void){assert(current && !terminated);calls++;}
+static void *bake(void *arg){
+ State *s=arg;
+ s->kerr.data=malloc(sizeof(float));
+ assert(s->kerr.data);
+ /* A long-running bake: only the cancel flag may stop it. Without the
+  * cancel store in free_blackhole the join below would never return. */
+ while(!atomic_load_explicit(&s->kerr.cancel,memory_order_relaxed)){
+  struct timespec ts={0,1000000};nanosleep(&ts,NULL);
+ }
+ return NULL;
+}
+static int join_bake(pthread_t worker,void **result){
+ int status=pthread_join(worker,result);
+ assert(status==0);
+ joined++;
+ return status;
+}
+#define pthread_join join_bake
+#define glDeleteVertexArrays(n,x) dispatch()
+#define glDeleteRenderbuffers(n,x) dispatch()
 #define glDeleteProgram(x) dispatch()
 #define glDeleteFramebuffers(n,x) dispatch()
 #define glDeleteTextures(n,x) dispatch()
@@ -67,9 +98,12 @@ static void simulated_exit(int code){
 static void ncz_harness_die(int code){app_fini(&a);simulated_exit(code);}
 int main(void){
  a.configured=true;a.egl_context=(void*)1;a.egl_display=(void*)1;
- a.mi.data=calloc(1,sizeof(State));g_cap.n=1;
+ State *s=calloc(1,sizeof(State));assert(s);
+ a.mi.data=s;g_cap.n=1;
+ assert(pthread_create(&s->kerr.worker,NULL,bake,s)==0);
+ s->kerr.running=1;
 '''+completion+'''
- assert(calls>0);int before=calls;
+ assert(calls>0 && joined==1);int before=calls;
  free_blackhole(&a.mi);app_fini(&a);
  assert(calls==before && a.mi.data==NULL && !a.configured);
  return 0;
@@ -77,5 +111,5 @@ int main(void){
 '''
     c = tmp_path/'shutdown.c';c.write_text(pre)
     exe = tmp_path/'shutdown'
-    subprocess.run(['cc','-std=c11',str(c),'-o',str(exe)],check=True)
+    subprocess.run(['cc','-std=c11','-pthread',str(c),'-o',str(exe)],check=True)
     subprocess.run([str(exe)],check=True)

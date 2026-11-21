@@ -47,5 +47,5 @@ frame; and steeltroops-ai/blackhole-simulation (MIT, Copyright 2026 Mayank),
 `src/shaders/postprocess/reprojection.glsl.ts` and README. The latter inspired
 the two-tier spectral-star and variance-clipping requirements; no code or
 assets from it are redistributed. Standard YCoCg and least-squares expressions
-are implemented independently. See `docs/BLACKHOLE-OPTIONS.md` for costs,
+are implemented independently. See `docs/BLACKHOLE-PASS2-SPEC.md` for costs,
 model limits and the measured lookup experiment.

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# tools/bh-sweep.sh — per-launch capture sweep on a test host.
+# tools/bh-sweep.sh — per-launch capture sweep on PEGASUS.
 #
 # Runs N seeded launches of blackhole_gles3, each captured to its own
 # per-launch directory with the [diag] stderr beside the PNGs. Frames
 # 4, 60, 120, 180 land (≈3s of runtime at 60fps) which is enough to
 # see the trajectory change visibly between frames.
 #
-# Usage (run ON the test host):
+# Usage (run ON pegasus):
 #   bash tools/bh-sweep.sh <runs_root> <seed1> [<seed2> ...]
 #
 # Output layout per launch:
@@ -17,8 +17,6 @@
 #       frame_0000003c.png   # ~t=1.0s
 #       frame_00000078.png   # ~t=2.0s
 #       frame_000000b4.png   # ~t=3.0s
-#
-# NCZ_BLACKHOLE_BIN overrides the binary (default ~/ncz-screensavers/build/blackhole_gles3).
 #
 # Cleanup gate at the end verifies nothing is left running.
 
@@ -31,7 +29,7 @@ if [ ${#SEEDS[@]} -lt 1 ]; then
   exit 2
 fi
 
-BIN="${NCZ_BLACKHOLE_BIN:-${HOME}/ncz-screensavers/build/blackhole_gles3}"
+BIN="${HOME}/ncz-screensavers/build/blackhole_gles3"
 if [ ! -x "$BIN" ]; then
   echo "bh-sweep: missing binary at $BIN" >&2
   exit 3

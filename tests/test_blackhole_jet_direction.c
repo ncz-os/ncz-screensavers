@@ -14,9 +14,10 @@
  *   the bug: the phase carried a per-lobe SIGN, e.g.  -u_time*1.6*sf  or the
  *            historic  -u_time*1.6*sign(sa), which sends one lobe's knots
  *            inward (both travelling +axis, "south to north"). Any of those
- *            forms makes this test (and rendered flow comparisons) fail.
+ *            forms makes this test (and the flow evidence) fail.
  *
- * Numeric outward-shift measurements require a rendered frame sequence.
+ * The numeric outward-shift measurement lives in the evidence filmstrips
+ * (tools/analyze.py flow), because it needs a rendered frame sequence.
  */
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>

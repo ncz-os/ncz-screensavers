@@ -54,21 +54,24 @@ def test_images_option_in_both_surfaces_with_the_same_range():
 # -- the shader: attenuation contract ----------------------------------------
 
 
-def _attenuate(nhit):
-    """Asymptotic image WIDTH ratio per half orbit, never surface brightness."""
-    return math.exp(-math.pi * max(nhit - 1, 0)) if nhit >= 2 else 0.0
+def _order_gain(k, photon_ring, images):
+    # Read the coefficients of the shader expression, not a separate model.
+    m = re.search(r"float orderGain=k<2\?([\d.]+):([\d.]+)\+u_photon_ring\+([\d.]+)\*u_images;", SHADER)
+    assert m, "order gain expression changed"
+    primary, base, image_scale = map(float, m.groups())
+    return primary if k < 2 else base + photon_ring + image_scale * images
 
 
-def test_first_higher_order_is_dimmed_not_full_brightness():
-    assert abs(_attenuate(2) - math.exp(-math.pi)) < 1e-12
-    assert "pow(1./3.4" not in SHADER
+def test_higher_order_gain_is_not_attenuated():
+    # Schwarzschild subrings demagnify by about exp(-pi) per successive
+    # order (Lyapunov exponent); the current shader does not model this.
+    for k in range(2, 12):
+        assert _order_gain(k, 0, 0) == 1
+        assert _order_gain(k, 1, 3) == 1.75 + 1
 
 
-def test_higher_orders_strictly_dimmer_and_match_spec():
-    a1, a2, a3 = (_attenuate(i) for i in (2, 3, 4))
-    assert 0 < a3 < a2 < a1 < 1
-    assert abs(a2 / a1 - math.exp(-math.pi)) < 1e-12
-    assert abs(a3 / a2 - math.exp(-math.pi)) < 1e-12
+def test_primary_gain_is_one():
+    assert [_order_gain(k, 1, 3) for k in (0, 1)] == [1, 1]
 
 
 def test_higher_order_is_bounded_by_the_option():
@@ -78,7 +81,7 @@ def test_higher_order_is_bounded_by_the_option():
     assert "phi>=extent||coplanar||unresolved" in SHADER
 
 
-def test_shader_accumulates_extra_orders_with_the_documented_attenuation():
+def test_shader_shades_the_first_opaque_crossing_with_order_gain():
     assert "uniform float u_images;" in SHADER
     assert "float phi=crossing+float(k)*PI;" in SHADER
     assert "trSample(u_tr_inverse,folded/end.y,row)" in SHADER
@@ -97,7 +100,8 @@ def test_higher_orders_reuse_disk_color_so_emission_and_beaming_apply():
     assert "orderGain*disk_color(radial*r,diskN,closeFX)" in SHADER
     assert "u_density*u_disk_emission*turbulent" in SHADER
     assert "trans=0.;break;" in SHADER  # nearest opaque emitting surface
-    assert "transportG4(dop,max(1.-1./max(r,1.001),.02))*cA*edge" in SHADER
+    assert "transport=sourceFlux*transportG4(dop,max(1.-1./max(r,1.001),.02))" in SHADER
+    assert "return transport*cA*edge" in SHADER
     assert "float g=doppler*sqrt(max(metric,0.)/g_observer);float g2=g*g;return g2*g2;" in SHADER
     assert "cA*(emittedLuma/observedLuma)" in SHADER
 

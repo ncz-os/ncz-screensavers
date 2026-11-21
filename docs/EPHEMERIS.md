@@ -2,7 +2,7 @@
 
 `ephemeris_gles3` is a screensaver for NCZ-OS. It shows a matte print (charcoal and a little iron oxide on limestone) that slowly reworks itself. Every run is different, and nothing carries over from one run to the next.
 
-The design record is an internal design note that is not in this repository. This page describes what the program actually does.
+The design record is `docs/superpowers/specs/2026-09-25-ephemeris-chronicle.md`. This page describes what the program actually does.
 
 ## How it works
 

@@ -981,6 +981,12 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
                         tmp = ntmp; rstride = nrs; rsize = nrsz;
                         g_harness_width = (int)rw;
                         g_harness_height = (int)rh;
+                        /* The hacks size their viewport from mi.xgwa every frame, so it
+                         * has to follow the new FBO. Left at the old size, a hack keeps
+                         * drawing full size into the smaller FBO and the lock shows one
+                         * magnified corner of the picture. */
+                        mi.xgwa.width = (int)rw;
+                        mi.xgwa.height = (int)rh;
                         if (hack->reshape_cb) hack->reshape_cb(&mi, (int)rw, (int)rh);
                     }
                 }

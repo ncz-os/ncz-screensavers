@@ -81,7 +81,7 @@ static void test_rows(void) {
     CHECK(jl != NULL && !strcmp(jl->def, "22.2") && jl->min == 5 && jl->max == 250, "jet-length row changed");
 }
 
-/* Every row in the table must validate its own default (the same check
+/* Every row in the table must validate its own default (the same gate
  * test_ncz_options.c uses), so a stray range never ships. */
 static void test_table_consistency(void) {
     for (size_t i = 0; i < BH_NOPTS; i++) {

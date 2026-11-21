@@ -507,7 +507,7 @@ set_uniform_default(URec *u, UType t, const char *def_text) {
  * uniforms (those are declared by the preamble). Skips `sampler2D`
  * uniforms — those are an upstream oddity we don't handle in this
  * commit (see compile failures / list of unsupported in
- * an internal design note that is not in this repository). */
+ * docs/superpowers/specs/2026-09-25-gl-transitions-curation.md). */
 static void
 parse_uniforms(TrState *st, const char *body) {
     st->num_uniforms = 0;

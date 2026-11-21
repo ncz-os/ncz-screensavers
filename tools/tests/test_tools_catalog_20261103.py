@@ -1,4 +1,4 @@
-"""Catalog/chooser tools check.
+"""Catalog/chooser tools gate (FB151, brief 2026-11-03).
 
 Pins, without a GPU or display:
 
@@ -12,7 +12,7 @@ Pins, without a GPU or display:
     ranges/choices/defaults faithful) and fails on its documented error
     paths;
   - dead entries are reported: a catalog id with no provably built meson
-    target, or an options file no built hack references, fails this check.
+    target, or an options file no built hack references, fails this gate.
     Removal is NOT this test's call — the failure message carries the
     missing grep/meson proof to investigate, then a separate commit.
 
@@ -52,8 +52,9 @@ stj = _module("schema-tsv-to-json")
 MESON_SRC = (ROOT / "meson.build").read_text()
 SHIPS = gen_catalog.ship_list(MESON_SRC)
 
-# Expected inventory for release 0.8.19.
-# Update these counts when the shipped set changes.
+# Operator-ratified inventory at the FB151 base (release/0.8.19-20261029).
+# A deliberate ship-set change updates these numbers with the operator's
+# sign-off, not by loosening the gate.
 EXPECTED_SHIP_COUNT = 74
 EXPECTED_GROUPS = {
     "Black Hole Simulation": 1,
@@ -242,7 +243,7 @@ def declares_options(glsl):
 def uncovered_reason(cols):
     """None when `cols` (one catalog row) is covered by a schema or a marker,
     else the diagnostic naming what is missing. Pure; no I/O beyond reads of
-    the tree, so the check below and its message test share one code path."""
+    the tree, so the gate below and its message test share one code path."""
     stem = cols[0].removesuffix("_gles3")
     if static_schema(stem):
         return None
@@ -289,7 +290,7 @@ def test_schema_or_marker_message_names_both_extensions(monkeypatch):
     static_schema() accepts options/<stem>.json OR options/<stem>.tsv, so the
     "declares @option but no schema" message is only accurate when it says
     that *neither* file is present -- not that the .tsv alone is missing.
-    Drive uncovered_reason() (the real check logic) with a shader that declares
+    Drive uncovered_reason() (the real gate logic) with a shader that declares
     options and no schema of either kind.
     """
     monkeypatch.setattr(sys.modules[__name__], "static_schema", lambda stem: None)
@@ -452,5 +453,5 @@ def test_simple_tsv_only_lists_hacks_with_static_schemas():
 
 def test_schema_tsv_to_json_docs_examples_are_in_the_suite():
     """Guard that the fixture surface stays non-empty (a wiped options/ dir
-    would silently pass everything above except the ship/catalog checks)."""
+    would silently pass everything above except the ship/catalog gates)."""
     assert len(SCHEMA_TSVS) >= 20, "options/*.tsv unexpectedly shrank"

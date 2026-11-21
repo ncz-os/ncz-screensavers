@@ -47,7 +47,8 @@ DEFAULTS = {
     "gpu-offload": "auto",
     # duration: 300 = the black hole re-rolls its whole view (scene, palette,
     # path, seed) every five minutes, so a long-running saver is never the same
-    # picture twice.
+    # picture twice (operator, 2026-10-29: "the screensaver itself should
+    # randomize every 5 minutes so that the view is never the same").
     # randomize=everything is what makes that a NEW view rather than the same
     # one with a different palette.
     "hack-options": {"blackhole_gles3": {"randomize": "everything",
@@ -78,7 +79,7 @@ EARLY_EXIT_SECONDS = 3.0
 COLOR_MODES = (
     "stylized",
     "kipthorne",
-    "faithful",
+    "thermal",
     "singularity",
     "slingshot",
     "whitehole",
@@ -1824,10 +1825,21 @@ def load_option_schema(hack_id):
     return rows
 
 
+def blackhole_palette_alias(row, value):
+    if row.get("env") == "NCZ_BLACKHOLE_PALETTE" and "thermal" in row["choices"]:
+        return "thermal" if str(value).strip() == "faithful" else value
+    if row.get("env") == "NCZ_BLACKHOLE_CYCLE_PALETTES":
+        return ",".join(
+            "thermal" if item.strip() == "faithful" else item.strip()
+            for item in str(value).split(",")
+        )
+    return value
+
+
 def normalize_option(row, value):
     """Return the canonical string for value or raise ValueError."""
     kind = row["type"]
-    value = str(value).strip()
+    value = str(blackhole_palette_alias(row, value)).strip()
     if kind == "bool":
         if value.lower() in ("true", "1", "yes", "on"):
             return "true"
@@ -2896,6 +2908,8 @@ def cmd_set_hack(args):
 def cmd_set_color(args):
     if not WORD_RE.match(args.mode):
         raise SystemExit("color mode must be a lowercase word")
+    if args.mode == "faithful":
+        return cmd_set("blackhole-color-mode", "thermal")
     if args.mode not in COLOR_MODES:
         log(f"warning: {args.mode} may not be a known color mode")
     return cmd_set("blackhole-color-mode", args.mode)
@@ -2935,7 +2949,7 @@ def cmd_list_options(args):
     rows = []
     for r in need_schema(args.hack).values():
         row = dict(r)
-        row["value"] = stored.get(r["name"], r["default"])
+        row["value"] = blackhole_palette_alias(row, stored.get(r["name"], r["default"]))
         rows.append(row)
     if args.json:
         print(json.dumps(rows))
@@ -2952,7 +2966,7 @@ def options_document(hack, settings):
     rows = []
     for r in load_option_schema(hack):
         row = dict(r)
-        row["value"] = stored.get(r["name"], r["default"])
+        row["value"] = blackhole_palette_alias(row, stored.get(r["name"], r["default"]))
         row["level"] = option_level(r)
         rows.append(row)
     return {
@@ -2993,7 +3007,7 @@ def cmd_get_option(args):
     stored = stored_options(settings).get(args.hack, {})
     if args.name not in schema:
         raise SystemExit(f"unknown option {args.name}")
-    print(stored.get(args.name, schema[args.name]["default"]))
+    print(blackhole_palette_alias(schema[args.name], stored.get(args.name, schema[args.name]["default"])))
     return 0
 
 

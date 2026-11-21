@@ -96,7 +96,7 @@ def make_card(out, *, seed, flyby, periapsis, inclination_deg, palette,
     return out
 
 if __name__ == "__main__":
-    # Real launch values (test host B, seed 42, --flyby=polar).
+    # Real launch values (CHIMERA, seed 42, --flyby=polar).
     print(make_card("card-sample.png", seed=42, flyby=4, periapsis=5.787,
                     inclination_deg=41, palette=0, reroll_s=300, scene="single"))
     print(make_card("card-sample-binary.png", seed=0x6a1f, flyby=1, periapsis=14.2,

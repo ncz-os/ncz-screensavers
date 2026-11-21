@@ -4,7 +4,7 @@
 DEPRECATED 2026-11-02. The Black Hole screensaver now draws a four-corner
 telemetry overlay itself (src/blackhole_overlay.{c,h}, the `telemetry` option),
 in its own GL context, as the last pass of the frame. This separate GTK4 window
-measured on the test host exited after 0.24 s instead of 6 s -- Gtk.Window was never
+measured on CHIMERA exited after 0.24 s instead of 6 s -- Gtk.Window was never
 added to the Gtk.Application, so app.run returned at once and it never reliably
 showed -- and it is a second client fighting the saver for the screen. It is
 kept, unfixed, for reference only and is no longer installed or enabled.
@@ -180,7 +180,7 @@ def show_card(d, seconds, phosphor):
             LS = None
     # The card is a slate, not an app: it must never take activation, or the
     # compositor hides the saver's surface and the supervisor exits (measured on
-    # test host B 2026-10-29: after the first card the saver was gone for good).
+    # CHIMERA 2026-10-29: after the first card the saver was gone for good).
     try: win.set_focusable(False)
     except Exception: pass
     if LS is None:

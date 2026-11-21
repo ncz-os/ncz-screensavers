@@ -5,7 +5,7 @@
 #define BH_TAA_H
 static const char *bh_taa_fs =
 "#version 300 es\nprecision highp float;\n"
-"uniform sampler2D currentFrame,historyFrame;uniform vec2 size,jitterDelta;uniform float valid;out vec4 color;\n"
+"uniform sampler2D currentFrame,historyFrame;uniform vec2 size,jitterDelta;uniform float valid,shutter;out vec4 color;\n"
 "vec3 yc(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),.5*(c.r-c.b),.5*c.g-.25*(c.r+c.b));}\n"
 "vec3 rgb(vec3 c){return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z);}\n"
 "void main(){vec2 uv=gl_FragCoord.xy/size;vec3 c[9];float old[9];vec3 mean=vec3(0),square=vec3(0);\n"
@@ -17,6 +17,6 @@ static const char *bh_taa_fs =
 "vec3 history=yc(texture(historyFrame,prev).rgb);float error=abs(history.x-c[4].x);\n"
 "float accept=valid*float(length(motion)<2. && all(greaterThan(prev,vec2(0))) && all(lessThan(prev,vec2(1))) && error<max(.025,2.*sigma.x));\n"
 "history=clamp(history,mean-1.25*sigma,mean+1.25*sigma);\n"
-"float weight=accept*mix(.85,.5,clamp(length(motion),0.,1.));color=vec4(max(rgb(mix(c[4],history,weight)),vec3(0)),1);}\n";
+"float weight=accept*mix(.85,.5,clamp(length(motion),0.,1.));vec3 resolved=max(rgb(mix(c[4],history,weight)),vec3(0));if(shutter>0. && accept>0.){vec2 offset=.25*shutter*motion/size;resolved=.5*resolved+.25*(texture(currentFrame,uv-offset).rgb+texture(currentFrame,uv+offset).rgb);}color=vec4(resolved,1);}\n";
 typedef struct {GLuint program, fbo, current, history;int w,h,valid;unsigned frame;double time;long cycle;float jitter[2];} BhTaa;
 #endif

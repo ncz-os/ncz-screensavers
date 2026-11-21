@@ -441,8 +441,157 @@ static void test_hud_atlas(void) {
         }
     }
 }
+
+/* Automatic ink selection (bho_contrast_*): per-corner amber-or-dark choice
+ * from the measured background luminance. Pure C, no GL. */
+static void test_contrast_dark_keeps_amber(void) {
+    bho_ink ink;
+    bho_contrast_reset(&ink);
+    /* Near-black corner: the dim amber is the readable ink. */
+    ok(bho_contrast_feed(&ink, 0.02f, 0.5f) == 0, "dark background keeps amber");
+    for (int i = 0; i < 10; i++)
+        ok(bho_contrast_feed(&ink, 0.02f, 0.5f) == 0, "dark background stays amber");
+    ok(ink.dark == 0, "amber ink latched for a dark corner");
+}
+
+static void test_contrast_bright_selects_dark(void) {
+    bho_ink ink;
+    bho_contrast_reset(&ink);
+    /* A bright disc / light palette behind the corner: near-black ink. */
+    ok(bho_contrast_feed(&ink, 0.8f, 0.5f) == 1, "bright background selects the dark ink");
+    ok(ink.dark == 1, "dark ink latched for a bright corner");
+}
+
+static void test_contrast_choice_meets_target_or_best(void) {
+    /* For every background the chosen ink reaches 4.5:1, or (where neither
+     * can) it is the better of the two. */
+    for (int k = 0; k <= 100; k++) {
+        float bg = (float)k / 100.f;
+        int pick = bho_pick_ink(bg);
+        char err[96];
+        float cl = bho_contrast_ratio(bg, bho_rel_luminance(1.f, 1.f, 1.f));
+        (void)cl;
+        float amber_lum = bho_rel_luminance(BHO_COLOR_R, BHO_COLOR_G, BHO_COLOR_B);
+        float dark_lum = bho_rel_luminance(BHO_DARK_R, BHO_DARK_G, BHO_DARK_B);
+        float c_amber = bho_contrast_ratio(bg, amber_lum);
+        float c_dark = bho_contrast_ratio(bg, dark_lum);
+        float c_pick = pick ? c_dark : c_amber;
+        float c_other = pick ? c_amber : c_dark;
+        snprintf(err, sizeof err, "bg %.2f: chosen ink 4.5:1 or best (%.2f vs %.2f)", (double)bg,
+                 (double)c_pick, (double)c_other);
+        ok(c_pick >= BHO_CONTRAST_TARGET || c_pick >= c_other, err);
+    }
+}
+
+static void test_contrast_hysteresis(void) {
+    /* A background hovering at the switch point must not toggle: after the
+     * corner settles on amber, samples that would pick dark on their own
+     * (bho_pick_ink == 1) still hold amber while the margin is small. */
+    bho_ink ink;
+    bho_contrast_reset(&ink);
+    ok(bho_contrast_feed(&ink, 0.0f, 0.5f) == 0, "starts amber on black");
+    /* bg 0.10 alone picks amber; 0.14 alone picks dark (single-sample seed).
+     * Fed on top of a settled amber average, the small-margin dark samples
+     * must not flip the ink. */
+    if (bho_pick_ink(0.14f) != 1) {
+        ok(1, "threshold probe skipped: pick table moved");
+        return;
+    }
+    for (int i = 0; i < 6; i++)
+        ok(bho_contrast_feed(&ink, 0.14f, 0.5f) == 0, "near-threshold sample holds amber");
+    ok(ink.dark == 0, "hysteresis holds amber at the threshold");
+    /* A clearly bright background still switches. */
+    for (int i = 0; i < 6; i++) bho_contrast_feed(&ink, 0.9f, 0.5f);
+    ok(ink.dark == 1, "a clearly bright background switches to dark");
+    /* And symmetrically: near-threshold dim samples hold dark. */
+    for (int i = 0; i < 6; i++)
+        ok(bho_contrast_feed(&ink, 0.14f, 0.5f) == 1, "near-threshold sample holds dark");
+    ok(ink.dark == 1, "hysteresis holds dark at the threshold");
+}
+
+static void test_contrast_smoothing(void) {
+    /* The average is weighted by time (dt): a brief spike -- one video
+     * frame's worth of brightness inside the 1 s time constant -- moves
+     * the average only a little, so the ink holds. Sustained brightness
+     * at the 0.5 s sample cadence does flip. */
+    bho_ink ink;
+    bho_contrast_reset(&ink);
+    bho_contrast_feed(&ink, 0.0f, 0.5f);
+    for (int i = 0; i < 8; i++) bho_contrast_feed(&ink, 0.0f, 0.5f);
+    ok(ink.dark == 0, "settled amber on black");
+    ok(bho_contrast_feed(&ink, 1.0f, 1.f / 15.f) == 0, "one bright frame does not flip");
+    ok(ink.dark == 0, "smoothing absorbs a single bright frame");
+    /* Sustained brightness does flip: ten samples at 0.5 s is 5 s, well
+     * past the 1 s time constant. */
+    for (int i = 0; i < 10; i++) bho_contrast_feed(&ink, 1.0f, 0.5f);
+    ok(ink.dark == 1, "sustained brightness flips to dark");
+}
+
+static void test_contrast_corners_independent(void) {
+    bho_ink inks[BHO_QCORNERS];
+    bho_contrast_reset_all(inks);
+    /* TL sits on black, BR on a bright jet: feed both together. */
+    for (int i = 0; i < 10; i++) {
+        bho_contrast_feed(&inks[BHO_Q_TL], 0.0f, 0.5f);
+        bho_contrast_feed(&inks[BHO_Q_BR], 0.9f, 0.5f);
+        bho_contrast_feed(&inks[BHO_Q_TR], 0.0f, 0.5f);
+        bho_contrast_feed(&inks[BHO_Q_BL], 0.9f, 0.5f);
+    }
+    ok(inks[BHO_Q_TL].dark == 0, "TL stays amber");
+    ok(inks[BHO_Q_TR].dark == 0, "TR stays amber");
+    ok(inks[BHO_Q_BL].dark == 1, "BL turns dark");
+    ok(inks[BHO_Q_BR].dark == 1, "BR turns dark");
+    /* NaN and out-of-range samples clamp, never poison the average. */
+    bho_contrast_feed(&inks[BHO_Q_TL], 0.0f / 0.0f, 0.5f);
+    ok(inks[BHO_Q_TL].dark == 0, "NaN clamps to black and keeps TL amber");
+    ok(inks[BHO_Q_TL].avg == 0.f, "NaN leaves a settled average alone");
+    /* A huge sample clamps to 1.0 and behaves exactly like white. */
+    bho_ink a, b;
+    bho_contrast_reset(&a);
+    bho_contrast_reset(&b);
+    bho_contrast_feed(&a, 5.0f, 1.f / 15.f);
+    bho_contrast_feed(&b, 1.0f, 1.f / 15.f);
+    ok(a.avg == b.avg && a.dark == b.dark, "clamped sample equals a white sample");
+    ok(a.avg >= 0.f && a.avg <= 1.f, "average stays in range");
+}
+
+static void test_contrast_option_off_keeps_amber(void) {
+    /* The engine draws with a NULL ink table when telemetry-contrast is off
+     * (bho_draw == all amber). The pure-C side of that contract: a fresh
+     * reset state is amber, and feeding nothing leaves amber. */
+    bho_ink inks[BHO_QCORNERS];
+    bho_contrast_reset_all(inks);
+    for (int q = 0; q < BHO_QCORNERS; q++)
+        ok(inks[q].dark == 0 && !inks[q].valid, "power-on state is unseeded amber");
+}
+
+static void test_contrast_tick(void) {
+    /* The sample-cadence gate: due about every BHO_CONTRAST_DT seconds of
+     * scene time, resyncing (not stalling) on a backward jump. */
+    int init = 0;
+    double last = 0.0;
+    float dt = 0.f;
+    ok(bho_contrast_tick(&init, &last, 0.0, &dt) != 0, "first sample is due");
+    ok(dt == BHO_CONTRAST_DT, "first sample feeds the nominal cadence");
+    ok(bho_contrast_tick(&init, &last, 0.25, &dt) == 0, "no sample mid-cadence");
+    ok(bho_contrast_tick(&init, &last, 0.5, &dt) != 0, "sample due at the cadence");
+    ok(dt == BHO_CONTRAST_DT, "cadence sample feeds the elapsed gap");
+    /* A backward scene-time jump (loop, reset, capture) resyncs: the next
+     * sample is due at once instead of stalling until bt catches up. */
+    ok(bho_contrast_tick(&init, &last, 0.1, &dt) != 0, "backward jump resyncs");
+    ok(dt == BHO_CONTRAST_DT, "resync feeds the nominal cadence");
+    ok(bho_contrast_tick(&init, &last, 0.35, &dt) == 0, "cadence restarts at the jump");
+    /* A long gap (tabbed away) is capped so the average cannot jump. */
+    ok(bho_contrast_tick(&init, &last, 100.0, &dt) != 0, "late sample is due");
+    ok(dt == BHO_CONTRAST_DT * 4.f, "long gap is capped");
+    /* Bad clock inputs never sample and never clobber the state. */
+    ok(bho_contrast_tick(&init, &last, 0.0 / 0.0, &dt) == 0, "NaN never samples");
+    ok(bho_contrast_tick(&init, &last, -1.0, &dt) == 0, "negative never samples");
+    ok(bho_contrast_tick(NULL, &last, 200.0, &dt) == 0, "NULL state never samples");
+    ok(bho_contrast_tick(&init, &last, 100.6, NULL) != 0, "NULL dt still gates");
+}
+
 int main(void) {
-    /* A shader string in ANY textual field must never reach a glyph line. */
     {
         bho_fields fields = {0}; bho_layout layout;
         char *labels[] = {fields.obj_class, fields.encounter, fields.phase,
@@ -482,6 +631,21 @@ int main(void) {
     test_line_count_never_exceeds_the_block();
     test_clock_format();
     test_value_update_gate();
+    test_contrast_dark_keeps_amber();
+    test_contrast_bright_selects_dark();
+    test_contrast_choice_meets_target_or_best();
+    test_contrast_hysteresis();
+    test_contrast_smoothing();
+    test_contrast_corners_independent();
+    test_contrast_option_off_keeps_amber();
+    test_contrast_tick();
+    int init=1;double last=1.;float dt;
+    ok(bho_contrast_tick(&init,&last,1e300,&dt) && dt==4*BHO_CONTRAST_DT,"finite huge gap saturates");
+    unsigned char pixels[16*16*4]={0};
+    for(int y=1;y<16;y+=2)for(int x=1;x<16;x+=2)memset(pixels+4*(16*y+x),255,3);
+    ok(bho_grid_luminance(pixels,0,16)<0.f,"empty readback is unavailable");
+    ok(bho_grid_luminance(NULL,16,16)<0.f,"missing readback is unavailable");
+    ok(bho_grid_luminance(pixels,16,16)>.999f,"samples centres across the glyph rectangle");
     if (fails) {
         printf("%d overlay test(s) failed\n", fails);
         return 1;

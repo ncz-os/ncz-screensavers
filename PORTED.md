@@ -18,4 +18,4 @@
   (license analysis: `docs/fractasia/LICENSE-ANALYSIS.md`).
 
 The earlier OpenGL 1 route (a GL1 emulation layer and gl4es) was retired; its history is
-not kept in this tree.
+in `docs/archive/gl1-era/`.

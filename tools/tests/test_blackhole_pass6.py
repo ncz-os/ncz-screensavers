@@ -56,7 +56,7 @@ def test_cube_determinism_and_off(gpu):
     gpu.g.glDeleteProgram(p)
     assert np.array_equal(r1,r2)
     print('cube hash',hashlib.sha256(a.tobytes()).hexdigest(),'software bake seconds',elapsed)
-    # This is a local relative check, not certification of the Mali budget.
+    # This is a local relative gate, not certification of the Mali budget.
     assert elapsed<1.0
 
 def test_lens_identity(gpu):

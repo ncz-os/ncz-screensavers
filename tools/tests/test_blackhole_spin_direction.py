@@ -176,12 +176,14 @@ def test_render_diff_prograde_vs_retrograde(tmp_path):
     for direction in ("prograde", "retrograde"):
         out = tmp_path / f"spin-{direction}.png"
         env = dict(os.environ,
+                   NCZ_HARNESS_HEADLESS="96x64", NCZ_ALLOW_SOFTWARE="1",
                    NCZ_BLACKHOLE_SEED="7",
                    NCZ_BLACKHOLE_SPIN_DIRECTION=direction,
                    NCZ_BLACKHOLE_FLYBY="slow-orbit",
                    NCZ_BLACKHOLE_PALETTE="faithful")
         r = subprocess.run(
-            [str(exe), "--capture", str(out), "--capture-seconds", "2.2"],
+            [str(exe), f"--capture={out}", "--capture-at=2.2",
+             "--capture-size=96x64", "--capture-supersample=1", "--no-telemetry"],
             env=env, capture_output=True, timeout=180,
         )
         if r.returncode != 0 or not out.exists():
@@ -192,7 +194,7 @@ def test_render_diff_prograde_vs_retrograde(tmp_path):
     import zlib
 
     def png_pixels(data):
-        # minimal RGBA decoder (8-bit, non-interlaced)
+        # Undo PNG row filters before comparing the captured samples.
         assert data[:8] == b"\x89PNG\r\n\x1a\n"
         pos, idat, w, h = 8, b"", 0, 0
         while pos < len(data):
@@ -200,20 +202,22 @@ def test_render_diff_prograde_vs_retrograde(tmp_path):
             tag = data[pos + 4:pos + 8]
             chunk = data[pos + 8:pos + 8 + ln]
             if tag == b"IHDR":
-                w, h = struct.unpack(">II", chunk[:8])
+                w, h, depth, colour = struct.unpack(">IIBB", chunk[:10])
+                assert depth in (8, 16) and colour in (2, 6) and chunk[12] == 0
+                bpp = (3 if colour == 2 else 4) * (depth // 8)
             elif tag == b"IDAT":
                 idat += chunk
             pos += 12 + ln
         raw = zlib.decompress(idat)
-        stride = w * 4 + 1
-        px, prev = [], bytearray(w * 4)
+        stride = w * bpp + 1
+        px, prev = [], bytearray(w * bpp)
         for y in range(h):
             f = raw[y * stride]
             line = bytearray(raw[y * stride + 1:(y + 1) * stride])
             for x in range(len(line)):
-                a = line[x - 4] if x >= 4 else 0
+                a = line[x - bpp] if x >= bpp else 0
                 b = prev[x]
-                c = prev[x - 4] if x >= 4 else 0
+                c = prev[x - bpp] if x >= bpp else 0
                 if f == 1:
                     line[x] = (line[x] + a) & 255
                 elif f == 2:

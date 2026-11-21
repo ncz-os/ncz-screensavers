@@ -3,7 +3,7 @@
 //
 // SKELETON BUILD for jurassicaquarium -- the smallest slice that proves
 // the architecture from
-//   `an internal design note that is not in this repository`
+//   `docs/superpowers/specs/2026-09-27-jurassicaquarium-design.md`
 // compiles and renders. Not the whole design; just the three things
 // required by the task brief:
 //
@@ -49,7 +49,7 @@
 //   - GLES 3.0 baseline, no extensions.
 //
 // Author: ncz (round 2026-09-27). Original work, MIT.
-// See an internal design note that is not in this repository
+// See docs/superpowers/specs/2026-09-27-jurassicaquarium-design.md.
 
 #define TAU 6.28318530718
 

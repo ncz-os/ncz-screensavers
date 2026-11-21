@@ -58,7 +58,8 @@ int main(void) {
 def test_tracking_is_applied_after_the_path_and_preserves_its_eye():
     assert "cam=vx.cam;" not in SHADER
     assert SHADER.index("ViewXform vx=viewXform(cam);") < SHADER.index("lensP+=aim-rawCenter;")
-    assert "float safe=0.22/max(u_radius,1e-4);" in SHADER
+    # The aim box was tightened to about 4% after flight-plan measurements.
+    assert "float safe=0.075/max(u_radius,1e-4);" in SHADER
     assert "aimLo=max(aimLo,holeP-vec2(safe));" in SHADER
     assert "aimHi=min(aimHi,holeP+vec2(safe));" in SHADER
     assert "if(all(lessThanEqual(aimLo,aimHi)))aim=clamp(aim,aimLo,aimHi);" in SHADER
@@ -86,10 +87,10 @@ def test_director_motion_and_zoom_per_seed():
         # A ray along -delta meets the centroid at the centre. Confirm the
         # subject is reachable from every actual C pose, including merger.
         lens = 1.3 if scene == 0 else 1.15
-        safe = 0.22/lens
+        safe = 0.075/lens
         raw = values[3:5]
         corrected = [max(-safe, min(safe, x)) for x in raw]
-        assert max(abs(x)*lens/2 for x in corrected) <= 0.12 + 1e-7
+        assert max(abs(x)*lens/2 for x in corrected) <= 0.0375 + 1e-7
         if scene in (1, 2, 5) and masses[0] > 0:
             assert all(math.isfinite(x) for x in holes[0])
             assert math.dist(eye, holes[0][:3]) > 0.1
@@ -110,7 +111,7 @@ def test_director_motion_and_zoom_per_seed():
                        for axis in (right, up)]
             aim = [max(primary[i]-safe,
                        min(primary[i]+safe, corrected[i])) for i in range(2)]
-            assert max(abs(primary[i]-aim[i])*lens/2 for i in range(2)) <= 0.12 + 1e-7
+            assert max(abs(primary[i]-aim[i])*lens/2 for i in range(2)) <= 0.0375 + 1e-7
         key = scene, seed
         distances.setdefault(key, []).append(math.sqrt(sum(x*x for x in eye)))
         if tick == 0:
@@ -132,7 +133,7 @@ def test_shadow_boxes_and_radius_diagnostic():
     The director eye points toward the mass centroid in this diagnostic. A
     pan can satisfy all shadows exactly when their safe intervals intersect.
     The counts also preserve evidence of scene geometry that cannot satisfy
-    the required box and radius bounds through an aim change alone.
+    the operator's box and radius requirements through an aim change alone.
     """
     counts = {scene: {"fit": 0, "small": 0, "total": 0}
               for scene in (0, 1, 2, 3, 5)}
@@ -164,7 +165,7 @@ def test_shadow_boxes_and_radius_diagnostic():
             counts[scene]["small"] += radius < 0.03
             if scene in (0, 3):
                 assert 0.03 <= radius <= 0.40, (scene, seed, tick, radius)
-        safe = 0.22/lens
+        safe = 0.075/lens
         lo = [max(p[i]-safe for p in projections) for i in range(2)]
         hi = [min(p[i]+safe for p in projections) for i in range(2)]
         feasible = all(lo[i] <= hi[i] for i in range(2))
@@ -175,7 +176,7 @@ def test_shadow_boxes_and_radius_diagnostic():
             # mass centroid as the preferred aim (zero in this basis).
             aim = [max(lo[i], min(hi[i], 0)) for i in range(2)]
             for p in projections:
-                assert max(abs(p[i]-aim[i])*lens/2 for i in range(2)) <= 0.11 + 1e-6
+                assert max(abs(p[i]-aim[i])*lens/2 for i in range(2)) <= 0.0375 + 1e-6
     assert all(counts[s]["fit"] == counts[s]["total"] for s in (0, 3))
     assert all(counts[s]["fit"] < counts[s]["total"] for s in (1, 2, 5))
     assert all(counts[s]["small"] > 0 for s in (1, 2, 5))
@@ -185,8 +186,8 @@ def test_explicit_frame_offsets_reach_the_margin():
     """The requested composition remains effective until the safety clamp."""
     for offset in (0.35, -0.2):
         lens = 1.3
-        safe = 0.22/lens
+        safe = 0.075/lens
         actual = max(-safe, min(safe, offset))
-        assert abs(actual) > 0.1
-        assert abs(actual)*lens/2 <= 0.12
-    assert re.search(r"rawCenter=u_drift\*\(1\.\+\.035\*arrivalFX", SHADER)
+        assert abs(actual) > 0.05
+        assert abs(actual)*lens/2 <= 0.0375 + 1e-7
+    assert re.search(r"rawCenter=driftV\*\(1\.\+\.035\*arrivalFX", SHADER)

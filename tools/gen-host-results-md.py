@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Generate a Markdown host-test report from host-test.sh result directories.
+"""Generate docs/HOST-TEST-RESULTS.md from host-test.sh result directories.
 
-usage: gen-host-results-md.py RESULTS_DIR [RESULTS_DIR ...] -o OUTPUT.md
-       [--evidence-dir DIR]
+usage: gen-host-results-md.py RESULTS_DIR [RESULTS_DIR ...] -o docs/HOST-TEST-RESULTS.md
+       [--evidence-dir docs/host-test-evidence]
 
 Each RESULTS_DIR is either a single host directory (contains results.json) or
 a stamp directory with one subdirectory per host.  With --evidence-dir, the
@@ -20,27 +20,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-
-def load_host_order():
-    """Host aliases in the order of the NCZ_TEST_HOSTS_FILE file, when it is set.
-
-    Only the order of the report sections depends on it (first column of each
-    non-comment line; see tools/ncz-test-hosts.sh); without it hosts are sorted
-    by name.
-    """
-    path = os.environ.get("NCZ_TEST_HOSTS_FILE")
-    if not path:
-        return []
-    order = []
-    with open(path, encoding="utf-8") as fh:
-        for line in fh:
-            fields = line.split("#", 1)[0].split()
-            if fields and fields[0] not in order:
-                order.append(fields[0])
-    return order
-
-
-HOST_ORDER = load_host_order()
+HOST_ORDER = ["chimera", "medusa", "pegasus", "pegasus-nvidia", "o6n"]
 PHASES = [
     "env",
     "install",

@@ -31,6 +31,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "blackhole_overlay.h"
@@ -81,8 +82,16 @@ void bho_short_renderer(char *out, size_t n, const char *renderer, int max_chars
     snprintf(tmp, sizeof tmp, "%s", renderer);
     char words[24][40];
     int nw = 0;
-    for (char *t = strtok(tmp, " "); t && nw < 24; t = strtok(NULL, " "))
-        if (!bho_word_skip(t)) snprintf(words[nw++], sizeof words[0], "%s", t);
+    char *saveptr;
+    for (char *t = strtok_r(tmp, " ", &saveptr); t && nw < 24; t = strtok_r(NULL, " ", &saveptr)) {
+        if (bho_word_skip(t)) continue;
+        size_t len = strlen(t);
+        if (len >= sizeof words[0]) {
+            /* Token too long for words buffer, skip it to avoid truncation ambiguity */
+            continue;
+        }
+        snprintf(words[nw++], sizeof words[0], "%s", t);
+    }
     if (!nw) {
         /* Everything was decoration: fall back to the raw string. */
         snprintf(out, n, "%.*s", max_chars, renderer);
@@ -143,7 +152,12 @@ static void bho_block_tl(bho_block *b, const bho_fields *f) {
         bho_line(b, line);
     }
     if (f->palette[0]) {
-        snprintf(line, sizeof line, "pal %s", f->palette);
+        if (f->beam_uas > 0)
+            snprintf(line, sizeof line, "pal %.7s %.0f uas", f->palette, (double)f->beam_uas);
+        else if (f->infall_cap > 0)
+            snprintf(line, sizeof line, "pal %.10s n%d", f->palette, f->infall_cap);
+        else
+            snprintf(line, sizeof line, "pal %s", f->palette);
         bho_line(b, line);
     }
 }
@@ -161,8 +175,12 @@ static void bho_block_tr(bho_block *b, const bho_fields *f) {
     if (f->has_observer) {
         snprintf(line,sizeof line,"z %.4f",(double)f->redshift);bho_line(b,line);
         snprintf(line,sizeof line,"dTau/dt %.4f",(double)f->lapse);bho_line(b,line);
-        snprintf(line,sizeof line,"hor geo %.1f px",(double)f->horizon_px);bho_line(b,line);
-        snprintf(line,sizeof line,"shadow %.1f px",(double)f->shadow_px);bho_line(b,line);
+        if(f->horizon_px>0.){snprintf(line,sizeof line,"hor geo %.1f px",(double)f->horizon_px);bho_line(b,line);}
+        if(f->shadow_height_px>0.)
+            snprintf(line,sizeof line,"Kerr %.1f x %.1f px",f->shadow_px,f->shadow_height_px);
+        else
+            snprintf(line,sizeof line,"shadow %.1f px",(double)f->shadow_px);
+        bho_line(b,line);
         return;
     }
     if (f->has_periapsis) {
@@ -210,7 +228,7 @@ static void bho_block_br(bho_block *b, const bho_fields *f) {
     bho_line(b, line);
     if(f->mass>0.) {
         snprintf(line,sizeof line,"tg %.3g s",f->tg);bho_line(b,line);
-        snprintf(line,sizeof line,"ISCO %.3g s",92.34358777*f->tg);bho_line(b,line);
+        snprintf(line,sizeof line,"a %.3f edge %.3g Rs",(double)f->spin,(double)f->isco_rs);bho_line(b,line);
         snprintf(line,sizeof line,"rs/c %.3g s",2.*f->tg);bho_line(b,line);
         return;
     }
@@ -276,7 +294,7 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
         }
         /* The last glyph's cell ends one cell-height below its line's top and
          * BHO_GLYPH_W - 1 pixels right of its pen: the block rectangle has to
-         * contain every lit texel, because the render check asserts that nothing
+         * contain every lit texel, because the render gate asserts that nothing
          * is drawn outside it. */
         float bw = (float)((longest - 1) * adv + gw * scale);
         float bh = (float)((b->line_count - 1) * pitch + gh * scale);
@@ -293,6 +311,127 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
     return l->n ? 0 : -1;
 }
 
+/* ---- automatic ink selection ------------------------------------------
+ * The text sits on whatever the scene rendered behind each corner, so the
+ * ink is chosen per corner from the measured background luminance. Two
+ * inks: the dim amber for dark backgrounds, a near-black in the same hue
+ * family for bright ones. The choice is the WCAG relative-luminance
+ * contrast ratio with a target of BHO_CONTRAST_TARGET, hysteresis of
+ * BHO_CONTRAST_HYST and an exponential moving average with time constant
+ * BHO_CONTRAST_TAU, so the text never flickers between colours. */
+
+float bho_rel_luminance(float r, float g, float b) {
+    /* Linearise each channel, then weight. Inputs are display-referred
+     * sRGB in 0..1; out-of-range samples are clamped by the caller. */
+    float lin[3];
+    const float c[3] = {r, g, b};
+    for (int i = 0; i < 3; i++) {
+        float v = c[i] < 0.f ? 0.f : (c[i] > 1.f ? 1.f : c[i]);
+        lin[i] = v <= 0.04045f ? v / 12.92f : powf((v + 0.055f) / 1.055f, 2.4f);
+    }
+    return 0.2126f * lin[0] + 0.7152f * lin[1] + 0.0722f * lin[2];
+}
+
+float bho_contrast_ratio(float l1, float l2) {
+    float hi = l1 > l2 ? l1 : l2, lo = l1 < l2 ? l1 : l2;
+    return (hi + 0.05f) / (lo + 0.05f);
+}
+
+/* Relative luminances of the two inks, computed from the #defines so the
+ * choice can never drift from the drawn colour. */
+static float bho_amber_lum(void) {
+    return bho_rel_luminance(BHO_COLOR_R, BHO_COLOR_G, BHO_COLOR_B);
+}
+
+static float bho_dark_lum(void) {
+    return bho_rel_luminance(BHO_DARK_R, BHO_DARK_G, BHO_DARK_B);
+}
+
+int bho_pick_ink(float bg) {
+    float c_amber = bho_contrast_ratio(bg, bho_amber_lum());
+    float c_dark = bho_contrast_ratio(bg, bho_dark_lum());
+    int amber_ok = c_amber >= BHO_CONTRAST_TARGET;
+    int dark_ok = c_dark >= BHO_CONTRAST_TARGET;
+    if (amber_ok != dark_ok) return dark_ok ? 1 : 0;
+    /* Both reach the target (a mid grey) or neither does (the target is
+     * unreachable from both sides): take the higher ratio either way. */
+    return c_dark > c_amber ? 1 : 0;
+}
+
+void bho_contrast_reset(bho_ink *ink) {
+    if (!ink) return;
+    ink->avg = 0.f;
+    ink->dark = 0;
+    ink->valid = 0;
+}
+
+void bho_contrast_reset_all(bho_ink inks[BHO_QCORNERS]) {
+    if (!inks) return;
+    for (int q = 0; q < BHO_QCORNERS; q++) bho_contrast_reset(&inks[q]);
+}
+
+float bho_grid_luminance(const unsigned char *rgba,int w,int h) {
+    if(!rgba||w<=0||h<=0)return -1.f;
+    int nx=w<8?w:8, ny=h<8?h:8;
+    double sum=0;
+    for(int j=0;j<ny;j++)for(int i=0;i<nx;i++){
+        size_t x=(size_t)(2*i+1)*w/(2*nx), y=(size_t)(2*j+1)*h/(2*ny);
+        const unsigned char *p=rgba+4*(y*w+x);
+        sum+=bho_rel_luminance(p[0]/255.f,p[1]/255.f,p[2]/255.f);
+    }
+    return (float)(sum/(nx*ny));
+}
+
+int bho_contrast_tick(int *init, double *last, double bt, float *dt_out) {
+    if (!init || !last) return 0;
+    if (!(bt >= 0.0) || !isfinite(bt)) return 0; /* NaN / negative: no sample */
+    if (!*init || bt < *last) {
+        /* First sample, or the scene time jumped backward (loop, reset,
+         * capture): resync and feed the nominal cadence, never stall. */
+        *init = 1;
+        *last = bt;
+        if (dt_out) *dt_out = BHO_CONTRAST_DT;
+        return 1;
+    }
+    if (bt - *last < BHO_CONTRAST_DT) return 0;
+    float dt = (float)fmin(bt - *last, 4.0 * BHO_CONTRAST_DT);
+    *last = bt;
+    if (dt_out) *dt_out = dt;
+    return 1;
+}
+
+int bho_contrast_feed(bho_ink *ink, float measured, float dt) {
+    if (!ink) return 0;
+    if (!(measured >= 0.f)) measured = 0.f; /* NaN clamps to black */
+    if (measured > 1.f) measured = 1.f;
+    if (dt <= 0.f || !isfinite(dt)) dt = BHO_CONTRAST_DT;
+    if (!ink->valid) {
+        ink->avg = measured;
+        ink->valid = 1;
+        ink->dark = bho_pick_ink(measured);
+        return ink->dark;
+    }
+    /* Exponential moving average: alpha = 1 - exp(-dt/tau). A 1 s time
+     * constant at the 0.5 s sampling cadence moves the average about 40%
+     * of the way to each sample, so one bright frame cannot flip the ink. */
+    float alpha = 1.f - expf(-dt / BHO_CONTRAST_TAU);
+    if (alpha < 0.f) alpha = 0.f;
+    if (alpha > 1.f) alpha = 1.f;
+    ink->avg += alpha * (measured - ink->avg);
+    if (ink->avg < 0.f) ink->avg = 0.f;
+    if (ink->avg > 1.f) ink->avg = 1.f;
+    /* Hysteresis: switch only when the other ink beats the current one by
+     * BHO_CONTRAST_HYST, so a background hovering at the threshold holds
+     * its ink instead of toggling every sample. */
+    float c_cur = bho_contrast_ratio(ink->avg, ink->dark ? bho_dark_lum() : bho_amber_lum());
+    float c_other = bho_contrast_ratio(ink->avg, ink->dark ? bho_amber_lum() : bho_dark_lum());
+    if (c_other >= BHO_CONTRAST_TARGET && c_other >= c_cur * BHO_CONTRAST_HYST)
+        ink->dark = !ink->dark;
+    else if (c_cur < BHO_CONTRAST_TARGET && c_other > c_cur * BHO_CONTRAST_HYST)
+        ink->dark = !ink->dark;
+    return ink->dark;
+}
+
 /* ---- drawing ----------------------------------------------------------
  * One draw call for the whole overlay: a unit quad (8 vertices, two
  * triangles, non-indexed) instanced once per lit glyph cell. The per-instance
@@ -306,7 +445,6 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
  * after the scene's lighting pass, when the depth test is already off (see
  * bh_draw_pass), so it never needs a depth buffer. */
 #ifdef NCZ_GLES3_BUILD
-#include <stdlib.h>
 
 #define BHO_ATLAS_COLS 16
 /* Atlas cell pitch: one texel of padding keeps linear filtering inside a cell. */
@@ -322,7 +460,8 @@ static const char *BHO_VS =
     "uniform vec2 size;\n"
     "uniform vec2 cell_size;\n"
     "uniform float glyph_scale;\n"
-    "uniform vec3 cell_pitch;\n" /* atlas cell pitch, atlas columns, atlas row pitch */
+    "uniform vec3 cell_pitch;\n"
+    "uniform float glyph_count;\n"
     "out vec2 uv;\n"
     "void main(){\n"
     "  vec2 px = cell + corner * cell_size * glyph_scale;\n"
@@ -331,7 +470,7 @@ static const char *BHO_VS =
     "  float row = floor(glyph / cell_pitch.y);\n"
     "  vec2 origin = vec2(col * cell_pitch.x, row * cell_pitch.z);\n"
     "  uv = (origin + corner * cell_size) /\n"
-    "       vec2(cell_pitch.x * cell_pitch.y, cell_pitch.z * ceil(96.0 / cell_pitch.y));\n"
+    "       vec2(cell_pitch.x * cell_pitch.y, cell_pitch.z * ceil(glyph_count / cell_pitch.y));\n"
     "}\n";
 static const char *BHO_FS =
     "#version 300 es\n"
@@ -346,7 +485,7 @@ static const char *BHO_FS =
     "}\n";
 
 static GLuint bho_tex[2], bho_prog, bho_vbo, bho_instances, bho_vao;
-static GLint bho_u_size, bho_u_xf, bho_u_tex, bho_u_color, bho_u_scale, bho_u_cell;
+static GLint bho_u_size, bho_u_xf, bho_u_tex, bho_u_color, bho_u_scale, bho_u_cell, bho_u_glyph_count;
 static int bho_state; /* 0 unknown, 1 ready, -1 failed */
 
 typedef struct { float cell[2]; float glyph; } bho_inst;
@@ -363,6 +502,31 @@ static GLuint bho_shader(GLenum type, const char *src) {
         return 0;
     }
     return s;
+}
+
+/* One instanced pass with the given ink colour. The caller holds the saved
+ * GL state and the bound VAO/program; this only uploads and draws. */
+static void bho_draw_pass(bho_inst *inst, size_t n, float cr, float cg, float cb) {
+    if (!n) return;
+    glBindBuffer(GL_ARRAY_BUFFER, bho_instances);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(n * sizeof *inst), inst, GL_STREAM_DRAW);
+    glEnableVertexAttribArray(1);
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(bho_inst), (const void *)0);
+    glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(bho_inst), (const void *)(2 * sizeof(float)));
+    glVertexAttribDivisor(1, 1);
+    glVertexAttribDivisor(2, 1);
+    glUniform4f(bho_u_color, cr, cg, cb, BHO_COLOR_A);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    glBlendEquation(GL_FUNC_ADD);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glDrawArraysInstanced(GL_TRIANGLES, 0, 6, (GLsizei)n);
+    glVertexAttribDivisor(1, 0);
+    glVertexAttribDivisor(2, 0);
+    glDisableVertexAttribArray(1);
+    glDisableVertexAttribArray(2);
 }
 
 static int bho_init(void) {
@@ -387,6 +551,11 @@ static int bho_init(void) {
     bho_u_xf = glGetUniformLocation(bho_prog, "cell_pitch");
     bho_u_tex = glGetUniformLocation(bho_prog, "atlas");
     bho_u_color = glGetUniformLocation(bho_prog, "color");
+    bho_u_glyph_count = glGetUniformLocation(bho_prog, "glyph_count");
+    if (bho_u_cell < 0 || bho_u_size < 0 || bho_u_scale < 0 || bho_u_xf < 0 ||
+        bho_u_tex < 0 || bho_u_color < 0 || bho_u_glyph_count < 0) {
+        goto fail;
+    }
 
     /* The compiled-in font, one byte per texel. */
     for (int font = 0; font < 2; font++) {
@@ -429,8 +598,10 @@ fail:
     if (fs) glDeleteShader(fs);
     return bho_state > 0;
 }
+#endif /* NCZ_GLES3_BUILD GL helpers */
 
 void bho_release(void) {
+#ifdef NCZ_GLES3_BUILD
     if (bho_vbo) glDeleteBuffers(1, &bho_vbo);
     if (bho_instances) glDeleteBuffers(1, &bho_instances);
     if (bho_vao) glDeleteVertexArrays(1, &bho_vao);
@@ -439,9 +610,18 @@ void bho_release(void) {
     bho_tex[0] = bho_tex[1] = 0;
     bho_instances = bho_vbo = bho_vao = bho_prog = 0;
     bho_state = 0;
+#else
+    /* Built without a GL context: nothing to release. */
+    (void)0;
+#endif
 }
 
 void bho_draw(const bho_layout *l, int w, int h) {
+    bho_draw_ink(l, w, h, NULL);
+}
+
+void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QCORNERS]) {
+#ifdef NCZ_GLES3_BUILD
     if (!l || l->n == 0 || w <= 0 || h <= 0) return;
 
     int font = l->font == BHO_FONT_CLASSIC ? BHO_FONT_CLASSIC : BHO_FONT_HUD;
@@ -455,18 +635,31 @@ void bho_draw(const bho_layout *l, int w, int h) {
     if (!cap) return;
     bho_inst *inst = malloc(cap * sizeof *inst);
     if (!inst) return;
-    size_t n = 0;
+    /* Group the cells by ink so each ink is one instanced pass with its own
+     * uniform colour. The corner of a cell comes from its block's quadrant;
+     * a NULL table (bho_draw) is all amber. */
+    size_t counts[2] = {0, 0};
     for (int i = 0; i < l->n; i++) {
         const bho_block *b = &l->b[i];
+        int is_dark = (dark && b->q >= 0 && b->q < BHO_QCORNERS) ? !!dark[b->q] : 0;
+        for (int line = 0; line < b->line_count; line++)
+            for (const char *c = b->lines[line]; *c; c++)
+                if (*c > ' ') counts[is_dark]++;
+    }
+    size_t off_dark = counts[0];
+    size_t fill[2] = {0, off_dark};
+    for (int i = 0; i < l->n; i++) {
+        const bho_block *b = &l->b[i];
+        int is_dark = (dark && b->q >= 0 && b->q < BHO_QCORNERS) ? !!dark[b->q] : 0;
         int adv = bho_advance(b->px, font), pitch = (bho_font_height(font) + BHO_LINE_GAP) * bho_scale(b->px, font);
         for (int line = 0; line < b->line_count; line++) {
-            const char *s = b->lines[line];
-            for (int k = 0; s[k]; k++) {
-                if (s[k] <= ' ') continue;
-                inst[n].cell[0] = b->x + (float)(k * adv);
-                inst[n].cell[1] = b->y + (float)(line * pitch);
-                inst[n].glyph = (float)((unsigned char)s[k] - 0x20);
-                n++;
+            const char *t = b->lines[line];
+            for (int k = 0; t[k]; k++) {
+                if (t[k] <= ' ') continue;
+                bho_inst *d = &inst[fill[is_dark]++];
+                d->cell[0] = b->x + (float)(k * adv);
+                d->cell[1] = b->y + (float)(line * pitch);
+                d->glyph = (float)((unsigned char)t[k] - 0x20);
             }
         }
     }
@@ -499,14 +692,6 @@ void bho_draw(const bho_layout *l, int w, int h) {
 
     glUseProgram(bho_prog);
     glBindVertexArray(bho_vao);
-    glBindBuffer(GL_ARRAY_BUFFER, bho_instances);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(n * sizeof *inst), inst, GL_STREAM_DRAW);
-    glEnableVertexAttribArray(1);
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(bho_inst), (const void *)0);
-    glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(bho_inst), (const void *)(2 * sizeof(float)));
-    glVertexAttribDivisor(1, 1);
-    glVertexAttribDivisor(2, 1);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, bho_tex[font]);
     glUniform1i(bho_u_tex, 0);
@@ -515,19 +700,11 @@ void bho_draw(const bho_layout *l, int w, int h) {
     glUniform1f(bho_u_scale, (float)bho_scale(l->b[0].px, font));
     glUniform3f(bho_u_xf, (float)(BHO_GLYPH_W + BHO_ATLAS_PAD),
                 (float)BHO_ATLAS_COLS, (float)(BHO_GLYPH_H + BHO_ATLAS_PAD));
-    glUniform4f(bho_u_color, BHO_COLOR_R, BHO_COLOR_G, BHO_COLOR_B, BHO_COLOR_A);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-    glBlendEquation(GL_FUNC_ADD);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_SCISSOR_TEST);
-    glDrawArraysInstanced(GL_TRIANGLES, 0, 6, (GLsizei)n);
+    glUniform1f(bho_u_glyph_count, (float)BHO_NGLYPHS);
+    bho_draw_pass(inst, counts[0], BHO_COLOR_R, BHO_COLOR_G, BHO_COLOR_B);
+    bho_draw_pass(inst + off_dark, counts[1], BHO_DARK_R, BHO_DARK_G, BHO_DARK_B);
 
     /* Restore. */
-    glVertexAttribDivisor(1, 0);
-    glVertexAttribDivisor(2, 0);
-    glDisableVertexAttribArray(1);
-    glDisableVertexAttribArray(2);
 restore:
     glBindVertexArray((GLuint)prev_vao);
     glBindBuffer(GL_ARRAY_BUFFER, (GLuint)prev_bo);
@@ -540,13 +717,11 @@ restore:
     if (!prev_blend) glDisable(GL_BLEND);
     if (prev_depth) glEnable(GL_DEPTH_TEST);
     free(inst);
-}
 #else
-void bho_release(void) {}
-/* Built without a GL context (the CPU-only layout test): nothing to draw. */
-void bho_draw(const bho_layout *l, int w, int h) {
+    /* Built without a GL context (the CPU-only layout test): nothing to draw. */
     (void)l;
     (void)w;
     (void)h;
-}
+    (void)dark;
 #endif
+}

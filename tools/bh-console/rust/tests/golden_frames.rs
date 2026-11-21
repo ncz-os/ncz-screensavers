@@ -4,7 +4,7 @@
 //! The goldens in `golden/` were produced by the oracle through
 //! `generate-golden.py` and are committed, so this test needs no Python.
 //!
-//! Frame comparison rules:
+//! Comparison rules (from PORT-SPEC.md):
 //!   * glyphs must match exactly;
 //!   * colours must match within +-2 per channel *before quantisation*.
 //!

@@ -142,7 +142,7 @@ def test_sweep_is_type_eight_and_random_keeps_drift():
 
 def test_sweep_is_reached_end_to_end():
     """Trace the activation path: flyby=sweep (index 8) passes the
-    type-resolution guard (8 < BH_FLY_DIRECTOR=9), resolves to itself (it is
+    type-resolution guard (8 < BH_FLY_DIRECTOR=10), resolves to itself (it is
     not re-rolled, which is keyed on ft==9), so flyid=8, and bh_view_geom and
     the shader both reach their ty==8 sweep branch. This is the wiring that
     makes the sweep actually execute."""
@@ -154,10 +154,10 @@ def test_sweep_is_reached_end_to_end():
     names = [x.strip().strip('"') for x in
              SOURCE[i + 1 : end].replace("static const char*t[]=", "").strip("{};").split(",")]
     assert names.index("sweep") == 8
-    # The resolution guard includes the sweep (8 < 9) and the re-roll is keyed
+    # The resolution guard includes the sweep (8 < 10) and the re-roll is keyed
     # on random (9), so the sweep resolves to itself -> flyid = 8.
     assert "if(b->flyby&&b->flyby<BH_FLY_DIRECTOR){" in SOURCE
-    assert "enum{BH_FLY_DIRECTOR=9,BH_FLY_LEGACY=10};" in SOURCE
+    assert "enum{BH_FLY_RANDOM=9,BH_FLY_DIRECTOR=10,BH_FLY_LEGACY=11,BH_FLY_PROBE=12};" in SOURCE
     assert "if(ft==9){type=1+(int)(hash32(sd,(uint32_t)k)%7u);" in SOURCE
     assert "flyid=(float)type;" in SOURCE
     # The sweep branch is reachable from the ty==8 equality in both the host
@@ -280,7 +280,7 @@ def test_preset_references_known_keys_only():
     assert opts.get("flyby") == "sweep"
     assert opts.get("sweep-range") == "75"
     assert opts.get("duration") == "60"
-    assert opts.get("palette") == "faithful"
+    assert opts.get("palette") == "thermal"
     assert "scene" not in opts  # single is the default scene
     schema = {}
     for line in OPTS_TSV.read_text().splitlines():

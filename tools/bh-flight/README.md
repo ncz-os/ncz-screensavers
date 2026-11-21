@@ -18,4 +18,4 @@ whole-shot sheet can use `--fps=.05 --seconds=120 --at=0` (six frames over 100 s
 
 `plans.py` rebuilds the C catalogue from the historical JSON. Its explicit
 cinematic elements must not be presented as measured mission eccentricities.
-The flight paths use a deterministic camera model with bounded motion.
+See `docs/BLACKHOLE-FLIGHT-CAMERA.md` for physics scope, bounds, and opt-outs.

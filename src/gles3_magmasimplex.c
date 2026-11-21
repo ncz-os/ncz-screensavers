@@ -22,8 +22,8 @@
  * gives necking, coalescence and breakup for free; per-cell hue
  * advected by the flow so merges mix colour automatically.
  *
- * Tier model (per the internal family-doctrine
- * note, not in this repository):
+ * Tier model (per docs/superpowers/specs/2026-09-25-screensaver-
+ * family-doctrine.md):
  *   - Low (default on Intel UHD): 2D field simulation, raymarched
  *     surface using the phase field for thickness/SDF. Cheaper than
  *     the round-19 SDF march because the march steps are bound to a

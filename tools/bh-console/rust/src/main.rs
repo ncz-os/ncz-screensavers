@@ -2,7 +2,7 @@
 //!
 //! This is a from-scratch Rust port of `../ncz_bh_console.py`, which is the
 //! specification oracle: the renders must match it cell for cell. See
-//! the Python reference in `tools/bh-console/ncz_bh_console.py`.
+//! `tools/bh-console/PORT-SPEC.md` and the `README.md` beside this file.
 //!
 //!   ncz-bh-console                 run until a key is pressed
 //!   ncz-bh-console --idle SECONDS  exit after SECONDS (for a service)

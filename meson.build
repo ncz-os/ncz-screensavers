@@ -13,7 +13,7 @@ project(
         'warning_level=2',
         # Default -O0/-g; downstream packagers usually override.
     ],
-    version: '0.8.21',
+    version: '0.8.22',
     license: 'Apache-2.0',
 )
 
@@ -493,8 +493,8 @@ endforeach
 # from scratch (no Shadertoy ports — its default CC BY-NC-SA licence
 # is non-commercial and unshippable). Each follows the wave-2 brief:
 # light RECEIVED rather than emitted. See
-# the internal wave-2 design note (not in this repository) for the perceptual
-# brief and the per-shader design intent.
+# docs/superpowers/specs/wave2-materia.md for the perceptual brief
+# and the per-shader design intent.
 # -----------------------------------------------------------------------
 
 wave2_materia_shaders = [
@@ -510,7 +510,7 @@ wave2_materia_shaders = [
 # Same generic driver as xshadertoy/wave2-materia; only the shader search
 # prefix differs (src/gles3_xshadertoy.c was extended for
 # vendor/jurassicaquarium/glsl/). Design doc:
-# an internal design note that is not in this repository
+# docs/superpowers/specs/2026-09-27-jurassicaquarium-design.md
 #
 # NOT installed: this is the skeleton build (current field + seaweed +
 # waterline), measured on a dGPU only. It stays out of the catalogue until
@@ -585,7 +585,7 @@ endforeach
 # exercised in evidence capture.
 #
 # Note: a transition is *not* a screensaver — see
-# an internal design note that is not in this repository
+# docs/superpowers/specs/2026-09-25-screensaver-family-doctrine.md
 # for why. The driver binary is built and shipped as a transition
 # infrastructure layer; it is exercised via NCZ_FRAME_DUMP-driven
 # evidence captures and integrated with the chooser rotation /
@@ -662,7 +662,7 @@ endforeach
 # Headless smoke tester for the 125 transitions. Reuses the same
 # preamble/body-rewrite as the production driver but is a
 # self-contained EGL+GLES3 program with no harness dependency.
-# See an internal design note that is not in this repository for
+# See docs/audit/gl-transitions-evidence/ROUNDUP-2026-09-26.md for
 # what this is for and how to drive it.
 executable(
     'gles3_transitions_smoke',
@@ -733,7 +733,21 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_audio_options.py')],
          timeout: 120,
          is_parallel: false)
-    # tools-catalog: the ship set, hacks.tsv freshness/determinism,
+    # Doc-drift gates (FB49): docs/BLACKHOLE_OPTIONS.md must stay in sync with
+    # the BH_OPTS option table and the bound shader uniforms, and
+    # docs/BUILDING.md must stay in sync with the meson options and the
+    # launcher / meson test names it cites. Pure source reads; no GPU.
+    test('blackhole-options-doc',
+         pytest,
+         args: ['-q', files('tools/tests/test_blackhole_options_doc.py')],
+         timeout: 120,
+         is_parallel: false)
+    test('building-doc',
+         pytest,
+         args: ['-q', files('tools/tests/test_building_doc.py')],
+         timeout: 120,
+         is_parallel: false)
+    # tools-catalog (FB151): the ship set, hacks.tsv freshness/determinism,
     # the per-hack options-schema-or-marker rule and the
     # schema-tsv-to-json round trip. Pure source reads; no GPU.
     test('tools-catalog',
@@ -741,9 +755,9 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_tools_catalog_20261103.py')],
          timeout: 120,
          is_parallel: false)
-    # MEMORY BOUND: the savers are children of ncz-screensaver-idled, so the
+    # MEMORY BOUND (G2): the savers are children of ncz-screensaver-idled, so the
     # unit MemoryMax is what keeps a saver leak from OOM-killing the session
-    # (the test host 7.3.0 died that way at 26 h). Pure source read.
+    # (MEDUSA 7.3.0 died that way at 26 h). Pure source read.
     test('screensaver-unit-memory',
          pytest,
          args: ['-q', files('tools/tests/test_screensaver_unit_memory.py')],
@@ -757,6 +771,7 @@ blackhole_exe = executable(
     files(common_gles3_sources + [
         'src/gles3_harness.c',
         'src/gles3_blackhole.c',
+        'src/bh_infall.c',
         'src/blackhole_randomize.c',
         'src/bh_noise_bake.c',
         # The four-corner telemetry overlay the engine draws itself (it
@@ -765,7 +780,7 @@ blackhole_exe = executable(
         'src/bho_glyphs.c',
     ]) + gen_sources,
     include_directories: inc,
-    dependencies: common_gles3_deps,
+    dependencies: common_gles3_deps + [dependency('threads')],
     c_args: gles3_native_c_args + [
         '-DHACK_TABLE=blackhole_xscreensaver_function_table',
     ] + ncz_audio_capture_c_args,
@@ -798,7 +813,7 @@ blackhole_exe = executable(
 # monochrome on a mostly black field). Old src/lavalite.c and the
 # lavalite_gles3 binary are dropped from the catalogue in this change —
 # the legacy 1990s framing (small object on black) is now fully
-# superseded. See an internal design note that is not in this repository
+# superseded. See docs/superpowers/rounds/2026-09-25-magmasimplex.md.
 magmasimplex_exe = executable(
     'magmasimplex_gles3',
     files(common_gles3_sources + [
@@ -826,7 +841,7 @@ magmasimplex_exe = executable(
 # persistent feedback trails as the through-line. Differs from the
 # neonspacewar piece (Round 18) in that there is no game and no
 # geometry to model — the journey IS the artwork. See
-# an internal design note that is not in this repository for the
+# docs/superpowers/specs/2026-09-25-genxvectorcade-vision.md for the
 # shared creative spine.
 #
 # Architecture: one driver .c (src/gles3_genxvectorcade.c) +
@@ -837,7 +852,7 @@ magmasimplex_exe = executable(
 # feature that separates this from a generic tunnel shader) plus a
 # tiny "fade + rotate" pass that spirals the wakes each frame. Trail
 # buffer is intentionally half-resolution: full-resolution on Intel
-# UHD nearly doubled per-frame cost (measured on test host A 2026-09-25)
+# UHD nearly doubled per-frame cost (measured on PEGASUS 2026-09-25)
 # and trails are intentionally soft.
 if install_extras
 install_data('vendor/genxvectorcade/genxvectorcade.frag',
@@ -930,7 +945,8 @@ gles3_megacity_smoke = executable(
 # than slipping through to the contact sheet review.
 if not meson.is_cross_build()
     # The audit dump goes under the meson build dir (a real-fs sibling of the
-    # workspace). The smoke tester creates the directory if it is missing.
+    # workspace), never /tmp: the fleet rule forbids tmpfs paths for test
+    # artifacts. The smoke tester creates the directory if it is missing.
     megacity_audit_dir = meson.current_build_dir() / 'megacity-coverage-audit'
     test('megacity-coverage',
          gles3_megacity_smoke,
@@ -1013,7 +1029,7 @@ neonspacewar_exe = executable(
 # rss-sdl2 family REMOVED 2026-09-26 -- all 13 targets cut after operator
 # visual judgement on real hardware: 1 of 5 reviewed was worth keeping, and
 # that one (fireworks) is better rebuilt as a shader. See
-# an internal design note that is not in this repository
+# docs/superpowers/specs/2026-09-26-afterimage-design.md.
 
 
 # -----------------------------------------------------------------------
@@ -1898,9 +1914,26 @@ foreach cname : classics_shader_ported
     )
 endforeach
 
+infall_test = executable('test_bh_infall', ['tests/test_bh_infall.c', 'src/bh_infall.c'],
+    include_directories: include_directories('src'), dependencies: dep_m)
+test('blackhole-infall-physics', infall_test, timeout: 120)
+
+infall_images_test = executable('test_bh_infall_images',
+    ['tests/test_bh_infall_images.c', 'src/bh_infall.c'],
+    include_directories: include_directories('src'), dependencies: dep_m)
+test('blackhole-infall-images', infall_images_test, timeout: 120)
+
 trajectory_test = executable('test_bh_trajectory', 'tests/test_bh_trajectory.c',
     include_directories: include_directories('src'), dependencies: dep_m)
 test('blackhole-trajectory', trajectory_test, timeout: 120)
+kerr_test = executable('test_bh_kerr', 'tests/test_bh_kerr.c',
+    include_directories: include_directories('src'), dependencies: dep_m)
+test('blackhole-kerr', kerr_test, timeout: 120)
+test('blackhole-kerr-render', find_program('python3'),
+    args: [files('tests/blackhole_kerr_render.py'), blackhole_exe, meson.current_build_dir()],
+    timeout: 600)
+
+
 overlay_gl_test = executable('test_blackhole_overlay_gl',
     ['tests/test_blackhole_overlay_gl.c', 'src/blackhole_overlay.c', 'src/bho_glyphs.c'],
     include_directories: include_directories('src'),
@@ -1911,11 +1944,17 @@ framebuffer_test = executable('test_bh_framebuffer', 'tests/test_bh_framebuffer.
     include_directories: include_directories('src'), dependencies: [dep_egl, dep_glesv2, dep_m])
 test('blackhole-framebuffer', framebuffer_test,
     args: [meson.project_source_root() / 'vendor/blackhole/blackhole.frag'],
-    env: ['MESA_SHADER_CACHE_DISABLE=true'], timeout: 120)
+    env: ['LIBGL_ALWAYS_SOFTWARE=1'], timeout: 120)
 if pytest.found()
     test('blackhole-shader-egl', pytest,
         args: ['-q', files('tools/tests/test_blackhole_shader_egl.py')],
-        env: ['MESA_SHADER_CACHE_DISABLE=true'], timeout: 60)
+        env: ['MESA_SHADER_CACHE_DISABLE=true', 'LIBGL_ALWAYS_SOFTWARE=1'], timeout: 60)
+    test('blackhole-round2-capture', pytest,
+        args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-round2-captures',
+               files('tools/tests/test_blackhole_round2_capture.py')],
+        env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path(),
+              'NCZ_PRESET_DIR=' + meson.project_source_root() / 'assets/screensaver-chooser/options/presets/blackhole'],
+        depends: blackhole_exe, timeout: 600)
 endif
 
 if pytest.found()
@@ -1963,3 +2002,11 @@ if pytest.found()
   test('blackhole-pass7-glsl', pytest,
     args: ['-q', '-s', files('tools/tests/test_blackhole_pass7.py')], timeout: 120)
 endif
+
+foreach name : ['blackhole_physics', 'blackhole_readback']
+  test(name, executable('test_' + name, 'tests/test_' + name + '.c',
+       include_directories: inc, dependencies: [dep_m]))
+endforeach
+
+test('blackhole-flyby-axis', executable('test_blackhole_axis',
+  'tests/test_blackhole_axis.c', include_directories: include_directories('src')))

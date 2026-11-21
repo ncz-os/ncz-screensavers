@@ -4,7 +4,7 @@
 > telemetry overlay itself (`src/blackhole_overlay.{c,h}`, the `telemetry`
 > option), in its own GL context, as the last pass of the frame. This separate
 > GTK4 window is a second client fighting the saver for the screen and measured
-> on the test host exiting after 0.24 s instead of 6 s (its Gtk.Window was never added
+> on CHIMERA exiting after 0.24 s instead of 6 s (its Gtk.Window was never added
 > to the Gtk.Application, so `app.run` returns at once), so it never reliably
 > showed. It is left here, unfixed, for reference and is no longer installed or
 > enabled. `make-card.py` still renders stills.

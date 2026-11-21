@@ -13,7 +13,7 @@ def test_enhanced_default_selects_faithful_material_and_explicit_palette_wins():
     assert "b->pal_seq[0]=2" in HOST
     assert 'b->pal_seq[0]==2&&!ncz_opts_is_set(&g_o,"photon-ring")' in HOST
     assert "u_pal_a>1.5&&u_pal_a<2.5" in SHADER
-    assert "vec3 c=ramp5(h," in SHADER
+    assert "vec3 c=ramp5(x," in SHADER
 
 
 def test_far_side_arc_is_occluded_and_follows_inclination():

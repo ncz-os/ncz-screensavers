@@ -1,5 +1,6 @@
-"""Readback checks for production disk noise and jet emissivity."""
+"""Readback gates for production disk noise and jet emissivity."""
 import importlib.util
+import os
 from pathlib import Path
 import numpy as np
 import pytest
@@ -12,9 +13,10 @@ def gpu():
     except ev.egl.GlError as e:pytest.skip(str(e))
     yield g
     g.ctx.close()
-def program(gpu,main):
-    src=(ROOT/'vendor/blackhole/blackhole.frag').read_text()
-    src=src.replace('void main(){','void sceneMain(){',1)
+def program(gpu,main,shader=None,defines=""):
+    path = shader or ROOT/'vendor/blackhole/blackhole.frag'
+    first, rest = path.read_text().split("\n", 1)
+    src = first + "\n" + defines + rest.replace('void main(){','void sceneMain(){',1)
     return gpu.program(src+'\nvoid main(){'+main+'}\n')
 def uniforms(gpu,p,values):
     for n,v in values.items():gpu.g.glUniform1f(gpu.loc(p,n),v)
@@ -43,6 +45,61 @@ def test_disk_seed_seams(gpu):
         step=np.abs(a[:,1::2]-a[:,::2])/np.maximum(.1,a[:,::2])
         print('disk baked',baked,'maximum relative luma step over 1e-4 rs',step.max())
         assert step.max()<.005
+
+PALETTE_IDS = {"stylized": 0, "kipthorne": 1, "thermal": 2, "faithful": 2,
+               "ember": 10, "frost": 11}
+DISK_SAMPLE = """
+    float a=gl_FragCoord.y/256.*6.2831853;
+    float r=3.+gl_FragCoord.x/256.*9.;
+    g_photon=vec3(.98,0.,.17);
+    vec3 c=disk_color(vec3(r*cos(a),r*sin(a),0.),vec3(0,0,1),0.);
+    fragColor=vec4(c/(1.+c),1.);
+"""
+
+
+def disk_pixels(gpu, palette, shader=None, defines=""):
+    thermal = int(palette in (2, 10, 11))
+    if palette == 10:
+        defines += "#define BH_EMBER_TRANSPORT 0.5\n"
+    if palette == 11:
+        defines += "#define BH_FROST 1\n"
+    p = program(gpu, DISK_SAMPLE, shader, f"#define BH_THERMAL {thermal}\n" + defines)
+    # A nonconstant LUT exercises the sampler without depending on the display.
+    if thermal:
+        lut = np.linspace(.15, 1., 1024, dtype=np.float32)
+        gpu.texture(np.stack((1.-.5*lut, .5+lut, lut, np.ones_like(lut)), axis=-1)[None], 0)
+        gpu.g.glUniform1i(gpu.loc(p, "u_thermal"), 0)
+    uniforms(gpu, p, {
+        "u_seed": 42, "u_time": 2, "u_rotation": 1, "u_isco": 3,
+        "u_temperature": 1, "u_density": 1, "u_disk_emission": 1, "u_pal_a": palette,
+        "u_doppler": 1, "u_doppler_shift": 1, "u_disk_detail": 1, "u_turbulence": .3,
+        "u_thermal_exposure": .8, "u_hardening": 1, "u_ember_exposure": .8,
+        "u_frost_exposure": .8,
+    })
+    pixels = gpu.draw()
+    gpu.g.glDeleteProgram(p)
+    assert np.max(pixels[:, :, :3]) > .1
+    return pixels.tobytes()
+
+
+@pytest.mark.parametrize("palette", PALETTE_IDS)
+def test_disk_streaks_zero_is_byte_identical(gpu, palette):
+    palette_id = PALETTE_IDS[palette]
+    default = disk_pixels(gpu, palette_id)
+    assert default == disk_pixels(gpu, palette_id, defines="#define BH_DISK_STREAKS 0\n")
+    before = os.environ.get("NCZ_BH_BEFORE_SHADER")
+    # Palettes 10 (ember) and 11 (frost) do not exist in the before shader,
+    # so the parity switch only applies to the looks the base already had.
+    # Their zero-streaks self comparison above still runs.
+    if before and palette_id not in (10, 11):
+        assert default == disk_pixels(gpu, palette_id, shader=Path(before))
+
+
+def test_frost_disk_streaks_change_texture(gpu):
+    frost = "#define BH_FROST 1\n"
+    streaks = "#define BH_DISK_STREAKS 1\n#define BH_STREAK_RADIAL 2.\n#define BH_STREAK_AZIMUTH .5\n"
+    assert disk_pixels(gpu, 11, defines=frost) != disk_pixels(gpu, 11, defines=frost+streaks)
+
 
 def test_jet_profile_transport(gpu):
     # Independent axes: x is transverse radius, y is height. Measure local

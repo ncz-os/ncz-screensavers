@@ -49,8 +49,8 @@ def _paeth(a, b, c):
     return b if pb <= pc else c
 
 
-def read_png(path):
-    """Return (width, height, rows) where rows is a list of RGB byte triples."""
+def read_png(path, *, rgb=False):
+    """Return rows of 0–255 luma or normalized RGB triples."""
     data = open(path, "rb").read()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError(f"{path}: not a PNG")
@@ -110,17 +110,21 @@ def read_png(path):
                     r = line[base] << 8 | line[base + 1]
                     g = line[base + 2] << 8 | line[base + 3]
                     b = line[base + 4] << 8 | line[base + 5]
-                    px.append((0.2126 * r + 0.7152 * g + 0.0722 * b) / 257.0)
+                    px.append((r / 65535, g / 65535, b / 65535) if rgb else
+                              (0.2126 * r + 0.7152 * g + 0.0722 * b) / 257.0)
                 else:
                     v = line[base] << 8 | line[base + 1]
-                    px.append(v / 257.0)
+                    px.append((v / 65535,) * 3 if rgb else v / 257.0)
         else:
             for x in range(0, w, step):
                 base = x * bpp
                 if channels >= 3:
-                    px.append(0.2126 * line[base] + 0.7152 * line[base + 1] + 0.0722 * line[base + 2])
+                    r, g, b = line[base:base + 3]
+                    px.append((r / 255, g / 255, b / 255) if rgb else
+                              0.2126 * r + 0.7152 * g + 0.0722 * b)
                 else:
-                    px.append(float(line[base]))
+                    v = line[base]
+                    px.append((v / 255,) * 3 if rgb else float(v))
         rows.append(px)
     return len(rows[0]), len(rows), rows
 

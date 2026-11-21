@@ -78,6 +78,89 @@ int bho_font_texel(int font, int g, int col, int row);
 #define BHO_COLOR_B 0.25f
 #define BHO_COLOR_A 0.7f
 
+/* Contrast ink: a near-black in the same hue family, for bright backgrounds.
+ * The text colour is chosen per corner (see bho_contrast below); the dark
+ * ink carries the same alpha so the blend behaviour never changes. */
+#define BHO_DARK_R 0.10f
+#define BHO_DARK_G 0.07f
+#define BHO_DARK_B 0.03f
+
+/* Automatic ink selection (bho_contrast_*). The overlay samples the mean
+ * relative luminance (0..1) behind each corner and picks whichever ink
+ * reaches the WCAG target contrast first:
+ *
+ *   BHO_CONTRAST_TARGET = 4.5  WCAG AA contrast ratio for the chosen ink
+ *                              against the measured background. When neither
+ *                              ink reaches it, the higher of the two wins.
+ *   BHO_CONTRAST_HYST   = 1.6  hysteresis: a switch needs the other ink to
+ *                              beat the current one by this factor, so a
+ *                              background hovering at the threshold cannot
+ *                              make the text flicker between colours.
+ *   BHO_CONTRAST_TAU    = 1.0s time constant of the exponential moving
+ *                              average over the measured luminance. The
+ *                              caller feeds one sample about every
+ *                              BHO_CONTRAST_DT seconds; a single bright
+ *                              frame moves the average only a little, so a
+ *                              flash cannot flip the ink for one frame.
+ *   BHO_CONTRAST_DT     = 0.5s nominal cadence of the background samples.
+ *                              The GL side re-reads about twice a second
+ *                              (not every frame: no per-frame readback
+ *                              stall); matching the smoother to the sampler
+ *                              keeps the time constant honest.
+ */
+#define BHO_CONTRAST_TARGET 4.5f
+#define BHO_CONTRAST_HYST 1.6f
+#define BHO_CONTRAST_TAU 1.0f
+#define BHO_CONTRAST_DT 0.5f
+
+/* One corner's ink state. A corner decides independently of the others:
+ * avg is that corner's smoothed background luminance, dark is nonzero when
+ * the dark ink is in use. */
+typedef struct {
+    float avg;  /* smoothed mean background luminance, 0..1 */
+    int dark;   /* 0 = amber ink, 1 = dark ink */
+    int valid;  /* nonzero once a sample has been fed */
+} bho_ink;
+
+/* Relative luminance (0..1) of an sRGB triple in 0..1. The overlay measures
+ * display-referred pixels, so the sRGB transfer applies. */
+float bho_rel_luminance(float r, float g, float b);
+
+/* WCAG contrast ratio of two relative luminances (order-independent). */
+float bho_contrast_ratio(float l1, float l2);
+
+/* Amber (0) or dark (1): which ink the luminance alone would pick. Pure
+ * function of the background: the contrast target with a best-of-two
+ * fallback, no state. */
+int bho_pick_ink(float bg);
+
+/* Feed one background sample for a corner. Clamps the measurement to 0..1,
+ * advances the exponential moving average (dt <= 0 uses BHO_CONTRAST_DT),
+ * then switches the ink only when the other ink beats the current one by
+ * BHO_CONTRAST_HYST. Returns the ink after the update (0 amber, 1 dark).
+ * The first sample seeds the average and picks the ink outright. */
+int bho_contrast_feed(bho_ink *ink, float measured, float dt);
+
+/* Reset a corner to the power-on state: amber ink, no samples yet. */
+void bho_contrast_reset(bho_ink *ink);
+
+/* Reset all four corners. */
+void bho_contrast_reset_all(bho_ink inks[BHO_QCORNERS]);
+
+/* Mean luminance at the centres of up to 8 by 8 equal cells. */
+float bho_grid_luminance(const unsigned char *rgba,int w,int h);
+
+/* Sample cadence gate: nonzero when a background sample is due at scene
+ * time bt, 0 when the caller should keep the current ink. Owns the
+ * last-sample state (*init nonzero once a sample time is on record, *last
+ * the scene time of the last sample): on due it advances *last to bt and
+ * writes the clamped feed interval to *dt_out (BHO_CONTRAST_DT for the
+ * first sample and after a backward scene-time jump, otherwise bt - *last
+ * capped at 4 * BHO_CONTRAST_DT so a tabbed-away gap cannot jump the
+ * average). A backward jump (loop, reset, capture: bt < *last) resyncs
+ * instead of stalling until bt catches up. Pure C, no GL. */
+int bho_contrast_tick(int *init, double *last, double bt, float *dt_out);
+
 /* Everything the overlay may say, already resolved by the engine. A field
  * with has_* = 0 (or an empty string) is omitted. Normalised art knobs are
  * deliberately absent: the engine cannot state them in physical units. */
@@ -90,13 +173,16 @@ typedef struct {
     int seed_set;
     char encounter[48],phase[48];
     char flyby[16];            /* resolved camera path name */
+    int infall_cap;
+    float beam_uas;
     char palette[16];          /* resolved palette name */
     int has_periapsis;
     float periapsis_rs;
     int has_inclination;
     float inclination_deg;
     int has_observer;
-    float lapse, redshift, horizon_px, shadow_px;
+    float isco_rs;
+    float lapse, redshift, horizon_px, shadow_px, shadow_height_px;
     int has_spin;
     float spin;                /* dimensionless a/M */
     char gpu_class[16];        /* "weak", "mid", "strong" */
@@ -151,6 +237,11 @@ void bho_short_renderer(char *out, size_t n, const char *renderer, int max_chars
  * the picture; the blend state is saved and restored, and nothing outside the
  * corner rectangles is written. */
 void bho_draw(const bho_layout *l, int w, int h);
+
+/* Draw with a per-corner ink: dark[q] nonzero draws corner q in the dark
+ * ink, zero draws it in amber. NULL is the same as all-amber (bho_draw).
+ * The alpha and the blend-state save/restore are unchanged. */
+void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QCORNERS]);
 
 /* Release the GL objects bho_draw created (safe to call at any time). */
 void bho_release(void);

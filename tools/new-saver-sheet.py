@@ -4,7 +4,7 @@
 
 usage: new-saver-sheet.py OUT_DIR HOST=RESULTS_DIR [HOST=RESULTS_DIR ...] [--savers a,b]
 
-Rows are hosts (and host@tag runs such as test-host-a@igpu), columns the t=5/20/45 s
+Rows are hosts (and host@tag runs such as pegasus@igpu), columns the t=5/20/45 s
 screenshots. Each row is captioned with the renderer, the Auto-settings fps/p95/p99,
 the GPU class the launcher planned, and the coverage/motion gate.
 """

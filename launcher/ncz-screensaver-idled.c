@@ -156,7 +156,7 @@ struct idled_plan {
  * shell's own IdleManager locks at the saver time. This daemon must NOT also
  * request a lock here: two lock clients started at the same instant race the
  * lock's renderer socket, the loser's unlink() leaves the surviving lock with
- * no frame source, and the saver never renders (measured on test host E
+ * no frame source, and the saver never renders (measured
  * 2026-10-13). Suspend locking still belongs to this daemon (it covers system
  * suspends, which the shell's own path does not). */
 static struct idled_plan plan_compute(const struct idled_settings *s, bool delegated)

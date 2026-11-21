@@ -212,16 +212,18 @@ def test_still_cannot_publish_stale_or_failed_capture(
     assert not part.exists()
 
 
-@pytest.mark.parametrize("scene", range(6))
+@pytest.mark.parametrize("scene", range(7))
 @pytest.mark.parametrize("light", range(2))
-def test_every_shader_specialization_compiles(tmp_path, scene, light):
+@pytest.mark.parametrize("thermal", range(2))
+def test_every_shader_specialization_compiles(tmp_path, scene, light, thermal):
     compiler = shutil.which("glslangValidator")
     if not compiler:
         pytest.skip("glslangValidator unavailable")
     path = tmp_path / "blackhole.frag"
     first, rest = FRAG.split("\n", 1)
     path.write_text(
-        f"{first}\n#define BH_SCENE {scene}\n#define BH_LIGHT {light}\n{rest}"
+        f"{first}\n#define BH_SCENE {scene}\n#define BH_LIGHT {light}\n"
+        f"#define BH_THERMAL {thermal}\n{rest}"
     )
     subprocess.run(
         [compiler, "-S", "frag", str(path)], check=True, capture_output=True, text=True
@@ -248,6 +250,7 @@ int main(int argc,char **argv){return ncz_harness_cfg_init(argc,argv);}
             str(src),
             str(ROOT / "src/ncz_options.c"),
             str(ROOT / "src/ncz_harness_cfg.c"),
+            "-lm",
             "-o",
             str(exe),
         ],
@@ -305,6 +308,61 @@ def test_every_preset_key_is_validated_by_real_cli(
                 assert actual[key] == value
 
 
+@pytest.mark.parametrize(("palette", "preset_options"), [
+    ("ember", {"spin": "0.6"}),
+    ("frost", {"spin": "0.7", "disk-streaks": "0.6"}),
+])
+def test_hybrid_palette_cli_env_cycle_and_preset(option_binary, tmp_path, palette, preset_options):
+    import configparser
+    import os
+
+    preset_dir = ROOT / "assets/screensaver-chooser/options/presets/blackhole"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("NCZ_BLACKHOLE_")}
+    env.update(NCZ_PRESET_DIR=str(preset_dir), NCZ_BLACKHOLE_CONFIG=str(tmp_path / "absent"))
+
+    def config(*args, **options):
+        result = subprocess.run(
+            [str(option_binary), "--print-config", *args],
+            cwd=ROOT, env={**env, **options}, check=True, capture_output=True, text=True,
+        )
+        assert not result.stderr
+        return dict(line.split("=", 1) for line in result.stdout.splitlines())
+
+    defaults = config()
+    assert defaults["cycle-palettes"] == ""
+    assert float(defaults["disk-streaks"]) == 0
+    assert config(f"--palette={palette}")["palette"] == palette
+    assert config(NCZ_BLACKHOLE_COLORS=palette)["palette"] == palette
+    cycle = f"kipthorne,{palette}"
+    assert config(f"--cycle-palettes={cycle}")["cycle-palettes"] == cycle
+    assert float(config("--disk-streaks=1")["disk-streaks"]) == 1
+    expected = {
+        "palette": palette, "flyby": "sweep", "inclination": "45",
+        "sweep-range": "8", "distance-min": "8", "distance-max": "14",
+        "exposure": "1.2", **preset_options,
+    }
+    parser = configparser.ConfigParser(interpolation=None)
+    assert parser.read(preset_dir / f"{palette}.conf")
+    assert dict(parser["blackhole"]) == expected
+    actual = config(f"--preset={palette}")
+    assert {key: actual[key] for key in expected} == expected
+
+
+def test_disk_streaks_rejects_invalid_values(option_binary, tmp_path, monkeypatch):
+    monkeypatch.setenv("NCZ_BLACKHOLE_CONFIG", str(tmp_path / "absent"))
+    monkeypatch.setenv("NCZ_BLACKHOLE_DISK_STREAKS", "0.6")
+    invalid = ("-1", "2", "1e9", "nan", "abc", "")
+    for value in invalid:
+        result = subprocess.run(
+            [str(option_binary), "--print-config", f"--disk-streaks={value}"],
+            cwd=ROOT, check=True, capture_output=True, text=True,
+        )
+        assert "[opts] command line: invalid value" in result.stderr
+        config = dict(line.split("=", 1) for line in result.stdout.splitlines())
+        assert float(config["disk-streaks"]) == .6
+    print(f"disk-streaks rejected {len(invalid)} invalid values and kept 0.6")
+
+
 def test_large_integer_is_rejected_without_crashing(launcher, monkeypatch):
     monkeypatch.setattr(
         launcher, "cmd_set", lambda *a: pytest.fail("invalid value persisted")
@@ -350,8 +408,10 @@ def test_documented_options_cover_the_whole_schema():
     for name, typ, default, lo, hi, choices, label, desc, group, env in rows:
         assert f"| `--{name}` | {typ} | `{default or '(empty)'}` |" in doc
         assert desc in doc
+        section = doc.split(f"## {group}\n", 1)[1].split("\n## ", 1)[0]
+        assert f"| `--{name}` |" in section
     modes = (ROOT / "docs/blackhole/MODES.md").read_text()
-    assert "(D*grav)^4" in modes
+    assert "T_obs = g × T_em" in modes
     assert "Future work (not done): smooth timed transition" not in modes
 
 
@@ -366,9 +426,9 @@ def test_option_test_parser_preserves_literal_choice_lists():
     assert rows["doppler"]["choices"] == "on,off,cinematic"
     assert (
         rows["scene"]["choices"]
-        == "single,binary,merger,tidal-disruption,galaxy-zoom,three-body"
+        == "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar"
     )
-    assert rows["palette"]["choices"].endswith(",cygnus")
+    assert rows["palette"]["choices"].endswith(",cygnus,ember,frost")
 
 
 def test_scene_and_flyby_rng_use_the_resolved_integer_seed():

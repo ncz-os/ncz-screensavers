@@ -219,7 +219,7 @@ relicensed:
 - Fractasia does not derive from Fractint source; it adapts four MIT hyprsaver
   families, so the Fractasia binary is Apache-2.0 + MIT.
 
-## Black-hole rendering references
+## Black-hole PASS 2 reference review (2026-11-08)
 
 The procedural spectral-star and temporal-filter design was informed by the
 MIT-licensed steeltroops-ai/blackhole-simulation, Copyright (c) 2026 Mayank:
@@ -229,4 +229,4 @@ independently written; no reference textures, source chunks or LUTs are
 redistributed. The Adriwin06 reference and MIT licence remain documented in
 `vendor/blackhole-PORTED.md` and `vendor/blackhole-LICENSE.txt`. The new
 Page–Thorne expression is derived from the published conservation integral;
-its citation and conventions are in `docs/BLACKHOLE-OPTIONS.md`.
+its citation and conventions are in `docs/BLACKHOLE-PASS2-SPEC.md`.

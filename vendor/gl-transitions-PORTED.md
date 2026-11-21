@@ -9,14 +9,14 @@ input textures by a `progress` parameter, exactly as each transition
 was authored.
 
 This is **infrastructure, not catalogue.** See
-an internal design note that is not in this repository
+`docs/superpowers/specs/2026-09-25-screensaver-family-doctrine.md`
 for why a gl-transition is not a screensaver in its own right:
 gl-transitions are pure `vec4 transition(vec2 uv)` functions of
 `progress` that blend two sources and stop. They have no
 self-sustaining animation. They are wired into the chooser rotation
 and the neonspacewar mode-switch flow; they are **not** themselves
 launched as standalone screensavers. See
-an internal design note that is not in this repository
+`docs/superpowers/specs/2026-09-25-gl-transitions-curation.md`
 (companion to this file) for the shortlist and rejection rationale.
 
 ## Upstream provenance
@@ -182,7 +182,7 @@ for shaders in this fixed order:
 This is the same resolution order used by `src/gles3_xshadertoy.c`
 (`locate_shader`, lines 240-280). The "from /" launch path is
 explicitly exercised by the evidence harness (see
-an internal design note that is not in this repository).
+`docs/superpowers/specs/2026-09-25-gl-transitions-curation.md`).
 
 ### Headline numbers (preview)
 
@@ -190,7 +190,7 @@ Of the 125 transitions:
 
 - **120** compile cleanly under GLES 3.0 ES with the adapter. The
   five failures are documented per-transition in
-  an internal design note that is not in this repository.
+  `docs/superpowers/specs/2026-09-25-gl-transitions-curation.md`.
 - **22** are shortlisted for production use (chooser rotation +
   neonspacewar mode switches). Reasoning is in the curation doc.
 
@@ -206,7 +206,7 @@ source.
 | `vendor/gl-transitions/transitions/*.glsl` | 125 transitions (verbatim)            |
 | `vendor/gl-transitions-PORTED.md`       | This file                                |
 | `src/gles3_transitions.c`               | Generic driver                           |
-| an internal design note that is not in this repository | Shortlist + per-file failure reasons |
+| `docs/superpowers/specs/2026-09-25-gl-transitions-curation.md` | Shortlist + per-file failure reasons |
 | `meson.build` (this commit's slice)     | `gles3_transition_<name>_gles3` per transition + `install_data` rule |
 
 The companion design / evidence file is the canonical record of

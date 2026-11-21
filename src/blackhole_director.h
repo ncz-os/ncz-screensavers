@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* blackhole_director.h - the "director" camera, the "probe" camera and the
- * analytic Kerr shadow.
+/* blackhole_director.h - the "director" camera, the "probe" camera.
  *
  * Director: a seeded, never-cutting sequence of observations. Each chapter is
  * establish (wide and high) -> approach (oblique, closing in) -> reveal (the
@@ -11,10 +10,7 @@
  * Hold times, heights, azimuth drift and distances are drawn per shot from
  * the launch seed, so chapters do not repeat.
  *
- * Kerr shadow: the Bardeen (1973) shadow outline for spin a and observer
- * inclination theta from the spin axis, tabulated as radius versus position
- * angle for 10 inclinations (0..90 degrees). The ray integrator stays
- * Schwarzschild; only the capture boundary follows the Kerr outline.
+ * Single-hole rays use the Schwarzschild trajectory table.
  */
 #ifndef BLACKHOLE_DIRECTOR_H
 #define BLACKHOLE_DIRECTOR_H
@@ -135,11 +131,11 @@ static void bhd_enhanced_camera(BhDirector *d, double t, float out[3], float fra
  * Gimbal: no PID, no lag, no overshoot. The exact look direction is the
  * hole (the origin); the camera orientation is a quaternion smoothed
  * toward the exact one with the frame-rate-independent factor
- * alpha = 1 - exp(-k dt) (k = 4/s, dt from the same clock, clamped to
+ * alpha = 1 - exp(-k dt) (k = BH_PROBE_K per second, dt from the same clock, clamped to
  * [0, 0.25] s). The shader always aims along -cam when u_camo.w = 1, so
  * the smoothed look direction is expressed as the director's 2D framing
- * offset - the angular deviation projected on the camera's right/up axes,
- * divided by tan(fov/2) - and no shader change is needed.
+ * offset - the tangent of the angular deviation along the camera's right/up
+ * axes - and no shader change is needed.
  *
  * Exposure: an auto-iris with no GPU readback. The scale is
  * clamp((r / r_ref)^0.6, 0.55, 1.4) with r_ref = 2.5 r_p, smoothed with a

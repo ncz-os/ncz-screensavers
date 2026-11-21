@@ -1,4 +1,4 @@
-"""Production GLSL temporal rejection and Page-Thorne quadrature checks."""
+"""Production GLSL temporal rejection and Page-Thorne quadrature gates."""
 import importlib.util
 from pathlib import Path
 import pytest

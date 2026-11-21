@@ -2,9 +2,9 @@ build/
 .ported-state.json
 __pycache__/
 *.pyc
-# Local staging of reproducible build artifacts.
+# Local staging of reproducible build artifacts (reproducible).
 arm64-plugin-2026-09-30/
 artifacts/
 .tmpbuild/
-# Local scratch build directories.
+# scripts/bh-verify.sh scratch clones and build dirs (throwaway, tens of GB)
 scratch/

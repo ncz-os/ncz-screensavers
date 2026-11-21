@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""check the screensaver unit's memory bound.
+"""Gate the screensaver unit's memory bound.
 
-The the test host 7.3.0 boot OOM-killed the desktop at 26 h uptime: the saver grew
+The MEDUSA 7.3.0 boot OOM-killed the desktop at 26 h uptime: the saver grew
 shmem until the kernel killed 46 processes, including singularity-desktop. The
 savers are children of ncz-screensaver-idled, so a cgroup MemoryMax on that unit
 bounds them all and turns an unbounded leak into a contained kill.

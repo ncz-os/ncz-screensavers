@@ -21,6 +21,6 @@ The sheet is for human judgement, with no cross-engine error metric. Numeric
 thresholds apply to isolated NCZ fixtures and fixed-seed reproducibility;
 NaN/Inf checks run on raw float radiance inside capture. The sparse-star floor
 counts lit pixels, not catalogued unique stars (lensing can duplicate images).
-See `docs/BLACKHOLE-OPTIONS.md` for costs, physical conventions and limits.
+See `docs/BLACKHOLE-PASS2-SPEC.md` for costs, physical conventions and limits.
 The GPU experiment compares a 1024-knot colour LUT against the actual GLSL
 analytic proxy. It also tests production TAA rejection and the thermal law.

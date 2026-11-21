@@ -1,0 +1,27 @@
+# Allowlist for tools/tests/test_blackhole_options_doc.py.
+#
+# Names the doc cites that are deliberately not `BH_OPTS` options: internal C
+# helpers and structs named in the render-pipeline section, legacy environment
+# aliases, and CPU-side state that has no shader uniform. Each line is
+# tab separated:
+#
+#   name<TAB>reason
+#
+# A reason is required, `test_internal_allowlist_is_minimal` fails on an empty
+# one, and the test also fails when an entry stops appearing in the source or
+# turns out to be a real option, so this list cannot rot. Keep it sorted.
+#
+bh_audio_factors	cited in the pipeline: the helper that scales exposure and jet from the audio bus
+bh_capture	cited in the pipeline: capture-mode frame writer, not an option (the options are capture-*)
+bh_capture_still	cited in the pipeline: single-frame capture helper
+bh_draw_pass	cited in the pipeline: the per-frame draw pass
+bh_frame_uniforms	cited in the pipeline: the per-frame uniform upload helper
+bh_pace	cited in the pipeline: adaptive frame-time/step-budget helper
+bh_resolve	cited in the pipeline: turns option choices into palette/flyby/flow ids
+bh_tick	cited in the pipeline: per-frame state tick
+bh_view_geom	cited in the pipeline: view-geometry builder behind the geometry options
+BH_ROLL_FIELDS	cited in the pipeline: the randomize roll macro list, not an option name
+init_blackhole	cited in the pipeline: GL program init and uniform binding
+NCZ_BLACKHOLE_COLORS	legacy environment alias carried by the palette row's env_alias column
+NCZ_BLACKHOLE_FIXED_SEED	legacy environment alias carried by the seed row's env_alias column
+view_geom	CPU-side view geometry; the doc notes lens is applied there, so it has no uniform

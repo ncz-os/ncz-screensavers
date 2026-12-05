@@ -52,7 +52,9 @@ Twisted or tilted disks and polarization.
   distance or redshift, spin, inclination, a confidence label and a caveat. They come from published papers (for
   example GRAVITY 2019, the EHT papers, Miller-Jones et al. 2021 for Cygnus X-1, LIGO and Virgo 2016 for GW150914).
   The 181 citations are in [data/blackhole-sources.tsv](../data/blackhole-sources.tsv). The labels are honest about
-  the state of the science: 26 measured, 21 estimated, 15 model-dependent, 22 disputed and 6 candidates. A few
+  the state of the science: 28 measured, 21 estimated, 15 model-dependent, 24 disputed and 6 candidates. TON 618 is labelled disputed because its mass rests on one
+  virial estimate with a factor-of-a-few uncertainty and a lower value circulates; Phoenix A is disputed because only a
+  speculative figure exists. A few
   citations are marked "citation only" where we confirmed them from an abstract or a search excerpt without reading
   the full paper.
 - **On-screen facts:** 163 short statements in `data/blackhole-facts-*.tsv`, each with a source link.

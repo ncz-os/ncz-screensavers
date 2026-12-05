@@ -9,20 +9,16 @@ Sagittarius A*. Default scene is `random`; it changes every 5 minutes.
 ## macOS (Apple silicon)
 
 1. Download `NCZ-BlackHole-0.1.5.dmg` from the release page and open it.
-2. Drag **NCZ Black Hole** to Applications. The **NCZ Black Hole Settings** app and the screen saver
-   (`NCZ Black Hole.saver`) are in the same disk image.
-3. Double-click the `.saver` to install it, then choose it in System Settings > Screen Saver (under "Other").
+2. Double-click **Install NCZ Black Hole.pkg** and follow the prompts. It installs the app and the settings app into
+   Applications, installs the screen saver, selects it as your screen saver and sets a 5 minute idle timeout.
+3. Some Macs need one more step: if System Settings > Screen Saver does not show NCZ Black Hole selected, scroll to "Other",
+   click **NCZ Black Hole**, and check the start time.
 
-The builds are ad-hoc signed, not notarized, so macOS blocks the first launch. On macOS 15 and later, open the app once,
-then go to System Settings > Privacy & Security, scroll down and click **Open Anyway** next to the message about
-NCZ Black Hole. On older macOS, right-click the app and choose Open. To skip the prompt, remove the download quarantine from
-the disk image's contents after copying them:
+The installer is not signed or notarized, so macOS blocks it the first time. Right-click the installer and choose Open, or go to
+System Settings > Privacy & Security, scroll down and click **Open Anyway**. macOS asks for an administrator password.
 
-    xattr -dr com.apple.quarantine "/Applications/NCZ Black Hole.app" "/Applications/NCZ Black Hole Settings.app"
-    xattr -dr com.apple.quarantine "$HOME/Library/Screen Savers/NCZ Black Hole.saver"
-
-To remove it all: delete the two apps from Applications, the `.saver` from `~/Library/Screen Savers`, and the settings and
-shader cache in `~/Library/Application Support/ncz-os`.
+To remove it all, open the disk image again and double-click **Uninstall NCZ Black Hole**. It removes both apps, the saver and
+the settings and shader cache, and restores your previous screen saver choice.
 
 More detail (multiple displays, making it the default saver): [BLACKHOLE-MACOS.md](BLACKHOLE-MACOS.md).
 

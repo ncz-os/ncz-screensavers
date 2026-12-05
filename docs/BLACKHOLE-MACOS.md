@@ -2,7 +2,7 @@
 
 ## Install
 
-- Disk image: open `NCZ-BlackHole-<version>.dmg`. Drag NCZ Black Hole and NCZ Black Hole Settings to Applications, and double-click
+- Disk image: open `NCZ-BlackHole-<version>.dmg` and double-click Install NCZ Black Hole.pkg. It installs the apps and the saver; to remove them, use Uninstall NCZ Black Hole in the same image. The text below describes the manual route: copy NCZ Black Hole and NCZ Black Hole Settings to Applications, and double-click
   `NCZ Black Hole.saver` to install the screen saver (it is copied to `~/Library/Screen Savers`). See BLACKHOLE-INSTALL.md for the Gatekeeper prompt.
 - Building it yourself: `ports/macos/package.sh` builds the app, the settings app, the saver and the disk image.
   `ports/macos/saver/build-saver.sh <dist-dir> [version]` wraps the app in `NCZ Black Hole.saver` (ad-hoc signed,
@@ -28,7 +28,7 @@ The mapping logic (option parsing, rectangle matching, plan of displays) is in `
 
 ## Making it the default screen saver
 
-Not automatic by default. On macOS 14 and later `defaults -currentHost write com.apple.screensaver moduleDict ...` is ignored:
+The installer does this for you (best effort; `ports/macos/set-default.sh`). By hand: On macOS 14 and later `defaults -currentHost write com.apple.screensaver moduleDict ...` is ignored:
 the choice lives in `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist`, which WallpaperAgent owns.
 
 Supported way (two clicks):

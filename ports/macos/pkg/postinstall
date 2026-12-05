@@ -1,0 +1,19 @@
+#!/bin/bash
+# Installs the screen saver for the logged-in user and opens Screen Saver settings.
+src="/Library/Application Support/NCZ Black Hole/NCZ Black Hole.saver"
+user="$(stat -f %Su /dev/console)"
+case "$user" in root|"") exit 0 ;; esac
+home="$(dscl . -read "/Users/$user" NFSHomeDirectory | awk '{print $2}')"
+[ -d "$home" ] || exit 0
+dest="$home/Library/Screen Savers"
+sudo -u "$user" mkdir -p "$dest"
+rm -rf "$dest/NCZ Black Hole.saver"
+cp -R "$src" "$dest/"
+chown -R "$user" "$dest/NCZ Black Hole.saver"
+xattr -dr com.apple.quarantine "$dest/NCZ Black Hole.saver" 2>/dev/null
+# Make it the system screen saver with a 5 minute idle timeout (best effort, original saved for restore).
+sudo -u "$user" -H defaults -currentHost write com.apple.screensaver idleTime -int 300 2>/dev/null
+sudo -u "$user" -H bash "/Library/Application Support/NCZ Black Hole/set-default.sh" "$dest/NCZ Black Hole.saver" >/dev/null 2>&1
+rm -rf "/Library/Application Support/NCZ Black Hole"
+sudo -u "$user" open "x-apple.systempreferences:com.apple.ScreenSaver-Settings" 2>/dev/null
+exit 0

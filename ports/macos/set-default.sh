@@ -17,7 +17,8 @@ fi
 saver="${1:-$HOME/Library/Screen Savers/NCZ Black Hole.saver}"
 [ -d "$saver" ] || { echo "saver not found: $saver" >&2; exit 1; }
 [ -f "$store" ] || { echo "no wallpaper store at $store (set a Screen Saver once in System Settings first)" >&2; exit 1; }
-[ -f "$backup" ] || cp "$store" "$backup"
+# Refresh the backup unless the store already selects this saver (then it holds the earlier, real original).
+grep -aq "NCZ%20Black%20Hole" "$store" || cp "$store" "$backup"
 pkill -x WallpaperAgent 2>/dev/null || true
 sleep 1
 python3 - "$store" "$saver" <<'PY'

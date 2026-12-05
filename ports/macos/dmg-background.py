@@ -10,7 +10,7 @@ scale = max(W * S / img.width, H * S / img.height)
 img = img.resize((int(img.width * scale), int(img.height * scale)), Image.LANCZOS)
 left, top = (img.width - W * S) // 2, (img.height - H * S) // 2
 img = img.crop((left, top, left + W * S, top + H * S))
-img = ImageEnhance.Brightness(img).enhance(0.38)
+img = ImageEnhance.Brightness(img).enhance(0.30)
 d = ImageDraw.Draw(img)
 amber = (255, 158, 26)
 
@@ -28,9 +28,12 @@ def centered(text, y, size, fill):
     d.text(((W * S - w) / 2, y * S), text, font=f, fill=fill)
 
 centered("NCZ BLACK HOLE", 28, 22, amber)
-centered("DRAG THE APP ONTO APPLICATIONS TO INSTALL", 66, 11, (235, 235, 235))
-ax0, ax1, ay = 250 * S, 410 * S, 205 * S
-d.line([(ax0, ay), (ax1 - 14 * S, ay)], fill=amber, width=3 * S)
-d.polygon([(ax1, ay), (ax1 - 20 * S, ay - 12 * S), (ax1 - 20 * S, ay + 12 * S)], fill=amber)
+centered("DOUBLE-CLICK THE INSTALLER TO INSTALL", 66, 11, (235, 235, 235))
+card = Image.new("RGBA", img.size, (0, 0, 0, 0))
+cd = ImageDraw.Draw(card)
+for cx in (215, 445):
+    cd.rounded_rectangle([((cx - 100) * S, 106 * S), ((cx + 100) * S, 266 * S)], radius=18 * S, fill=(244, 244, 246, 238))
+img = Image.alpha_composite(img.convert("RGBA"), card).convert("RGB")
+d = ImageDraw.Draw(img)
 centered("WWW.NCZ-OS.COM", 362, 11, amber)
-img.save(out)
+img.save(out, dpi=(72 * S, 72 * S))

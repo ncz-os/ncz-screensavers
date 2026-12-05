@@ -23,8 +23,8 @@ What this means for you:
 - The screensaver knows roughly how fast your graphics card is (from its name, using published throughput
   figures) and how heavy each scene is. It leaves out of the `random` rotation any scene that cannot reach
   about 18 fps even at 960x540, and starts each remaining scene at the render size that should hold that rate;
-  the adaptive controller then adjusts from measured frame times. Cards it does not recognise keep the old
-  behaviour (all scenes, slow ones dropped after a few seconds). On an Apple M1 Max this means the heavy scenes
+  the adaptive controller then adjusts from measured frame times. Cards it does not recognize keep the old
+  behavior (all scenes, slow ones dropped after a few seconds). On an Apple M1 Max this means the heavy scenes
   start at about 0.52 to 0.58 of the window size and settle at roughly 700x400 to 840x470 on a 1080p window, and the default scene runs at native size. On an Intel Iris Xe, UHD or HD,
   or a software renderer, only `single` is offered; newer Intel Arc integrated graphics also get `galaxy-zoom`; the heavy
   scenes need roughly a GeForce RTX 3060 class card or better. Set `NCZ_BLACKHOLE_SCENES=all` to turn this off, or pin a scene in the settings app.

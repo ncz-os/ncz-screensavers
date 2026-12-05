@@ -1,8 +1,8 @@
 # How real is the Black Hole screensaver?
 
 Short answer: the light is physically computed for a single black hole, and almost everything around it is a
-visualisation. These are not photographs. The Event Horizon Telescope images of M87* and Sagittarius A* are
-reconstructed from 1.3 mm radio data, not visible light, and the colours here are display choices, not
+visualization. These are not photographs. The Event Horizon Telescope images of M87* and Sagittarius A* are
+reconstructed from 1.3 mm radio data, not visible light, and the colors here are display choices, not
 wavelengths mapped to RGB.
 
 The per-effect table is in [BLACKHOLE-PHYSICS-STATUS.md](BLACKHOLE-PHYSICS-STATUS.md). This page is the summary.
@@ -21,12 +21,12 @@ The per-effect table is in [BLACKHOLE-PHYSICS-STATUS.md](BLACKHOLE-PHYSICS-STATU
 
 ## What is approximate
 
-Gravitational redshift, Doppler shift, light travel time, higher-order images, colour from a shifted Planck
+Gravitational redshift, Doppler shift, light travel time, higher-order images, color from a shifted Planck
 spectrum, the telescope-resolution blur, tidal stretching and heating of infalling bodies, and the disk's
 differential rotation are all physically motivated but simplified. The disk is a thin, prescribed model: no limb
 darkening, no corona spectrum, no full radiative transfer.
 
-## Where we take artistic licence
+## Where we take artistic license
 
 - **Everything with more than one black hole.** The binary, merger and three-body scenes superpose single-hole
   lensing. That is not a solution of general relativity, and none of them solves a two-body or three-body
@@ -36,7 +36,7 @@ darkening, no corona spectrum, no full radiative transfer.
   procedural galaxy scaled down by many orders of magnitude.
 - **Quasar and galactic nucleus.** Dust lanes, line-emitting clouds, the star cluster, synchrotron glow and jets
   are display models with no dust microphysics, gas dynamics or radiative transfer.
-- **Colour, exposure and motion.** Palettes (including the holiday ones), tone mapping, automatic exposure and
+- **Color, exposure and motion.** Palettes (including the holiday ones), tone mapping, automatic exposure and
   motion blur are chosen for how they look. Times and distances are compressed so you can watch them.
 - **Spins and viewing angles for named objects.** For M87*, Sagittarius A* and TON 618 these are illustrative model
   parameters (M87* uses 0.94 from the EHT paper's model set, not a measurement).
@@ -59,9 +59,9 @@ Twisted or tilted disks and polarization.
   the full paper.
 - **On-screen facts:** 163 short statements in `data/blackhole-facts-*.tsv`, each with a source link.
 - **Known discrepancy:** the Sagittarius A* mass is 4.154 million solar masses in the preset (GRAVITY 2019) and 4.297
-  million in the catalogue. We have not reconciled them.
+  million in the catalog. We have not reconciled them.
 - **Generated files** (`assets/.../presets/blackhole/` and `src/blackhole_objects_gen.h`) are produced from the
-  catalogue by `tools/bh_objects_gen.py`.
+  catalog by `tools/bh_objects_gen.py`.
 - **Graphics-card speed table** (used to choose scenes and render size): approximate throughput figures from
   vendors' published specifications, adjusted by hand and checked only on an Apple M1 Max and an Intel Iris Xe.
   Treat the numbers as estimates.
@@ -69,4 +69,4 @@ Twisted or tilted disks and polarization.
 ## Reporting errors
 
 If a number or claim is wrong, open an issue on the project with the source you are using. Corrections to the
-catalogue go through the catalogue file and the generator, not the generated files.
+catalog go through the catalog file and the generator, not the generated files.

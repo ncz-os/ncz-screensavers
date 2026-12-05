@@ -12,7 +12,7 @@ How close to real it is, where it is artistic, and where the data comes from: [B
 
 1. Download `NCZ-BlackHole-0.1.5.dmg` from the release page and open it.
 2. Double-click **Install NCZ Black Hole.pkg** and follow the prompts. It installs the app and the settings app into
-   Applications, installs the screen saver, selects it as your screen saver and sets a 5 minute idle timeout.
+   Applications, installs the screensaver, selects it as your screensaver and sets a 5 minute idle timeout.
 3. Some Macs need one more step: if System Settings > Screen Saver does not show NCZ Black Hole selected, scroll to "Other",
    click **NCZ Black Hole**, and check the start time.
 
@@ -20,7 +20,7 @@ The installer is not signed or notarized, so macOS blocks it the first time. Rig
 System Settings > Privacy & Security, scroll down and click **Open Anyway**. macOS asks for an administrator password.
 
 To remove it all, open the disk image again and double-click **Uninstall NCZ Black Hole**. It removes both apps, the saver and
-the settings and shader cache, and restores your previous screen saver choice.
+the settings and shader cache, and restores your previous screensaver choice.
 
 More detail (multiple displays, making it the default saver): [BLACKHOLE-MACOS.md](BLACKHOLE-MACOS.md).
 

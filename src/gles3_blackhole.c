@@ -1944,7 +1944,8 @@ static GLuint bh_build_program(const char*vs,const char*fs){
  double est=cached?bh_est_read(path):0;
  if(est<=0){
 #ifdef _WIN32
-  est=150;
+  {const char*rr=(const char*)glGetString(GL_RENDERER);
+   est=(rr&&strcasestr(rr,"intel"))?240:120;}   /* measured: about 4 minutes for the default scene on an Iris Xe */
 #endif
  }
  Uint64 b0=SDL_GetTicks();
@@ -3477,21 +3478,93 @@ static void bh_scene_mark_heavy(const char*renderer,const char*scene){
  FILE*f=fopen(path,"a");if(!f)return;
  fprintf(f,"%s\t%s\n",renderer,scene);fclose(f);
 }
+/* ---- GPU capability and scene cost -------------------------------------------------------------------------
+ * Each scene costs a roughly fixed time per million pixels (measured on an Apple M1 Max, ANGLE over Metal, in a
+ * 1920x1080 window at render scales 1.0, 0.667, 0.5 and 0.333: frame time follows the pixel count for every scene).
+ * A GPU's speed is its approximate FP32 throughput relative to the M1 Max (10.4 TFLOPS), from the vendors'
+ * published specifications, reduced for dual-issue parts (Ampere, Ada, Blackwell, RDNA 3 and 4) that advertise
+ * more than a shader like this one can use. These are estimates: the adaptive render-scale controller still
+ * corrects the size from measured frame times. Unlisted GPUs return 0 and keep the old behaviour.
+ * NCZ_BLACKHOLE_GPU_SCORE=<x> overrides the score (1 = M1 Max). */
+typedef struct{const char*name;double score;}BhGpuScore;
+static const BhGpuScore BH_GPU_SCORES[]={
+ /* software renderers */
+ {"llvmpipe",.01},{"softpipe",.005},{"lavapipe",.01},{"swiftshader",.01},{"microsoft basic",.01},{"warp",.01},
+ /* Apple silicon, most specific first */
+ {"M1 Ultra",2.0},{"M1 Max",1.0},{"M1 Pro",.5},{"M2 Ultra",2.6},{"M2 Max",1.3},{"M2 Pro",.65},{"M3 Max",1.5},{"M3 Pro",.55},
+ {"M4 Max",1.7},{"M4 Pro",.9},{"M1",.25},{"M2",.35},{"M3",.4},{"M4",.43},
+ /* NVIDIA */
+ {"RTX 5090",7.0},{"RTX 5080",3.8},{"RTX 5070 Ti",3.0},{"RTX 5070",2.1},{"RTX 5060 Ti",1.5},{"RTX 5060",1.25},
+ {"RTX 4090",5.5},{"RTX 4080",3.3},{"RTX 4070 Ti",2.7},{"RTX 4070",2.0},{"RTX 4060 Ti",1.5},{"RTX 4060",1.0},{"RTX 4050",.8},
+ {"RTX 3090",2.4},{"RTX 3080",2.0},{"RTX 3070",1.4},{"RTX 3060 Ti",1.1},{"RTX 3060",.85},{"RTX 3050",.6},
+ {"RTX 2080",.95},{"RTX 2070",.72},{"RTX 2060",.62},{"GTX 1660",.48},{"GTX 1650",.29},{"GTX 1080",1.0},{"GTX 1070",.62},
+ {"GTX 1060",.42},{"GTX 1050",.2},
+ /* AMD */
+ {"RX 9070",3.2},{"RX 7900",3.8},{"RX 7800",2.3},{"RX 7700",2.2},{"RX 7600",1.4},{"RX 6900",2.2},{"RX 6800",1.8},{"RX 6700",1.3},
+ {"RX 6600",.9},{"RX 6500",.56},{"RX 5700",.94},{"RX 5600",.7},{"RX 5500",.5},{"RX Vega",1.0},{"RX 580",.6},{"RX 570",.5},
+ {"890M",.65},{"780M",.5},{"760M",.3},{"680M",.3},{"660M",.2},{"Radeon Graphics",.3},{"Vega",.15},
+ /* Intel */
+ {"Arc(TM) A770",1.5},{"Arc(TM) A750",1.3},{"Arc(TM) A580",.95},{"Arc(TM) A380",.35},{"Arc(TM) B580",1.2},{"Arc(TM) B570",1.1},
+ {"Arc(TM) Graphics",.3},{"Iris(R) Xe",.18},{"Iris(R) Plus",.1},{"UHD Graphics",.05},{"HD Graphics",.03},
+ {NULL,0}
+};
+static double bh_gpu_score(const char*r){
+ const char*e=getenv("NCZ_BLACKHOLE_GPU_SCORE");
+ if(e&&*e){double v=atof(e);if(v>0)return v;}
+ if(!r||!*r)return 0;
+ for(int i=0;BH_GPU_SCORES[i].name;i++)if(strcasestr(r,BH_GPU_SCORES[i].name))return BH_GPU_SCORES[i].score;
+ return 0;
+}
+/* Milliseconds per million pixels on the M1 Max; 0 = unknown scene. */
+static double bh_scene_cost(const char*scene){
+ static const struct{const char*n;double k;}t[]={{"single",12.},{"galaxy-zoom",30.},{"quasar",40.},{"merger",81.},{"binary",91.},
+  {"tidal-disruption",100.},{"three-body",107.},{NULL,0}};
+ for(int i=0;t[i].n;i++)if(!strcmp(scene,t[i].n))return t[i].k;
+ return 0;
+}
+#define BH_TARGET_FPS 18.
+#define BH_FLOOR_MPIX (960.*540./1e6)
+/* Largest frame, in millions of pixels, this GPU draws at the target rate; 0 = no opinion. */
+static double bh_scene_max_mpix(const char*renderer,const char*scene){
+ double s=bh_gpu_score(renderer),k=bh_scene_cost(scene);
+ if(s<=0||k<=0)return 0;
+ return (1000./BH_TARGET_FPS)*s/k;
+}
 static const char*bh_pick_random_scene(uint32_t seed,char*out,size_t n){
  const char*renderer=(const char*)glGetString(GL_RENDERER);if(!renderer)renderer="";
  const char*skip=getenv("NCZ_BLACKHOLE_SCENE_LAST");
- const char*ok[BH_RANDOM_POOL_N];int k=0;
+ const char*sc_env=getenv("NCZ_BLACKHOLE_SCENES");
+ int all=sc_env&&!strcasecmp(sc_env,"all");
+ const char*ok[BH_RANDOM_POOL_N];int k=0,dropped=0;
  for(int i=0;i<BH_RANDOM_POOL_N;i++){
   if(skip&&!strcmp(skip,BH_RANDOM_POOL[i]))continue;
   if(bh_scene_is_heavy(renderer,BH_RANDOM_POOL[i]))continue;
+  /* A scene that cannot reach the target rate even at the 960x540 floor is not offered on this GPU. */
+  double mp=all?0:bh_scene_max_mpix(renderer,BH_RANDOM_POOL[i]);
+  if(mp>0&&mp<BH_FLOOR_MPIX&&strcmp(BH_RANDOM_POOL[i],"single")){dropped++;continue;}
   ok[k++]=BH_RANDOM_POOL[i];
  }
+ if(dropped)fprintf(stderr,"[diag] blackhole scene=random: %d scene(s) left out for this GPU (score %.2f, renderer=%s)\n",dropped,bh_gpu_score(renderer),renderer);
  if(!k){snprintf(out,n,"single");return out;}
+ if(k==1)g_bh_scene_rotate_s=0.;
  uint32_t z=seed?seed:(uint32_t)time(NULL)^(uint32_t)getpid()*2654435761u;
  z^=z<<13;z^=z>>17;z^=z<<5;
  snprintf(out,n,"%s",ok[z%(uint32_t)k]);
  fprintf(stderr,"[diag] blackhole scene=random picked %s from %d candidate(s)\n",out,k);
  return out;
+}
+/* The render scale this scene starts at on this GPU and display; 0 = no opinion. The controller refines it. */
+double ncz_hack_scene_start_scale(int nw,int nh){
+ const char*e=getenv("NCZ_BLACKHOLE_SCENES");
+ if(e&&!strcasecmp(e,"all"))return 0;
+ const char*r=(const char*)glGetString(GL_RENDERER);
+ double mp=bh_scene_max_mpix(r,g_bh_scene_name);
+ if(mp<=0||nw<2||nh<2)return 0;
+ double native=(double)nw*(double)nh/1e6;
+ if(mp>=native)return 1.0;
+ double sc=sqrt(mp/native);
+ fprintf(stderr,"[diag] blackhole scene %s on this GPU: about %.2f Mpix at %.0f fps, starting at render scale %.3f\n",g_bh_scene_name,mp,BH_TARGET_FPS,sc);
+ return sc;
 }
 static void bh_scene_watch(double dt_ms){
  static double elapsed_s;static int slow_run,done;

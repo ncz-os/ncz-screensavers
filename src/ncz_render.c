@@ -314,3 +314,21 @@ void ncz_uniform_invalidate_all(NczUniformCache *c) {
 int ncz_uniform_cache_count(const NczUniformCache *c) { return c ? c->count : 0; }
 unsigned long ncz_uniform_cache_misses(const NczUniformCache *c) { return c ? c->misses : 0; }
 unsigned long ncz_uniform_cache_hits(const NczUniformCache *c) { return c ? c->hits : 0; }
+
+int ncz_render_scale_restart(NczRenderScale *c, double scale) {
+    if (!c) return 0;
+    if (scale < c->min_scale) scale = c->min_scale;
+    if (scale > c->max_scale) scale = c->max_scale;
+    double q = scale_quantise(scale);
+    if (q < c->min_scale) q = c->min_scale;
+    if (q > c->max_scale) q = c->max_scale;
+    c->pending = q;
+    c->smoothed_ms = 0.0;
+    c->have_sample = 0;
+    c->down_streak = 0;
+    c->up_streak = 0;
+    c->overload_streak = 0;
+    if (fabs(q - c->scale) < NCZ_RENDER_SCALE_STEP - 1e-9) return 0;
+    c->scale = q;
+    return 1;
+}

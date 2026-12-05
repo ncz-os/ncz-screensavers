@@ -32,7 +32,7 @@ More detail (multiple displays, making it the default saver): [BLACKHOLE-MACOS.m
 Silent install: `NCZ-BlackHole-Setup-0.1.5.exe /S`. Uninstall from Apps > Installed apps.
 
 The installer is not code-signed, so SmartScreen shows "Windows protected your PC": choose More info, then Run anyway.
-The first run compiles its shaders, which can take several minutes on integrated graphics; later runs start from a cache.
+The first run compiles its shaders: about 4 minutes on Intel integrated graphics, where only the default scene is used, and less on a discrete card. Later runs start from a cache.
 It uses OpenGL ES through ANGLE (Direct3D 11).
 
 ## Linux

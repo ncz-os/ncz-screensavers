@@ -21,8 +21,22 @@ What this means for you:
   (`~/.cache/ncz-screensavers/blackhole-heavy-scenes.txt`). On this Mac only `single`
   stays in the rotation.
 - Pin a scene with `scene` in the settings app if you want one regardless of speed.
-- Intel integrated graphics on Windows (for example Iris Xe) may fall well below 20 fps in
-  the full-quality class and take minutes to compile shaders on first run.
+- The screensaver knows roughly how fast your graphics card is (from its name, using published throughput
+  figures) and how heavy each scene is. It leaves out of the `random` rotation any scene that cannot reach
+  about 18 fps even at 960x540, and starts each remaining scene at the render size that should hold that rate;
+  the adaptive controller then adjusts from measured frame times. Cards it does not recognise keep the old
+  behaviour (all scenes, slow ones dropped after a few seconds). On an Apple M1 Max this means the heavy scenes
+  run at roughly 720x400 to 840x470 on a 1080p screen and the default scene at native size. On an Intel Iris Xe
+  only `single` is offered. Set `NCZ_BLACKHOLE_SCENES=all` to turn this off, or pin a scene in the settings app.
+- Windows compiles shaders on first run through Direct3D, and this depends on the CPU: measured on an Iris Xe
+  about 4 minutes for `single` and `galaxy-zoom`, and over 15 minutes without finishing for `binary`, `merger`
+  and `tidal-disruption`. The splash shows an elapsed time, a typical time, and "still working" if it runs long.
+- Pin a scene with `scene` in the settings app if you want one regardless of speed.
+- Intel integrated graphics (UHD, Iris Xe) and software renderers only get the `single` scene in the
+  `random` rotation. Measured on an Iris Xe under Windows (ANGLE over Direct3D 11), the first-run shader
+  compile takes about 4 minutes for `single` and `galaxy-zoom`, and more than 15 minutes without finishing for
+  `binary`, `merger` and `tidal-disruption`. Intel Arc counts as a discrete card and keeps all scenes.
+  Pin a scene in the settings app, or set `NCZ_BLACKHOLE_SCENES=all`, to override.
 - Lowering the render scale does not fix the scenes above: their cost is inside the shader.
 
 ## Linux, default scene, real-time, 1536x960 (headless, median frame time)
@@ -43,7 +57,7 @@ The Mali GPU on the Sky1 board also needs a live session.
 2. Jets and bloom cost a large share of the merger frame; make both cheaper or adaptive.
 3. Telescope blur (EHT look) cost; verify and reduce.
 4. Galaxy-zoom: do not zoom out as far as it does now; the first frame at 4K takes about 900 ms.
-5. Intel Iris Xe on Windows is classed as a full-quality GPU; re-class it and cut first-run shader compile time.
+5. Cut first-run shader compile time on Windows (about 4 minutes for the default scene on Iris Xe).
 6. Windows keeps its first random scene (no rotation) until a restart-free scene switch exists.
 7. HUD text auto-contrast over bright regions.
 8. Realism pass: lens boost, photon ring and disk gains, closer camera, far-side lensed image.

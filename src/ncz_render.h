@@ -107,6 +107,10 @@ int ncz_render_scale_update(NczRenderScale *c, double dt_ms, unsigned long frame
 /* The scale that is currently applied. */
 double ncz_render_scale_value(const NczRenderScale *c);
 
+/* Start the controller from this scale (clamped to its limits), dropping the samples taken so far. Returns 1 when
+ * the applied scale changed. */
+int ncz_render_scale_restart(NczRenderScale *c, double scale);
+
 /* The smoothed frame time the controller is acting on (ms). */
 double ncz_render_scale_smoothed_ms(const NczRenderScale *c);
 

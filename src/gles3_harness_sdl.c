@@ -65,6 +65,7 @@ extern struct xscreensaver_function_table HACK_TABLE;
 extern void ncz_hack_preinit(int argc, char **argv) __attribute__((weak));
 extern int ncz_hack_fixed_render_size(int w, int h, int *rw, int *rh) __attribute__((weak));
 extern double ncz_hack_scale_floor(void) __attribute__((weak));
+extern double ncz_hack_scene_start_scale(int native_w, int native_h) __attribute__((weak));
 /* Text at drawable resolution: the hack leaves its overlay for a pass after the
  * upscale (announce the drawable size before the draw, collect after the blit). */
 extern void ncz_hack_overlay_native_target(int native_w, int native_h) __attribute__((weak));
@@ -611,6 +612,7 @@ int main(int argc, char **argv)
     configure_dump();
 
     unsigned long frame = 0;
+    bool scene_scale_done = false;
     Uint64 previous = 0;
     bool running = true;
     while (running) {
@@ -633,6 +635,17 @@ int main(int argc, char **argv)
             continue;
         }
         if (w != app.native_w || h != app.native_h) apply_render_size(w, h);
+        if (!scene_scale_done && app.configured) {
+            /* The scene is known once the first size is applied: start from the size this GPU can hold it at. */
+            scene_scale_done = true;
+            if (ncz_hack_scene_start_scale && !ncz_cfg_render_scale_is_set() && ncz_cfg_scale_auto()) {
+                double want = ncz_hack_scene_start_scale(w, h);
+                if (want > 0.0 && ncz_render_scale_restart(&app.controller, want)) {
+                    app.scale = ncz_render_scale_value(&app.controller);
+                    apply_render_size(w, h);
+                }
+            }
+        }
         Uint64 start = SDL_GetTicksNS();
         draw_and_swap(frame++);
         Uint64 presented = SDL_GetTicksNS();

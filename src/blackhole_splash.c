@@ -83,9 +83,12 @@ void bhs_draw(const bhs_info *in, double el, int w, int h)
     add(it, &n, "", 1, 2, 0);
     if (in->est_seconds > 0) {
         double f = el / in->est_seconds;
-        if (f > .97) f = .97;
-        snprintf(b, sizeof b, "ELAPSED %d:%02d   TYPICAL %d:%02d   %d%%", sec / 60, sec % 60,
-                 (int)in->est_seconds / 60, (int)in->est_seconds % 60, (int)(f * 100));
+        if (f >= 1.0)
+            snprintf(b, sizeof b, "ELAPSED %d:%02d   TYPICAL %d:%02d   STILL WORKING", sec / 60, sec % 60,
+                     (int)in->est_seconds / 60, (int)in->est_seconds % 60);
+        else
+            snprintf(b, sizeof b, "ELAPSED %d:%02d   TYPICAL %d:%02d   %d%%", sec / 60, sec % 60,
+                     (int)in->est_seconds / 60, (int)in->est_seconds % 60, (int)(f * 100));
     } else {
         snprintf(b, sizeof b, "ELAPSED %d:%02d", sec / 60, sec % 60);
     }
@@ -142,9 +145,8 @@ void bhs_draw(const bhs_info *in, double el, int w, int h)
         if (i == bar_at) {
             int bh = gh * s / 2 + 2, bw = colw;
             rect(x0, y, bw, bh, h, .16f, .10f, .03f);
-            if (in->est_seconds > 0) {
+            if (in->est_seconds > 0 && el < in->est_seconds) {
                 double f = el / in->est_seconds;
-                if (f > .97) f = .97;
                 rect(x0, y, (int)(bw * f), bh, h, .95f, .62f, .15f);
             } else {
                 int seg = bw / 5, pos = (int)((bw - seg) * (0.5 + 0.5 * sin(el * 2.0)));

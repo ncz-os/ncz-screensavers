@@ -25,8 +25,9 @@ What this means for you:
   about 18 fps even at 960x540, and starts each remaining scene at the render size that should hold that rate;
   the adaptive controller then adjusts from measured frame times. Cards it does not recognise keep the old
   behaviour (all scenes, slow ones dropped after a few seconds). On an Apple M1 Max this means the heavy scenes
-  start at about 0.52 to 0.58 of the window size and settle at roughly 700x400 to 840x470 on a 1080p window, and the default scene runs at native size. On an Intel Iris Xe
-  only `single` is offered. Set `NCZ_BLACKHOLE_SCENES=all` to turn this off, or pin a scene in the settings app.
+  start at about 0.52 to 0.58 of the window size and settle at roughly 700x400 to 840x470 on a 1080p window, and the default scene runs at native size. On an Intel Iris Xe, UHD or HD,
+  or a software renderer, only `single` is offered; newer Intel Arc integrated graphics also get `galaxy-zoom`; the heavy
+  scenes need roughly a GeForce RTX 3060 class card or better. Set `NCZ_BLACKHOLE_SCENES=all` to turn this off, or pin a scene in the settings app.
 - Windows compiles shaders on first run through Direct3D, and this depends on the CPU: measured on an Iris Xe
   about 4 minutes for `single` and `galaxy-zoom`, and over 15 minutes without finishing for `binary`, `merger`
   and `tidal-disruption`. The splash shows an elapsed time, a typical time, and "still working" if it runs long.

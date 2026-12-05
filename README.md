@@ -33,6 +33,10 @@ Download the installers from the [releases page](../../releases), read
 [docs/BLACKHOLE-INSTALL.md](docs/BLACKHOLE-INSTALL.md) for setup, and see
 [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md) for what to expect on your hardware.
 
+The light around a single black hole is computed from general relativity; most of the rest is visualisation.
+[docs/BLACKHOLE-FIDELITY.md](docs/BLACKHOLE-FIDELITY.md) says what is simulated closely, where we take artistic
+licence, and where the data comes from.
+
 ![Black Hole](docs/screenshots/blackhole/black-hole-tidal-disruption.jpg)
 
 ## Documentation

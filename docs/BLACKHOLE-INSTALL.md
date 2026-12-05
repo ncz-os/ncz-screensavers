@@ -4,6 +4,8 @@ A real-time black hole you can leave running: ray-traced lensing, an accretion d
 (single, binary, merger, tidal disruption, galaxy zoom, three-body, quasar) plus named presets for M87* and
 Sagittarius A*. Default scene is `random`; it changes every 5 minutes.
 
+How close to real it is, where it is artistic, and where the data comes from: [BLACKHOLE-FIDELITY.md](BLACKHOLE-FIDELITY.md).
+
 ![single](screenshots/blackhole/black-hole-single.jpg)
 
 ## macOS (Apple silicon)

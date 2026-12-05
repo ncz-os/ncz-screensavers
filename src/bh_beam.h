@@ -4,6 +4,18 @@
 #include "blackhole_mass.h"
 
 #define BH_BEAM_RADIUS 100
+/* The telescope beam the `eht-look` toggle asks for, in microarcseconds. */
+#define BH_BEAM_LOOK_FWHM 20.0
+
+/* Effective telescope beam FWHM in microarcseconds (0 = sharp image).
+ * Precedence: an explicit `eht-beam` > 0 (command line, preset, environment,
+ * saved config or advanced override) always wins; otherwise the 20 uas EHT
+ * look when the `eht-look` toggle is on; otherwise 0 (off by default). */
+static inline double bh_beam_effective(double eht_beam, int eht_look)
+{
+    if (eht_beam > 0) return eht_beam;
+    return eht_look ? BH_BEAM_LOOK_FWHM : 0;
+}
 
 static inline double bh_beam_shadow_uas(double mass, double mpc)
 {

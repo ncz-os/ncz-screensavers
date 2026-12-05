@@ -8,12 +8,7 @@
 #   row 6: classic-quarter (render-scale=0.25)
 set -u
 
-NCZ_TOOL=make-contact-sheet
-# shellcheck source=tools/ncz-test-hosts.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ncz-test-hosts.sh"
-ncz_remote_select
-
-ROOT="${1:-${NCZ_TEST_WORKDIR:-$HOME/build-tmp}/classics-fidelity}"
+ROOT="${1:-$HOME/build-tmp/classics-fidelity}"
 OUT="${ROOT}/contact-sheets"
 REF="${ROOT}/ref-legacy"
 
@@ -21,11 +16,22 @@ mkdir -p "$OUT"
 
 HACKS=(voronoi gravitywell hexstrut cubestorm crackberg cityflow noof geodesic gibson hypertorus klein projectiveplane)
 
-SSH="ssh ${NCZ_SSH_OPTS} ${NCZ_REMOTE_USER}@${NCZ_REMOTE_HOST}"
+REMOTE_USER="${REMOTE_USER:?set REMOTE_USER (lab host login)}"
+REMOTE_HOST="${REMOTE_HOST:?set REMOTE_HOST (lab host address)}"
+# Normal ssh configuration (keys, agent, ssh_config) unless SSH_PREFIX supplies a
+# password wrapper (SSH_PREFIX, with the password read from the environment,
+# never a literal on the command line; see TOOLS.md); then public-key auth is switched off so
+# the wrapper's password is the one used. Same options for ssh and scp.
+SSH_AUTH_OPTS=()
+if [ -n "${SSH_PREFIX:-}" ]; then
+    SSH_AUTH_OPTS=(-o PubkeyAuthentication=no -o IdentityAgent=none -o IdentitiesOnly=yes -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1)
+fi
+# shellcheck disable=SC2206  # SSH_PREFIX is a command prefix, split on purpose
+SSH=(${SSH_PREFIX:-} ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${SSH_AUTH_OPTS[@]+"${SSH_AUTH_OPTS[@]}"} "${REMOTE_USER}@${REMOTE_HOST}")
 
 # Make sure the audit dir exists on the host and the references are pushed.
-$SSH "mkdir -p /tmp/audit/ref /tmp/audit/captures /tmp/audit/legend" 2>&1 >/dev/null
-$SSH "rm -rf /tmp/audit/ref/* /tmp/audit/captures/* /tmp/audit/legend/*" 2>&1 >/dev/null
+"${SSH[@]}" "mkdir -p /tmp/audit/ref /tmp/audit/captures /tmp/audit/legend" 2>&1 >/dev/null
+"${SSH[@]}" "rm -rf /tmp/audit/ref/* /tmp/audit/captures/* /tmp/audit/legend/*" 2>&1 >/dev/null
 
 # Push the reference frames
 for hack in "${HACKS[@]}"; do
@@ -44,12 +50,12 @@ done
 LABELS=("legacy GL1" "classic" "enhanced" "enhanced --bloom=0" "enhanced --aa=0" "classic --scale=0.25")
 for i in "${!LABELS[@]}"; do
     r=$i
-    timeout 30 $SSH "magick -size 200x250 xc:'#1a1a1a' -fill white -gravity center -font Helvetica -pointsize 22 -annotate +0+0 '${LABELS[$r]}' /tmp/audit/legend/lab_${r}.png" 2>&1 >/dev/null
+    timeout 30 "${SSH[@]}" "magick -size 200x250 xc:'#1a1a1a' -fill white -gravity center -font Helvetica -pointsize 22 -annotate +0+0 '${LABELS[$r]}' /tmp/audit/legend/lab_${r}.png" 2>&1 >/dev/null
 done
 
 # Push the captures
 tar -C /tmp/audit-staging -cf - . | \
-    $SSH "tar -C /tmp/audit -xf -" 2>&1 | tail -3
+    "${SSH[@]}" "tar -C /tmp/audit -xf -" 2>&1 | tail -3
 
 # Now build the sheets on the host.  For each hack, we build a single magick
 # command that:
@@ -83,12 +89,13 @@ for hack in "${HACKS[@]}"; do
 done
 
 # Run on host
-$SSH "$SHEET_CMD" 2>&1 | tail -5
+"${SSH[@]}" "$SHEET_CMD" 2>&1 | tail -5
 
 # Pull sheets back
 for hack in "${HACKS[@]}"; do
-    scp ${NCZ_SSH_OPTS} \
-        ${NCZ_REMOTE_USER}@${NCZ_REMOTE_HOST}:/tmp/audit/sheet_${hack}.png "${OUT}/${hack}-sheet.png" 2>&1 | tail -1
+    ${SSH_PREFIX:-} scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+        ${SSH_AUTH_OPTS[@]+"${SSH_AUTH_OPTS[@]}"} \
+        ${REMOTE_USER}@${REMOTE_HOST}:/tmp/audit/sheet_${hack}.png "${OUT}/${hack}-sheet.png" 2>&1 | tail -1
 done
 
 ls -la "$OUT/"

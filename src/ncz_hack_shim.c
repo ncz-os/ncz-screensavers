@@ -44,8 +44,13 @@
 #include <string.h>
 #include <ctype.h>
 #include <math.h>
+#ifdef NCZ_SDL
+#include <SDL3/SDL_timer.h>
+#define random() ((long)(SDL_rand_bits() >> 1))
+#else
 #include <unistd.h>
 #include <sys/time.h>
+#endif
 
 /*
  * g_harness_egl_display / g_harness_egl_surface / g_harness_egl_context —
@@ -95,6 +100,7 @@ Bool        mono_p   = False;
  * the screensaver looks the same on every run (deterministic).
  */
 
+#ifndef NCZ_SDL
 static int frand_initialized = 0;
 static double frand_max;
 
@@ -156,6 +162,9 @@ double frand(double n) {
     frand_init();
     return n * ((double)((unsigned long)random() >> 16) / frand_max);
 }
+#else
+double frand(double n) { return n * SDL_randf(); }
+#endif
 
 /* ----------------------------------------------------------------------- */
 /* xlockmore_mi_init                                                       */
@@ -255,6 +264,7 @@ void glXSwapBuffers(Display *dpy, Window drawable) {
      * X server. We delegate to eglSwapBuffers on the harness's surface.
      */
     (void)dpy; (void)drawable;
+#ifndef NCZ_SDL
     if (!g_harness_initialized || !g_harness_egl_display || !g_harness_egl_surface) {
         /* No-op before harness is ready; this can happen during
          * init_GL's check_gl_error path. */
@@ -262,6 +272,7 @@ void glXSwapBuffers(Display *dpy, Window drawable) {
     }
     eglSwapBuffers((EGLDisplay)g_harness_egl_display,
                    (EGLSurface)g_harness_egl_surface);
+#endif
 }
 
 void glXDestroyContext(Display *dpy, GLXContext ctx) {
@@ -1239,10 +1250,14 @@ void gltrackball_get_quaternion(trackball_state *ts, float q[4])
 #include <time.h>
 void screenhack_usleep(unsigned long usecs)
 {
+#ifdef NCZ_SDL
+    SDL_DelayNS((Uint64)usecs * 1000);
+#else
     struct timespec ts;
     ts.tv_sec  = (time_t)  (usecs / 1000000UL);
     ts.tv_nsec = (long) ((usecs % 1000000UL) * 1000UL);
     nanosleep(&ts, NULL);
+#endif
 }
 
 /* --- texture-font stubs (texfont.h) ------------------------------------ *

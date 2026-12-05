@@ -16,7 +16,7 @@ Pins:
   - `min-gpu-class` uses a class `bh_class_rank` actually ranks (anything else
     silently ranks as weak);
   - the randomizer's palette array follows the header's palette order with
-    the explicit-only ember and frost palettes omitted and its draw modulus unchanged.
+    the explicit-only hybrid palettes omitted and its draw modulus unchanged.
 
 The mutation test writes to `tmp_path` only: the committed doc is never edited
 by a test.
@@ -46,6 +46,7 @@ PRESET_KEYS = {
     "accuracy",
     "sources",
     "min-gpu-class",
+    "randomize",
     "measured",
 }
 ACCURACY_LABELS = {"faithful", "artistic"}
@@ -239,6 +240,8 @@ def conf_findings(catalogue, table):
             findings.append(
                 f"{preset_id}: accuracy {preset['accuracy']!r} is not a label"
             )
+        if "randomize" in preset and preset["randomize"] != "off":
+            findings.append(f"{preset_id}: randomize metadata must be off")
         for key, value in sorted(values.items()):
             opt = table.get(key)
             if opt is None:
@@ -316,7 +319,15 @@ def test_every_preset_min_gpu_class_is_ranked_by_the_randomizer():
 def test_randomizer_palette_list_matches_the_header():
     table = opt_table()
     size, palettes, modulus = randomizer_palettes()
-    assert table["palette"]["choices"].split(",") == [*palettes, "ember", "frost"]
+    hybrid_table = (ROOT / "src" / "blackhole_palette.h").read_text()
+    hybrid_palettes = re.findall(r'^    \{"([a-z]+)", \{\{', hybrid_table, re.MULTILINE)
+    assert len(hybrid_palettes) == 13
+    catalogue = read_catalogue()
+    for name in hybrid_palettes:
+        assert catalogue[name]["preset"]["randomize"] == "off"
+    assert table["palette"]["choices"].split(",") == [
+        *palettes, "ember", "frost", *hybrid_palettes,
+    ]
     assert size == len(palettes)
     assert modulus == len(palettes), (
         f"the palette draw is modulo {modulus} over {len(palettes)} palettes"

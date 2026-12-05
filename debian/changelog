@@ -1,3 +1,16 @@
+ncz-screensavers (0.8.23) unstable; urgency=medium
+
+  * Black Hole: supermassive environment (dusty torus, line clouds, nuclear
+    star cluster), seeded automatic disk tilt capped at 15 degrees, seeded
+    infall bodies with mass-aware environments and an EHT-style beam.
+  * Black Hole: ember and frost palettes; Kerr shadow with a load-independent
+    bake, cancel and ring state; mass-dependent tidal disruption and debris.
+  * Idle-aware Black Hole console saver daemon.
+  * Fix stale test expectations (exposure, xshadertoy sync, magmasimplex
+    options).
+
+ -- Jason Perlow <jperlow@gmail.com>  Mon, 23 Nov 2026 00:45:00 -0500
+
 ncz-screensavers (0.8.22) unstable; urgency=medium
 
   * Lock-hosted saver: fix the picture showing one magnified corner when the

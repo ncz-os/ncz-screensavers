@@ -13,9 +13,14 @@ project(
         'warning_level=2',
         # Default -O0/-g; downstream packagers usually override.
     ],
-    version: '0.8.22',
+    version: '0.8.23',
     license: 'Apache-2.0',
 )
+
+if get_option('platform_backend') == 'sdl'
+    subdir('ports/sdl')
+    subdir_done()
+endif
 
 # ---------------------------------------------------------------------------
 # Ship set (operator-ratified 2026-09-29) — the ONLY executables that are
@@ -1220,6 +1225,22 @@ test_harness_cfg = executable(
     install: false,
 )
 test('harness_cfg', test_harness_cfg)
+test_display_map = executable(
+    'test_display_map',
+    files(['tests/test_display_map.c']),
+    include_directories: inc,
+    install: false,
+)
+test('display_map', test_display_map)
+test_harness_presets = executable(
+    'test_harness_presets',
+    files(['tests/test_harness_presets.c', 'src/ncz_harness_cfg.c', 'src/ncz_options.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('harness-list-presets', test_harness_presets)
 # Continuous render-scale controller (replaces the old 1.0/0.75/0.5/0.35
 # ladder): convergence, no oscillation under noisy frame times, clamping at
 # the minimum and the maximum, and the render-height cap.
@@ -1232,6 +1253,34 @@ test_render_scale = executable(
     install: false,
 )
 test('render_scale_controller', test_render_scale)
+# Start scale on a weak GPU class: a hack whose ncz_hack_native_scale() hook
+# returns 1 (Black Hole) starts at 1.0; a hack without the hook keeps the 0.5
+# start. A copy of tests/test_native_scale_hook.c.in defines the hook for the
+# first kind.
+configure_file(
+    input: files('tests/test_native_scale_hook.c.in'),
+    output: 'test_native_scale_hook.c',
+    copy: true,
+)
+test_render_start_native = executable(
+    'test_render_start_native',
+    ['tests/test_render_start_scale.c', 'src/ncz_render.c',
+     meson.current_build_dir() / 'test_native_scale_hook.c'],
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE', '-DNCZ_EXPECT_NATIVE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('render_start_scale_native', test_render_start_native)
+test_render_start_default = executable(
+    'test_render_start_default',
+    ['tests/test_render_start_scale.c', 'src/ncz_render.c'],
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE', '-DNCZ_NO_HOOK'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('render_start_scale_default', test_render_start_default)
 # Uniform-location cache (src/ncz_render.c): one glGetUniformLocation per
 # (program, name) pair instead of one per draw, keyed by program AND name,
 # invalidated on relink and on context loss. The GL query is a hook, so the
@@ -1292,6 +1341,14 @@ test_blackhole_bipolar = executable(
     dependencies: [dep_m],
     install: false,
 )
+test_blackhole_season = executable(
+    'test_blackhole_season',
+    files(['tests/test_blackhole_season.c', 'src/ncz_options.c']),
+    include_directories: inc, c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m], install: false,
+)
+test('blackhole-season', test_blackhole_season,
+    env: ['NCZ_BLACKHOLE_DATE=2026-10-31'])
 test('blackhole-baked-noise', test_bh_noise_bake)
 # blackhole cadence predicate / transition: the adaptive-quality controller
 # must classify a frame's inter-draw dt against the ACTIVE feed budget
@@ -1366,6 +1423,78 @@ test_blackhole_telemetry_opt = executable(
 )
 test('blackhole-telemetry-option', test_blackhole_telemetry_opt,
      args: [meson.project_source_root()])
+
+# The `eht-look` option: off by default, the effective-beam precedence
+# (explicit eht-beam > eht-look > sharp), the CSV/env/CLI channels, and the
+# two named-hole presets shipping eht-beam=0. Drives the REAL option table
+# and the pure bh_beam header.
+test_blackhole_eht_look = executable(
+    'test_blackhole_eht_look',
+    files(['tests/test_blackhole_eht_look.c', 'src/ncz_options.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-eht-look-option', test_blackhole_eht_look,
+     args: [meson.project_source_root()])
+
+test_blackhole_objects = executable(
+    'test_blackhole_objects',
+    files(['tests/test_blackhole_objects.c', 'src/ncz_options.c',
+           'src/blackhole_overlay.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-named-objects', test_blackhole_objects,
+     args: [meson.project_source_root()])
+
+test_blackhole_caption_stack = executable(
+    'test_blackhole_caption_stack',
+    files(['tests/test_blackhole_caption_stack.c', 'src/blackhole_overlay.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-caption-stack', test_blackhole_caption_stack)
+
+test_blackhole_objects_gen = executable(
+    'test_blackhole_objects_gen',
+    files(['tests/test_blackhole_objects_gen.c', 'src/ncz_options.c',
+           'src/blackhole_overlay.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-generated-objects', test_blackhole_objects_gen,
+     args: [meson.project_source_root()])
+
+test_blackhole_facts = executable(
+    'test_blackhole_facts',
+    files(['tests/test_blackhole_facts.c', 'src/blackhole_overlay.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-facts', test_blackhole_facts)
+
+# The overlay drawn at drawable size after the harness upscales the scene:
+# ownership state (drawn exactly once), layout and rasterised glyphs equal to
+# the scene frame's at k times the texel size, no overlaps at drawable size.
+test_blackhole_overlay_native = executable(
+    'test_blackhole_overlay_native',
+    files(['tests/test_blackhole_overlay_native.c', 'src/blackhole_overlay.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-native-overlay', test_blackhole_overlay_native)
 
 test('blackhole-bipolar-opts', test_blackhole_bipolar)
 # magmasimplex goo: several distinct wax masses at 20/60/120/300 s and never
@@ -1914,8 +2043,9 @@ foreach cname : classics_shader_ported
     )
 endforeach
 
-infall_test = executable('test_bh_infall', ['tests/test_bh_infall.c', 'src/bh_infall.c'],
-    include_directories: include_directories('src'), dependencies: dep_m)
+infall_test = executable('test_bh_infall',
+    ['tests/test_bh_infall.c', 'src/bh_infall.c', 'tests/legacy/bh_infall_legacy.c'],
+    include_directories: include_directories('src', 'tests/legacy'), dependencies: dep_m)
 test('blackhole-infall-physics', infall_test, timeout: 120)
 
 infall_images_test = executable('test_bh_infall_images',

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* gles3_ephemeris.c - Ephemeris, a screensaver for NCZ-OS.
  *
- * Designed on 2026-09-25; see docs/EPHEMERIS.md for what the program does.
+ * See docs/EPHEMERIS.md for what the program does.
  *
  * The mechanism, described plainly:
  *

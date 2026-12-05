@@ -528,7 +528,7 @@ static void test_contrast_smoothing(void) {
 }
 
 static void test_contrast_corners_independent(void) {
-    bho_ink inks[BHO_QCORNERS];
+    bho_ink inks[BHO_QINKS];
     bho_contrast_reset_all(inks);
     /* TL sits on black, BR on a bright jet: feed both together. */
     for (int i = 0; i < 10; i++) {
@@ -559,7 +559,7 @@ static void test_contrast_option_off_keeps_amber(void) {
     /* The engine draws with a NULL ink table when telemetry-contrast is off
      * (bho_draw == all amber). The pure-C side of that contract: a fresh
      * reset state is amber, and feeding nothing leaves amber. */
-    bho_ink inks[BHO_QCORNERS];
+    bho_ink inks[BHO_QINKS];
     bho_contrast_reset_all(inks);
     for (int q = 0; q < BHO_QCORNERS; q++)
         ok(inks[q].dark == 0 && !inks[q].valid, "power-on state is unseeded amber");
@@ -589,6 +589,39 @@ static void test_contrast_tick(void) {
     ok(bho_contrast_tick(&init, &last, -1.0, &dt) == 0, "negative never samples");
     ok(bho_contrast_tick(NULL, &last, 200.0, &dt) == 0, "NULL state never samples");
     ok(bho_contrast_tick(&init, &last, 100.6, NULL) != 0, "NULL dt still gates");
+}
+
+static void test_promo_line(void) {
+    static const int sizes[][2] = {{1280,720},{1920,1080},{2560,1440},{3840,2160},{720,1280},{1440,2560}};
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        int w = sizes[i][0], h = sizes[i][1];
+        bho_layout l;
+        ok(bho_promo_build(&l, w, h) == 0, "promo builds");
+        ok(l.n == 1, "promo is one block");
+        const bho_block *b = &l.b[0];
+        ok(b->q == BHO_Q_PROMO, "promo has its own ink slot");
+        ok(b->line_count == 1 && !strcmp(b->lines[0], BHO_PROMO_TEXT), "promo text is the project URL");
+        ok(!strcmp(BHO_PROMO_TEXT, "www.ncz-os.com"), "promo URL is exact");
+        int shortside = w < h ? w : h;
+        float margin = (float)shortside * BHO_MARGIN_FRAC;
+        ok(b->x >= 0.f && b->x + b->w <= (float)w, "promo inside the frame width");
+        ok(b->y + b->h <= (float)h - margin + 1.f, "promo above the bottom margin");
+        float cx = b->x + b->w * 0.5f;
+        ok(cx > (float)w * 0.5f - 1.5f && cx < (float)w * 0.5f + 1.5f, "promo is centred");
+        ok(b->px >= BHO_PROMO_SCALE * BHO_CELL_H, "promo is larger than the telemetry text");
+        bho_fields f;
+        sample(&f);
+        bho_layout t;
+        ok(bho_layout_build(&t, &f, w, h) == 0, "telemetry still builds");
+        for (int k = 0; k < t.n; k++) {
+            const bho_block *c = &t.b[k];
+            int overlap = !(c->x + c->w <= b->x || b->x + b->w <= c->x || c->y + c->h <= b->y || b->y + b->h <= c->y);
+            ok(!overlap, "promo never overlaps a telemetry corner");
+        }
+    }
+    bho_layout l;
+    ok(bho_promo_build(&l, 32, 32) == -1 && l.n == 0, "promo refuses a frame too small for text");
+    ok(bho_promo_build(NULL, 1920, 1080) == -1, "promo rejects a null layout");
 }
 
 int main(void) {
@@ -621,6 +654,7 @@ int main(void) {
     test_digit_shape();
     test_observer_readouts();
     test_layout_anchors();
+    test_promo_line();
     test_minimum_size();
     test_zero_frame();
     test_extreme_aspect_ratios();

@@ -61,18 +61,22 @@
 #ifndef NCZ_HACK_SHIM_H
 #define NCZ_HACK_SHIM_H
 
+#ifdef NCZ_SDL
+#include "ncz_compat.h"
+#else
 #include <sys/time.h>
+#include <strings.h>
+#include <unistd.h>
+#endif
 #include <stdint.h>
 
 #include <stddef.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>      /* xscreensaver hacks call strlen/strcpy/memcpy etc */
-#include <strings.h>     /* strcasecmp (POSIX, in <strings.h> not <string.h>) */
 #include <stdlib.h>      /* calloc/free/malloc used by shim + hack calls */
 #include <time.h>        /* time/localtime/strftime (dead-code-gated but linked) */
 #include <math.h>        /* sin/cos/sqrt used by gluPerspective/gluLookAt shims */
-#include <unistd.h>      /* usleep (flurry) */
 
 #include "ncz_gl.h"
 
@@ -484,6 +488,9 @@ extern void xlockmore_mi_init(ModeInfo *mi, size_t sz, void **parray);
 #define MAXRAND (2147483648.0)
 #endif
 
+#if defined(NCZ_SDL) && defined(NUMCOLORS)
+#undef NUMCOLORS
+#endif
 #define NUMCOLORS 256
 
 /* frand(n) — uniform random in [0, n). Uses libc random(). Deterministic

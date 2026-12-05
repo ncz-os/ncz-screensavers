@@ -2,9 +2,11 @@ build/
 .ported-state.json
 __pycache__/
 *.pyc
-# Local staging of reproducible build artifacts (reproducible).
+# Local staging of reproducible build artifacts (mirrored to the artifact store).
 arm64-plugin-2026-09-30/
 artifacts/
 .tmpbuild/
 # scripts/bh-verify.sh scratch clones and build dirs (throwaway, tens of GB)
 scratch/
+# Black Hole build/frames out dir: Mesa shader cache, rendered frames, thermal PNG
+build-frames-build-branch/

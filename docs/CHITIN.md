@@ -32,7 +32,7 @@ chevron ribs), **Lathe** (concentric turned ribs fanning from a hub, radial runs
 (vertical spines with tooth rows of different lengths), **Sump** (chevrons converging downward on
 a trench, dark verdigris).
 
-## Measurements (`tools/chitin-measure.py`, test host D Radeon 780M, 1920x1080)
+## Measurements (`tools/chitin-measure.py`, Radeon 780M, 1920x1080)
 
 Run: `tools/chitin-measure.py --render build/xshadertoy_render`. Result of the final build:
 

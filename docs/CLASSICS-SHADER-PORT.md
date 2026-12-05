@@ -48,7 +48,7 @@ historical baseline. The old GL1 sources stay in the tree because the xscreensav
 
 ## Performance (before and after)
 
-Method: vsync-paced runs of 12 seconds under the exclusive host lock, no readback in the loop, numbers are the harness's own swap-to-swap statistics after the first 5 seconds (`[stats] steady`). 60 fps means the display refresh was met with the listed p95 frame interval; fps below 60 is 1000 / median. `legacy` is the retired GL1 build (measured before retirement), `classic` and `enhanced` are the ports.
+Method: vsync-paced runs of 12 seconds under the exclusive host lock, no readback in the loop, numbers are the harness's own swap-to-swap statistics after the first 5 seconds (`[stats] steady`). 60 fps means the display refresh was met with the listed p95 frame interval; fps below 60 is 1000 / median. `legacy` is the retired GL1 build (measured before retirement), `classic` and `enhanced` are the ports. Raw rows: `docs/classics-shots/perf.tsv`.
 
 Caveat: other test agents share these machines and do not all honor the lock. A run that overlapped another fullscreen window or a locked display stalls (no frame callbacks; the process ignores SIGTERM until killed); such runs were discarded and repeated.
 
@@ -213,7 +213,7 @@ compiled in `init`, and geometry buffers are only written through `glBufferSubDa
 
 ## Review record (first round)
 
-zoder (MiniMax-M3, no-tools, one file per prompt) reviewed every file. Findings were checked
+An LLM reviewer (no tools, one file per prompt) reviewed every file. Findings were checked
 against the source; fixed: sampler precision in the shared shader head, scissor state and FBO
 completeness re-check after resize in `cs_post.h`, guarded block index and star program in
 voronoi, an off-by-one segment that drew one foot-circle arc twice in gravitywell, a leaked mesh
@@ -238,8 +238,8 @@ style.
 
 ## Formal review verdicts (final round)
 
-Operator rule: author, zoder review, fix, re-review to APPROVE. Reviewer: zoder, agent
-minimax-m3-cloud, model MiniMax-M3 (no tools), one file per prompt. Dates 2026-09-29/30. A run
+Process: author, review, fix, re-review to APPROVE. Reviewer: an LLM reviewer
+(no tools), one file per prompt. Dates 2026-09-29/30. A run
 that timed out or produced no text was not counted. Every finding was checked against the source;
 the only real one in the final round was in gravitywell (division by zero in the star-depth sum,
 fixed in 6dc6fe7 by adding 1e-3 to the denominator; the re-review of the fixed file approved).
@@ -262,7 +262,7 @@ attribute).
 | `cs_gibson.c` | APPROVE | `APPROVE` |
 
 Notes: the whole-file noof prompt timed out twice at 900 s, so it was reviewed in two chunks;
-the second reviewer agent was not configured on the build host and escalation was not needed. The
+no second-opinion escalation was needed. The
 first gravitywell final-round run failed (no text captured) and was re-run to completion.
 The upstream Carsten Steger hacks (klein, hypertorus, projectiveplane) were only stripped of their
 dead GL1 functions (`*_ff`), not re-authored; that removal is verified by `nm` (no GL1 symbols).
@@ -277,7 +277,7 @@ hyprsaver, 36 xshadertoy, 12 classics) `ldd` shows only libGLESv2, libEGL, Wayla
 Before the strip, 81 of the 84 already had no GL1 references; hypertorus, klein and
 projectiveplane referenced them through dead `*_ff` paths, which are now removed. `dpkg -c` of a
 `meson install` DESTDIR stage contains exactly these 84 hacks and no `libgl4es`, `libGL.so` or
-compat object. The deb itself is built by LEAD 1 (test host D has no debhelper).
+compat object. The deb itself is built by LEAD 1 (the render host has no debhelper).
 
 (b) Hacks that still depended on it (all dropped from tree, package, chooser and docs): rubikblocks,
 topblock, tangram, glschool, fliptext, antinspect, antspotlight, beats, blinkbox, blocktube,
@@ -298,8 +298,8 @@ projectiveplane; delete `gles3_compat.{c,h}`, `xscreensaver_compat.c` (now the t
 `ncz_hack_shim`), `src/gl4es_include/`, `src/GL/glu.h`, the X11 stubs, the 241-file GL1 hack
 source tree, `vendor/rss-sdl2-gles2-src`, `vendor/xscreensaver`, `tools/test-gluScaleImage*`,
 `validation/`; remove the meson options `gl4es`, `gl4es-lib-dir`, `xscreensaver-shim`,
-`legacy-classics` and the `debian/rules` flags. The old GL1-era docs and the
-legacy-vs-port contact sheets are not kept in the repository.
+`legacy-classics` and the `debian/rules` flags. Old docs are kept in `docs/archive/gl1-era/`, the
+legacy-vs-port contact sheets and raw captures stay as history.
 
 Verification for the 12 classics: GL1-free by `nm -u` on each binary; clean builds on arm64 and
 amd64; gate (not black, moving, coverage) PASS on O6N (13 of 13 incl. blackhole), test host A (12

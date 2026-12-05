@@ -1,16 +1,41 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* GLES3 port of Adriwin06/black-hole's Schwarzschild Binet integrator. */
 #define _POSIX_C_SOURCE 200809L
-#include <fcntl.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef NCZ_SDL
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_cpuinfo.h>
+#include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_thread.h>
+#include "ncz_compat.h"
+#include "ncz_platform.h"
+#include "ncz_preset_io.h"
+#else
+#include <fcntl.h>
+#include <pthread.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <syslog.h>
+#include "bh_seed_log.h"
+#endif
+#ifdef _WIN32
+#include <direct.h>
+#include <process.h>
+#define mkdir(p, m) _mkdir(p)
+#define getpid _getpid
+#else
+#include <unistd.h>
+#include <sys/stat.h>
+#endif
+#ifndef NCZ_NO_PNG
 #include <png.h>
+#endif
 #include <GLES3/gl32.h>
 #include "ncz_gl.h"
 #include "ncz_gpu_tier.h"
@@ -18,19 +43,22 @@
 #include "blackhole_opts.h"
 #include "blackhole_capture.h"
 #include "blackhole_overlay.h"
+#include "blackhole_native_overlay.h"
+#include "blackhole_facts.h"
 #include "blackhole_readback.h"
 #include "blackhole_randomize.h"
 #include "blackhole_axis.h"
 #include "blackhole_director.h"
 #include "blackhole_flight.h"
 #include "bh_noise_bake.h"
+#include "bh_fragment_maps.h"
+#include "bh_body_volumes.h"
 #include "bh_trajectory.h"
 #include "bh_kerr.h"
-#include <pthread.h>
 #include <stdatomic.h>
 #include "bh_beam.h"
 #include "bh_infall.h"
-#include "blackhole_thermal.h"
+#include "blackhole_palette.h"
 #include "blackhole_delay.h"
 #include "blackhole_meter.h"
 #include "blackhole_shear.h"
@@ -41,6 +69,60 @@
 #include "blackhole_galaxy.h"
 #include "bh_flight_film.h"
 #include "ncz_harness_cfg.h"
+/* Quality class and frame budget (defined with bh_taa_enabled). */
+static int bh_lite(void);
+static int bh_degraded(void);
+static void bh_budget_frame(double dt_ms);
+static void bh_scene_watch(double dt_ms);
+static const char*bh_pick_random_scene(uint32_t seed,char*out,size_t n);
+static int g_bh_scene_random;            /* scene=random: rotate, and drop scenes this GPU cannot hold */
+static double g_bh_scene_rotate_s;       /* seconds per scene when random; 0 = never */
+static char g_bh_scene_name[32];
+static float g_bh_step_clamp;
+static int g_bh_budget_trips;
+/* ---- victim of the tidal disruption ---------------------------------------
+ * Chosen once per seed (NCZ_BLACKHOLE_VICTIM=auto|random|<name> overrides; auto
+ * and random both draw from the seed, so a seed reproduces its victim). Sizes
+ * are display scales: the order and rough ratios of the real radii, compressed
+ * logarithmically so a white dwarf and a red giant both stay readable. The
+ * planets are drawn far larger than life against the stars, so their breakup
+ * can be watched. */
+typedef struct{const char*name;const char*klass;float kind,kelvin,size;int fragments;}BhVictim;
+static const BhVictim bh_victims[]={
+ {"sun","G star, 1 R_sun, 5800 K",0,5800,1.00f,0},
+ {"red-dwarf","M star, 0.3 R_sun, 3200 K",0,3200,0.62f,0},
+ {"blue-giant","O/B star, 5-8 R_sun, 26000 K",0,26000,1.55f,0},
+ {"red-giant","red giant, 10-40 R_sun, 3500 K",0,3500,2.10f,0},
+ {"white-dwarf","white dwarf, 0.01 R_sun, 12000 K",0,12000,0.34f,0},
+ {"gas-giant","gas giant, 11 R_earth",2,0,1.90f,3},
+ {"ice-giant","ice giant, 3.9 R_earth",3,0,1.60f,4},
+ {"rocky","rocky planet, 0.4-1.6 R_earth",1,0,1.15f,14},
+ {"ocean","ocean world, 1 R_earth",1,0,1.20f,14},
+ {"lava","lava world, 1.2 R_earth",1,0,1.20f,14},
+ {"comet","comet or icy moon, 0.05-0.5 R_earth",4,0,0.60f,5},
+ {"system","G star with planets",0,5800,1.00f,14},
+};
+static const BhVictim*bh_victim_for(unsigned seed,int*id){
+ const int n=(int)(sizeof bh_victims/sizeof bh_victims[0]);
+ const char*e=getenv("NCZ_BLACKHOLE_VICTIM");
+ int pick=-1;
+ if(e&&*e&&strcasecmp(e,"auto")&&strcasecmp(e,"random"))
+  for(int i=0;i<n;i++)if(!strcasecmp(e,bh_victims[i].name))pick=i;
+ if(pick<0){unsigned h=seed+0x9e3779b9u;h^=h>>16;h*=0x85ebca6bu;h^=h>>13;h*=0xc2b2ae35u;h^=h>>16;pick=(int)(h%(unsigned)n);}
+ *id=pick+1;
+ return &bh_victims[pick];
+}
+/* The lite class: pixel budget of its fixed render size, and its ray-step cap. */
+/* Set when the look randomizer chose the jet strength: nobody asked for that jet by hand. */
+static int g_bh_jet_rolled;
+/* What the randomizer chose for this launch, kept for the seed log. */
+static char g_bh_roll_note[420]="mode=off";
+#define BH_LITE_PIXELS 480000
+#define BH_LITE_STEPS 120
+/* No live frame runs fewer ray steps than this. Below it rays stop before they reach the sky or the hole
+ * and whole regions of the frame stay black (measured: 38% of the tidal frame at 64 steps, 5% at 80,
+ * 1% at 96, 0.4% at 120). The frame budget may lower quality only down to this floor. */
+#define BH_STEP_FLOOR 120
 #include "ncz_render.h"
 #include "gles3_harness_hooks.h"
 #include "ncz_hack_shim.h"
@@ -84,7 +166,11 @@ typedef struct {
    * paths observe a consistent flag across the create/join boundary. */
   int enabled, active, failures, capture;
   atomic_int done, cancel, running;
+#ifdef NCZ_SDL
+  SDL_Thread *worker;
+#else
   pthread_t worker;
+#endif
   GLuint texture;
   GLint sampler, geometry, inclination, edge, grid, direction;
   double next_bake, capture_time;
@@ -96,7 +182,7 @@ typedef struct {
  GLint close_distance,stars,temperature_profile,disk_detail,framing;
  GLint time,resolution,seed,radius,temperature,density,rotation,inclination,orbit_rate,jet,star_density,camera_mode,palette,approach,periapsis,nebula,nebula_axis;
  GLint pal_a,pal_b,pal_mix,spin,isco,exposure,beaming,doppler,doppler_shift,jet_axis,jet_opening,jet_asymmetry,bloom,fringe,lensing,nebula_amt,hot_sector,fade,disk_out,jet_len,torus,torus_r,comp,flow,flow_extent,disk_emission,turbulence,corona,corona_extent,corona_temp,flyby,fly_t,fly_var,dmin,dmax,incl,sweep_range,sweep_phase;
- GLint palette_phase,palette_rate,palette_contrast,nebula_scheme,tonemap,structure;
+ GLint palette_phase,palette_rate,palette_contrast,nebula_scheme,tonemap,structure,disk_swirl;
  // Handoff viewing geometry: observer inclination and sky position angle are
  // applied in the shader so the disk and its lensed images turn together;
  // spin_axis is the disk-orientation quaternion (xyz axis, w angle).
@@ -120,9 +206,9 @@ typedef struct {
  GLint orbit_q,orbit_e,orbit_omega;
  // GPU-quality uniform: bounds the Schwarzschild integration loop. Adaptive per tier
  // so the floor tier can hold 30fps on Intel iGPU.
- GLint max_steps;
+ GLint max_steps,lite_u,victim_u,victim2_u;
  /* scene uniforms (blackhole_scenes.h) */
- GLint sc_holes,sc_scn,sc_gw,sc_gw2,sc_fx,sc_tde,sc_tde2,sc_tde3,sc_gal,sc_gal2,sc_zoom;
+ GLint sc_holes,sc_scn,sc_gw,sc_gw2,sc_fx,sc_tde,sc_tde2,sc_tde3,sc_tidal,sc_gal,sc_gal2,sc_zoom;
  BhSceneFrame sf;
  BhDirector dir;int dir_ready;float frame[2];
  GLuint film_program,film_fbo,film_tex;int film_w,film_h;
@@ -131,12 +217,17 @@ typedef struct {
  BhProbe probe;int probe_ready;long probe_enc_seen;
  GLint jitter,dither,camo,drift,jet_duty,photon_ring,bright_stars,images,enh;
  GLint noise_tex_loc,noise_size_loc,noise_on_loc;GLuint noise_tx;int noise_ready;
+ GLint frag_maps_loc;GLuint frag_maps_tx;
+ GLint body_vol_loc;GLuint body_vol_tx;
  GLint jet_beaming,jet_precess,jet_width,jet_color;
  uint32_t launch_seed;
  /* ENTROPY (2026-10-29): index of the --duration cycle the geometry was
   * last drawn for, plus the seed that draw used, so a new cycle re-draws the
   * viewing geometry while a palette change does not. -1 = not drawn yet. */
  long cycle_k;
+ long palette_cycle;
+ int palette_now, palette_prev, palette_bound_a, palette_bound_b;
+ GLint palette_data;
  float last_fade;
  double started;
  /* frame pacing + adaptive quality (see bh_pace) */
@@ -191,12 +282,18 @@ typedef struct {
  double infall_clock;
  float infall_companion;
  int infall_companion_parts;
+ double tidal_strength;
+ int debris_limit, debris_sprites, infall_frame_ready;
  GLuint beam_program,beam_tex[2],beam_fbo[2];
  int beam_w,beam_h,beam_observed;
  GLenum beam_format;
  double beam_fwhm,beam_uas,beam_probe_at;
 } State;
+#ifdef NCZ_SDL
+static double now(void){return ncz_now();}
+#else
 static double now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec*1e-9;}
+#endif
 static float rnd(uint32_t*s,float a,float b){*s^=*s<<13;*s^=*s>>17;*s^=*s<<5;return a+(b-a)*(float)(*s&0xffffffu)/16777215.f;}
 /* Per-launch orbital-direction draws (unit-testable: pure in the stream).
  * spin_sign is 0 for auto, +1 for prograde, -1 for retrograde.
@@ -225,7 +322,7 @@ static float bh_draw_path_sign(uint32_t*z,float spin_sign){
  * NCZ_BLACKHOLE_<OPTION>, --option=value and $XDG_CONFIG_HOME/ncz-screensavers/
  * blackhole.conf ([blackhole]); precedence CLI > env > file > defaults. */
 typedef struct {
- int pal_seq[16],npal;
+ int pal_seq[BH_PALETTE_COUNT+1],npal,seasonal,palette_set;
  int flightcam,flight_shot,flight_plan;
  int flyby;                    /* 0 auto, 1..8 types, 9 random */
  double interval,ptrans,speed,dmin,dmax,duration;
@@ -233,12 +330,16 @@ typedef struct {
  int adaptive,enh;
  uint32_t seed;
  BhSceneCfg sc;
- float tonemap,structure,jet_duty,photon_ring,bright_stars,images;int drift;
+ float tonemap,structure,disk_swirl,jet_duty,photon_ring,bright_stars,images;int drift;
  float sweep_range,sweep_phase;                        /* flyby=sweep */
  float disk_incl,disk_pa,disk_tilt,spin_incl,spin_pa;   /* -1 = auto (per-launch) */
  float spin_sign;        /* 0 = auto (per-launch draw), +1 prograde, -1 retrograde */
+ const bh_object *object;
+ const char *caption_mode;
  int telemetry;          /* four-corner telemetry overlay (final pass) */
  int telemetry_contrast; /* per-corner automatic text colour (default on) */
+ int promo;              /* bottom-centre project URL line (default on) */
+ int facts;              /* rotating fact line under the promo (default on) */
  float jet_beaming,jet_precess,jet_width;int jet_color;
 } BhOpts;
 /* The harness parses the merged (generic + Black Hole) option set before any
@@ -246,12 +347,33 @@ typedef struct {
 const ncz_opt_def *ncz_hack_options(size_t *n,const char **prefix,const char **group){
  *n=BH_NOPTS;*prefix="NCZ_BLACKHOLE_";*group="blackhole";return BH_OPTS;
 }
+/* Black Hole draws at the surface resolution: the harness starts it at native
+ * resolution even on a weak GPU class and leaves the platform render-height
+ * cap (render-defaults.tsv) as the only ceiling. */
+int ncz_hack_native_scale(void){return 1;}
 /* Shared audio/beat layer opt-in (docs/AUDIO-REACTIVITY.md): this hack has no
  * beat engine of its own, so the layer runs the one bus the process gets.
  * meson.build adds ncz_audio_capture_c_args to this executable's c_args. */
 int ncz_hack_audio_optin(void){return 1;}
 static const ncz_opts *g_op;static int g_o_ready;static BhOpts g_b;
 #define g_o (*g_op)
+
+/* Write one seed-log line to stderr, the system log and the user's seed log file. Captures and headless
+ * runs write the file and the system log only when NCZ_BLACKHOLE_SEED_LOG names a file. */
+static void bh_seed_note(const char *line){
+#ifndef NCZ_SDL
+ static int opened;
+ char path[1024];
+ const char *over=getenv("NCZ_BLACKHOLE_SEED_LOG");
+#endif
+ fprintf(stderr,"[diag] blackhole %s\n",line);
+#ifndef NCZ_SDL
+ if((ncz_opts_get(&g_o,"capture")[0]||getenv("NCZ_HARNESS_HEADLESS"))&&!(over&&*over))return;
+ if(!opened){openlog("ncz-screensaver-blackhole",LOG_PID,LOG_USER);opened=1;}
+ syslog(LOG_INFO,"%s",line);
+ if(bh_seed_log_path(path,sizeof path)==0)bh_seed_log_append(path,line,BH_SEED_LOG_MAX);
+#endif
+}
 
 /* ---- randomize ---------------------------------------------------------
  * Runs before the option set is resolved (the harness calls this weak hook),
@@ -311,10 +433,14 @@ void ncz_hack_preinit(int argc, char **argv){
  uint32_t rollout_seed=0;
  const char *seedstr=arg_seed?arg_seed:env_seed;
  if(seedstr&&*seedstr)rollout_seed=(uint32_t)strtoul(seedstr,NULL,0);
+#ifdef NCZ_SDL
+ if(!rollout_seed)rollout_seed=ncz_seed();
+#else
  if(!rollout_seed){int f=open("/dev/urandom",O_RDONLY|O_CLOEXEC);
   if(f>=0){ssize_t n=read(f,&rollout_seed,4);close(f);if(n!=4)rollout_seed=0;}}
  if(!rollout_seed){struct timespec t;clock_gettime(CLOCK_REALTIME,&t);rollout_seed=(uint32_t)(t.tv_nsec^t.tv_sec^getpid());}
  if(!rollout_seed)rollout_seed=1;
+#endif
  const char *cls=ncz_gpu_class(NULL,getenv("NCZ_GPU_CLASS"));
  const char *pool=getenv("NCZ_GPU_POOL");   /* launcher pool-gpu-class: heavy opt-in */
  int heavy=pool&&(!strcmp(pool,"strong")||!strcmp(pool,"all"));
@@ -335,14 +461,24 @@ void ncz_hack_preinit(int argc, char **argv){
    if((!v||!*v)&&!strcmp(f->name,"palette"))v=getenv("NCZ_BLACKHOLE_COLORS");
    if(v&&*v)csv_add(pinned,sizeof pinned,f->name);}
  }
- BhRandomPreset cat[64];size_t nc=bh_randomize_catalogue("blackhole",cat,64);
+ /* The catalogue is only read by an everything-mode roll that picks the preset;
+  * look mode and a pinned preset never use it, so they open no preset files. */
+ BhRandomPreset *cat=NULL;size_t nc=0;
+ if(m==BH_RAND_EVERYTHING&&!bh_randomize_pinned(pinned,"preset")){
+  nc=bh_randomize_catalogue_all("blackhole",&cat);
+  if(nc==BH_RANDOMIZE_CATALOGUE_FAIL){
+   fprintf(stderr,"[diag] blackhole randomize mode=%s: out of memory reading the preset catalogue; roll skipped\n",mode);return;
+  }
+ }
  /* Composition envelope (2026-11-14): scene presets roll only when the user
   * opts in with NCZ_BLACKHOLE_RANDOMIZE_SCENES=1; the default keeps the
   * singularity centred on every start. */
  const char *env_scenes=getenv("NCZ_BLACKHOLE_RANDOMIZE_SCENES");
  int allow_scenes=env_scenes&&*env_scenes&&strcmp(env_scenes,"0")&&strcmp(env_scenes,"false");
  BhRandomRoll roll;
- if(bh_randomize_roll_ex(rollout_seed,m,cls,heavy,cat,nc,pinned,allow_scenes,&roll)!=0){
+ int roll_rc=bh_randomize_roll_ex(rollout_seed,m,cls,heavy,cat,nc,pinned,allow_scenes,&roll);
+ free(cat);
+ if(roll_rc!=0){
   fprintf(stderr,"[diag] blackhole randomize mode=%s class=%s: no allowed preset; roll skipped\n",mode,cls);return;
  }
  {char sb[24];snprintf(sb,sizeof sb,"%u",roll.seed);setenv("NCZ_BLACKHOLE_SEED",sb,1);}
@@ -357,6 +493,7 @@ void ncz_hack_preinit(int argc, char **argv){
  APPLY(BH_RF_STAR_DENSITY,"NCZ_BLACKHOLE_STAR_DENSITY",star_density);
  APPLY(BH_RF_NEBULA,"NCZ_BLACKHOLE_NEBULA",nebula);
  APPLY(BH_RF_JET,"NCZ_BLACKHOLE_JET",jet);
+ if(roll.rolled&BH_RF_JET)g_bh_jet_rolled=1;
  APPLY(BH_RF_HOT_SECTOR,"NCZ_BLACKHOLE_HOT_SECTOR",hot_sector);
  APPLY(BH_RF_TEMPERATURE,"NCZ_BLACKHOLE_TEMPERATURE",temperature);
  APPLY(BH_RF_ROTATION_SPEED,"NCZ_BLACKHOLE_ROTATION_SPEED",rotation_speed);
@@ -384,6 +521,10 @@ void ncz_hack_preinit(int argc, char **argv){
   roll.jet,roll.hot_sector,roll.temperature,roll.rotation_speed,roll.precession,roll.disk_outer,
   roll.jet_length,roll.spin,roll.ripples,roll.speed,roll.palette_transition);
  fflush(stderr);
+ snprintf(g_bh_roll_note,sizeof g_bh_roll_note,"mode=%s gpu_class=%s preset=%s palette=%s exposure=%.3f bloom=%.3f "
+  "disk_brightness=%.3f beaming=%.3f jet_rolled=%.3f jet_length=%.2f star_density=%.3f temperature=%.3f nebula=%.3f",
+  roll.mode_name,cls,preset_shown,palette_shown,roll.exposure,roll.bloom,roll.disk_brightness,roll.beaming,
+  roll.jet,roll.jet_length,roll.star_density,roll.temperature,roll.nebula);
 }
 
 enum { BH_PALETTE_THERMAL = 2, BH_PALETTE_EMBER = 10, BH_PALETTE_FROST = 11 };
@@ -392,6 +533,8 @@ static const char *const bh_palette_names[] = {
  "eht", "psychedelic", "synthwave", "cygnus", "ember", "frost"
 };
 static int pal_id(const char *name){
+ int id=bh_new_palette_id(name);
+ if(id!=BH_SEASON_NONE)return id;
  if(!strcmp(name,"faithful"))return BH_PALETTE_THERMAL;
  for(unsigned i=0;i<sizeof bh_palette_names/sizeof *bh_palette_names;i++)
   if(!strcmp(name,bh_palette_names[i]))return (int)i;
@@ -411,9 +554,13 @@ static void bh_resolve(void){
  if(!g_op)return;
  g_o_ready=1;
  BhOpts*b=&g_b;
+ const char *seasonal=ncz_opts_get(&g_o,"seasonal");
+ b->seasonal=!strcmp(seasonal,"auto")?BH_SEASON_AUTO:
+             !strcmp(seasonal,"off")?BH_SEASON_NONE:pal_id(seasonal);
+ b->palette_set=ncz_opts_is_set(&g_o,"palette");
  b->npal=0;b->pal_seq[b->npal++]=pal_id(ncz_opts_get(&g_o,"palette"));
  {char l[256];snprintf(l,sizeof l,"%s",ncz_opts_get(&g_o,"cycle-palettes"));
-  for(char*t=strtok(l,",");t&&b->npal<16;t=strtok(NULL,","))b->pal_seq[b->npal++]=pal_id(t);}
+  for(char*t=strtok(l,",");t&&b->npal<(int)(sizeof b->pal_seq/sizeof *b->pal_seq);t=strtok(NULL,","))b->pal_seq[b->npal++]=pal_id(t);}
  b->flyby=fly_id(ncz_opts_get(&g_o,"flyby"));
  b->flightcam=strcmp(ncz_opts_get(&g_o,"flightcam"),"off")!=0 && strcmp(ncz_opts_get(&g_o,"flightplan"),"off")!=0;
  b->flight_shot=-1;b->flight_plan=-1;
@@ -452,7 +599,7 @@ static void bh_resolve(void){
  b->hot=(float)ncz_opts_get_float(&g_o,"hot-sector");
  b->disk_out=(float)ncz_opts_get_float(&g_o,"disk-outer");b->jet_len=(float)ncz_opts_get_float(&g_o,"jet-length");
  b->flow=(float)flow_id(ncz_opts_get(&g_o,"flow"));b->flow_extent=(float)ncz_opts_get_float(&g_o,"flow-extent");
- b->disk_emission=(float)ncz_opts_get_float(&g_o,"disk-emission");b->turbulence=(float)ncz_opts_get_float(&g_o,"turbulence");
+ b->disk_emission=(float)ncz_opts_get_float(&g_o,"disk-emission");b->turbulence=(float)ncz_opts_get_float(&g_o,"turbulence");b->disk_swirl=(float)ncz_opts_get_float(&g_o,"disk-swirl");
  b->corona=(float)ncz_opts_get_float(&g_o,"corona");b->corona_extent=(float)ncz_opts_get_float(&g_o,"corona-extent");b->corona_temp=(float)ncz_opts_get_float(&g_o,"corona-temperature");
  /* Retain the old quasar preset plate when its environment is disabled. */
  if(!strcmp(ncz_opts_get(&g_o,"environment"),"off") &&
@@ -464,8 +611,12 @@ static void bh_resolve(void){
  }
  b->comp=(float)ncz_opts_get_float(&g_o,"companion");b->lensing=ncz_opts_get_bool(&g_o,"lensing")?1.f:0.f;
  b->seed=(uint32_t)strtoul(ncz_opts_get(&g_o,"seed"),NULL,0);
+ b->object=bh_object_find(ncz_opts_get(&g_o,"preset"));
+ b->caption_mode=ncz_opts_get(&g_o,"caption");
  b->telemetry=ncz_opts_get_bool(&g_o,"telemetry")?1:0;
  b->telemetry_contrast=ncz_opts_get_bool(&g_o,"telemetry-contrast")?1:0;
+ b->promo=ncz_opts_get_bool(&g_o,"promo")?1:0;
+ b->facts=ncz_opts_get_bool(&g_o,"facts")?1:0;
  /* Weak GPUs (Intel UHD class): lighter defaults for the optional extras unless the user set them. */
  if(!strcmp(ncz_gpu_class_current(),"weak")){
   if(!ncz_opts_is_set(&g_o,"bloom"))b->bloom=0.f;
@@ -477,7 +628,13 @@ static void bh_resolve(void){
   * mode on weak GPUs and the integrated rich mode elsewhere. */
  {
   BhSceneCfg*c=&b->sc;
-  c->scene=bh_scene_id(ncz_opts_get(&g_o,"scene"));
+  const char*scene_opt=ncz_opts_get(&g_o,"scene");
+  char picked[32];
+  g_bh_scene_random=!strcmp(scene_opt,"random");
+  g_bh_scene_rotate_s=ncz_opts_get_float(&g_o,"scene-rotate");
+  if(g_bh_scene_random)scene_opt=bh_pick_random_scene(b->seed,picked,sizeof picked);
+  snprintf(g_bh_scene_name,sizeof g_bh_scene_name,"%s",scene_opt);
+  c->scene=bh_scene_id(scene_opt);
   const char*q=ncz_opts_get(&g_o,"scene-quality");
   c->light=!strcmp(q,"light")||(!strcmp(q,"auto")&&!strcmp(ncz_gpu_class_current(),"weak"));
   double cy=ncz_opts_get_float(&g_o,"scene-cycle");
@@ -521,10 +678,14 @@ static void bh_resolve(void){
 }
 static uint32_t seed(void){
  if(g_b.seed)return g_b.seed;
+#ifdef NCZ_SDL
+ return ncz_seed();
+#else
  uint32_t s=0;int f=open("/dev/urandom",O_RDONLY|O_CLOEXEC);
  if(f>=0){ssize_t n=read(f,&s,4);close(f);if(n==4)return s;}
  struct timespec t;clock_gettime(CLOCK_REALTIME,&t);
  return t.tv_nsec^t.tv_sec^getpid();
+#endif
 }
 static uint32_t hash32(uint32_t a,uint32_t b){uint32_t h=a*2654435761u^(b+0x9E3779B9u);h^=h>>16;h*=0x85ebca6bu;h^=h>>13;h*=0xc2b2ae35u;h^=h>>16;return h;}
 static float sstep(float a,float b,float x){float t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t);}
@@ -726,6 +887,12 @@ static void bh_redraw_geometry(State*s,uint32_t z){
                 "orbit_e=%.3f orbit_omega=%.3f path_e_swing=%.3f\n",
          s->launch_seed,s->cycle_k,s->v[5],(int)s->v[10],(int)s->v[9],s->v[12],
          s->v[35],s->v[36],s->v[37],s->v[38],s->v[45],s->v[46],s->v[32]);
+ {char line[400];
+  snprintf(line,sizeof line,"cycle seed=%u cycle=%ld re-roll=1 scene=%s flyby=%d palette_index=%d inclination=%.2f "
+           "periapsis=%.3f jet=%.3f stars=%.3f temp=%.3f density=%.3f (reproduce with NCZ_BLACKHOLE_SEED=%u)",
+           s->launch_seed,s->cycle_k,ncz_opts_get(&g_o,"scene"),(int)s->v[9],(int)s->v[10],s->v[5],s->v[12],
+           s->v[7],s->v[8],s->v[2],s->v[3],s->launch_seed);
+  bh_seed_note(line);}
 }
 
 /* ENTROPY (2026-10-29, iteration 2): advance the shot.
@@ -774,7 +941,12 @@ static bho_fields g_bho;          /* the fields the composer sees */
 static int g_bho_valid;           /* g_bho has been filled this launch */
 static int g_bho_slot=-1;         /* quantised scene-time slot of g_bho */
 static bho_layout g_bho_lay;      /* the laid-out corners */
-static bho_ink g_bho_ink[BHO_QCORNERS]; /* per-corner ink state */
+static bho_ink g_bho_ink[BHO_QINKS]; /* per-corner ink state */
+static bho_layout g_bhp_lay;      /* the promo line */
+static int g_bhp_w,g_bhp_h,g_bhp_sw,g_bhp_sh,g_bhp_facts; /* frame and scene size and fact state the promo was laid out for */
+static bho_ink g_bhp_ink;         /* promo ink state */
+static int g_bhp_init;            /* promo ink has a sample on record */
+static double g_bhp_t;            /* scene time of the last promo sample */
 static int g_bho_ink_init;        /* ink state has been reset once */
 static double g_bho_sample_t;     /* scene time of the last bg sample */
 static int g_bho_sample_init;    /* a sample time is on record */
@@ -783,9 +955,21 @@ static double g_bho_fps_t;        /* start of the current fps window */
 static unsigned g_bho_fps_n;      /* frames in the current window */
 static float g_bho_fps;           /* fps measured over the last window */
 static int g_bho_fps_ok;
+/* Frame the overlay is laid out and drawn on (w x h, passed to every overlay
+ * call) versus the frame the scene was rendered at (g_ovl_sw x g_ovl_sh, set by
+ * bh_overlay_pass; 0 = the same frame). They differ when the harness upscaled
+ * the scene and took the overlay for a drawable-size pass. The HUD text and its
+ * "render WxH" field report the scene frame; the layout and the contrast
+ * readback use the overlay frame. */
+static int g_ovl_sw,g_ovl_sh;
+static int g_bho_lw,g_bho_lh;     /* overlay frame g_bho_lay was laid out for */
+static bh_native_overlay g_nat;   /* harness-owned overlay pass (blackhole_native_overlay.h) */
+static struct{State*s;double bt,elapsed;}g_nat_frame; /* what the deferred pass needs */
 
 /* pal_id() order (see pal_id above). */
 static const char *bh_palette_name(int id){
+ const BhPalette *p=bh_new_palette(id);
+ if(p)return p->name;
  return (id>=0&&(unsigned)id<sizeof bh_palette_names/sizeof *bh_palette_names)?bh_palette_names[id]:"";
 }
 /* fly_id() order; "" for the per-launch path, which has no name. */
@@ -839,7 +1023,7 @@ static void bh_telemetry_fields(State*s,double bt,double anim_t,int rw,int rh,fl
   double left=v->duration*.5-(v->tick*BHF_DT-v->start);
   snprintf(f->phase,sizeof f->phase,"%s %s %.0fs",bhf_shots[v->shot],left>0?"approach":"departure",fabs(left));
  }
- snprintf(f->palette,sizeof f->palette,"%s",bh_palette_name(g_b.pal_seq[0]));
+ snprintf(f->palette,sizeof f->palette,"%s",bh_palette_name(s->palette_cycle>=0?s->palette_now:g_b.pal_seq[0]));
  if(s->infall_program)f->infall_cap=s->infall.cap;
  f->beam_uas=s->beam_uas>0?s->beam_fwhm:0.;
  /* The observer probe measures inclination after camera and disk transforms. */
@@ -946,7 +1130,11 @@ static const char *bh_kerr_force_timeout(void){
  return force&&*force?force:NULL;
 }
 
+#ifdef NCZ_SDL
+static int SDLCALL bh_kerr_worker(void *arg){
+#else
 static void *bh_kerr_worker(void *arg){
+#endif
  State *s=arg;
  double start=bhk_time();
  double theta=s->kerr.pending_theta;
@@ -967,7 +1155,7 @@ static void *bh_kerr_worker(void *arg){
                        s->kerr.step_scale,&s->kerr.cancel);
  s->kerr.bake_seconds=bhk_time()-start;
  atomic_store_explicit(&s->kerr.done,1,memory_order_release);
- return NULL;
+ return 0;
 }
 
 enum { BH_KERR_MAX_FAILURES = 2 };
@@ -982,7 +1170,11 @@ static void bh_kerr_bake_failed(State*s,double t){
 }
 
 static void bh_kerr_upload(State*s,double t){
+#ifdef NCZ_SDL
+ SDL_WaitThread(s->kerr.worker,NULL);
+#else
  pthread_join(s->kerr.worker,NULL);
+#endif
  atomic_store_explicit(&s->kerr.running,0,memory_order_relaxed);
  float *data=s->kerr.data;
  if(!data){
@@ -1044,7 +1236,12 @@ static void bh_kerr_frame(State*s,int capture,double bt){
    s->kerr.pending_theta=theta;
    s->kerr.next_bake=t+2.;
    atomic_store_explicit(&s->kerr.done,0,memory_order_relaxed);
+#ifdef NCZ_SDL
+   s->kerr.worker=SDL_CreateThread(bh_kerr_worker,"Kerr bake",s);
+   int created=s->kerr.worker!=NULL;
+#else
    int created=pthread_create(&s->kerr.worker,NULL,bh_kerr_worker,s)==0;
+#endif
    atomic_store_explicit(&s->kerr.running,created,memory_order_relaxed);
    /* Offline captures join the bake synchronously (it runs unbounded),
     * so the atlas is ready on the requesting frame and the capture never
@@ -1063,7 +1260,9 @@ static void bh_kerr_frame(State*s,int capture,double bt){
 }
 
 /* Read the clipped glyph rectangle. Sample the centres of equal grid cells. */
+static float g_sample_peak=-1.f;
 static float bh_telemetry_sample_corner(const bho_block *blk,int w,int h) {
+ g_sample_peak=-1.f;
  if(!blk||blk->w<=0||blk->h<=0||w<=0||h<=0)return -1.f;
  GLint vp[4];
  glGetIntegerv(GL_VIEWPORT,vp);
@@ -1076,15 +1275,160 @@ static float bh_telemetry_sample_corner(const bho_block *blk,int w,int h) {
  if(!px)return -1.f;
  float lum=-1.f;
  if(bh_read_draw_pixels(x,y,rw,rh,GL_UNSIGNED_BYTE,px))
-  lum=bho_grid_luminance(px,rw,rh);
+{lum=bho_grid_luminance(px,rw,rh);g_sample_peak=bho_grid_peak(px,rw,rh);}
  free(px);
  return lum;
 }
+static GLuint comp(GLenum t,const char*x);
+static GLuint g_plate_prog;
+static GLint g_plate_rect,g_plate_col;
+static void bh_draw_plate(float x,float y,float pw,float ph,int w,int h,const float rgb[3],float alpha){
+ if(alpha<=0.f||w<1||h<1)return;
+ if(!g_plate_prog){
+  static const char*vs="#version 300 es\nuniform vec4 r;void main(){vec2 c=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1));gl_Position=vec4(mix(r.xy,r.zw,c),0.,1.);}\n";
+  static const char*fs="#version 300 es\nprecision mediump float;uniform vec4 col;out vec4 o;void main(){o=col;}\n";
+  GLuint a=comp(GL_VERTEX_SHADER,vs),b=comp(GL_FRAGMENT_SHADER,fs);
+  if(!a||!b){g_plate_prog=0;if(a)glDeleteShader(a);if(b)glDeleteShader(b);return;}
+  g_plate_prog=glCreateProgram();glAttachShader(g_plate_prog,a);glAttachShader(g_plate_prog,b);glLinkProgram(g_plate_prog);
+  glDeleteShader(a);glDeleteShader(b);
+  g_plate_rect=glGetUniformLocation(g_plate_prog,"r");g_plate_col=glGetUniformLocation(g_plate_prog,"col");
+ }
+ GLint prev=0;glGetIntegerv(GL_CURRENT_PROGRAM,&prev);
+ GLboolean blend=glIsEnabled(GL_BLEND);
+ GLint sr,dr,sa,da;
+ glGetIntegerv(GL_BLEND_SRC_RGB,&sr);glGetIntegerv(GL_BLEND_DST_RGB,&dr);
+ glGetIntegerv(GL_BLEND_SRC_ALPHA,&sa);glGetIntegerv(GL_BLEND_DST_ALPHA,&da);
+ glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glUseProgram(g_plate_prog);
+ glUniform4f(g_plate_rect,x/w*2.f-1.f,1.f-(y+ph)/h*2.f,(x+pw)/w*2.f-1.f,1.f-y/h*2.f);
+ glUniform4f(g_plate_col,rgb[0],rgb[1],rgb[2],alpha);
+ glDrawArrays(GL_TRIANGLE_STRIP,0,4);
+ glUseProgram((GLuint)prev);
+ glBlendFuncSeparate((GLenum)sr,(GLenum)dr,(GLenum)sa,(GLenum)da);
+ if(!blend)glDisable(GL_BLEND);
+}
+static void bh_draw_plates(const bho_layout*l,const bho_ink*ink,const bho_ink*pk,int w,int h){
+ if(!l||l->n<1||!ink)return;
+ static const float dk[3]={0.f,0.f,0.f},lt[3]={1.f,.9f,.7f};
+ float x0=l->b[0].x,x1=l->b[0].x+l->b[0].w,y0=l->b[0].y,y1=l->b[0].y+l->b[0].h;
+ for(int i=1;i<l->n;i++){
+  const bho_block*b=&l->b[i];
+  if(b->x<x0)x0=b->x;
+  if(b->x+b->w>x1)x1=b->x+b->w;
+  if(b->y<y0)y0=b->y;
+  if(b->y+b->h>y1)y1=b->y+b->h;
+ }
+ float pad=(float)l->b[0].px*0.6f;
+ bh_draw_plate(x0-pad,y0-pad,x1-x0+2.f*pad,y1-y0+2.f*pad,w,h,ink->dark?lt:dk,bho_plate_alpha(pk&&pk->valid?&(bho_ink){pk->avg,ink->dark,1}:ink));
+}
+static void bh_draw_outlined(const bho_layout*l,int w,int h,const int dark[BHO_QINKS]){
+ if(!l||l->n<1)return;
+ int inv[BHO_QINKS];
+ for(int q=0;q<BHO_QINKS;q++)inv[q]=!(dark&&dark[q]);
+ int fh=bho_font_height(l->font),r=1;
+ for(int i=0;i<l->n;i++){int sc=fh>0?l->b[i].px/fh:1;if(sc>r)r=sc;}
+ static const int o[8][2]={{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{1,-1},{-1,1},{1,1}};
+ bho_layout t=*l;
+ for(int k=0;k<8;k++){
+  for(int i=0;i<l->n;i++){t.b[i].x=l->b[i].x+(float)(o[k][0]*r);t.b[i].y=l->b[i].y+(float)(o[k][1]*r);}
+  bho_draw_ink(&t,w,h,inv);
+ }
+ bho_draw_ink(l,w,h,dark);
+}
+#define BH_FACT_SECONDS 12.0
+static uint16_t g_fact_order[BH_FACT_COUNT];
+_Static_assert(BH_FACT_COUNT<=65535,"fact order index is 16 bits");
+static int g_fact_ready,g_fact_slot=-1,g_fact_w,g_fact_h,g_fact_sw,g_fact_sh,g_fact_tele;
+static float g_fact_avail;
+static bho_layout g_fact_lay;
+static void bh_fact_shuffle(void){
+ uint32_t x=g_b.seed?g_b.seed:(uint32_t)time(NULL);
+ x^=0x9E3779B9u;if(!x)x=1;
+ for(size_t i=0;i<BH_FACT_COUNT;i++)g_fact_order[i]=(uint16_t)i;
+ for(size_t i=BH_FACT_COUNT-1;i>0;i--){
+  x^=x<<13;x^=x>>17;x^=x<<5;
+  size_t j=x%(i+1);uint16_t t=g_fact_order[i];g_fact_order[i]=g_fact_order[j];g_fact_order[j]=t;
+ }
+ g_fact_ready=1;
+}
+static float bh_fact_avail(int w){
+ if(!g_b.telemetry)return 0.f;
+ float ext=0.f;
+ float gap=2.f*(float)(bho_font_width(BHO_FONT_HUD)+2);
+ if(g_ovl_sw>0&&w>g_ovl_sw)gap*=(float)w/(float)g_ovl_sw;   /* same on-screen gap as in the scene frame */
+ for(int i=0;i<g_bho_lay.n;i++){
+  const bho_block*b=&g_bho_lay.b[i];
+  float e=b->q==BHO_Q_BL?b->x+b->w:b->q==BHO_Q_BR?(float)w-b->x:0.f;
+  if(e>ext)ext=e;
+ }
+ return ext>0.f?(float)w-2.f*(ext+gap):0.f;
+}
+static void bh_fact_update(int w,int h,double bt){
+ if(!g_fact_ready)bh_fact_shuffle();
+ int slot=bt>0?(int)(bt/BH_FACT_SECONDS):0;
+ float avail=bh_fact_avail(w);
+ int tele=g_b.telemetry?1:0;
+ if(slot==g_fact_slot&&w==g_fact_w&&h==g_fact_h&&g_ovl_sw==g_fact_sw&&g_ovl_sh==g_fact_sh&&tele==g_fact_tele&&avail==g_fact_avail)return;
+ g_fact_slot=slot;g_fact_w=w;g_fact_h=h;g_fact_sw=g_ovl_sw;g_fact_sh=g_ovl_sh;g_fact_tele=tele;g_fact_avail=avail;
+ g_fact_lay.n=0;
+ if(tele&&avail<=0.f)return;
+ for(size_t k=0;k<BH_FACT_COUNT;k++){
+  size_t idx=g_fact_order[((size_t)slot+k)%BH_FACT_COUNT];
+  if(bho_fact_layout(&g_fact_lay,bh_facts[idx].text,w,h,avail)==0)return;
+ }
+}
+static bho_ink g_bhf_ink;
+static bho_ink g_bhp_pk,g_bhf_pk,g_bho_pk[BHO_QINKS];
+static bho_block bh_union_block(const bho_layout*l){
+ bho_block u;memset(&u,0,sizeof u);
+ if(!l||l->n<1)return u;
+ float x0=l->b[0].x,x1=l->b[0].x+l->b[0].w,y0=l->b[0].y,y1=l->b[0].y+l->b[0].h;
+ for(int i=1;i<l->n;i++){
+  const bho_block*b=&l->b[i];
+  if(b->x<x0)x0=b->x;
+  if(b->x+b->w>x1)x1=b->x+b->w;
+  if(b->y<y0)y0=b->y;
+  if(b->y+b->h>y1)y1=b->y+b->h;
+ }
+ u.x=x0;u.y=y0;u.w=x1-x0;u.h=y1-y0;
+ return u;
+}
+static void bh_draw_promo(int w,int h,double bt){
+ if(w<1||h<1)return;
+ int facts=g_b.facts?1:0;
+ if(w!=g_bhp_w||h!=g_bhp_h||g_ovl_sw!=g_bhp_sw||g_ovl_sh!=g_bhp_sh||facts!=g_bhp_facts){
+  g_bhp_w=w;g_bhp_h=h;g_bhp_sw=g_ovl_sw;g_bhp_sh=g_ovl_sh;g_bhp_facts=facts;
+  bho_promo_build_lift(&g_bhp_lay,w,h,facts?bho_fact_lift(w,h):0.f);
+ }
+ if(g_bhp_lay.n<1)return;
+ if(facts)bh_fact_update(w,h,bt);
+ int pd[BHO_QINKS]={0},fd[BHO_QINKS]={0};
+ if(g_b.telemetry_contrast){
+  float dt=BHO_CONTRAST_DT;
+  if(bho_contrast_tick(&g_bhp_init,&g_bhp_t,bt,&dt)){
+   float lum=bh_telemetry_sample_corner(&g_bhp_lay.b[0],w,h);
+   if(lum>=0.f){bho_contrast_feed(&g_bhp_ink,lum,dt);if(g_sample_peak>=0.f)bho_contrast_feed(&g_bhp_pk,g_sample_peak,dt);}
+   if(facts&&g_fact_lay.n>0){
+    bho_block u=bh_union_block(&g_fact_lay);
+    lum=bh_telemetry_sample_corner(&u,w,h);
+    if(lum>=0.f){bho_contrast_feed(&g_bhf_ink,lum,dt);if(g_sample_peak>=0.f)bho_contrast_feed(&g_bhf_pk,g_sample_peak,dt);}
+   }
+  }
+  pd[BHO_Q_PROMO]=g_bhp_ink.valid?g_bhp_ink.dark:0;
+  fd[BHO_Q_PROMO]=g_bhf_ink.valid?g_bhf_ink.dark:0;
+ }
+ if(g_b.telemetry_contrast){
+  bh_draw_plates(&g_bhp_lay,&g_bhp_ink,&g_bhp_pk,w,h);
+  if(facts&&g_fact_lay.n>0)bh_draw_plates(&g_fact_lay,&g_bhf_ink,&g_bhf_pk,w,h);
+ }
+ bh_draw_outlined(&g_bhp_lay,w,h,pd);
+ if(facts&&g_fact_lay.n>0)bh_draw_outlined(&g_fact_lay,w,h,fd);
+}
 static void bh_draw_telemetry(State*s,int w,int h,double bt,float cam_rs){
- (void)s;
  if(!g_b.telemetry||w<1||h<1)return;
+ int sw=g_ovl_sw>0?g_ovl_sw:w,sh=g_ovl_sh>0?g_ovl_sh:h;
  int slot=bho_refresh_slot(bt);
- if(slot!=g_bho_slot||!g_bho_valid){
+ if(slot!=g_bho_slot||!g_bho_valid||g_bho.render_w!=sw||g_bho.render_h!=sh||g_bho_lw!=w||g_bho_lh!=h){
   g_bho_slot=slot;
   bh_observer_probe(s,s->kerr.enabled?3.f:1.f);
   /* Refresh the Kerr match from this same readback (no extra probe): the
@@ -1093,9 +1437,10 @@ static void bh_draw_telemetry(State*s,int w,int h,double bt,float cam_rs){
   if(s->kerr.enabled)
    s->kerr.active=bh_kerr_match(s,2*s->observer_R,s->observer_inc*M_PI/180.);
   cam_rs=s->observer_R;
-  bh_telemetry_fields(s,bt,bt,w,h,cam_rs);
+  bh_telemetry_fields(s,bt,bt,sw,sh,cam_rs);
   g_bho.font = !strcmp(ncz_opts_get(&g_o,"telemetry-font"),"classic") ? BHO_FONT_CLASSIC : BHO_FONT_HUD;
   bho_layout_build(&g_bho_lay,&g_bho,w,h);
+  g_bho_lw=w;g_bho_lh=h;
   if(!g_bho_ink_init){bho_contrast_reset_all(g_bho_ink);g_bho_ink_init=1;}
  }
  if(g_b.telemetry_contrast&&g_bho_lay.n>0){
@@ -1106,27 +1451,73 @@ static void bh_draw_telemetry(State*s,int w,int h,double bt,float cam_rs){
   if(bho_contrast_tick(&g_bho_sample_init,&g_bho_sample_t,bt,&dt)){
    for(int i=0;i<g_bho_lay.n;i++){
     const bho_block*b=&g_bho_lay.b[i];
-    if(b->q<0||b->q>=BHO_QCORNERS)continue;
+    if(b->q<0||b->q>=BHO_QINKS)continue;
     float lum=bh_telemetry_sample_corner(b,w,h);
-    if(lum>=0.f)bho_contrast_feed(&g_bho_ink[b->q],lum,dt);
+    if(lum>=0.f){bho_contrast_feed(&g_bho_ink[b->q],lum,dt);if(g_sample_peak>=0.f)bho_contrast_feed(&g_bho_pk[b->q],g_sample_peak,dt);}
     /* lum < 0: readback unavailable or failed; keep the current ink. */
    }
   }
-  int dark[BHO_QCORNERS];
-  for(int q=0;q<BHO_QCORNERS;q++)dark[q]=g_bho_ink[q].valid?g_bho_ink[q].dark:0;
-  bho_draw_ink(&g_bho_lay,w,h,dark);
+  int dark[BHO_QINKS];
+  for(int q=0;q<BHO_QINKS;q++)dark[q]=g_bho_ink[q].valid?g_bho_ink[q].dark:0;
+  for(int i=0;i<g_bho_lay.n;i++){
+   const bho_block*b=&g_bho_lay.b[i];
+   if(b->q<0||b->q>=BHO_QINKS)continue;
+   bho_layout one;memset(&one,0,sizeof one);one.font=g_bho_lay.font;one.n=1;one.b[0]=*b;
+   bh_draw_plates(&one,&g_bho_ink[b->q],&g_bho_pk[b->q],w,h);
+  }
+  bh_draw_outlined(&g_bho_lay,w,h,dark);
  }else{
   if(!g_b.telemetry_contrast&&g_bho_ink_init){
    /* The option is off: today's behaviour exactly, amber everywhere. The
    * saved ink state is cleared so re-enabling starts from a clean slate. */
    bho_contrast_reset_all(g_bho_ink);g_bho_sample_init=0;
   }
-  bho_draw(&g_bho_lay,w,h);
+  bh_draw_outlined(&g_bho_lay,w,h,NULL);
  }
+}
+static void bh_draw_caption(int w,int h,double elapsed){
+ /* bh_caption_visible checks the object itself, but be explicit: an unknown
+  * preset (object NULL) never lays out a caption. */
+ if(!g_b.object||!bh_caption_visible(g_b.object,g_b.caption_mode,elapsed)||w<1||h<1)return;
+ bho_layout empty={.font=!strcmp(ncz_opts_get(&g_o,"telemetry-font"),"classic") ? BHO_FONT_CLASSIC : BHO_FONT_HUD};
+ bho_layout layout;
+ bho_caption_layout_above(&layout,g_b.telemetry?&g_bho_lay:&empty,bho_caption_anchor(w,h,g_b.promo,g_b.facts?1:0),g_b.object,w,h);
+ bh_draw_outlined(&layout,w,h,NULL);
+}
+/* The whole overlay for one frame: corners, promo line with facts, caption.
+ * (w,h) is the frame it is laid out on and drawn into, with the target
+ * framebuffer bound and its viewport set; (sw,sh) is the frame the scene was
+ * rendered at. Equal in the scene pass; the drawable and the scene frame when
+ * the harness drew the scene smaller and calls ncz_hack_overlay_native_draw. */
+static void bh_overlay_pass(State*s,int w,int h,int sw,int sh,double bt,double elapsed,float cam_rs){
+ g_ovl_sw=sw;g_ovl_sh=sh;
+ bho_set_scene_size(sw,sh);
+ bh_draw_telemetry(s,w,h,bt,cam_rs);
+ if(g_b.promo)bh_draw_promo(w,h,bt);
+ bh_draw_caption(w,h,elapsed);
+ bho_set_scene_size(0,0);
+ g_ovl_sw=g_ovl_sh=0;
 }
 static int bh_flight_active(void){
  return g_b.flightcam && g_b.sc.scene==BH_SC_SINGLE &&
  (g_b.flyby==0 || g_b.flyby==BH_FLY_DIRECTOR || g_b.flight_plan>=0 || g_b.flight_shot>=0);
+}
+/* The launch-day season is resolved once in init_blackhole and cached, so
+ * both the shader-variant selection and the per-cycle seasonal selection use
+ * the same value without re-reading the clock or the date override. */
+static int g_b_season_active=BH_SEASON_NONE;
+static int bh_today_season(void){return g_b_season_active;}
+static void bh_palette_cycle(State *s,const BhOpts *b,long k){
+ if(b->npal<1)return;
+ int normal=b->pal_seq[k%b->npal];
+ int active=BH_SEASON_NONE;
+ if(b->seasonal==BH_SEASON_AUTO&&!b->palette_set)active=bh_today_season();
+ int selected=bh_season_select(b->seasonal,b->palette_set,active,s->launch_seed,(uint32_t)k);
+ int previous=k>0?bh_season_select(b->seasonal,b->palette_set,active,s->launch_seed,(uint32_t)(k-1)):BH_SEASON_NONE;
+ s->palette_prev=k>0&&s->palette_cycle==k-1?s->palette_now:
+                 previous!=BH_SEASON_NONE?previous:b->pal_seq[k>0?(k-1)%b->npal:0];
+ s->palette_now=selected==BH_SEASON_NONE?normal:selected;
+ s->palette_cycle=k;
 }
 static void bh_frame_uniforms(State*s,double t,double treal){
  const BhOpts*b=&g_b;
@@ -1135,13 +1526,25 @@ static void bh_frame_uniforms(State*s,double t,double treal){
  float aexp,ajet;
  bh_audio_factors(&aexp,&ajet);
  /* palette sequence with smooth cross-fades */
- int pa=b->pal_seq[0],pb=pa;float pm=0.f;
- if(b->npal>1){
-  long k=(long)(treal/b->interval);double tb=treal-k*b->interval;
-  int n=b->npal;
-  pb=b->pal_seq[k%n];pa=pb;
-  double tr=b->ptrans>b->interval*0.5?b->interval*0.5:b->ptrans;
-  if(k>0&&tr>0&&tb<tr){pa=b->pal_seq[(k-1)%n];pm=sstep(0,(float)tr,(float)tb);}
+ long k=(long)(treal/b->interval);
+ if(k!=s->palette_cycle)bh_palette_cycle(s,b,k);
+ int pb=s->palette_now,pa=pb;
+ float pm=0.f;
+ double tb=treal-k*b->interval;
+ double tr=fmin(b->ptrans,b->interval*.5);
+ if(k>0&&tr>0&&tb<tr&&((b->seasonal<0&&b->npal>1)||s->palette_prev!=pb)){
+  pa=s->palette_prev;
+  pm=sstep(0,(float)tr,(float)tb);
+ }
+ if(s->palette_data>=0&&(pa!=s->palette_bound_a||pb!=s->palette_bound_b)){
+  if(bh_new_palette(pa)||bh_new_palette(pb)){
+   float data[2][BH_PALETTE_PARAMS][4];
+   bh_palette_uniforms(bh_new_palette(pa),data[0]);
+   bh_palette_uniforms(bh_new_palette(pb),data[1]);
+   glUniform4fv(s->palette_data,2*BH_PALETTE_PARAMS,&data[0][0][0]);
+  }
+  s->palette_bound_a=pa;
+  s->palette_bound_b=pb;
  }
  glUniform1f(s->pal_a,(float)pa);glUniform1f(s->pal_b,(float)pb);glUniform1f(s->pal_mix,pm);
  float edge=bh_disk_edge(b->spin,s->v[4]);
@@ -1159,7 +1562,7 @@ static void bh_frame_uniforms(State*s,double t,double treal){
  glUniform1f(s->jet_axis,b->jet_axis);glUniform1f(s->jet_opening,b->jet_opening);glUniform1f(s->jet_asymmetry,b->jet_asymmetry);
  glUniform1f(s->bloom,b->bloom);glUniform1f(s->fringe,b->fringe);
  glUniform1f(s->disk_out,b->disk_out);glUniform1f(s->jet_len,b->jet_len);glUniform1f(s->torus,b->torus);glUniform1f(s->torus_r,b->disk_out*2.6f);glUniform1f(s->comp,b->comp);glUniform1f(s->flow,b->flow);glUniform1f(s->flow_extent,b->flow_extent);glUniform1f(s->disk_emission,b->disk_emission);glUniform1f(s->turbulence,b->turbulence);glUniform1f(s->corona,b->corona);glUniform1f(s->corona_extent,b->corona_extent);glUniform1f(s->corona_temp,b->corona_temp);
- glUniform1f(s->tonemap,b->tonemap);glUniform1f(s->structure,b->structure);
+ glUniform1f(s->tonemap,b->tonemap);glUniform1f(s->structure,b->structure);glUniform1f(s->disk_swirl,bh_lite()?0.f:b->disk_swirl);
 glUniform1f(s->photon_ring,b->photon_ring);glUniform1f(s->bright_stars,b->bright_stars);glUniform1f(s->images,b->images);glUniform1f(s->enh,(float)b->enh);
 glUniform1f(s->jet_beaming,b->jet_beaming);glUniform1f(s->jet_precess,b->jet_precess);glUniform1f(s->jet_width,b->jet_width);glUniform1f(s->jet_color,(float)b->jet_color);
  glUniform1f(s->lensing,b->lensing);glUniform1f(s->nebula_amt,b->nebula);glUniform1f(s->hot_sector,b->hot);
@@ -1214,7 +1617,8 @@ glUniform1f(s->jet_beaming,b->jet_beaming);glUniform1f(s->jet_precess,b->jet_pre
   glUniform3f(s->flight_velocity,f->vel[0]/4.,f->vel[1]/4.,f->vel[2]/4.);
   if(strcmp(ncz_opts_get(&g_o,"flight-aberration"),"off"))glUniform3f(s->flight_beta,f->beta[0],f->beta[1],f->beta[2]);
   double sp=sqrt(f->vel[0]*f->vel[0]+f->vel[1]*f->vel[1]+f->vel[2]*f->vel[2]);
-  if(strcmp(ncz_opts_get(&g_o,"flight-dust"),"off"))glUniform1f(s->flight_dust,sp);
+  /* Dust streaks at half the camera speed: at full length they flashed past. */
+  if(strcmp(ncz_opts_get(&g_o,"flight-dust"),"off"))glUniform1f(s->flight_dust,.5*sp);
   glUniform2f(s->flight_film,ncz_opts_get_float(&g_o,"vignette"),ncz_opts_get_float(&g_o,"film-grain"));
   double lens=ncz_opts_get_float(&g_o,"lens");
   glUniform1f(s->radius,lens>0?lens:1./tan(f->fov*M_PI/360.));
@@ -1311,6 +1715,7 @@ glUniform1f(s->jet_beaming,b->jet_beaming);glUniform1f(s->jet_precess,b->jet_pre
   glUniform4fv(s->sc_holes,3,f->holes);glUniform4fv(s->sc_scn,1,f->scn);
   glUniform4fv(s->sc_gw,1,f->gw);glUniform4fv(s->sc_gw2,1,f->gw2);glUniform4fv(s->sc_fx,1,f->fx);
   glUniform4fv(s->sc_tde,1,f->tde);glUniform4fv(s->sc_tde2,1,f->tde2);glUniform4fv(s->sc_tde3,1,f->tde3);
+  if(s->sc_tidal>=0)glUniform4fv(s->sc_tidal,1,f->tidal);
   glUniform4fv(s->sc_gal,1,f->gal);glUniform4fv(s->sc_gal2,1,f->gal2);glUniform4fv(s->sc_zoom,1,f->zoom);
   glUniform1f(s->nebula_amt,b->nebula*f->zoom[2]);
   fade=fminf(fade,f->fade);
@@ -1321,46 +1726,251 @@ glUniform1f(s->jet_beaming,b->jet_beaming);glUniform1f(s->jet_precess,b->jet_pre
  s->last_fade=fade;
 }
 static int bh_uses_palette(int palette){
+ if(g_b.seasonal>=0)return g_b.seasonal==palette;
  for(int i=0;i<g_b.npal;i++)if(g_b.pal_seq[i]==palette)return 1;
  return 0;
 }
-static int bh_uses_thermal(void){
- return bh_uses_palette(BH_PALETTE_THERMAL)||bh_uses_palette(BH_PALETTE_EMBER)||bh_uses_palette(BH_PALETTE_FROST);
+static int bh_uses_new_palettes(void){
+ if(g_b.seasonal>=0)return bh_new_palette(g_b.seasonal)!=NULL;
+ /* For auto the seasonal stream only reaches the holiday palettes when a
+  * window is actually active today; otherwise it stays in the configured
+  * sequence, so compile the seasonal branches only for that case. */
+ if(g_b.seasonal==BH_SEASON_AUTO&&!g_b.palette_set)
+  return g_b_season_active!=BH_SEASON_NONE;
+ for(int i=0;i<g_b.npal;i++)if(bh_new_palette(g_b.pal_seq[i]))return 1;
+ return 0;
 }
-static char*load(const State *s,int sprite){const char*p[]={"vendor/blackhole/blackhole.frag","../vendor/blackhole/blackhole.frag","../../vendor/blackhole/blackhole.frag","/usr/share/ncz-screensavers/shaders/blackhole.frag"};FILE*f=0;const char*u=0;for(unsigned i=0;i<4;i++)if((f=fopen(p[i],"rb"))){u=p[i];break;}if(!f){fprintf(stderr,"blackhole: cannot locate shader\n");return 0;}fseek(f,0,SEEK_END);long n=ftell(f);rewind(f);char*b=malloc(n+1);if(!b||fread(b,1,n,f)!=(size_t)n){free(b);fclose(f);return 0;}fclose(f);b[n]=0;fprintf(stderr,"[diag] blackhole shader=%s\n",u);
- /* Keep unused spectral branches out of the scene program. */
- int body_camera=!s->kerr.enabled && (s->nucleus || (g_b.sc.scene==BH_SC_SINGLE &&
-                 strcmp(ncz_opts_get(&g_o,"infall"),"off") && s->profile!=BHI_OFF));
- char def[384];
- snprintf(def,sizeof def,"#define BH_SCENE %d\n#define BH_LIGHT %d\n#define BH_THERMAL %d\n"
-          "#define BH_INFALL_CAMERA %d\n%s%s",g_b.sc.scene,g_b.sc.light,bh_uses_thermal(),body_camera,
-          s->nucleus?"#define BH_AMBIENT_VOLUMES 1\n":"",
-          sprite?"#define BH_INFALL_SPRITE 1\n":"");
- if(bh_uses_palette(BH_PALETTE_EMBER)){
-  size_t len=strlen(def);
-  snprintf(def+len,sizeof def-len,"#define BH_EMBER_TRANSPORT %.2f\n",BH_EMBER_TRANSPORT);
+static int bh_uses_thermal(void){
+ return bh_uses_palette(BH_PALETTE_THERMAL)||bh_uses_palette(BH_PALETTE_EMBER)||bh_uses_palette(BH_PALETTE_FROST)
+        ||bh_uses_palette(BH_PALETTE_LILAC);
+}
+#ifdef NCZ_SDL
+#define bh_free_shader_source SDL_free
+#else
+#define bh_free_shader_source free
+#endif
+static char *load(const State *s,int sprite){
+#ifdef NCZ_SDL
+ char path[4096];
+ size_t n;
+ char *source=ncz_asset_path("blackhole.frag",path,sizeof path)?SDL_LoadFile(path,&n):NULL;
+ if(!source){fprintf(stderr,"blackhole: cannot locate shader\n");return NULL;}
+#else
+ const char *paths[]={"vendor/blackhole/blackhole.frag","../vendor/blackhole/blackhole.frag",
+                      "../../vendor/blackhole/blackhole.frag","/usr/share/ncz-screensavers/shaders/blackhole.frag"};
+ FILE *f=NULL;
+ const char *path=NULL;
+ for(size_t i=0;i<sizeof paths/sizeof paths[0];i++){
+  f=fopen(paths[i],"rb");
+  if(f){path=paths[i];break;}
  }
- if(bh_uses_palette(BH_PALETTE_FROST)){
-  size_t len=strlen(def);
-  snprintf(def+len,sizeof def-len,"#define BH_FROST 1\n#define BH_FROST_TRANSPORT %.2f\n",BH_FROST_TRANSPORT);
+ if(!f){fprintf(stderr,"blackhole: cannot locate shader\n");return NULL;}
+ long length=fseek(f,0,SEEK_END)==0?ftell(f):-1;
+ if(length<0 || (uintmax_t)length>=SIZE_MAX || fseek(f,0,SEEK_SET)!=0){
+  fclose(f);return NULL;
  }
+ size_t n=(size_t)length;
+ char *source=malloc(n+1);
+ if(!source||fread(source,1,n,f)!=n){free(source);fclose(f);return NULL;}
+ fclose(f);
+ source[n]=0;
+#endif
+ fprintf(stderr,"[diag] blackhole shader=%s\n",path);
+ int body_camera=!s->kerr.enabled && (s->nucleus || g_b.sc.tidal_ratio>1. ||
+                 (g_b.sc.scene==BH_SC_SINGLE && strcmp(ncz_opts_get(&g_o,"infall"),"off")
+                  && s->profile!=BHI_OFF));
+ int tidal=sprite?s->tidal_strength>0.&&g_b.sc.scene==BH_SC_SINGLE:g_b.sc.tidal_strength>0.;
  double streaks=sqrt(bh_disk_streaks_ratio(ncz_opts_get_float(&g_o,"disk-streaks")));
- if(streaks>1.){
-  size_t len=strlen(def);
-  snprintf(def+len,sizeof def-len,
-           "#define BH_DISK_STREAKS 1\n#define BH_STREAK_RADIAL %.9f\n#define BH_STREAK_AZIMUTH %.9f\n",
-           streaks,1./streaks);
+ char ember[64]="",frost[96]="",disk[128]="";
+ if(bh_uses_palette(BH_PALETTE_EMBER))
+  snprintf(ember,sizeof ember,"#define BH_EMBER_TRANSPORT %.2f\n",BH_EMBER_TRANSPORT);
+ if(bh_uses_palette(BH_PALETTE_FROST))
+  snprintf(frost,sizeof frost,"#define BH_FROST 1\n#define BH_FROST_TRANSPORT %.2f\n",BH_FROST_TRANSPORT);
+ if(streaks>1.)
+  snprintf(disk,sizeof disk,"#define BH_DISK_STREAKS 1\n#define BH_STREAK_RADIAL %.9f\n"
+           "#define BH_STREAK_AZIMUTH %.9f\n",streaks,1./streaks);
+ /* Solid bodies in the tidal disruption: irregular sphere-traced fragments, a tearing star and
+  * volumetric tails. The lite class, and quality=low anywhere, keep the cheap path. */
+ const char*tde_quality=ncz_opts_get(&g_o,"quality");
+ int tde_solid=!sprite&&g_b.sc.scene==BH_SC_TDE&&strcmp(tde_quality,"low")&&!bh_lite();
+ if(!sprite&&g_b.sc.scene==BH_SC_TDE)fprintf(stderr,"[diag] blackhole tidal bodies=%s\n",tde_solid?"solid":"ellipsoid");
+ /* Leave room for all palette, disk, Kerr, camera, sprite and tidal defines. */
+ char def[640];
+ int dl=snprintf(def,sizeof def,"#define BH_SCENE %d\n#define BH_LIGHT %d\n#define BH_THERMAL %d\n"
+                 "#define BH_INFALL_CAMERA %d\n%s%s%s%s%s%s%s%s%s%s",
+                 g_b.sc.scene,g_b.sc.light,bh_uses_thermal(),body_camera,
+                 bh_uses_new_palettes()?"#define BH_NEW_PALETTES 1\n":"",
+                 s->nucleus?"#define BH_AMBIENT_VOLUMES 1\n":"",
+                 sprite?"#define BH_INFALL_SPRITE 1\n":"",
+                 ember,frost,disk,s->kerr.enabled?"#define BH_KERR 1\n":"",
+                 tidal?"#define BH_TIDAL 1\n":"",
+                 bh_lite()?"#define BH_LITE 1\n":"",
+                 tde_solid?"#define BH_TDE_SOLID 1\n":"");
+ char *nl=strchr(source,'\n');
+ if(!nl||strncmp(source,"#version",8)){
+  fprintf(stderr,"blackhole: shader must start with a #version line\n");bh_free_shader_source(source);return NULL;
  }
- if(s->kerr.enabled){
-  size_t len=strlen(def);
-  snprintf(def+len,sizeof def-len,"#define BH_KERR 1\n");
+ if(dl<0||(size_t)dl>=sizeof def||n>SIZE_MAX-(size_t)dl-1){
+  fprintf(stderr,"blackhole: shader defines exceed buffer size\n");bh_free_shader_source(source);return NULL;
  }
- char*nl=strchr(b,'\n');
- if(!nl||strncmp(b,"#version",8)){fprintf(stderr,"blackhole: shader must start with a #version line\n");free(b);return 0;}
- size_t hl=(size_t)(nl-b)+1,dl=strlen(def);
- char*o=malloc((size_t)n+dl+1);if(!o){free(b);return 0;}
- memcpy(o,b,hl);memcpy(o+hl,def,dl);memcpy(o+hl+dl,b+hl,(size_t)n-hl+1);free(b);return o;}
+ size_t header=(size_t)(nl-source)+1;
+ char *result=malloc(n+(size_t)dl+1);
+ if(result){
+  memcpy(result,source,header);
+  memcpy(result+header,def,(size_t)dl);
+  memcpy(result+header+dl,source+header,n-header+1);
+ }
+ bh_free_shader_source(source);
+ return result;
+}
 static GLuint comp(GLenum t,const char*x){GLuint s=glCreateShader(t);glShaderSource(s,1,&x,0);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){char l[8192];glGetShaderInfoLog(s,sizeof l,0,l);fprintf(stderr,"blackhole compile: %s\n",l);glDeleteShader(s);return 0;}return s;}
+
+static uint64_t bh_fnv64(uint64_t h,const void*d,size_t n){const unsigned char*b=d;for(size_t i=0;i<n;i++){h^=b[i];h*=1099511628211ull;}return h;}
+#ifdef NCZ_SDL
+static int bh_cache_path(char*out,size_t cap,const char*vs,const char*fs){
+ const char*off=getenv("NCZ_BLACKHOLE_PROGRAM_CACHE");
+ if(off&&!strcmp(off,"off"))return 0;
+ char dir[1024];
+#ifdef _WIN32
+ const char*base=getenv("LOCALAPPDATA");
+ if(!base||!*base)return 0;
+ snprintf(dir,sizeof dir,"%s\\ncz-os\\blackhole\\",base);
+#else
+ char*pref=SDL_GetPrefPath("ncz-os","blackhole");
+ if(!pref)return 0;
+ snprintf(dir,sizeof dir,"%s",pref);SDL_free(pref);
+#endif
+ const char*r=(const char*)glGetString(GL_RENDERER),*v=(const char*)glGetString(GL_VERSION);
+ uint64_t h=1469598103934665603ull;
+ h=bh_fnv64(h,r?r:"",r?strlen(r):0);h=bh_fnv64(h,v?v:"",v?strlen(v):0);
+ h=bh_fnv64(h,vs,strlen(vs));h=bh_fnv64(h,fs,strlen(fs));
+ if(!SDL_CreateDirectory(dir))return 0;
+ snprintf(out,cap,"%sprog-%016llx.bin",dir,(unsigned long long)h);
+ return 1;
+}
+static GLuint bh_cache_load(const char*path){
+ size_t n=0;unsigned char*d=SDL_LoadFile(path,&n);
+ if(!d)return 0;
+ GLuint p=0;
+ if(n>8){
+  uint32_t fmt,len;memcpy(&fmt,d,4);memcpy(&len,d+4,4);
+  if(len==n-8){
+   p=glCreateProgram();
+   glProgramBinary(p,fmt,d+8,(GLsizei)len);
+   GLint ok=0;glGetProgramiv(p,GL_LINK_STATUS,&ok);
+   if(!ok){glDeleteProgram(p);p=0;}
+  }
+ }
+ SDL_free(d);
+ return p;
+}
+static void bh_cache_store(GLuint p,const char*path){
+ GLint len=0;glGetProgramiv(p,GL_PROGRAM_BINARY_LENGTH,&len);
+ if(len<=0)return;
+ unsigned char*d=malloc((size_t)len+8);
+ if(!d)return;
+ GLsizei got=0;GLenum fmt=0;
+ glGetProgramBinary(p,len,&got,&fmt,d+8);
+ if(got>0){uint32_t f=(uint32_t)fmt,l=(uint32_t)got;memcpy(d,&f,4);memcpy(d+4,&l,4);
+  char tmp[1100];snprintf(tmp,sizeof tmp,"%s.tmp",path);
+  if(SDL_SaveFile(tmp,d,(size_t)got+8))SDL_RenamePath(tmp,path);}
+ free(d);
+}
+#endif
+#ifdef NCZ_SDL
+#include "blackhole_splash.h"
+int ncz_harness_splash_frame(int*w,int*h);
+void ncz_harness_splash_present(void);
+#define BH_COMPLETION_STATUS 0x91B1
+static double bh_est_read(const char*path){
+ char f[1100];snprintf(f,sizeof f,"%s",path);
+ char*c=strrchr(f,'/');char*d=strrchr(f,'\\');if(d>c)c=d;
+ if(!c)return 0;
+ snprintf(c+1,sizeof f-(size_t)(c+1-f),"compile-seconds.txt");
+ size_t n=0;char*t=SDL_LoadFile(f,&n);
+ if(!t)return 0;
+ double v=n?atof(t):0;SDL_free(t);return v>0&&v<3600?v:0;
+}
+static void bh_est_write(const char*path,double sec){
+ char f[1100];snprintf(f,sizeof f,"%s",path);
+ char*c=strrchr(f,'/');char*d=strrchr(f,'\\');if(d>c)c=d;
+ if(!c)return;
+ snprintf(c+1,sizeof f-(size_t)(c+1-f),"compile-seconds.txt");
+ char t[32];int k=snprintf(t,sizeof t,"%.1f\n",sec);SDL_SaveFile(f,t,(size_t)k);
+}
+static int bh_splash_mode(void){
+ const char*m=getenv("NCZ_BLACKHOLE_SPLASH");
+ if(m&&!strcmp(m,"off"))return 0;
+ if(m&&!strcmp(m,"on"))return 2;
+ return 1;
+}
+static int bh_has_async_link(void){
+ const char*ex=(const char*)glGetString(GL_EXTENSIONS);
+ return ex&&strstr(ex,"GL_KHR_parallel_shader_compile");
+}
+static int bh_splash_frame(const char*fs,double est,double el){
+ int lines=1;for(const char*c=fs;*c;c++)if(*c=='\n')lines++;
+ bhs_info in={(const char*)glGetString(GL_RENDERER),(const char*)glGetString(GL_VERSION),lines,SDL_GetNumLogicalCPUCores(),est,"COMPILING"};
+ int w,h;
+ if(!ncz_harness_splash_frame(&w,&h))return -1;
+ bhs_draw(&in,el,w,h);
+ ncz_harness_splash_present();
+ return 0;
+}
+static int bh_wait_link(GLuint p,const char*fs,double est,int mode){
+ if(!bh_has_async_link())return 0;
+ Uint64 t0=SDL_GetTicks();
+ for(;;){
+  double el=(double)(SDL_GetTicks()-t0)/1000.0;
+  GLint done=0;
+  glGetProgramiv(p,BH_COMPLETION_STATUS,&done);
+  if(done&&!(mode==2&&el<8.0))break;
+  if(mode&&(mode==2||el>1.0)){if(bh_splash_frame(fs,est,el)<0)return -1;}
+  else{int w,h;if(!ncz_harness_splash_frame(&w,&h))return -1;}
+  SDL_Delay(40);
+ }
+ return 0;
+}
+#endif
+static GLuint bh_build_program(const char*vs,const char*fs){
+#ifdef NCZ_SDL
+ char path[1100];
+ int cached=bh_cache_path(path,sizeof path,vs,fs);
+ int mode=bh_splash_mode();
+ if(cached){
+  GLuint p=bh_cache_load(path);
+  if(p){fprintf(stderr,"[diag] blackhole program cache hit\n");if(getenv("NCZ_BLACKHOLE_WARM")){glDeleteProgram(p);ncz_harness_die(0);return 0;}return p;}
+ }
+ double est=cached?bh_est_read(path):0;
+ if(est<=0){
+#ifdef _WIN32
+  est=150;
+#endif
+ }
+ Uint64 b0=SDL_GetTicks();
+#endif
+ GLuint v=comp(GL_VERTEX_SHADER,vs),f=comp(GL_FRAGMENT_SHADER,fs);
+ if(!v||!f){if(v)glDeleteShader(v);if(f)glDeleteShader(f);return 0;}
+ GLuint p=glCreateProgram();
+ glProgramParameteri(p,GL_PROGRAM_BINARY_RETRIEVABLE_HINT,GL_TRUE);
+ glAttachShader(p,v);glAttachShader(p,f);
+#ifdef NCZ_SDL
+ if(mode&&!bh_has_async_link()&&bh_splash_frame(fs,est,0)<0){glDeleteProgram(p);ncz_harness_die(0);return 0;}
+#endif
+ glLinkProgram(p);
+ glDeleteShader(v);glDeleteShader(f);
+#ifdef NCZ_SDL
+ if(bh_wait_link(p,fs,est,mode)<0){glDeleteProgram(p);ncz_harness_die(0);return 0;}
+#endif
+ GLint ok=0;glGetProgramiv(p,GL_LINK_STATUS,&ok);
+ if(!ok){char l[8192];glGetProgramInfoLog(p,sizeof l,0,l);fprintf(stderr,"blackhole link: %s\n",l);glDeleteProgram(p);return 0;}
+#ifdef NCZ_SDL
+ if(cached){bh_cache_store(p,path);bh_est_write(path,(double)(SDL_GetTicks()-b0)/1000.0);}
+ fprintf(stderr,"[diag] blackhole program build %.1f s\n",(double)(SDL_GetTicks()-b0)/1000.0);
+ if(getenv("NCZ_BLACKHOLE_WARM")){glDeleteProgram(p);ncz_harness_die(0);return 0;}
+#endif
+ return p;
+}
 /* Bake the noise texture and upload it as an RGBA8 mipmapped, GL_REPEAT
  * texture.
  *
@@ -1408,6 +2018,91 @@ static void bh_noise_upload(State*s){
  s->noise_ready=1;
  fprintf(stderr,"[diag] blackhole baked noise %dx%d cells=%d seed=%u\n",size,size,cells,BH_NOISE_SEED);
 }
+/* Fragment surface maps for the tidal-disruption scene (src/bh_fragment_maps.h,
+ * baked by tools/bh-fragment-maps.py). The header stores heights only; the
+ * slopes are derived here. One RGBA8 array texture: R height, GB normal xy.
+ * No mip chain: the shader reads it with an explicit LOD inside its
+ * integrator loop. Texture unit 13. A failure leaves the texture at 0 and the
+ * fragments render black-mapped, which is harmless. */
+static void bh_fragment_maps_upload(State*s){
+ const int n=BH_FRAGMENT_MAP_SIZE,layers=BH_FRAGMENT_MAPS;
+ uint8_t*px=(uint8_t*)malloc((size_t)n*(size_t)n*(size_t)layers*4u);
+ if(!px)return;
+ for(int l=0;l<layers;l++){
+  const unsigned char*h=bh_fragment_maps[l];
+  uint8_t*o=px+(size_t)l*(size_t)n*(size_t)n*4u;
+  for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+   int xm=(x+n-1)%n,xp=(x+1)%n,ym=(y+n-1)%n,yp=(y+1)%n;
+   float dx=(h[y*n+xm]-h[y*n+xp])*(6.f/255.f),dy=(h[ym*n+x]-h[yp*n+x])*(6.f/255.f);
+   float inv=1.f/sqrtf(dx*dx+dy*dy+1.f);
+   uint8_t*q=o+((size_t)y*(size_t)n+(size_t)x)*4u;
+   q[0]=h[y*n+x];
+   q[1]=(uint8_t)lrintf((dx*inv*.5f+.5f)*255.f);
+   q[2]=(uint8_t)lrintf((dy*inv*.5f+.5f)*255.f);
+   q[3]=255;
+  }
+ }
+ glGenTextures(1,&s->frag_maps_tx);
+ if(s->frag_maps_tx){
+  glActiveTexture(GL_TEXTURE13);
+  glBindTexture(GL_TEXTURE_2D_ARRAY,s->frag_maps_tx);
+  glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+  glTexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGBA8,n,n,layers,0,GL_RGBA,GL_UNSIGNED_BYTE,px);
+  glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_S,GL_REPEAT);
+  glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_T,GL_REPEAT);
+  glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ }
+ free(px);
+}
+/* Body volumes for the tidal-disruption scene (src/bh_body_volumes.h, baked
+ * by tools/bh-body-volumes.py): eight signed-distance volumes, stored as
+ * base64. They are decoded here and uploaded side by side along x into one
+ * R8 3D texture on unit 14, linear, clamped. A failure leaves the texture at
+ * 0; the shader then finds no surface and draws no solid bodies. */
+static int bh_b64_value(int ch){
+ if(ch>='A'&&ch<='Z')return ch-'A';
+ if(ch>='a'&&ch<='z')return ch-'a'+26;
+ if(ch>='0'&&ch<='9')return ch-'0'+52;
+ if(ch=='+')return 62;
+ if(ch=='/')return 63;
+ return -1;
+}
+static void bh_body_volumes_upload(State*s){
+ const int n=BH_BODY_VOLUME_SIZE,count=BH_BODY_VOLUMES;
+ const size_t per=(size_t)n*(size_t)n*(size_t)n;
+ uint8_t*one=(uint8_t*)malloc(per);
+ uint8_t*px=(uint8_t*)malloc(per*(size_t)count);
+ if(!one||!px){free(one);free(px);return;}
+ memset(px,255,per*(size_t)count);
+ for(int v=0;v<count;v++){
+  const char*t=bh_body_volumes_b64[v];
+  size_t got=0;unsigned acc=0;int bits=0;
+  for(;*t&&got<per;t++){
+   int d=bh_b64_value((unsigned char)*t);
+   if(d<0)continue;
+   acc=(acc<<6)|(unsigned)d;bits+=6;
+   if(bits>=8){bits-=8;one[got++]=(uint8_t)((acc>>bits)&255u);}
+  }
+  if(got!=per){fprintf(stderr,"blackhole: body volume %d is short (%zu of %zu bytes)\n",v,got,per);continue;}
+  for(int z=0;z<n;z++)for(int y=0;y<n;y++)
+   memcpy(px+((size_t)z*(size_t)n+(size_t)y)*(size_t)n*(size_t)count+(size_t)v*(size_t)n,
+          one+((size_t)z*(size_t)n+(size_t)y)*(size_t)n,(size_t)n);
+ }
+ glGenTextures(1,&s->body_vol_tx);
+ if(s->body_vol_tx){
+  glActiveTexture(GL_TEXTURE14);
+  glBindTexture(GL_TEXTURE_3D,s->body_vol_tx);
+  glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+  glTexImage3D(GL_TEXTURE_3D,0,GL_R8,n*count,n,n,0,GL_RED,GL_UNSIGNED_BYTE,px);
+  glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_3D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ }
+ free(one);free(px);
+}
 static GLint bh_infall_uniform(State*s,const char*name){
  return glGetUniformLocation(s->infall_program,name);
 }
@@ -1423,9 +2118,10 @@ static void bh_nucleus_uniforms(const State *s, GLuint program)
 
 static void bh_infall_setup(State*s){
  if(s->kerr.enabled)return;
+ int tde_sprites=g_b.sc.tidal_ratio>1.&&s->trajectory_tx[0];
  const char *density=ncz_opts_get(&g_o,"infall");
  int profile=s->profile;
- if(!s->nucleus&&(profile==BHI_OFF||!strcmp(density,"off")||g_b.sc.scene!=BH_SC_SINGLE))return;
+ if(!tde_sprites&&!s->nucleus&&(profile==BHI_OFF||!strcmp(density,"off")||g_b.sc.scene!=BH_SC_SINGLE))return;
  const ncz_gpu_tier_t *gpu_tier=ncz_gpu_tier_current();
  const char *gpu_class=ncz_gpu_class_current();
  int tier=gpu_tier->tier;
@@ -1439,6 +2135,10 @@ static void bh_infall_setup(State*s){
    nucleus_tier=!strcmp(gpu_class,"weak")?NCZ_TIER_LOW:
                 !strcmp(gpu_class,"mid")?NCZ_TIER_MEDIUM:NCZ_TIER_HIGH;
   bhi_nucleus_caps(nucleus_tier,cloud_quality,&s->cluster_count,&s->cloud_count);
+  {int soft=bh_lite()?BHI_DEFAULT_CLOUDS_LITE:BHI_DEFAULT_CLOUDS_FULL;
+   if(cloud_quality<3&&s->cloud_count>soft)s->cloud_count=soft;}
+  fprintf(stderr,"[diag] blackhole nucleus clouds=%d cluster stars=%d clock=%.2f of scene time\n",
+          s->cloud_count,s->cluster_count,BHI_SCENE_TIME_SCALE*ncz_opts_get_float(&g_o,"infall-time-scale"));
   s->cluster=calloc((size_t)s->cluster_count,sizeof *s->cluster);
   if(!s->cluster)s->cluster_count=0;
   bhi_nucleus_seed(s->launch_seed^0x391ed3f5u,s->cluster,s->cluster_count,
@@ -1468,18 +2168,27 @@ static void bh_infall_setup(State*s){
  if(tier>NCZ_TIER_LOW&&!strcmp(density,"normal"))cap=(4*cap+4)/5;
  int limit=ncz_opts_get_float(&g_o,"infall-max");
  if(limit)cap=cap<limit?cap:limit;
+ /* A handful of slow bodies by default; infall=rich or infall-max asks for more. */
+ {int soft=bh_lite()?BHI_DEFAULT_CAP_LITE:BHI_DEFAULT_CAP_FULL;
+  if(!limit&&strcmp(density,"rich")&&cap>soft)cap=soft;}
+ /* Heavy holes stay busy with small pieces: with scale-bodies=auto the cap grows with mass
+  * toward BHI_MAX. An explicit infall-max, scale-bodies=off and mass=off keep the legacy cap. */
+ int scale_bodies=s->mass>0.&&!strcmp(ncz_opts_get(&g_o,"scale-bodies"),"auto");
+ if(!limit&&scale_bodies)cap=bhi_body_cap(cap,s->mass);
  double class_roll[BHI_CLASSES],*weights=NULL;
  if(strcmp(ncz_opts_get(&g_o,"randomize"),"off")){
   double density_roll=bh_randomize_infall(s->launch_seed,class_roll,BHI_CLASSES);
   if(!ncz_opts_is_set(&g_o,"infall")&&!limit)cap=(int)ceil(cap*density_roll);
   if(!ncz_opts_is_set(&g_o,"infall-classes"))weights=class_roll;
  }
+ fprintf(stderr,"[diag] blackhole infall bodies cap=%d clock=%.2f of scene time, spawn rate=%.2f\n",
+         g_b.sc.scene==BH_SC_SINGLE?cap:0,BHI_SCENE_TIME_SCALE*ncz_opts_get_float(&g_o,"infall-time-scale"),ncz_opts_get_float(&g_o,"infall-rate"));
  bhi_init(&s->infall,s->launch_seed^0xa5f39591u,profile,g_b.sc.scene==BH_SC_SINGLE?cap:0,mask,
-          ncz_opts_get_float(&g_o,"infall-rate"),weights);
- s->infall_companion=ncz_opts_is_set(&g_o,"companion")?g_b.comp:(profile==BHI_STELLAR?1.f:0.f);
+          ncz_opts_get_float(&g_o,"infall-rate"),weights,scale_bodies?s->mass:-1.);
+ s->infall_companion=tde_sprites?0.f:ncz_opts_is_set(&g_o,"companion")?g_b.comp:(profile==BHI_STELLAR?1.f:0.f);
  if(s->infall_companion>0.f)
   s->infall_companion_parts=10+(bhs_u(s->launch_seed,0,999)<.06f);
- if(!s->nucleus&&!s->infall.cap&&s->infall_companion<=0.f)return;
+ if(!tde_sprites&&!s->nucleus&&!s->infall.cap&&s->infall_companion<=0.f)return;
  static const char *fs="#version 300 es\nprecision highp float;"
   "flat in float v_cloud_seed;uniform highp sampler2D u_nucleus_noise;"
   "uniform vec2 u_dust_seed;"
@@ -1508,36 +2217,55 @@ static void bh_infall_setup(State*s){
   fprintf(stderr,"blackhole: infall shader compilation failed\n");return;
  }
  s->infall_program=glCreateProgram();
+ if(!s->infall_program){
+  glDeleteShader(v);glDeleteShader(f);
+  fprintf(stderr,"blackhole: infall program creation failed\n");return;
+ }
  glAttachShader(s->infall_program,v);glAttachShader(s->infall_program,f);
  glLinkProgram(s->infall_program);glDeleteShader(v);glDeleteShader(f);
- GLint linked;glGetProgramiv(s->infall_program,GL_LINK_STATUS,&linked);
+ GLint linked=0;glGetProgramiv(s->infall_program,GL_LINK_STATUS,&linked);
  if(!linked){
   char log[2048];glGetProgramInfoLog(s->infall_program,sizeof log,NULL,log);
   fprintf(stderr,"blackhole infall link: %s\n",log);
   glDeleteProgram(s->infall_program);s->infall_program=0;return;
  }
+ GLint texture,target;
+ glGetIntegerv(GL_TEXTURE_BINDING_2D,&texture);
+ glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&target);
  glGenTextures(1,&s->infall_bodies);glBindTexture(GL_TEXTURE_2D,s->infall_bodies);
  glTexStorage2D(GL_TEXTURE_2D,1,GL_RGBA32F,BHI_TEXELS,
-                BHI_MAX+s->cloud_count+s->cluster_count);
+                BHI_MAX+s->cloud_count+s->cluster_count+s->debris_limit);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ GLenum error=glGetError();
  glGenTextures(1,&s->infall_camera);glBindTexture(GL_TEXTURE_2D,s->infall_camera);
- glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,7,1,0,GL_RGBA,GL_FLOAT,NULL);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  glGenFramebuffers(1,&s->infall_fbo);
- GLint target;glGetIntegerv(GL_FRAMEBUFFER_BINDING,&target);
- glBindFramebuffer(GL_FRAMEBUFFER,s->infall_fbo);
- glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->infall_camera,0);
- int ok=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
- if(!ok){
-  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,7,1,0,GL_RGBA,GL_HALF_FLOAT,NULL);
-  ok=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+ int ok=0;
+ if(error==GL_NO_ERROR && s->infall_bodies && s->infall_camera && s->infall_fbo){
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER,s->infall_fbo);
+  glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->infall_camera,0);
+  const GLenum formats[]={GL_RGBA32F,GL_RGBA16F};
+  const GLenum types[]={GL_FLOAT,GL_HALF_FLOAT};
+  for(size_t i=0;i<sizeof formats/sizeof formats[0];i++){
+   glTexImage2D(GL_TEXTURE_2D,0,formats[i],7,1,0,GL_RGBA,types[i],NULL);
+   if(glGetError()==GL_NO_ERROR &&
+      glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE){
+    ok=1;break;
+   }
+  }
  }
- glBindFramebuffer(GL_FRAMEBUFFER,target);
+ glBindFramebuffer(GL_DRAW_FRAMEBUFFER,target);
+ glBindTexture(GL_TEXTURE_2D,texture);
  if(!ok){
-  fprintf(stderr,"blackhole: infall requires a float camera framebuffer\n");
-  glDeleteProgram(s->infall_program);s->infall_program=0;return;
+  while(glGetError()!=GL_NO_ERROR){}
+  fprintf(stderr,"blackhole: infall texture or camera framebuffer setup failed\n");
+  glDeleteFramebuffers(1,&s->infall_fbo);s->infall_fbo=0;
+  glDeleteTextures(1,&s->infall_camera);s->infall_camera=0;
+  glDeleteTextures(1,&s->infall_bodies);s->infall_bodies=0;
+  glDeleteProgram(s->infall_program);s->infall_program=0;
+  return;
  }
  if(profile==BHI_STELLAR&&ncz_opts_source(&g_o,"nebula")<=NCZ_SRC_PRESET)g_b.nebula=0.f;
  glUseProgram(s->infall_program);
@@ -1553,22 +2281,48 @@ static void bh_infall_setup(State*s){
          p->name,density,s->infall.cap,classes);
 }
 
+static int bh_tde_sprites(const State *s,int cap,float data[][BHI_TEXELS][4]){
+ return bh_tde_debris_rows(&s->sf,g_b.sc.tidal_regime,s->tidal_strength,g_b.sc.body_scale,cap,data);
+}
+
 static void bh_infall_frame(State*s,double bt){
  if(!s->infall_program)return;
- double t=bt*ncz_opts_get_float(&g_o,"infall-time-scale");
+ double t=bt*ncz_opts_get_float(&g_o,"infall-time-scale")*BHI_SCENE_TIME_SCALE;
  /* Mass scaling belongs to the camera and disk. Use the user's animation
   * speed, independently of the mass-dependent framing scale. */
  if(s->mass>0.)t/=bh_mass_speed(s->mass);
  s->infall_clock=t;
  bhi_update(&s->infall,t);
+ int cap=0;
+ if(s->debris_limit){
+  int tier=ncz_gpu_tier_current()->tier;
+  if(!strcmp(ncz_gpu_class_current(),"weak")&&!strcmp(ncz_opts_get(&g_o,"quality"),"auto"))
+   tier=NCZ_TIER_LOW;
+  cap=tidal_debris_cap(tier,s->debris_limit);
+ }
+ float debris[BH_TIDAL_DEBRIS_MAX][BHI_TEXELS][4];
+ s->debris_sprites=0;
  if(s->infall.cap){
   float data[BHI_MAX][BHI_TEXELS][4];
-  bhi_pack(&s->infall,data);
+  if(s->tidal_strength>0.)
+   s->debris_sprites=bhi_pack_tidal(&s->infall,s->mass,s->tidal_strength,cap,data,debris);
+  else
+   bhi_pack(&s->infall,data);
+  for(int i=0;i<s->infall.cap;i++)data[i][2][3]=(float)bhi_soft_light(data[i][2][3]);
   glActiveTexture(GL_TEXTURE10);glBindTexture(GL_TEXTURE_2D,s->infall_bodies);
   glTexSubImage2D(GL_TEXTURE_2D,0,0,0,BHI_TEXELS,s->infall.cap,GL_RGBA,GL_FLOAT,data);
  }
+ if(g_b.sc.tidal_ratio>1.){
+  bh_scene_frame(&g_b.sc,bt,&s->sf);
+  s->debris_sprites=bh_tde_sprites(s,cap,debris);
+ }
+ if(s->debris_sprites){
+  glActiveTexture(GL_TEXTURE10);glBindTexture(GL_TEXTURE_2D,s->infall_bodies);
+  glTexSubImage2D(GL_TEXTURE_2D,0,0,s->infall.cap,BHI_TEXELS,s->debris_sprites,
+                  GL_RGBA,GL_FLOAT,debris);
+ }
  if(s->nucleus){
-  /* Texture rows contain legacy infall, cloud quads, then cluster points. */
+  /* Texture rows contain infall, debris, cloud quads, then cluster points. */
   float data[BHI_NUCLEUS_MAX+BHI_LINE_MAX][BHI_TEXELS][4];
   if(t<s->nucleus_clock){
    bhi_nucleus_seed(s->launch_seed^0x391ed3f5u,s->cluster,s->cluster_count,
@@ -1579,31 +2333,32 @@ static void bh_infall_frame(State*s,double bt){
                    t,t-s->nucleus_clock,g_b.disk_out,data);
   s->nucleus_clock=t;
   glActiveTexture(GL_TEXTURE10);glBindTexture(GL_TEXTURE_2D,s->infall_bodies);
-  glTexSubImage2D(GL_TEXTURE_2D,0,0,s->infall.cap,BHI_TEXELS,
+  glTexSubImage2D(GL_TEXTURE_2D,0,0,s->infall.cap+s->debris_sprites,BHI_TEXELS,
                   s->cluster_count+s->cloud_count,GL_RGBA,GL_FLOAT,data);
  }
+ s->infall_frame_ready=!s->tidal_strength||glGetError()==GL_NO_ERROR;
 }
 
 static void bh_infall_draw(State*s,int w,int h,float jx,float jy,int linear){
- if(!s->infall_program)return;
- GLint target;glGetIntegerv(GL_FRAMEBUFFER_BINDING,&target);
+ if(!s->infall_program||!s->infall_frame_ready||(g_b.sc.tidal_ratio>1.&&!s->debris_sprites))return;
+ GLint target;glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&target);
  GLboolean scissor=glIsEnabled(GL_SCISSOR_TEST);
  glDisable(GL_SCISSOR_TEST);
- glBindFramebuffer(GL_FRAMEBUFFER,s->infall_fbo);
+ glBindFramebuffer(GL_DRAW_FRAMEBUFFER,s->infall_fbo);
  glViewport(0,0,7,1);glUniform1f(s->observer_probe,2);
  glDrawArrays(GL_TRIANGLES,0,6);
  glUniform1f(s->observer_probe,0);
- glBindFramebuffer(GL_FRAMEBUFFER,target);glViewport(0,0,w,h);
+ glBindFramebuffer(GL_DRAW_FRAMEBUFFER,target);glViewport(0,0,w,h);
  if(scissor)glEnable(GL_SCISSOR_TEST);
  glUseProgram(s->infall_program);
  glActiveTexture(GL_TEXTURE10);glBindTexture(GL_TEXTURE_2D,s->infall_bodies);
  glActiveTexture(GL_TEXTURE11);glBindTexture(GL_TEXTURE_2D,s->infall_camera);
  glUniform2f(bh_infall_uniform(s,"u_size"),w,h);
  glUniform2f(bh_infall_uniform(s,"u_sprite_jitter"),jx,jy);
- glUniform1i(bh_infall_uniform(s,"u_count"),s->infall.cap+s->cloud_count);
+ glUniform1i(bh_infall_uniform(s,"u_count"),s->infall.cap+s->debris_sprites+s->cloud_count);
  if(s->nucleus){
   glUniform1i(bh_infall_uniform(s,"u_cluster_points"),0);
-  glUniform1i(bh_infall_uniform(s,"u_nucleus_offset"),s->infall.cap+s->cloud_count);
+  glUniform1i(bh_infall_uniform(s,"u_nucleus_offset"),s->infall.cap+s->debris_sprites+s->cloud_count);
   glUniform1f(bh_infall_uniform(s,"u_cloud_light"),g_b.disk_emission*s->cloud_light);
  }
  glUniform1f(bh_infall_uniform(s,"u_companion"),s->infall_companion);
@@ -1612,7 +2367,7 @@ static void bh_infall_draw(State*s,int w,int h,float jx,float jy,int linear){
  glUniform1f(bh_infall_uniform(s,"u_fade"),s->last_fade);
  glEnable(GL_BLEND);glBlendEquation(GL_FUNC_ADD);
  glBlendFunc(linear?GL_ONE:GL_ONE_MINUS_DST_COLOR,GL_ONE);
- glDrawArraysInstanced(GL_TRIANGLE_STRIP,0,4,2*(s->infall.cap+s->cloud_count+s->infall_companion_parts));
+ glDrawArraysInstanced(GL_TRIANGLE_STRIP,0,4,2*(s->infall.cap+s->debris_sprites+s->cloud_count+s->infall_companion_parts));
  if(s->cluster_count){
   glUniform1i(bh_infall_uniform(s,"u_cluster_points"),1);
   glDrawArraysInstanced(GL_POINTS,0,1,s->cluster_count);
@@ -1626,17 +2381,57 @@ static void init_blackhole(ModeInfo*m){
  State*s=calloc(1,sizeof*s);
  if(!s){ncz_harness_die(1);return;}
  m->data=s;
+ /* Resolve the holiday window once per launch so the cached value is ready
+  * for both the shader-variant check and the per-cycle seasonal selection. */
+ {
+  int active;
+  if(bh_season_override(getenv("NCZ_BLACKHOLE_DATE"),&active))g_b_season_active=active;
+  else{
+   time_t now=time(NULL);
+   struct tm local;
+   g_b_season_active=localtime_r(&now,&local)?
+    bh_season_active(local.tm_year+1900,local.tm_mon+1,local.tm_mday):BH_SEASON_NONE;
+  }
+ }
  bh_resolve();   /* the scene selects the shader variant */
  uint32_t z=seed();
  s->launch_seed=z;
+ /* The palette state is uninitialised until the first cycle runs: with the
+  * zero initial values a frame 0 with configured palette 0 would skip the
+  * uniform upload (bound_a==bound_b==0) and leave the shader ramp zeroed,
+  * and telemetry would read stylized instead of the configured palette. The
+  * sentinel forces the first upload and keeps the endpoint comparison quiet
+  * until bh_palette_cycle fills the real values. */
+ s->palette_cycle=-1;
+ s->palette_now=-1;
+ s->palette_prev=-1;
+ s->palette_bound_a=-1;
+ s->palette_bound_b=-1;
  const char *mass=ncz_opts_get(&g_o,"mass"),*preset=ncz_opts_get(&g_o,"preset");
  if(!strcmp(mass,"off"))s->mass=0.;
  else if(!strcmp(mass,"auto")){
   s->mass=5.*exp(log(2e9)*bhs_u(z,0,992));
   if(strstr(preset,"m87")||!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"m87"))s->mass=6.5e9;
   if(strstr(preset,"sagittarius")||!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"sgra"))s->mass=4e6;
- }else {char *end;s->mass=strtod(mass,&end);if(end==mass||*end||!isfinite(s->mass)||s->mass<5||s->mass>1e10){fprintf(stderr,"mass must be auto, off, or 5..1e10 Msun\n");ncz_harness_die(2);return;}}
+ }else {char *end;s->mass=strtod(mass,&end);if(end==mass||*end||!isfinite(s->mass)||s->mass<5||s->mass>1e11){fprintf(stderr,"mass must be auto, off, or 5..1e11 Msun\n");ncz_harness_die(2);return;}}
  s->profile=bhi_profile(s->mass,ncz_opts_get(&g_o,"environment"));
+ g_b.sc.tidal_ratio=0.;
+ g_b.sc.tidal_strength=0.;
+ const char *tidal=ncz_opts_get(&g_o,"tidal");
+ const char *debris_level=ncz_opts_get(&g_o,"debris-level");
+ int tidal_scene=g_b.sc.scene==BH_SC_TDE||
+                 (g_b.sc.scene==BH_SC_SINGLE&&strcmp(ncz_opts_get(&g_o,"infall"),"off"));
+ if(tidal_scene&&s->mass>0.&&s->profile!=BHI_OFF&&strcmp(tidal,"off")){
+  s->tidal_strength=!strcmp(tidal,"strong")?1.5:1.;
+  s->debris_limit=!strcmp(debris_level,"low")?8:
+                  !strcmp(debris_level,"medium")?24:BH_TIDAL_DEBRIS_MAX;
+  if(g_b.sc.scene==BH_SC_TDE){
+   g_b.sc.tidal_ratio=tidal_radius_ratio(s->mass,1.,1.);
+   g_b.sc.tidal_strength=s->tidal_strength;
+   g_b.sc.tidal_regime=tidal_regime(s->profile,g_b.sc.tidal_ratio);
+  }
+  g_b.sc.body_scale=s->mass>0.&&!strcmp(ncz_opts_get(&g_o,"scale-bodies"),"auto")?bhi_body_scale(s->mass):0.;
+ }
  const char *kerr=ncz_opts_get(&g_o,"kerr");
  const char *gpu=ncz_gpu_class_current();
  int stable_orbit=(g_b.flyby==1||g_b.flyby==2)&&g_b.duration<=0. &&
@@ -1669,18 +2464,9 @@ static void init_blackhole(ModeInfo*m){
      strcmp(ncz_opts_get(&g_o,"infall"),"off");
  char*x=load(s,0);
  if(!x){ncz_harness_die(1);return;}
- GLuint v=comp(GL_VERTEX_SHADER,vs),f=comp(GL_FRAGMENT_SHADER,x);
+ s->program=bh_build_program(vs,x);
  free(x);
- if(!v||!f){if(v)glDeleteShader(v);if(f)glDeleteShader(f);ncz_harness_die(1);return;}
- s->program=glCreateProgram();
- glAttachShader(s->program,v);
- glAttachShader(s->program,f);
- glLinkProgram(s->program);
- glDeleteShader(v);
- glDeleteShader(f);
- GLint ok=0;
- glGetProgramiv(s->program,GL_LINK_STATUS,&ok);
- if(!ok){char l[8192];glGetProgramInfoLog(s->program,sizeof l,0,l);fprintf(stderr,"blackhole link: %s\n",l);ncz_harness_die(1);return;}
+ if(!s->program){ncz_harness_die(1);return;}
  if(s->kerr.enabled){
   s->kerr.sampler=glGetUniformLocation(s->program,"u_kerr_atlas");
   s->kerr.geometry=glGetUniformLocation(s->program,"u_kerr_geometry");
@@ -1697,24 +2483,27 @@ static void init_blackhole(ModeInfo*m){
 #define L(n) s->n=glGetUniformLocation(s->program,"u_"#n)
  L(galaxy_tex);L(galaxy_near_tex);L(galaxy_kind);L(galaxy_nucleus);L(ejecta);L(ejecta_rate);L(ejecta_burst);L(lens_boost);L(sky_tex);L(sky_ready);L(flight_view);L(flight_beta);L(flight_velocity);L(flight_dust);L(flight_film);
  L(close_distance);L(observer_probe);L(stars);L(temperature_profile);L(disk_detail);L(framing);L(time);L(resolution);L(seed);L(radius);L(temperature);L(density);L(rotation);L(inclination);L(orbit_rate);L(jet);L(star_density);L(camera_mode);L(palette);L(approach);L(periapsis);L(nebula);L(nebula_axis);L(pal_a);L(pal_b);L(pal_mix);L(spin);L(isco);L(exposure);L(beaming);L(doppler);L(doppler_shift);L(jet_axis);L(jet_opening);L(jet_asymmetry);L(bloom);L(fringe);L(lensing);L(nebula_amt);L(hot_sector);L(disk_out);L(jet_len);L(torus);L(torus_r);L(comp);L(flow);L(flow_extent);L(disk_emission);L(turbulence);L(corona);L(corona_extent);L(corona_temp);L(fade);L(flyby);L(fly_t);L(fly_var);L(dmin);L(dmax);L(incl);L(sweep_range);L(sweep_phase);
- L(palette_phase);L(palette_rate);L(palette_contrast);L(nebula_scheme);L(tonemap);L(structure);
+ L(palette_phase);L(palette_rate);L(palette_contrast);L(nebula_scheme);L(tonemap);L(structure);L(disk_swirl);
  L(path_d_base);L(path_d_swing);L(path_d_harm_amp);L(path_d_harm_freq);
  L(path_o_rate);L(path_o_harm_amp);L(path_o_harm_freq);L(path_o_count);L(path_sign);
  L(path_e_swing);L(path_e_freq);L(path_phase_jitter);
  L(disk_axis);L(disk_precess);L(camera_family);
  L(orbit_q);L(orbit_e);L(orbit_omega);
- L(max_steps);L(hardening);L(thermal_exposure);L(ember_exposure);L(frost_exposure);L(kerr_ray);
+ L(max_steps);s->lite_u=glGetUniformLocation(s->program,"u_lite");s->victim_u=glGetUniformLocation(s->program,"u_victim");s->victim2_u=glGetUniformLocation(s->program,"u_victim2");L(hardening);L(thermal_exposure);L(ember_exposure);L(frost_exposure);L(kerr_ray);
+ L(palette_data);
 #undef L
 #define LS(n,u) s->n=glGetUniformLocation(s->program,u)
  LS(sc_holes,"u_holes");LS(sc_scn,"u_scn");LS(sc_gw,"u_gw");LS(sc_gw2,"u_gw2");LS(sc_fx,"u_fx");
- LS(sc_tde,"u_tde");LS(sc_tde2,"u_tde2");LS(sc_tde3,"u_tde3");LS(sc_gal,"u_gal");LS(sc_gal2,"u_gal2");LS(sc_zoom,"u_zoom");
- LS(jitter,"u_jitter");LS(dither,"u_dither");LS(camo,"u_camo");LS(drift,"u_drift");LS(jet_duty,"u_jet_duty");LS(photon_ring,"u_photon_ring");LS(bright_stars,"u_bright_stars");LS(images,"u_images");LS(enh,"u_enh");LS(view_geom,"u_view_geom");LS(spin_axis,"u_spin_axis");LS(noise_tex_loc,"u_noise_tex");LS(noise_size_loc,"u_noise_size");LS(noise_on_loc,"u_noise_on");
+ LS(sc_tde,"u_tde");LS(sc_tde2,"u_tde2");LS(sc_tde3,"u_tde3");LS(sc_tidal,"u_tidal");LS(sc_gal,"u_gal");LS(sc_gal2,"u_gal2");LS(sc_zoom,"u_zoom");
+ LS(jitter,"u_jitter");LS(dither,"u_dither");LS(camo,"u_camo");LS(drift,"u_drift");LS(jet_duty,"u_jet_duty");LS(photon_ring,"u_photon_ring");LS(bright_stars,"u_bright_stars");LS(images,"u_images");LS(enh,"u_enh");LS(view_geom,"u_view_geom");LS(spin_axis,"u_spin_axis");LS(noise_tex_loc,"u_noise_tex");LS(frag_maps_loc,"u_frag_maps");LS(body_vol_loc,"u_body_vol");LS(noise_size_loc,"u_noise_size");LS(noise_on_loc,"u_noise_on");
  LS(delay_loc,"u_delay");LS(delay_on,"u_delay_on");LS(radio,"u_radio");LS(shear,"u_shear");LS(thermal_loc,"u_thermal");
  LS(jet_beaming,"u_jet_beaming");LS(jet_precess,"u_jet_precess");LS(jet_width,"u_jet_width");LS(jet_color,"u_jet_color");
 #undef LS
  bh_resolve();
  s->shear_phase=glGetUniformLocation(s->program,"u_shear_phase[0]");
  if(bh_uses_thermal()){
+  GLint previous_texture=0;
+  glGetIntegerv(GL_TEXTURE_BINDING_2D,&previous_texture);
   bh_thermal_bake(s->thermal);
   glGenTextures(1,&s->thermal_tx);
   glBindTexture(GL_TEXTURE_2D,s->thermal_tx);
@@ -1723,9 +2512,17 @@ static void init_blackhole(ModeInfo*m){
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  glBindTexture(GL_TEXTURE_2D,(GLuint)previous_texture);
+  GLenum error=glGetError();
+  if(!s->thermal_tx||error!=GL_NO_ERROR){
+   fprintf(stderr,"blackhole: thermal palette upload failed (GL 0x%x)\n",error);
+   ncz_harness_die(1);
+   return;
+  }
  }
  /* Shared forward/inverse trajectories, independent of palette and camera. */
- if(g_b.sc.scene==BH_SC_SINGLE||g_b.sc.scene==BH_SC_GALAXY||s->nucleus){
+ int scene_trajectories=g_b.sc.scene==BH_SC_SINGLE||g_b.sc.scene==BH_SC_GALAXY||s->nucleus;
+ if(scene_trajectories||g_b.sc.tidal_ratio>1.){
   BhtTable tab;
   if(!bht_build(&tab)){fprintf(stderr,"blackhole: trajectory construction failed\n");ncz_harness_die(1);return;}
   const char *names[]={"u_tr_forward","u_tr_inverse","u_tr_ends"};
@@ -1744,7 +2541,7 @@ static void init_blackhole(ModeInfo*m){
    glTexParameteri(target,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
    glTexParameteri(target,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
   }
-  if(ncz_opts_get_bool(&g_o,"light-travel-time")&&!ncz_opts_get_bool(&g_o,"synchrotron")){
+  if(scene_trajectories&&ncz_opts_get_bool(&g_o,"light-travel-time")&&!ncz_opts_get_bool(&g_o,"synchrotron")){
    for(int j=0;j<2*BHT_NB;j++)
     bh_delay_row(tab.forward+j*BHT_NS,tab.inverse+j*BHT_NS,bht_impact(j),tab.ends[2*j+1]);
    glGenTextures(1,&s->delay_tx);
@@ -1758,7 +2555,13 @@ static void init_blackhole(ModeInfo*m){
   }
   bht_free(&tab);
   GLenum tableError=glGetError();
-  if(tableError!=GL_NO_ERROR){fprintf(stderr,"blackhole: trajectory upload failed (GL 0x%x)\n",tableError);ncz_harness_die(1);return;}
+  if(tableError!=GL_NO_ERROR){
+   fprintf(stderr,"blackhole: trajectory upload failed (GL 0x%x)\n",tableError);
+   if(scene_trajectories){ncz_harness_die(1);return;}
+   glDeleteTextures(3,s->trajectory_tx);
+   memset(s->trajectory_tx,0,sizeof s->trajectory_tx);
+   while(glGetError()!=GL_NO_ERROR){}
+  }
  }
  {const char*q=ncz_opts_get(&g_o,"quality");if(strcmp(q,"auto"))setenv("NCZ_GPU_TIER",q,1);}
  /* Baked noise texture (src/bh_noise_bake.h). The shader used to evaluate
@@ -1772,7 +2575,13 @@ static void init_blackhole(ModeInfo*m){
   if(ncz_opts_source(&g_o,"distance-min")<=NCZ_SRC_PRESET)g_b.dmin=4.f*g_b.disk_out;
   if(ncz_opts_source(&g_o,"distance-max")<=NCZ_SRC_PRESET)g_b.dmax=4.4f*g_b.disk_out;
  }
- s->beam_fwhm=ncz_opts_get_float(&g_o,"eht-beam");
+ /* The EHT telescope blur (`eht-look` toggle + `eht-beam` advanced override).
+  * Effective beam FWHM: an explicit `eht-beam` > 0 (command line, preset, env
+  * or saved config; captures keep passing --eht-beam=20) wins, else the 20 uas
+  * telescope beam when `eht-look` is on, else 0 (sharp image). The toggle is
+  * off by default. A scene without a physical mass and source distance keeps
+  * the sharp image and says so on stderr; it never crashes. */
+ s->beam_fwhm=bh_beam_effective(ncz_opts_get_float(&g_o,"eht-beam"),ncz_opts_get_bool(&g_o,"eht-look"));
  if(s->beam_fwhm>0.){
   double mpc=ncz_opts_get_float(&g_o,"eht-distance");
   if(s->mass>0.&&mpc>0.&&g_b.sc.scene==BH_SC_SINGLE)s->beam_uas=bh_beam_shadow_uas(s->mass,mpc);
@@ -2161,6 +2970,7 @@ static void bh_pace(State*s,double tn){
  if(s->prev_t>0){
   double dt=(tn-s->prev_t)*1000.;
   s->nfr++;
+  if(s->nfr>3){bh_budget_frame(dt);bh_scene_watch(dt);}
   if(s->nfr>30&&s->nfr<=150){s->wdt[s->nfr-31]=(float)dt;
    if(s->nfr==150){float t[120];memcpy(t,s->wdt,sizeof t);qsort(t,120,sizeof(float),cmpf);
     /* vsync-paced frames cluster at the refresh interval; assume 60 Hz unless the median says faster */
@@ -2363,6 +3173,27 @@ static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,
   if(!strcmp(object,"sgra"))jet=0.;
   else if(!strcmp(object,"m87")&&!ncz_opts_is_set(&g_o,"jet"))jet*=2.f-1.98f*s->sf.zoom[2];
  }
+ /* The jet march is close to half the frame on an integrated GPU. The lite class draws jets only
+  * where a preset or the user asked for them. */
+ if(bh_lite()&&!ncz_opts_is_set(&g_o,"jet"))jet=0;
+ /* A jet nobody asked for stays in the background: 60% of the rolled strength. */
+ else if(!ncz_opts_is_set(&g_o,"jet")||g_bh_jet_rolled)jet*=.6f;
+ /* One line per launch with what the seed rolled, on stderr and in the system log, so a photo of the
+  * screen can be matched to its seed. Captures and headless runs stay out of the system log. */
+ {static uint32_t noted;
+  if(noted!=s->launch_seed||!noted){
+   char line[900];GLint vp[4]={0,0,0,0};
+   const char *renderer=(const char*)glGetString(GL_RENDERER);
+   glGetIntegerv(GL_VIEWPORT,vp);
+   noted=s->launch_seed?s->launch_seed:1;
+   snprintf(line,sizeof line,"launch seed=%u cycle=%ld re-roll=0 scene=%s flyby=%d flightcam=%d %s jet=%.3f "
+            "stars=%.3f temp=%.3f density=%.3f inclination=%.2f infall_bodies=%d nucleus_clouds=%d cluster_stars=%d "
+            "class=%s render=%dx%d renderer=\"%.80s\" (reproduce with NCZ_BLACKHOLE_SEED=%u)",
+            s->launch_seed,s->cycle_k,ncz_opts_get(&g_o,"scene"),(int)s->v[9],(int)g_b.flightcam,g_bh_roll_note,jet,
+            s->v[8],s->v[2],s->v[3],s->v[5],s->infall.cap,s->cloud_count,s->cluster_count,bh_lite()?"lite":"full",
+            vp[2],vp[3],renderer?renderer:"?",s->launch_seed);
+   bh_seed_note(line);
+  }}
  glUniform1f(s->jet,jet);
  glUniform1f(s->star_density,s->v[8]*s->sf.zoom[1]);
  glUniform1f(s->camera_mode,s->v[9]);
@@ -2431,6 +3262,40 @@ static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,
   * the transition is continuous if the runtime later downgrades/upgrades.
   */
  {
+  /* Live frames only: captures keep the step count they asked for. */
+  if(steps>0&&!ncz_opts_get(&g_o,"capture")[0]){
+   steps=(int)((float)steps*g_bh_step_clamp);
+   if(bh_lite()&&steps>BH_LITE_STEPS)steps=BH_LITE_STEPS;
+   if(steps<BH_STEP_FLOOR)steps=BH_STEP_FLOOR;
+  }
+  /* The one place the step uniform is set. The effective value is logged so a gate can hold it to the class cap. */
+  {
+   static int shown=-1;
+   if(steps!=shown){
+    shown=steps;
+    if(getenv("NCZ_BLACKHOLE_PERF_LOG"))
+     fprintf(stderr,"[diag] blackhole steps effective=%d clamp=%.2f class=%s trips=%d\n",steps,g_bh_step_clamp,
+             bh_lite()?"lite":"full",g_bh_budget_trips);
+   }
+  }
+  if(s->victim_u>=0){
+   static unsigned shown_seed=0xffffffffu;
+   int id;unsigned seed=(unsigned)ncz_opts_get_int(&g_o,"seed");
+   const BhVictim*v=bh_victim_for(seed,&id);
+   glUniform4f(s->victim_u,v->kind,v->kelvin,v->size,(float)id);
+   /* Giants: a cloud class, a band count and a band contrast, all from the seed, so two rarely match. */
+   static const char*const gas_class[]={"I ammonia clouds","II water clouds","III cloudless blue","IV alkali dark","V silicate hot","T-dwarf methane"};
+   static const char*const ice_class[]={"cyan","deep blue","green-teal","methane haze"};
+   unsigned g=seed+0x7f4a7c15u;g^=g>>16;g*=0x85ebca6bu;g^=g>>13;g*=0xc2b2ae35u;g^=g>>16;
+   int cls=v->kind==2.f?(int)(g%6u):v->kind==3.f?(int)(g%4u):0;
+   float bands=8.f+(float)((g>>8)%13u),contrast=.45f+.55f*(float)((g>>16)%100u)/99.f;
+   if(s->victim2_u>=0)glUniform4f(s->victim2_u,(float)cls,bands,contrast,0.f);
+   if(seed!=shown_seed&&(v->kind==2.f||v->kind==3.f))
+    fprintf(stderr,"[diag] blackhole giant class=\"%s\" bands=%.0f contrast=%.2f\n",v->kind==2.f?gas_class[cls]:ice_class[cls],bands,contrast);
+   if(seed!=shown_seed){shown_seed=seed;
+    fprintf(stderr,"[diag] blackhole victim=%s class=\"%s\" size=%.2f fragments=%d seed=%u\n",v->name,v->klass,v->size,v->fragments,seed);}
+  }
+  if(s->lite_u>=0)glUniform1f(s->lite_u,(bh_degraded()&&!bh_lite())?1.f:0.f);
   glUniform1f(s->max_steps,(float)steps);
  }
  glUniform1i(s->delay_loc,9);glUniform1f(s->delay_on,s->delay_tx?1.f:0.f);
@@ -2454,6 +3319,15 @@ static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,
   * then uses its procedural noise path unchanged. */
  glUniform1f(s->noise_on_loc,s->noise_ready&&strcmp(ncz_opts_get(&g_o,"baked-noise"),"off")?1.f:0.f);
  glUniform1f(s->noise_size_loc,(float)BH_NOISE_TEX_SIZE);
+ /* Only the tidal-disruption shader variant declares u_frag_maps. */
+ if(s->frag_maps_loc>=0){
+  if(!s->frag_maps_tx)bh_fragment_maps_upload(s);
+  glActiveTexture(GL_TEXTURE13);glBindTexture(GL_TEXTURE_2D_ARRAY,s->frag_maps_tx);glUniform1i(s->frag_maps_loc,13);
+ }
+ if(s->body_vol_loc>=0){
+  if(!s->body_vol_tx)bh_body_volumes_upload(s);
+  glActiveTexture(GL_TEXTURE14);glBindTexture(GL_TEXTURE_3D,s->body_vol_tx);glUniform1i(s->body_vol_loc,14);
+ }
  if(s->noise_ready){glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,s->noise_tx);glUniform1i(s->noise_tex_loc,1);}
  if(s->kerr.enabled){
   float inclination=g_b.disk_incl;
@@ -2473,7 +3347,20 @@ static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,
  glEnableVertexAttribArray(0);
  glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,0);
  glDisable(GL_DEPTH_TEST);
- glDrawArrays(GL_TRIANGLES,0,6);
+ {
+  /* Bands: on the weak class, after budget trips, and on very large targets the pass is split into
+   * scissored strips with a flush between them, so no single draw can outlast the driver's timeout. */
+  int bands=bh_degraded()?4:((long)rw*(long)rh>5000000L?2:1);
+  if(bands<=1||ncz_opts_get(&g_o,"capture")[0])glDrawArrays(GL_TRIANGLES,0,6);
+  else{
+   glEnable(GL_SCISSOR_TEST);
+   for(int band=0;band<bands;band++){
+    int y0=rh*band/bands,y1=rh*(band+1)/bands;
+    glScissor(0,y0,rw,y1-y0);glDrawArrays(GL_TRIANGLES,0,6);glFlush();
+   }
+   glDisable(GL_SCISSOR_TEST);
+  }
+ }
  bh_infall_draw(s,rw,rh,jx,jy,dither<0.f);
  if(measure_frame){
   glFinish();fprintf(stderr,"[diag] draw_ms=%.3f\n",(now()-draw_started)*1000.);
@@ -2496,7 +3383,145 @@ static int bh_capture_still(State*s);
 /* TAA uses one current target and one retained history. Resolve directly to
  * the harness target, then copy the resolved pixels to history (no third draw).
  * Capture bypasses draw_blackhole before this path. */
+/* ---- quality class and frame budget ------------------------------------
+ * lite = the weak-GPU class. It drops the extra effects: in the tidal
+ * disruption no solid fragments and no surface maps, 10 plane fragments and
+ * one grain layer; no disk swirl (the flat disk keeps the palette colour); at
+ * most 120 ray steps at an SVGA render size; no TAA; the scene is drawn in bands. full = everything.
+ * NCZ_BLACKHOLE_QUALITY=lite|full|auto overrides; auto reads GL_RENDERER:
+ *   lite: llvmpipe, softpipe, lavapipe; Intel HD/UHD/Iris (anything Intel that
+ *         is not Xe or Arc); Mali, Adreno, PowerVR; old or low-tier Radeon and
+ *         GeForce (the substrings in bh_lite_names).
+ *   full: Intel Xe and Arc; every other Radeon, GeForce, Quadro and RTX.
+ * A full GPU that trips the frame budget three times keeps its look: the step
+ * count goes to the floor, the pass is drawn in bands and the small plane
+ * fragments thin out. The victim, its solid pieces and the disk swirl stay. */
+static int g_bh_budget_trips,g_bh_good_frames;
+static float g_bh_step_clamp=.5f;          /* start low and climb */
+static int bh_renderer_is_lite(const char*r){
+ static const char*const bh_lite_names[]={"llvmpipe","softpipe","lavapipe","mali","adreno","powervr","videocore","v3d",
+  "radeon hd","radeon r5","radeon r7","radeon r2","radeon r3","radeon r4","stoney","kabini","mullins","caicos","turks","cedar","oland","hainan",
+  "geforce gt ","geforce 9","geforce 8","geforce mx","geforce 6","geforce 7","geforce 2","geforce 3","geforce 4","geforce 5","nv1","nva","nvc","nvd","nve",NULL};
+ if(!r)return 0;
+ if(strcasestr(r,"intel"))return !(strcasestr(r,"xe")||strcasestr(r,"arc"));
+ /* Mali spans two orders of magnitude. The Immortalis parts and the G71x/G72x cores (the Sky1 board has a
+  * Mali-G720-Immortalis, measured at 60 fps at 1080p) are full; the rest stay lite. */
+ if(strcasestr(r,"mali"))return !(strcasestr(r,"immortalis")||strcasestr(r,"g71")||strcasestr(r,"g72"));
+ for(int i=0;bh_lite_names[i];i++)if(strcasestr(r,bh_lite_names[i]))return 1;
+ return 0;
+}
+static int bh_lite(void){
+ static int lite=-1;
+ if(lite<0){
+  const char*e=getenv("NCZ_BLACKHOLE_QUALITY");
+  const char*r=(const char*)glGetString(GL_RENDERER);
+  if(e&&!strcasecmp(e,"lite"))lite=1;
+  else if(e&&!strcasecmp(e,"full"))lite=0;
+  else if(!r)return 0;                      /* no context yet: decide later */
+  else lite=bh_renderer_is_lite(r);
+  fprintf(stderr,"[diag] blackhole quality=%s (NCZ_BLACKHOLE_QUALITY=%s, renderer=%s)\n",lite?"lite":"full",e?e:"auto",r?r:"?");
+ }
+ return lite;
+}
+static int bh_degraded(void){return bh_lite()||g_bh_budget_trips>=3;}
+/* The lite class renders at SVGA and the compositor scales it to the panel: a fixed target of at most
+ * BH_LITE_PIXELS pixels in the surface's aspect ratio (800x600 on 4:3, 876x548 on 16:10, 922x520 on
+ * 16:9, rounded down to even numbers). NCZ_BLACKHOLE_RENDER_SIZE=WxH overrides it for testing. */
+int ncz_hack_fixed_render_size(int surface_w,int surface_h,int*rw,int*rh){
+ if(surface_w<2||surface_h<2||!bh_lite())return 0;
+ int w=0,h=0;
+ const char*e=getenv("NCZ_BLACKHOLE_RENDER_SIZE");
+ if(!(e&&sscanf(e,"%dx%d",&w,&h)==2&&w>=16&&h>=16)){
+  h=(int)sqrt((double)BH_LITE_PIXELS*(double)surface_h/(double)surface_w);
+  w=(int)((double)h*(double)surface_w/(double)surface_h);
+ }
+ w&=~1;h&=~1;
+ if(w>=surface_w||h>=surface_h)return 0;
+ *rw=w;*rh=h;
+ return 1;
+}
+/* One frame took dt_ms. Over 100 ms: halve the step budget now, do not wait
+ * for the pacer's window. Ten seconds of good frames: give a quarter back. */
+/* ---- scene=random: pick, rotate, and learn which scenes are too heavy ----
+ * The scene is fixed for the life of the process (the shader is specialised for
+ * it), so a change is a re-exec of the same program with a new pick. A scene
+ * that keeps frames above 80 ms for 40 frames in a row is recorded per GPU
+ * renderer in ~/.cache/ncz-screensavers/blackhole-heavy-scenes.txt and never
+ * picked again on that renderer. NCZ_BLACKHOLE_SCENE_LAST keeps a rotation from
+ * repeating the scene it just left. */
+extern int ncz_harness_relaunch(void) __attribute__((weak));
+static const char*const BH_RANDOM_POOL[]={"single","binary","merger","tidal-disruption","galaxy-zoom","three-body","quasar"};
+#define BH_RANDOM_POOL_N 7
+static void bh_heavy_path(char*out,size_t n){
+ const char*h=getenv("HOME");
+ snprintf(out,n,"%s/.cache/ncz-screensavers/blackhole-heavy-scenes.txt",h&&*h?h:".");
+}
+static int bh_scene_is_heavy(const char*renderer,const char*scene){
+ char path[512];bh_heavy_path(path,sizeof path);
+ FILE*f=fopen(path,"r");if(!f)return 0;
+ char line[512];int hit=0;
+ size_t rl=strlen(renderer);
+ while(fgets(line,sizeof line,f)){
+  line[strcspn(line,"\r\n")]=0;
+  if(!strncmp(line,renderer,rl)&&line[rl]=='\t'&&!strcmp(line+rl+1,scene)){hit=1;break;}
+ }
+ fclose(f);return hit;
+}
+static void bh_scene_mark_heavy(const char*renderer,const char*scene){
+ char path[512];bh_heavy_path(path,sizeof path);
+ char dir[512];snprintf(dir,sizeof dir,"%s",path);
+ char*sl=strrchr(dir,'/');if(sl){*sl=0;
+  char parent[512];snprintf(parent,sizeof parent,"%s",dir);char*p2=strrchr(parent,'/');
+  if(p2){*p2=0;mkdir(parent,0755);}
+  mkdir(dir,0755);}
+ FILE*f=fopen(path,"a");if(!f)return;
+ fprintf(f,"%s\t%s\n",renderer,scene);fclose(f);
+}
+static const char*bh_pick_random_scene(uint32_t seed,char*out,size_t n){
+ const char*renderer=(const char*)glGetString(GL_RENDERER);if(!renderer)renderer="";
+ const char*skip=getenv("NCZ_BLACKHOLE_SCENE_LAST");
+ const char*ok[BH_RANDOM_POOL_N];int k=0;
+ for(int i=0;i<BH_RANDOM_POOL_N;i++){
+  if(skip&&!strcmp(skip,BH_RANDOM_POOL[i]))continue;
+  if(bh_scene_is_heavy(renderer,BH_RANDOM_POOL[i]))continue;
+  ok[k++]=BH_RANDOM_POOL[i];
+ }
+ if(!k){snprintf(out,n,"single");return out;}
+ uint32_t z=seed?seed:(uint32_t)time(NULL)^(uint32_t)getpid()*2654435761u;
+ z^=z<<13;z^=z>>17;z^=z<<5;
+ snprintf(out,n,"%s",ok[z%(uint32_t)k]);
+ fprintf(stderr,"[diag] blackhole scene=random picked %s from %d candidate(s)\n",out,k);
+ return out;
+}
+static void bh_scene_watch(double dt_ms){
+ static double elapsed_s;static int slow_run,done;
+ if(!g_bh_scene_random||done||!ncz_harness_relaunch)return;
+ elapsed_s+=dt_ms/1000.;
+ slow_run=dt_ms>80.?slow_run+1:0;
+ if(slow_run>=40&&elapsed_s>6.){
+  const char*renderer=(const char*)glGetString(GL_RENDERER);
+  fprintf(stderr,"[diag] blackhole scene %s is too heavy for this GPU (frames over 80 ms); skipping it from now on\n",g_bh_scene_name);
+  if(renderer)bh_scene_mark_heavy(renderer,g_bh_scene_name);
+  done=1;setenv("NCZ_BLACKHOLE_SCENE_LAST",g_bh_scene_name,1);ncz_harness_relaunch();return;
+ }
+ if(g_bh_scene_rotate_s>0.&&elapsed_s>=g_bh_scene_rotate_s){
+  fprintf(stderr,"[diag] blackhole scene rotation after %.0f s\n",elapsed_s);
+  done=1;setenv("NCZ_BLACKHOLE_SCENE_LAST",g_bh_scene_name,1);ncz_harness_relaunch();
+ }
+}
+static void bh_budget_frame(double dt_ms){
+ if(dt_ms>100.){
+  g_bh_budget_trips++;g_bh_good_frames=0;
+  g_bh_step_clamp=g_bh_step_clamp>.4f?g_bh_step_clamp*.5f:.2f;
+  fprintf(stderr,"[diag] blackhole budget trip %d: frame %.0f ms, step clamp %.2f%s\n",g_bh_budget_trips,dt_ms,g_bh_step_clamp,
+          g_bh_budget_trips==3?", thinning the small fragments and drawing in bands":"");
+ }else if(dt_ms<34.&&++g_bh_good_frames>=600){
+  g_bh_good_frames=0;
+  if(g_bh_step_clamp<1.f){g_bh_step_clamp*=1.25f;if(g_bh_step_clamp>1.f)g_bh_step_clamp=1.f;}
+ }
+}
 static int bh_taa_enabled(void){
+ if(bh_lite()&&strcmp(ncz_opts_get(ncz_harness_opts()?ncz_harness_opts():&g_o,"taa"),"on"))return 0;
  const ncz_opts *options=ncz_harness_opts();
  if(!options)return 0;
  const char *v=ncz_opts_get(options,"taa"),*tier=ncz_gpu_class_current();
@@ -2756,7 +3781,13 @@ static void draw_blackhole(ModeInfo*m){
  /* Telemetry overlay: the FINAL pass, over the finished (bloomed and
   * tone-mapped) picture. A no-op when the toggle is off. */
  bh_meter_frame(s,rw,rh,now());
- bh_draw_telemetry(s,rw,rh,bt,s->cam_rs);
+ /* A harness that upscales this frame and draws after the upscale announced
+  * the drawable size: the overlay waits for ncz_hack_overlay_native_draw so its
+  * glyphs land 1:1 on drawable pixels instead of being resampled with the
+  * scene. Otherwise it is drawn here, into the scene frame, as always. */
+ if(bhn_scene_done(&g_nat,rw,rh)){
+  g_nat_frame.s=s;g_nat_frame.bt=bt;g_nat_frame.elapsed=now()-s->started;
+ }else bh_overlay_pass(s,rw,rh,rw,rh,bt,now()-s->started,s->cam_rs);
  // Per-vendor frame-time measurement. Logged to stderr at every 30th frame
  // only when NCZ_BLACKHOLE_PERF_LOG is set in the environment (so a real
  // run never pays the fprintf/fflush cost on Intel). Tag the line with
@@ -2791,6 +3822,26 @@ static void draw_blackhole(ModeInfo*m){
   once=1;
  }
 }
+/* Native-size overlay hooks, called by the SDL harness (weak there; the Wayland
+ * harness leaves the upscale to the compositor and never calls them).
+ * ncz_hack_overlay_native_target announces the drawable size before the scene
+ * draw; ncz_hack_overlay_native_draw runs after the harness upscaled the scene
+ * into the drawable, with the default framebuffer bound, and draws the overlay
+ * the scene draw left owed. See blackhole_native_overlay.h. */
+void ncz_hack_overlay_native_target(int native_w,int native_h){bhn_announce(&g_nat,native_w,native_h);}
+void ncz_hack_overlay_native_draw(void){
+ int w,h,sw,sh;
+ if(!bhn_take(&g_nat,&w,&h,&sw,&sh))return;
+ State*s=g_nat_frame.s;
+ if(!s||!s->program)return;
+ GLint vp[4];glGetIntegerv(GL_VIEWPORT,vp);
+ GLboolean scissor=glIsEnabled(GL_SCISSOR_TEST);
+ glDisable(GL_SCISSOR_TEST);
+ glViewport(0,0,w,h);
+ bh_overlay_pass(s,w,h,sw,sh,g_nat_frame.bt,g_nat_frame.elapsed,s->cam_rs);
+ glViewport(vp[0],vp[1],vp[2],vp[3]);
+ if(scissor)glEnable(GL_SCISSOR_TEST);
+}
 /* ---- long-run capture (test hook, NCZ_BLACKHOLE_LONGCAP=<dir>; not NCZ_BLACKHOLE_CAPTURE, which is the env name of --capture) -----------
  * For the 30-minute acceptance captures: a half-size thumbnail every 2 s
  * (t_<seconds>.ppm, for the clip and the exposure/choreography analysis) and,
@@ -2798,7 +3849,11 @@ static void draw_blackhole(ModeInfo*m){
  * (b_<seconds>_<i>.ppm, for frame-to-frame shimmer and noise swimming). The
  * readbacks cost a few ms on the frames they happen; p95 is unaffected. */
 static void cap_write(const char*path,const unsigned char*rgba,int w,int h,int step){
+#ifdef NCZ_SDL
+ FILE*f=ncz_fopen(path,"wb");if(!f)return;
+#else
  FILE*f=fopen(path,"wb");if(!f)return;
+#endif
  int ow=w/step,oh=h/step;fprintf(f,"P6\n%d %d\n255\n",ow,oh);
  unsigned char*row=malloc((size_t)ow*3);if(!row){fclose(f);return;}
  for(int y=oh-1;y>=0;y--){                               /* GL rows are bottom-up */
@@ -2810,7 +3865,11 @@ static void cap_write(const char*path,const unsigned char*rgba,int w,int h,int s
 }
 static void bh_capture(State*s,int w,int h){
  static int on=-1;static char dir[400];static double last=-1e9,lastb=-1e9;static int burst=0;
+#ifdef NCZ_SDL
+ if(on<0){const char*e=ncz_path_env("NCZ_BLACKHOLE_LONGCAP");on=e&&*e;if(on){snprintf(dir,sizeof dir,"%s",e);on=SDL_CreateDirectory(dir);}}
+#else
  if(on<0){const char*e=getenv("NCZ_BLACKHOLE_LONGCAP");on=e&&*e;if(on){snprintf(dir,sizeof dir,"%s",e);mkdir(dir,0755);}}
+#endif
  if(!on)return;
  double tn=now()-s->started;char path[512];
  if(burst>0||tn-lastb>=30.){
@@ -2835,8 +3894,13 @@ static void bh_capture(State*s,int w,int h){
  * black point) is applied afterwards, here; the output dither is off. Frames
  * are written as 16-bit PNG and the process exits after the last one. */
 static struct{int on,W,H,ss,steps,n,i;double at,fps;char pat[400];GLuint fbo,tex;int fl,fp32,fp16;float*acc,*row;}g_cap;
+#ifndef NCZ_NO_PNG
 static int png16(const char*path,const float*rgb,int W,int H){
+#ifdef NCZ_SDL
+ FILE*f=ncz_fopen(path,"wb");if(!f)return -1;
+#else
  FILE*f=fopen(path,"wb");if(!f)return -1;
+#endif
  png_structp png=png_create_write_struct(PNG_LIBPNG_VER_STRING,NULL,NULL,NULL);
  png_infop info=png?png_create_info_struct(png):NULL;
  unsigned char*row=malloc((size_t)W*6);
@@ -2865,6 +3929,9 @@ static int bh_capture_still(State*s){
   g_cap.n=(int)ncz_opts_get_float(&g_o,"capture-frames");g_cap.ss=(int)ncz_opts_get_float(&g_o,"capture-supersample");
   g_cap.steps=(int)ncz_opts_get_float(&g_o,"capture-steps");
   if(!bh_capture_size(ncz_opts_get(&g_o,"capture-size"),&g_cap.W,&g_cap.H)){fprintf(stderr,"blackhole: invalid capture size\n");ncz_harness_die(1);return 1;}
+  if((size_t)g_cap.W>SIZE_MAX/(3*sizeof(float))/(size_t)g_cap.H){
+   fprintf(stderr,"blackhole: capture buffer size overflow\n");ncz_harness_die(1);return 1;
+  }
   GLint mx=0;glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE,&mx);
   if(mx>0&&(g_cap.W>mx||g_cap.H>mx)){fprintf(stderr,"blackhole: capture size %dx%d exceeds the GPU limit %d\n",g_cap.W,g_cap.H,mx);ncz_harness_die(1);return 1;}
   /* True fp32 linear sample accumulation (32-64 sample artist masters need
@@ -2912,10 +3979,13 @@ static int bh_capture_still(State*s){
  bh_tick(s,bt);       /* same rule for capture: one draw, then all passes */
  bh_infall_frame(s,bt);
  int ns=g_cap.ss*g_cap.ss;
+ double gpu_ms=0.;
  for(int k=0;k<ns;k++){
   float jx=((k%g_cap.ss)+.5f)/g_cap.ss-.5f,jy=((k/g_cap.ss)+.5f)/g_cap.ss-.5f;
   glViewport(0,0,g_cap.W,g_cap.H);glClear(GL_COLOR_BUFFER_BIT);
+  double draw_t0=now();
   bh_draw_pass(s,g_cap.W,g_cap.H,bt,treal,g_cap.steps,jx,jy,lin?-1.f:0.f);
+  if(getenv("NCZ_BLACKHOLE_PERF_LOG")){glFinish();gpu_ms+=(now()-draw_t0)*1000.;}
   GLenum capture_error=glGetError();
   if(capture_error!=GL_NO_ERROR){fprintf(stderr,"[capture] GL error 0x%x\n",capture_error);ncz_harness_die(1);return 1;}
   for(int y0=0;y0<g_cap.H;y0+=64){                     /* 64-row strips: bounded memory */
@@ -2935,8 +4005,8 @@ static int bh_capture_still(State*s){
   }
  }
  if(getenv("NCZ_BLACKHOLE_PERF_LOG"))
-  fprintf(stderr,"[perf] blackhole capture frame=%d render_read_ms=%.3f\n",
-          g_cap.i,(now()-frame_started)*1000.);
+  fprintf(stderr,"[perf] blackhole capture frame=%d render_read_ms=%.3f gpu_ms=%.3f\n",
+          g_cap.i,(now()-frame_started)*1000.,gpu_ms);
  for(size_t i=0;i<np*3;i++)g_cap.acc[i]/=(float)ns;
  if(lin){
   /* The shader's display transform, applied after averaging in linear radiance. */
@@ -3007,27 +4077,52 @@ static int bh_capture_still(State*s){
   }
   bh_meter_update(s,sum/16,meter_dt);
  }
- if(g_b.telemetry){
-  GLuint displayTex,displayFbo;
-  glGenTextures(1,&displayTex);glBindTexture(GL_TEXTURE_2D,displayTex);
-  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,g_cap.W,g_cap.H,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-  unsigned char *rgba=malloc(np*4);
-  if(!rgba){glDeleteTextures(1,&displayTex);fprintf(stderr,"blackhole: telemetry capture buffer failed\n");ncz_harness_die(1);return 1;}
-  glGenFramebuffers(1,&displayFbo);glBindFramebuffer(GL_FRAMEBUFFER,displayFbo);
-  glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,displayTex,0);
-  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
-   free(rgba);glDeleteFramebuffers(1,&displayFbo);glDeleteTextures(1,&displayTex);
-   fprintf(stderr,"blackhole: telemetry capture framebuffer incomplete\n");ncz_harness_die(1);return 1;
+ if(g_b.telemetry||bh_caption_visible(g_b.object,g_b.caption_mode,treal)){
+  GLint draw,read,texture,viewport[4];
+  GLfloat clear[4];
+  GLboolean scissor=glIsEnabled(GL_SCISSOR_TEST);
+  glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&draw);
+  glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&read);
+  glGetIntegerv(GL_TEXTURE_BINDING_2D,&texture);
+  glGetIntegerv(GL_VIEWPORT,viewport);
+  glGetFloatv(GL_COLOR_CLEAR_VALUE,clear);
+  if(glGetError()!=GL_NO_ERROR){
+   fprintf(stderr,"blackhole: cannot save capture overlay state\n");ncz_harness_die(1);return 1;
   }
-  glViewport(0,0,g_cap.W,g_cap.H);
-  glDisable(GL_SCISSOR_TEST);glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT);
-  g_bho_valid=0;
-  bh_draw_telemetry(s,g_cap.W,g_cap.H,bt,s->cam_rs);
-  glReadPixels(0,0,g_cap.W,g_cap.H,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
-  for(size_t i=0;i<np;i++)for(int j=0;j<3;j++)g_cap.acc[3*i+j]=rgba[4*i+j]/255.f+g_cap.acc[3*i+j]*(1.f-rgba[4*i+3]/255.f);
-  free(rgba);glDeleteFramebuffers(1,&displayFbo);glDeleteTextures(1,&displayTex);
+
+  GLuint displayTex=0,displayFbo=0;
+  unsigned char *rgba=malloc(np*4);
+  int ok=0;
+  if(rgba){
+   glGenTextures(1,&displayTex);glBindTexture(GL_TEXTURE_2D,displayTex);
+   glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,g_cap.W,g_cap.H,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+   glGenFramebuffers(1,&displayFbo);glBindFramebuffer(GL_FRAMEBUFFER,displayFbo);
+   glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,displayTex,0);
+   if(glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE&&glGetError()==GL_NO_ERROR){
+    glViewport(0,0,g_cap.W,g_cap.H);
+    glDisable(GL_SCISSOR_TEST);glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT);
+    g_bho_valid=0;
+    bh_draw_telemetry(s,g_cap.W,g_cap.H,bt,s->cam_rs);
+    bh_draw_caption(g_cap.W,g_cap.H,treal);
+    if(g_b.promo)bh_draw_promo(g_cap.W,g_cap.H,bt);
+    /* Telemetry probes can switch targets during the pass. */
+    glBindFramebuffer(GL_READ_FRAMEBUFFER,displayFbo);
+    ok=bh_read_pixels(0,0,g_cap.W,g_cap.H,GL_UNSIGNED_BYTE,rgba);
+   }
+  }
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER,draw);
+  glBindFramebuffer(GL_READ_FRAMEBUFFER,read);
+  glBindTexture(GL_TEXTURE_2D,texture);
+  glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+  glClearColor(clear[0],clear[1],clear[2],clear[3]);
+  if(scissor)glEnable(GL_SCISSOR_TEST);
+  glDeleteFramebuffers(1,&displayFbo);glDeleteTextures(1,&displayTex);
+  if(ok)for(size_t i=0;i<np;i++)for(int j=0;j<3;j++)
+   g_cap.acc[3*i+j]=rgba[4*i+j]/255.f+g_cap.acc[3*i+j]*(1.f-rgba[4*i+3]/255.f);
+  free(rgba);
+  if(!ok){fprintf(stderr,"blackhole: capture overlay failed\n");ncz_harness_die(1);return 1;}
  }
  glBindFramebuffer(GL_FRAMEBUFFER,0);
  char path[512];snprintf(path,sizeof path,g_cap.pat,g_cap.i);
@@ -3038,6 +4133,21 @@ static int bh_capture_still(State*s){
  glViewport(0,0,16,16);glClear(GL_COLOR_BUFFER_BIT); /* surfaceless EGL has no default framebuffer */
  return 1;
 }
+#else
+static int bh_capture_still(State*s){
+ (void)s;
+ static int checked;
+ if(!checked){
+  checked=1;
+  if(ncz_opts_get(&g_o,"capture")[0]){
+   fprintf(stderr,"blackhole: --capture requires a build with libpng\n");
+   ncz_harness_die(1);
+   return 1;
+  }
+ }
+ return 0;
+}
+#endif
 static void free_blackhole(ModeInfo*m){
  State*s=m->data;if(!s)return;
  /* Detach ownership first: a repeated cleanup performs no GL dispatch. */
@@ -3059,7 +4169,11 @@ static void free_blackhole(ModeInfo*m){
    * load in bhk_bake; pthread_join then synchronizes with thread exit, so
    * the join cannot return before the worker has observed the flag. */
   atomic_store_explicit(&s->kerr.cancel,1,memory_order_release);
+#ifdef NCZ_SDL
+  SDL_WaitThread(s->kerr.worker,NULL);
+#else
   pthread_join(s->kerr.worker,NULL);
+#endif
  }
  free(s->kerr.data);
  glDeleteTextures(1,&s->kerr.texture);
@@ -3069,6 +4183,8 @@ static void free_blackhole(ModeInfo*m){
  glDeleteRenderbuffers(1,&s->meter_rb);
  glDeleteTextures(3,s->trajectory_tx);
  if(s->noise_tx)glDeleteTextures(1,&s->noise_tx);
+ if(s->frag_maps_tx)glDeleteTextures(1,&s->frag_maps_tx);
+ if(s->body_vol_tx)glDeleteTextures(1,&s->body_vol_tx);
  if(s->galaxy_tx)glDeleteTextures(1,&s->galaxy_tx);
  if(s->galaxy_near_tx)glDeleteTextures(1,&s->galaxy_near_tx);
  if(s->sky_tx)glDeleteTextures(1,&s->sky_tx);

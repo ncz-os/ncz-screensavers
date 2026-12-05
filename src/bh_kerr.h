@@ -6,6 +6,9 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <time.h>
+#ifdef NCZ_SDL
+#include "ncz_platform.h"
+#endif
 
 #define BHK_SIZE 352
 #define BHK_LAYERS 4
@@ -224,9 +227,13 @@ static void bhk_shadow_shape(const float *data, double a, double r, double theta
 
 static double bhk_time(void)
 {
+#ifdef NCZ_SDL
+    return ncz_now();
+#else
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return t.tv_sec + 1e-9*t.tv_nsec;
+#endif
 }
 
 /* Layer-major layout for one RGBA32F array upload.

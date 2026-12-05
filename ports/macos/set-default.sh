@@ -1,0 +1,49 @@
+#!/bin/bash
+# usage: ports/macos/set-default.sh [--restore] [path-to-.saver]
+# Selects NCZ Black Hole as the idle screen saver on macOS 14+ by editing the
+# wallpaper store (the `defaults -currentHost ... moduleDict` route is ignored
+# there). Experimental: this is an undocumented file. The original store is
+# saved next to it as Index.plist.ncz-backup and --restore puts it back.
+set -eu
+store="$HOME/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
+backup="$store.ncz-backup"
+if [ "${1:-}" = "--restore" ]; then
+    [ -f "$backup" ] || { echo "no backup at $backup" >&2; exit 1; }
+    pkill -x WallpaperAgent 2>/dev/null || true
+    cp "$backup" "$store"
+    echo "restored the previous wallpaper store"
+    exit 0
+fi
+saver="${1:-$HOME/Library/Screen Savers/NCZ Black Hole.saver}"
+[ -d "$saver" ] || { echo "saver not found: $saver" >&2; exit 1; }
+[ -f "$store" ] || { echo "no wallpaper store at $store (set a Screen Saver once in System Settings first)" >&2; exit 1; }
+[ -f "$backup" ] || cp "$store" "$backup"
+pkill -x WallpaperAgent 2>/dev/null || true
+sleep 1
+python3 - "$store" "$saver" <<'PY'
+import plistlib, sys, urllib.parse
+store, saver = sys.argv[1], sys.argv[2]
+url = "file://" + urllib.parse.quote(saver.rstrip("/") + "/")
+cfg = plistlib.dumps({"module": {"relative": url}}, fmt=plistlib.FMT_BINARY)
+d = plistlib.load(open(store, "rb"))
+n = 0
+def walk(node):
+    global n
+    if isinstance(node, dict):
+        idle = node.get("Idle")
+        if isinstance(idle, dict):
+            for c in idle.get("Content", {}).get("Choices", []):
+                if c.get("Provider") == "com.apple.wallpaper.choice.screen-saver":
+                    c["Configuration"] = cfg
+                    n += 1
+        for v in node.values():
+            walk(v)
+    elif isinstance(node, list):
+        for v in node:
+            walk(v)
+walk(d)
+with open(store, "wb") as f:
+    plistlib.dump(d, f, fmt=plistlib.FMT_BINARY)
+print("updated %d idle entries -> %s" % (n, url))
+PY
+echo "done; WallpaperAgent restarts on its own. Verify in System Settings > Screen Saver."

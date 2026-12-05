@@ -12,35 +12,56 @@
  * entry point (fail-before: it did), and must be reachable via the explicit
  * opt-in (pass-after: both directions proven).
  */
+#ifndef _XOPEN_SOURCE
+#define _XOPEN_SOURCE 700
+#endif
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include "blackhole_randomize.h"
+#include "test_fs_helpers.h"
 
 static int failures = 0;
 #define CHECK(cond, ...) do { if (!(cond)) { failures++; fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__); fprintf(stderr, __VA_ARGS__); fprintf(stderr, "\n"); } } while (0)
+
+/* The search path also reads the installed "blackhole" group (/usr/share) and
+ * a cwd-relative assets dir, so every catalogue call uses a group nothing
+ * installs: the fixture owns the whole search path. */
+#define FXG "bhfixture"
+
+/* 0 on success; 1 = no short enough root (skip); -1 error. */
+static int fixture_make(const char *tag, char *out, size_t sz) {
+    return th_fixture_make(tag, out, sz);
+}
+#define FIXTURE_OR_RETURN(tag, buf) do { \
+    int fx_rc_ = fixture_make(tag, buf, sizeof buf); \
+    if (fx_rc_ > 0) { fprintf(stderr, "SKIP %s: no fixture root short enough\n", __func__); return; } \
+    if (fx_rc_ < 0) { CHECK(0, "fixture mkdtemp failed"); return; } } while (0)
 
 /* The documented envelope: one row per rolled option, [weak],[mid],[strong].
  * Every value must also sit inside the option's schema min/max (checked by
  * blackhole-schema-in-sync plus eye here). */
 typedef struct { const char *name; double wlo, whi, mlo, mhi, slo, shi; } Row;
 static const Row ENV[] = {
-    {"exposure",            0.60, 1.40, 0.60, 1.60, 0.60, 1.80},
+    {"exposure",            0.60, 1.40, 0.60, 1.60, 0.60, 1.60},
     {"disk-brightness",     0.70, 1.40, 0.70, 1.50, 0.70, 1.60},
-    {"bloom",               0.00, 0.00, 0.00, 0.90, 0.00, 1.80},
+    {"bloom",               0.00, 0.00, 0.00, 0.90, 0.00, 1.20},
     {"fringe",              0.00, 0.35, 0.00, 0.35, 0.00, 0.35},
     {"beaming",             0.50, 1.60, 0.50, 1.60, 0.50, 1.60},
     {"star-density",        0.40, 1.00, 0.50, 1.40, 0.50, 1.80},
     {"nebula",              0.00, 0.60, 0.20, 1.20, 0.20, 1.50},
-    {"jet",                 0.40, 1.50, 0.40, 1.50, 0.40, 1.50},
+    {"jet",                 0.40, 1.00, 0.40, 1.00, 0.40, 1.00},
     {"hot-sector",          0.05, 0.45, 0.05, 0.45, 0.05, 0.45},
     {"temperature",         0.70, 1.30, 0.70, 1.30, 0.70, 1.30},
     {"rotation-speed",      0.40, 1.60, 0.40, 1.60, 0.40, 1.60},
     {"precession",          0.30, 1.80, 0.30, 1.80, 0.30, 1.80},
     {"disk-outer",          8.00, 30.0, 8.00, 30.0, 8.00, 30.0},
-    {"jet-length",          10.0, 60.0, 10.0, 60.0, 10.0, 60.0},
+    {"jet-length",          10.0, 40.0, 10.0, 40.0, 10.0, 40.0},
     {"spin",                0.00, 0.90, 0.00, 0.90, 0.00, 0.90},
     {"ripples",             0.40, 1.50, 0.40, 1.50, 0.40, 1.50},
     {"speed",               0.60, 1.60, 0.60, 1.60, 0.60, 1.60},
@@ -213,13 +234,13 @@ static void test_composition_envelope(void) {
 static void test_catalogue_scene(void) {
     /* The catalogue must read each preset's [blackhole] scene= (empty when
      * unset) so the roll can apply the composition envelope. */
-    const char *work = getenv("TMPDIR");
-    if (!work || !*work) work = ".";
-    char dir[512];
-    int len = snprintf(dir, sizeof dir, "%s/bh-rand-cat-XXXXXX", work);
-    if (len < 0 || (size_t)len >= sizeof dir || !mkdtemp(dir)) {
-        CHECK(0, "mkdtemp failed"); return;
-    }
+    char dir[1100];
+    FIXTURE_OR_RETURN("bh-rand-cat", dir);
+    BhRandomPreset *shipped = NULL;
+    size_t ns_shipped = 0;
+    th_env_save keep_dir; th_env_keep(&keep_dir, "NCZ_PRESET_DIR");
+    th_env_save keep_xdg; th_env_keep(&keep_xdg, "XDG_DATA_HOME");
+    unsetenv("XDG_DATA_HOME");
     struct { const char *name, *body; } F[] = {
         {"fx-single.conf", "[preset]\nname=Fx single\nmin-gpu-class=weak\n[blackhole]\nflyby=drift\n"},
         {"fx-scene.conf", "[preset]\nname=Fx scene\nmin-gpu-class=weak\n[blackhole]\nscene=binary\n"},
@@ -260,8 +281,20 @@ static void test_catalogue_scene(void) {
     }
     setenv("NCZ_PRESET_DIR", dir, 1);
     BhRandomPreset cat[64];
-    size_t n = bh_randomize_catalogue("blackhole", cat, 64);
-    unsetenv("NCZ_PRESET_DIR");
+    size_t n = bh_randomize_catalogue(FXG, cat, 64);
+    /* The shipped-scene check reads the shipped assets dir directly through
+     * NCZ_PRESET_DIR, so installed presets in the user or system groups can
+     * never take part. Skipped when the assets are not visible from the cwd. */
+    int have_shipped = access("assets/screensaver-chooser/options/presets/blackhole", R_OK) == 0;
+    if (have_shipped) {
+        char *abs = realpath("assets/screensaver-chooser/options/presets/blackhole", NULL);
+        if (abs) {
+            setenv("NCZ_PRESET_DIR", abs, 1);
+            ns_shipped = bh_randomize_catalogue_all(FXG, &shipped);
+            free(abs);
+        } else have_shipped = 0;
+    }
+    setenv("NCZ_PRESET_DIR", dir, 1);
     int saw_single = 0, saw_scene = 0;
     for (size_t k = 0; k < n; k++) {
         if (!strcmp(cat[k].id, "fx-single")) {
@@ -313,27 +346,21 @@ static void test_catalogue_scene(void) {
      * shipped catalogue is visible from the cwd (meson runs tests from the
      * build dir; the fixture parse above is cwd-independent). */
     int real_scenes = 0;
-    for (size_t k = 0; k < n; k++) {
-        if (cat[k].scene[0] && strcmp(cat[k].scene, "single") != 0) real_scenes++;
+    if (have_shipped) CHECK(ns_shipped != BH_RANDOMIZE_CATALOGUE_FAIL && shipped, "shipped catalogue unreadable");
+    for (size_t k = 0; have_shipped && ns_shipped != BH_RANDOMIZE_CATALOGUE_FAIL && k < ns_shipped; k++) {
+        if (shipped[k].scene[0] && strcmp(shipped[k].scene, "single") != 0) real_scenes++;
     }
-    fprintf(stderr, "catalogue scene: %zu presets, %d composition-changing\n", n, real_scenes);
-    if (access("assets/screensaver-chooser/options/presets/blackhole", R_OK) == 0) {
+    fprintf(stderr, "catalogue scene: %zu presets, %d composition-changing\n", ns_shipped, real_scenes);
+    if (have_shipped && ns_shipped != BH_RANDOMIZE_CATALOGUE_FAIL) {
         /* 6 shipped scene presets (binary, binary-quasars, galaxy-zoom,
          * merger, three-body, tidal-disruption) + the fx-scene fixture. */
         CHECK(real_scenes >= 7, "expected the 6 shipped scene presets + fixture, got %d", real_scenes);
     }
 cleanup:
-    for (size_t i = 0; i < sizeof F / sizeof *F; i++) {
-        char p[512];
-        snprintf(p, sizeof p, "%s/%s", dir, F[i].name);
-        if (access(p, F_OK) == 0) CHECK(unlink(p) == 0, "cannot remove %s", p);
-    }
-    {
-        char p[512];
-        snprintf(p, sizeof p, "%s/fx-garbage.conf", dir);
-        if (access(p, F_OK) == 0) CHECK(unlink(p) == 0, "cannot remove %s", p);
-    }
-    CHECK(rmdir(dir) == 0, "cannot remove %s", dir);
+    free(shipped);
+    th_env_restore(&keep_dir, "NCZ_PRESET_DIR");
+    th_env_restore(&keep_xdg, "XDG_DATA_HOME");
+    CHECK(th_rmtree(dir) == 0, "cannot remove %s", dir);
 }
 
 static void test_infall_roll(void) {
@@ -348,7 +375,220 @@ static void test_infall_roll(void) {
         CHECK(sample[i] >= .65 && sample[i] <= 1.4, "infall weight outside range");
 }
 
+/* Review 2026-12-03: the catalogue used to stop at 64 entries before sorting
+ * and the roll stopped at 256 eligible presets, so most shipped presets were
+ * unreachable and the pick depended on directory enumeration order. */
+#define BIG_N 300
+static uint32_t shuf_state = 12345u;
+static uint32_t shuf_next(void) { shuf_state = shuf_state * 1664525u + 1013904223u; return shuf_state >> 8; }
+static void test_large_catalogue(void) {
+    char dir[1100];
+    FIXTURE_OR_RETURN("bh-rand-big", dir);
+    th_env_save keep_dir; th_env_keep(&keep_dir, "NCZ_PRESET_DIR");
+    th_env_save keep_xdg; th_env_keep(&keep_xdg, "XDG_DATA_HOME");
+    unsetenv("XDG_DATA_HOME");
+    for (int i = 0; i < BIG_N; i++) {
+        char p[640];
+        snprintf(p, sizeof p, "%s/big-%03d.conf", dir, i);
+        FILE *f = fopen(p, "w");
+        if (!f) { CHECK(0, "cannot write %s", p); th_env_restore(&keep_dir, "NCZ_PRESET_DIR"); th_env_restore(&keep_xdg, "XDG_DATA_HOME"); th_rmtree(dir); return; }
+        fprintf(f, "[preset]\nname=Big %d\nmin-gpu-class=weak\n%s", i, i % 10 == 9 ? "[blackhole]\nscene=binary\n" : "");
+        fclose(f);
+    }
+    setenv("NCZ_PRESET_DIR", dir, 1);
+    BhRandomPreset *all = NULL;
+    size_t n = bh_randomize_catalogue_all(FXG, &all);
+    BhRandomPreset small[64];
+    size_t ns = bh_randomize_catalogue(FXG, small, 64);
+    th_env_restore(&keep_dir, "NCZ_PRESET_DIR");
+    th_env_restore(&keep_xdg, "XDG_DATA_HOME");
+    CHECK(n != BH_RANDOMIZE_CATALOGUE_FAIL && all, "large catalogue failed");
+    if (n == BH_RANDOMIZE_CATALOGUE_FAIL || !all) { th_rmtree(dir); return; }
+    CHECK(n >= BIG_N, "catalogue holds %zu of %d presets", n, BIG_N);
+    int seen[BIG_N] = {0};
+    for (size_t k = 0; k < n; k++) {
+        if (k) CHECK(strcmp(all[k-1].id, all[k].id) < 0, "catalogue not sorted/unique at %zu", k);
+        int idx;
+        if (sscanf(all[k].id, "big-%d", &idx) == 1 && idx >= 0 && idx < BIG_N) seen[idx] = 1;
+    }
+    for (int i = 0; i < BIG_N; i++) CHECK(seen[i], "big-%03d missing from catalogue", i);
+    /* bounded form: sorted prefix of the whole catalogue, not a directory-order prefix */
+    CHECK(ns == 64, "bounded catalogue returned %zu", ns);
+    for (size_t k = 0; k < ns && k < n; k++)
+        CHECK(!strcmp(small[k].id, all[k].id), "bounded entry %zu is %s, expected %s", k, small[k].id, all[k].id);
+    /* every eligible preset is reachable and the pick ignores listing order */
+    int hit[BIG_N] = {0};
+    BhRandomPreset *copy = malloc(n * sizeof *copy);
+    for (uint32_t seed = 1; seed <= 30000; seed++) {
+        BhRandomRoll a;
+        CHECK(bh_randomize_roll(seed, BH_RAND_EVERYTHING, "weak", 0, all, n, NULL, &a) == 0, "roll failed");
+        int idx;
+        if (sscanf(a.preset, "big-%d", &idx) == 1 && idx >= 0 && idx < BIG_N) {
+            CHECK(idx % 10 != 9, "scene preset %s rolled under the envelope", a.preset);
+            hit[idx] = 1;
+        }
+        if (seed % 100 == 0) {
+            memcpy(copy, all, n * sizeof *copy);
+            for (size_t k = n - 1; k > 0; k--) {
+                size_t j = shuf_next() % (k + 1);
+                BhRandomPreset t = copy[k]; copy[k] = copy[j]; copy[j] = t;
+            }
+            BhRandomRoll b;
+            CHECK(bh_randomize_roll(seed, BH_RAND_EVERYTHING, "weak", 0, copy, n, NULL, &b) == 0, "shuffled roll failed");
+            CHECK(!strcmp(a.preset, b.preset), "seed %u: sorted pick %s, shuffled pick %s", seed, a.preset, b.preset);
+        }
+    }
+    for (int i = 0; i < BIG_N; i++)
+        if (i % 10 != 9) CHECK(hit[i], "eligible big-%03d never rolled in 30000 seeds", i);
+    free(copy);
+    free(all);
+    if (th_rmtree(dir) != 0) CHECK(0, "cleanup failed");
+}
+
+static int fail_after, alloc_calls;
+static void *flaky_realloc(void *p, size_t n) {
+    if (++alloc_calls > fail_after) return NULL;
+    return realloc(p, n);
+}
+
+static void write_conf(const char *dir, const char *file, const char *body) {
+    char p[700];
+    snprintf(p, sizeof p, "%s/%s", dir, file);
+    FILE *f = fopen(p, "w");
+    if (!f) { CHECK(0, "cannot write %s", p); return; }
+    fputs(body, f);
+    fclose(f);
+}
+
+static int has_id(const BhRandomPreset *c, size_t n, const char *id) {
+    for (size_t k = 0; k < n; k++) if (!strcmp(c[k].id, id)) return 1;
+    return 0;
+}
+
+/* Review round 2, findings 4, 5 and 9. */
+static void test_catalogue_review2(void) {
+    char base[1100];
+    FIXTURE_OR_RETURN("bh-rand-r2", base);
+    char hi[1200], xdg[1200], lo[1400];
+    snprintf(hi, sizeof hi, "%s/hi", base);
+    snprintf(xdg, sizeof xdg, "%s/xdg", base);
+    snprintf(lo, sizeof lo, "%s/ncz-screensavers/presets/" FXG, xdg);
+    if (th_mkdir_p(hi) != 0 || th_mkdir_p(lo) != 0) { CHECK(0, "mkdir failed"); th_rmtree(base); return; }
+
+    /* Finding 4: a higher-priority copy with randomize=off decides the id; the
+     * lower-priority eligible copy must not enter the roll. */
+    write_conf(hi, "optout.conf", "[preset]\nname=Opt out\nrandomize=off\n");
+    write_conf(lo, "optout.conf", "[preset]\nname=Shipped\nmin-gpu-class=weak\n");
+    write_conf(lo, "shipped-only.conf", "[preset]\nname=Only\nmin-gpu-class=weak\n");
+    /* Finding 9: 63-character ids are catalogued, 64-character ones are not. */
+    char id63[64], id64[65], name[100];
+    memset(id63, 'a', 63); id63[63] = 0;
+    memset(id64, 'b', 64); id64[64] = 0;
+    snprintf(name, sizeof name, "%s.conf", id63);
+    write_conf(lo, name, "[preset]\nname=Long63\n");
+    snprintf(name, sizeof name, "%s.conf", id64);
+    write_conf(lo, name, "[preset]\nname=Long64\n");
+    CHECK(NCZ_PRESET_ID_MAX == 63, "id contract changed to %d", NCZ_PRESET_ID_MAX);
+
+    th_env_save keep_dir; th_env_keep(&keep_dir, "NCZ_PRESET_DIR");
+    th_env_save keep_xdg; th_env_keep(&keep_xdg, "XDG_DATA_HOME");
+    setenv("NCZ_PRESET_DIR", hi, 1);
+    setenv("XDG_DATA_HOME", xdg, 1);
+    BhRandomPreset *all = NULL;
+    size_t n = bh_randomize_catalogue_all(FXG, &all);
+    CHECK(n != BH_RANDOMIZE_CATALOGUE_FAIL && n >= 2, "catalogue returned %zu", n);
+    CHECK(!has_id(all, n, "optout"), "opted-out user override let the shipped copy into the roll");
+    CHECK(has_id(all, n, "shipped-only"), "ordinary preset missing");
+    CHECK(has_id(all, n, id63), "63-character id missing");
+    CHECK(!has_id(all, n, id64), "64-character id listed");
+    free(all);
+
+    /* Finding 5: allocation failure is reported, never a short list. */
+    bh_randomize_realloc_hook = flaky_realloc;
+    for (fail_after = 0; fail_after < 2; fail_after++) {
+        alloc_calls = 0;
+        BhRandomPreset *x = (BhRandomPreset *)&n;
+        size_t r = bh_randomize_catalogue_all(FXG, &x);
+        CHECK(r == BH_RANDOMIZE_CATALOGUE_FAIL, "fail_after=%d: expected FAIL, got %zu", fail_after, r);
+        CHECK(x == NULL, "fail_after=%d: *out not cleared", fail_after);
+        BhRandomPreset small[4];
+        alloc_calls = 0;
+        CHECK(bh_randomize_catalogue(FXG, small, 4) == BH_RANDOMIZE_CATALOGUE_FAIL,
+              "fail_after=%d: bounded form hid the failure", fail_after);
+    }
+    bh_randomize_realloc_hook = NULL;
+    th_env_restore(&keep_dir, "NCZ_PRESET_DIR");
+    th_env_restore(&keep_xdg, "XDG_DATA_HOME");
+    if (th_rmtree(base) != 0) CHECK(0, "cleanup failed");
+}
+
+/* Review round 3, findings 6 and 7: an unreadable shipped directory or preset
+ * file is a failure, never an empty list or an admitted-with-defaults preset.
+ * An absent directory stays a plain skip. */
+static void test_catalogue_io_failures(void) {
+    if (geteuid() == 0) return; /* permission bits do not bind root */
+    char base[1100], dir[1200], missing[1200], file[1400], cwd[1100];
+    BhRandomPreset *all = NULL;
+    int moved = 0;
+    FIXTURE_OR_RETURN("bh-rand-r3-it's ", base);
+    th_env_save keep_dir; th_env_keep(&keep_dir, "NCZ_PRESET_DIR");
+    th_env_save keep_xdg; th_env_keep(&keep_xdg, "XDG_DATA_HOME");
+    snprintf(dir, sizeof dir, "%s/presets", base);
+    snprintf(missing, sizeof missing, "%s/absent", base);
+    if (th_mkdir_p(dir) != 0) { CHECK(0, "mkdir failed"); goto cleanup; }
+    write_conf(dir, "plain.conf", "[preset]\nname=Plain\nmin-gpu-class=weak\n");
+    write_conf(dir, "ember.conf", "[preset]\nname=Ember\nmin-gpu-class=weak\nrandomize=off\n");
+    if (!getcwd(cwd, sizeof cwd)) { CHECK(0, "getcwd failed"); goto cleanup; }
+    setenv("XDG_DATA_HOME", base, 1);
+    if (chdir(base) != 0) { CHECK(0, "chdir failed"); goto cleanup; }
+    moved = 1;
+
+    /* absent directory: skipped, the other copy still lists */
+    setenv("NCZ_PRESET_DIR", missing, 1);
+    size_t n = bh_randomize_catalogue_all(FXG, &all);
+    CHECK(n == 0 && all == NULL, "absent directory must be a plain skip, got %zu", n);
+
+    /* a regular file where the directory should be: ENOTDIR, skipped */
+    snprintf(file, sizeof file, "%s/afile", base);
+    write_conf(base, "afile", "x\n");
+    setenv("NCZ_PRESET_DIR", file, 1);
+    n = bh_randomize_catalogue_all(FXG, &all);
+    CHECK(n == 0 && all == NULL, "ENOTDIR directory must be a plain skip, got %zu", n);
+
+    setenv("NCZ_PRESET_DIR", dir, 1);
+    n = bh_randomize_catalogue_all(FXG, &all);
+    CHECK(n == 1 && has_id(all, n, "plain") && !has_id(all, n, "ember"), "baseline catalogue wrong: %zu", n);
+    free(all); all = NULL;
+
+    /* ember.conf cannot be opened: it must not be admitted despite randomize=off */
+    snprintf(file, sizeof file, "%s/ember.conf", dir);
+    chmod(file, 0);
+    BhRandomPreset *x = (BhRandomPreset *)&n;
+    n = bh_randomize_catalogue_all(FXG, &x);
+    CHECK(n == BH_RANDOMIZE_CATALOGUE_FAIL && x == NULL, "unreadable preset admitted (n=%zu)", n);
+    BhRandomPreset small[4];
+    CHECK(bh_randomize_catalogue(FXG, small, 4) == BH_RANDOMIZE_CATALOGUE_FAIL,
+          "bounded form hid the unreadable preset");
+    chmod(file, 0600);
+
+    /* the directory itself cannot be opened: failure, not an empty success */
+    chmod(dir, 0);
+    x = (BhRandomPreset *)&n;
+    n = bh_randomize_catalogue_all(FXG, &x);
+    CHECK(n == BH_RANDOMIZE_CATALOGUE_FAIL && x == NULL, "unopenable directory returned %zu", n);
+    chmod(dir, 0700);
+
+cleanup:
+    th_env_restore(&keep_dir, "NCZ_PRESET_DIR");
+    th_env_restore(&keep_xdg, "XDG_DATA_HOME");
+    if (moved && chdir(cwd) != 0) CHECK(0, "chdir back failed");
+    if (th_rmtree(base) != 0) CHECK(0, "cleanup failed");
+}
+
 int main(void) {
+    th_env_save env_dir, env_xdg;
+    th_env_keep(&env_dir, "NCZ_PRESET_DIR");
+    th_env_keep(&env_xdg, "XDG_DATA_HOME");
     test_determinism();
     test_infall_roll();
     test_envelope();
@@ -356,6 +596,14 @@ int main(void) {
     test_pinning();
     test_composition_envelope();
     test_catalogue_scene();
+    test_large_catalogue();
+    test_catalogue_review2();
+    test_catalogue_io_failures();
+    {
+        const char *d = getenv("NCZ_PRESET_DIR"), *x = getenv("XDG_DATA_HOME");
+        CHECK((d != NULL) == env_dir.was_set && (!d || !strcmp(d, env_dir.val)), "NCZ_PRESET_DIR changed by the tests");
+        CHECK((x != NULL) == env_xdg.was_set && (!x || !strcmp(x, env_xdg.val)), "XDG_DATA_HOME changed by the tests");
+    }
     if (failures) { fprintf(stderr, "%d check(s) failed\n", failures); return 1; }
     printf("blackhole randomize: ok\n");
     return 0;

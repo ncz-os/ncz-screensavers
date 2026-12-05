@@ -49,14 +49,14 @@ static inline void bh_pacer_state_update(BhPacerState *p, unsigned long frame,
         bh_pacer_state_reset(p);
         return;
     }
-    int miss = 0, near = 0;
+    int miss = 0, near_budget = 0;
     if (frame > 150)
-        ncz_feed_adapt_classify(dt_ms, panel_ms, budget_ns, &miss, &near);
+        ncz_feed_adapt_classify(dt_ms, panel_ms, budget_ns, &miss, &near_budget);
     unsigned int i = (unsigned int)(frame % 60);
     p->mcnt += miss - p->mring[i];
     p->mring[i] = (unsigned char)miss;
-    p->ncnt += near - p->nring[i];
-    p->nring[i] = (unsigned char)near;
+    p->ncnt += near_budget - p->nring[i];
+    p->nring[i] = (unsigned char)near_budget;
     if (dt_ms > p->dtmax) p->dtmax = (float)dt_ms;
 }
 

@@ -66,6 +66,9 @@ const char *ncz_gpu_class_current(void);
  * stays above the 30 fps feed cadence (33.3 ms) so a deliberately capped
  * saver is not scaled down for doing exactly what it was told. */
 #define NCZ_RENDER_TARGET_MS 40.0
+/* Pixel budget the controller starts from on a large panel: 1080p. The scale
+ * can then grow toward the configured value while frames stay fast. */
+#define NCZ_RENDER_START_PIXELS (1920.0 * 1080.0)
 /* Minimum number of frames between two render-target reallocations. */
 #define NCZ_RENDER_REALLOC_FRAMES 30
 /* Frames ignored before the controller starts reacting (shader compile,
@@ -86,6 +89,7 @@ typedef struct {
     unsigned long last_realloc_frame; /* frame of the last applied change */
     unsigned long realloc_frames;     /* frames between two reallocations */
     unsigned long warmup_frames;      /* frames ignored at the start      */
+    int overload_streak; /* consecutive frames over twice the target        */
 } NczRenderScale;
 
 /* Initialise the controller. `scale` is the configured scale (the starting

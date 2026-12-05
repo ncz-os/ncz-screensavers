@@ -46,7 +46,7 @@ typedef struct {GLuint program,fbo,current,history;} Taa;
 typedef struct {
  void *cluster;Taa taa;
  struct {atomic_int running,cancel;pthread_t worker;GLuint texture;float *data;} kerr;
- GLuint observer_vao,observer_fbo,observer_tx,meter_fbo,meter_rb,delay_tx,thermal_tx,trajectory_tx[3],noise_tx,sky_tx,galaxy_tx,galaxy_near_tx,vbo,program;
+ GLuint observer_vao,observer_fbo,observer_tx,meter_fbo,meter_rb,delay_tx,thermal_tx,trajectory_tx[3],noise_tx,frag_maps_tx,body_vol_tx,sky_tx,galaxy_tx,galaxy_near_tx,vbo,program;
 } State;
 static struct {int i,n;GLuint fbo,tex;float *acc,*row;} g_cap;
 static int current=1, calls=0, terminated=0, joined=0;

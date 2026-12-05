@@ -1,3 +1,7 @@
+option(
+    'platform_backend', type: 'combo', choices: ['wayland', 'sdl'], value: 'wayland',
+    description: 'Build the Wayland suite or the SDL3 Black Hole window.',
+)
 
 option(
     'install-extras', type: 'boolean', value: false,

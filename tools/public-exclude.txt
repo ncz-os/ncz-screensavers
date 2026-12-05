@@ -1,0 +1,40 @@
+# Paths withheld from the public snapshot (make-public-snapshot.sh denylist).
+# One path per line; a trailing "/" excludes the whole directory. Lines starting
+# with "#" and blank lines are ignored. An excluded path that already exists in
+# the public tree keeps its public content; a new one is not published.
+
+# Internal operations: lab/test-host harness and notes (host inventory, logins).
+TOOLS.md
+tools/host-test.sh
+tools/host-test-agent.py
+tools/tests/test_host_test_agent.py
+
+# Internal verification wrapper tests: scripts/bh-verify.sh is not public.
+tools/tests/test_bh_verify.py
+
+# Internal work plans / review records for the Black Hole saver.
+docs/BLACKHOLE-PUNCHLIST.md
+docs/BLACKHOLE-ENHANCEMENTS-20261027.md
+
+# Console saver crate: its pool-yield file contract names an internal service path;
+# stays at its already-public revision until the contract path is renamed with its reader.
+tools/bh-console/
+
+# Internal lab-host audit trails and validation archives: command lines, logins and
+# host addresses of the test fleet. None of these paths is public today; listed so a
+# future allowlist change cannot publish them by accident.
+docs/classics-fidelity-audit-2026-09-30.md
+docs/xshadertoy-blur-audit-2026-09-30.md
+docs/ROOT-CAUSE-6-OF-21-BOTH-VENDOR-FAILURES-2026-09-25.md
+docs/archive/
+docs/audit/
+docs/superpowers/
+docs/host-test-evidence/
+docs/classics-shots/
+
+# Internal lab tooling (remote lab-host capture/sweep drivers, evaluation scripts) and
+# its tests: they stay at their already-public revisions; nothing shipped (meson.build,
+# debian/, the public test suite) builds or runs them.
+tools/classics-fidelity/
+tools/blackhole-eval/
+tools/tests/test_lab_scripts_auth.py

@@ -34,7 +34,7 @@ def body(source, signature):
 
 def test_single_hole_flow_is_called_in_the_ray_loop():
     main = body(FRAG, "void main()")
-    loop = body(main, "for(int i=0;i<int(u_max_steps);i++)")
+    loop = body(main, "for(int i=0;i<BH_MARCH_CAP;i++)")
     volume = body(loop, "if(u_flow>.5)")
     assert "toDiskLocal(mix(old,pos," in volume
     assert "flow_sample(mid,1.,dl,closeFX)" in volume
@@ -415,6 +415,16 @@ def test_documented_options_cover_the_whole_schema():
     assert "Future work (not done): smooth timed transition" not in modes
 
 
+def test_seasonal_option_accepts_every_palette():
+    schema = ROOT / "assets/screensaver-chooser/options/blackhole.tsv"
+    options = {row.split("\t")[0]: row.split("\t")
+               for row in schema.read_text().splitlines() if row and not row.startswith("#")}
+    choices = options["palette"][5].split(",")
+    assert options["seasonal"][1:3] == ["enum", "off"]
+    assert options["seasonal"][5].split(",") == ["auto", "off", *choices]
+    assert options["cycle-palettes"][5].split(",") == choices
+
+
 def test_option_test_parser_preserves_literal_choice_lists():
     loader = importlib.machinery.SourceFileLoader(
         "bh_geometry_parser", str(ROOT / "tools/tests/test_blackhole_geometry.py")
@@ -428,7 +438,7 @@ def test_option_test_parser_preserves_literal_choice_lists():
         rows["scene"]["choices"]
         == "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar"
     )
-    assert rows["palette"]["choices"].endswith(",cygnus,ember,frost")
+    assert ",cygnus,ember,frost,lilac," in rows["palette"]["choices"]
 
 
 def test_scene_and_flyby_rng_use_the_resolved_integer_seed():

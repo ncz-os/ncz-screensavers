@@ -73,7 +73,12 @@ typedef struct {
 int ncz_opt_validate(const ncz_opt_def *d, const char *in, char *out, size_t outsz,
                      char *why, size_t whysz);
 
-/* Allocate storage and load defaults. Returns 0 on success. */
+/* Test hooks for the three per-option arrays (NULL = calloc/free). */
+extern void *(*ncz_opts_calloc_hook)(size_t, size_t);
+extern void (*ncz_opts_free_hook)(void *);
+
+/* Allocate storage and load defaults. Returns 0 on success; on failure nothing
+ * stays allocated and *o is left empty (safe to ncz_opts_free or ignore). */
 int  ncz_opts_init(ncz_opts *o, const ncz_opt_def *defs, size_t n);
 void ncz_opts_free(ncz_opts *o);
 

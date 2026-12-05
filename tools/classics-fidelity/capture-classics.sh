@@ -4,32 +4,37 @@
 # window size; the harness writes raw RGBA with no header so we strip alpha and
 # save as real PNGs.
 #
-# Needs a test host: NCZ_TEST_HOST (alias in NCZ_TEST_HOSTS_FILE) or NCZ_REMOTE_USER and
-# NCZ_REMOTE_HOST; see tools/ncz-test-hosts.sh and TOOLS.md.
-#
 # Usage: capture-classics.sh <hack> <variant> <seed> [extra-args...]
 #   variant: classic | enhanced | ablate-bloom0 | ablate-aa0 | ablate-bloom-aa0
 #            | classic-half | classic-quarter
 #   extra-args: forwarded to <hack>_gles3 (e.g. --max-render-height=540).
 #
-# Layout under WORK (default $NCZ_TEST_WORKDIR or $HOME/build-tmp, plus /classics-fidelity):
+# Layout under WORK (default $HOME/build-tmp/classics-fidelity):
 #   captures/<hack>/<variant>/seed-<seed>/{frame_*.png, log.txt, summary.txt}
 set -u
-
-NCZ_TOOL=capture-classics
-# shellcheck source=tools/ncz-test-hosts.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ncz-test-hosts.sh"
-ncz_remote_select
 
 HACK="${1:?hack}"; VARIANT="${2:?variant}"; SEED="${3:?seed}"; shift 3
 EXTRA="$@"
 
-WORK="${WORK:-${NCZ_TEST_WORKDIR:-$HOME/build-tmp}/classics-fidelity}"
+WORK="${WORK:-$HOME/build-tmp/classics-fidelity}"
 OUT="${OUT:-${WORK}/captures/${HACK}/${VARIANT}/seed-${SEED}}"
 mkdir -p "$WORK"/{captures,contact-sheets,logs,metrics}
 mkdir -p "$OUT"
+# Frames from an earlier run must never count as this capture's success.
+rm -f "$OUT"/frame_*
 
-SSH="ssh ${NCZ_SSH_OPTS} ${NCZ_REMOTE_USER}@${NCZ_REMOTE_HOST}"
+REMOTE_USER="${REMOTE_USER:?set REMOTE_USER (lab host login)}"
+REMOTE_HOST="${REMOTE_HOST:?set REMOTE_HOST (lab host address)}"
+# Normal ssh configuration (keys, agent, ssh_config) unless SSH_PREFIX supplies a
+# password wrapper (SSH_PREFIX, with the password read from the environment,
+# never a literal on the command line; see TOOLS.md); then public-key auth is switched off so
+# the wrapper's password is the one used. Same options for ssh and scp.
+SSH_AUTH_OPTS=()
+if [ -n "${SSH_PREFIX:-}" ]; then
+    SSH_AUTH_OPTS=(-o PubkeyAuthentication=no -o IdentityAgent=none -o IdentitiesOnly=yes -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1)
+fi
+# shellcheck disable=SC2206  # SSH_PREFIX is a command prefix, split on purpose
+SSH=(${SSH_PREFIX:-} ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${SSH_AUTH_OPTS[@]+"${SSH_AUTH_OPTS[@]}"} "${REMOTE_USER}@${REMOTE_HOST}")
 
 ARGS=(--seed="$SEED" --render-scale=1 --render-scale-mode=fixed)
 case "$VARIANT" in
@@ -45,7 +50,7 @@ esac
 ARGS+=("$EXTRA")
 
 # Clean /tmp on the host before each capture (the harness's tmpfs fills fast).
-$SSH "rm -rf /tmp/cap /tmp/cap-* && mkdir -p /tmp/cap && df -h /tmp" 2>&1 >/dev/null
+"${SSH[@]}" "rm -rf /tmp/cap /tmp/cap-* && mkdir -p /tmp/cap && df -h /tmp" 2>&1 >/dev/null
 
 # Pull the compositor's EGL/Mesa env (NEVER software rendering)
 ENV_CMD='cp=$(pgrep -u $(id -u) -x labwc | head -1); if [ -z "$cp" ]; then cp=$(pgrep -u $(id -u) -x Hyprland | head -1); fi; if [ -z "$cp" ]; then cp=$(pgrep -u $(id -u) -x sway | head -1); fi; if [ -z "$cp" ]; then cp=$(pgrep -u $(id -u) -x weston | head -1); fi; if [ -n "$cp" ] && [ -r /proc/$cp/environ ]; then while IFS= read -r -d "" kv; do case $kv in __EGL_VENDOR_LIBRARY_FILENAMES=*|LD_LIBRARY_PATH=*|MESA_*|GBM_*|LIBGL_*) export "$kv";; esac; done < /proc/$cp/environ; fi; echo COMP=\$cp'
@@ -53,7 +58,7 @@ ENV_CMD='cp=$(pgrep -u $(id -u) -x labwc | head -1); if [ -z "$cp" ]; then cp=$(
 CMD="cd /tmp/cap && export PATH=/usr/lib/ncz-screensavers:\$PATH && export XDG_RUNTIME_DIR=/run/user/\$(id -u) && export WAYLAND_DISPLAY=wayland-0 && ${ENV_CMD} && NCZ_FRAME_DUMP=/tmp/cap timeout --kill-after=2 5 /usr/lib/ncz-screensavers/${HACK}_gles3 ${ARGS[*]} > /tmp/cap/log.txt 2>&1; echo EXITCODE=\$?"
 
 START=$(date +%s)
-LOG=$($SSH "$CMD" 2>&1)
+LOG=$("${SSH[@]}" "$CMD" 2>&1)
 END=$(date +%s)
 ELAPSED=$((END-START))
 EXIT=$(echo "$LOG" | grep -oE 'EXITCODE=[0-9]+' | tail -1 | cut -d= -f2)
@@ -61,7 +66,7 @@ EXIT=$(echo "$LOG" | grep -oE 'EXITCODE=[0-9]+' | tail -1 | cut -d= -f2)
 printf '%s\n' "$LOG" > "$OUT/log.txt"
 
 # Pull the raw dump
-$SSH "cd /tmp/cap && tar cf - ." 2>/dev/null | (cd "$OUT" && tar xf -) 2>/dev/null
+"${SSH[@]}" "cd /tmp/cap && tar cf - ." 2>/dev/null | (cd "$OUT" && tar xf -) 2>/dev/null
 
 # Convert RGBA dumps to PNGs.  Determine W x H from the harness stat line
 # (e.g. "frame=#0 pixels=1474560 nonblack=...").
@@ -75,7 +80,7 @@ if [ -n "${P:-}" ] && [ "$P" -gt 0 ]; then
     if [ -n "$RENDER" ]; then
         W=${RENDER%x*}; H=${RENDER#*x}
     else
-        # Default to 1536x960 (matches the original capture script)
+        # Default to 1536x960 (matches the original lab capture script)
         H=960; W=1536
         if [ $((W*H*4)) -ne "$P" ]; then
             # try 1920x1080
@@ -142,3 +147,5 @@ done
 } > "$OUT/summary.txt"
 
 echo "rc=${EXIT:-NA}|n=$N|size=${W}x${H}"
+# A capture that saved no frame (ssh refused, host down, hack crashed) is a failure.
+[ "$N" -gt 0 ] || exit 3

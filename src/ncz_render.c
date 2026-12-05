@@ -4,7 +4,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef NCZ_SDL
+#include "ncz_compat.h"
+#else
 #include <strings.h>
+#endif
 
 int ncz_render_size(int nw, int nh, double scale, int max_h, int *rw, int *rh) {
     if (nw < 2 || nh < 2) { *rw = nw; *rh = nh; return 0; }
@@ -109,8 +113,39 @@ void ncz_render_scale_init(NczRenderScale *c, double scale, double min_scale,
     c->warmup_frames = warmup_frames;
 }
 
+#define NCZ_SCALE_SEVERE 4.5
+/* Not in the first frames: those carry the shader compile and the first uploads. */
+#define NCZ_SCALE_SEVERE_AFTER 30UL
 int ncz_render_scale_update(NczRenderScale *c, double dt_ms, unsigned long frame) {
     if (!c || !(dt_ms > 0.0)) return 0;
+    /* Severe overload. The controller below counts in frames: a warm-up of 120
+     * frames and one step of at most 1/8 every 30 frames. On a GPU that draws
+     * 5 frames a second that is a minute before the scale reaches its floor,
+     * so a slow scene on a slow GPU stayed at full size (measured: a Mali-G720
+     * at 211 ms a frame, scale 1.00, for a whole 30 s run). Three frames in a
+     * row over NCZ_SCALE_SEVERE times the target (180 ms at the default, under
+     * six frames a second) skip the warm-up, the window and the step limit and
+     * go straight to the scale that fits. Milder overloads keep the gentle
+     * stepping below. */
+    if (dt_ms > NCZ_SCALE_SEVERE * c->target_ms) {
+        if (++c->overload_streak >= 3 && frame > NCZ_SCALE_SEVERE_AFTER) {
+            double q = scale_quantise(c->scale / sqrt(dt_ms / c->target_ms));
+            if (q < c->min_scale) q = c->min_scale;
+            c->overload_streak = 0;
+            if (q < c->scale - NCZ_RENDER_SCALE_STEP + 1e-9) {
+                c->scale = q;
+                c->pending = q;
+                c->frame = frame;
+                c->last_realloc_frame = frame;
+                c->have_sample = 0;
+                c->down_streak = 0;
+                c->up_streak = 0;
+                return 1;
+            }
+        }
+    } else {
+        c->overload_streak = 0;
+    }
     if (frame <= c->warmup_frames) return 0;
     c->frame = frame;
     if (!c->have_sample) {

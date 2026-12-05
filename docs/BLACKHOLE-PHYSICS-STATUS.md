@@ -12,7 +12,7 @@ Radii use Schwarzschild radii (rs = 2GM/c²). Status describes the effect in iso
 | Doppler and aberration | APPROXIMATE | Projects circular velocity on the local photon direction on single-hole table rays; the multi-hole and tidal scenes keep only the transverse factor. Schwarzschild speed is capped at 0.5c inside 3 rs. Kerr uses the conserved photon angular momentum and frame dragging. Flight can aberrate the camera ray on the legacy path. | physics, flight | doppler, flight-aberration |
 | Bolometric beaming | FAITHFUL | Local g⁴ for artistic disk intensity. Integrating an ideal shifted Planck spectrum over all frequencies gives the same law. | framebuffer | disk palette |
 | Planck colour | APPROXIMATE | Shifted visible-band Planck spectrum mapped to the display in linear sRGB. The disk mean luminance supplies the reference and exposure is a display choice. | physics, framebuffer | palette=thermal, doppler-shift |
-| EHT beam | APPROXIMATE | Normalized separable Gaussian telescope resolution in display space, before telemetry. The finite kernel caps the widest profiles. | beam, capture | eht-beam |
+| EHT beam | APPROXIMATE | Normalized separable Gaussian telescope resolution in display space, before telemetry. The finite kernel caps the widest profiles. Off by default for the named holes (Sgr A*, M87*): the `eht-look` toggle asks for the 20 µas telescope beam, and an explicit `eht-beam` > 0 (advanced; captures pass 20) overrides it. Effective FWHM = eht-beam when set > 0, else 20 when eht-look is on, else 0 (sharp). Scenes without a known mass and distance ignore the beam. | beam, capture | eht-look, eht-beam |
 | Infall orbit motion | FAITHFUL | Double precision test-particle Schwarzschild geodesics. The model omits hydrodynamics, gravitational radiation and self-gravity. | infall physics | infall |
 | Infall image positions | FAITHFUL | Sprite centres solve primary and secondary light paths using the disk trajectory atlas. Size, limb shape and near-alignment smear use approximations. | capture | infall |
 | Infall tides and heating | APPROXIMATE | Radius-based stretch along motion and heating near the inner disk. | capture | infall |
@@ -40,6 +40,7 @@ The disk model omits limb darkening, line emission, a Compton corona spectrum, f
 - The CPU transport test compares local, pre-tone-map luminance at equal disk radii, with the line of sight 70° from the disk normal. Its target is 2:1 to 4:1 for Ember, with a 4:1 ceiling from the velocity projection clamp, and 3:1 to 6:1 for Frost.
 - The production capture test measures the median approaching-to-receding luma ratio after tone mapping and gamma, using mirrored disk pixels outside the photon ring in a fixed sweep frame. Its target is 1.2:1 to 1.5:1 in the sampled annulus.
 - The former Ember preset's `inclination=72` set a camera elevation, measured above the disk plane. A 70° angle from the normal corresponds to a 20° elevation. In the former default launch view at t=0, setting either `inclination` or `disk-inclination` to 20°, 70°, or 72° produced identical capture bytes for each palette. Both revised presets use a narrow sweep around a 45° camera setting to keep disk coverage in range across seeds.
+- Lilac and the holiday palettes are artistic hybrids with reduced transport, chosen colours, and a bounded disk luminance. They represent visual designs.
 - Higher-order image gain does not model the approximately e^-pi demagnification per successive Schwarzschild photon-ring subring.
 
 ## Kerr observer and validation
@@ -101,7 +102,9 @@ A single gain applies to the thermal disk in the frame. The renderer
 integrates the visible-band luminance of the face-on disk between its inner
 edge and the outer radius, area-weighted, at the redshifted and unhardened
 observed temperature, and sets the gain so that mean equals a fixed target
-(0.085, capped at 136). For the smooth analytic profile of a face-on disk seen from infinity, the
+(0.03, capped at 92). The target is a linear radiance value before the
+display tonemapper; it is calibrated against the final capture luma. For the
+smooth analytic profile of a face-on disk seen from infinity, the
 mean does not depend on spin or on the base temperature while the gain stays
 below its cap; the integral omits the outer edge ramp, the finite observer
 lapse, procedural noise and the Doppler-off settings, so frame luma still
@@ -174,3 +177,29 @@ encoding and readback. The Mali-G720 and Navi14 live measurements are pending.
 At a semimajor axis of 60 rs and eccentricity 0.3, the exact Schwarzschild
 periapsis advance is 0.18011 rad per radial period. The leading weak-field
 term gives 0.17261 rad. The orbit test uses the exact quadrature at this radius.
+
+## Tidal stretching and debris
+
+The tidal radius is `r_t = R (M_bh/m)^(1/3)` for a body of radius `R` and
+mass `m`. The horizon radius `r_s` grows linearly with black hole mass, so
+`r_t/r_s` falls as `M_bh^(-2/3)` for the same body. The model allows
+disruption outside the horizon when `r_t > r_s`. For a Sun-like star the
+Hills mass is of order 100 million solar masses. The Newtonian tidal radius
+and Schwarzschild horizon used here give about 114 million solar masses.
+Spin shifts the threshold and is omitted from this calculation.
+
+The strain is `s = (M_bh/m)(R/r)^3`. Above unity, radial elongation grows
+with strain up to 12×. Each of the two transverse axes scales as the inverse
+square root of elongation, preserving apparent volume. Captured bodies can
+show slight deformation close to the horizon.
+
+The visuals are stylised. Stellar-mass holes produce more fragments, longer
+and thinner streams, and brighter disks. The intermediate regime has a
+returning stream. Below the Hills mass a supermassive hole produces a stream
+and a rising flare with a `t^(-5/3)` fallback tail. Above it the star
+plunges with zero tidal fragments and at most a short dim flash.
+The penetration factor `beta = r_t/r_p` sets the debris fraction, small
+below 0.6 and full by 1. The scene sends roughly half the debris into a bound
+stream and half outward. It compresses encounter distances and time, enlarges
+the star, and uses representative physical sizes and masses for infall body
+classes. The fallback envelope is a visual approximation.

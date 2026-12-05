@@ -3,6 +3,15 @@
 How to turn the screensaver on, choose one, set the timers, try one out and
 fix it when it does not work.
 
+## Quick settings tiles
+
+The Screensaver tile opens the screensaver settings. The Wallpaper tile opens
+a detail page that shows the current desktop picture and offers a "Choose
+picture" button; picking a file applies it as the desktop background directly.
+If the desktop wallpaper setting is missing, the button is disabled instead of
+failing. Both tiles are visible by default; you can hide either tile or change
+its position in the Quick Settings editor.
+
 ## Requirements
 
 A Wayland session. The savers need `zwlr_layer_shell_v1`; without it the

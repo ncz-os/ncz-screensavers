@@ -19,6 +19,7 @@
 #define BLACKHOLE_RANDOMIZE_H
 #include <stddef.h>
 #include <stdint.h>
+#include "ncz_preset_id.h"
 
 /* Randomize modes, matching the `randomize` option choices. */
 enum { BH_RAND_OFF = 0, BH_RAND_LOOK = 1, BH_RAND_EVERYTHING = 2 };
@@ -29,7 +30,7 @@ enum { BH_RAND_OFF = 0, BH_RAND_LOOK = 1, BH_RAND_EVERYTHING = 2 };
  * composition (multi-hole, galaxy zoom, ...) and are excluded from the
  * randomize roll unless the caller opts into scene presets. */
 typedef struct {
-    char id[64];
+    char id[NCZ_PRESET_ID_MAX + 1];
     char min_class[8]; /* weak | mid | strong */
     char scene[24];    /* [blackhole] scene= value; "" or "single" = centred single hole */
 } BhRandomPreset;
@@ -56,7 +57,7 @@ typedef struct {
     uint32_t seed;
     uint32_t rolled;       /* BH_RF_* bits of the options that were drawn */
     int mode;              /* BH_RAND_LOOK or BH_RAND_EVERYTHING */
-    char preset[64];       /* chosen preset id, empty for mode==LOOK or pinned */
+    char preset[NCZ_PRESET_ID_MAX + 1]; /* chosen preset id, empty for mode==LOOK or pinned */
     char palette[24];      /* chosen palette name, empty when pinned */
     char mode_name[16];    /* "look" or "everything" */
     /* Look/tuning options (see docs/BLACKHOLE-RANDOMIZE.md for the ranges). */
@@ -101,8 +102,21 @@ int bh_randomize_pinned(const char *csv, const char *name);
 int bh_class_rank(const char *name);
 
 /* Scan the preset directories for `group` ("blackhole") and fill up to `cap`
- * catalogue entries (sorted by id). Returns the number written, or 0. */
+ * catalogue entries: the whole catalogue is sorted by id first, then the first
+ * `cap` are returned. Returns the number written, or 0, or
+ * BH_RANDOMIZE_CATALOGUE_FAIL when memory ran out. */
 size_t bh_randomize_catalogue(const char *group, BhRandomPreset *out, size_t cap);
+
+/* Every catalogue entry sorted by id (no truncation); caller frees *out.
+ * Returns the count, 0 with *out NULL when there is none, or
+ * BH_RANDOMIZE_CATALOGUE_FAIL (*out NULL) when memory ran out: a partial list
+ * is never returned as a success. A preset id is decided by the first search
+ * directory that carries it even when that copy opts out (randomize=off). */
+#define BH_RANDOMIZE_CATALOGUE_FAIL ((size_t)-1)
+size_t bh_randomize_catalogue_all(const char *group, BhRandomPreset **out);
+
+/* Test hook: when non-NULL, replaces realloc for the catalogue's tables. */
+extern void *(*bh_randomize_realloc_hook)(void *, size_t);
 
 /* Named streams keep new population rolls independent of the existing look. */
 double bh_randomize_infall(uint32_t seed, double *weight_scale, size_t classes);

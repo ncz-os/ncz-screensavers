@@ -2,7 +2,7 @@
 
 The C option table and chooser schema are checked byte-for-byte by a compiled
 CLI fixture in `tools/tests/test_blackhole_audit.py`. The tables below cover
-all 137 Black Hole options, including capture and Cygnus. Generic rendering and
+all 139 Black Hole options, including capture and Cygnus. Generic rendering and
 audio controls come from `ncz_harness_cfg.c`.
 See [PASS 2 specification](BLACKHOLE-PASS2-SPEC.md) for the Page–Thorne formula,
 new defaults, per-pixel costs, temporal limitations and parity harness.
@@ -112,17 +112,22 @@ GPU frame equivalence; runtime capture parity remains an acceptance gate.
 | `--edge-ca` | float | `0.35` | 0 to 2 | Flight-only subpixel edge colour separation; 0 disables. |
 | `--anamorphic` | float | `0.03` | 0 to 1 | Flight-only horizontal bright-source streak; 0 disables. |
 | `--flight-glare` | float | `0.12` | 0 to 1 | Flight-only bright-source diffusion; 0 disables the optical bloom taps. |
+| `--caption` | enum | `auto` | `auto,off,always` | Named object caption. Auto shows it for the first 12 seconds. Off hides it. Always keeps it visible. |
 | `--telemetry-contrast` | bool | `true` |  | Automatic per-corner text colour for the telemetry overlay: each corner samples the mean brightness behind it about twice a second and picks the dim amber or a near-black ink, whichever reads better (WCAG 4.5:1 target, with hysteresis and smoothing so the text never flickers). On by default; set telemetry-contrast=false to keep the dim amber everywhere. Re-read at the next start. |
 | `--telemetry` | bool | `true` |  | Small dim amber readouts in the four corners of the frame: encounter (top left), geometry (top right), render (bottom left) and clock (bottom right). Drawn by the engine itself as the last pass; only values the engine actually resolved are shown. On by default; set telemetry=false (or turn the Settings toggle off) to hide it. Re-read at the next start: the option set is resolved once per process. |
+| `--promo` | bool | `true` |  | A larger line at the bottom centre of the frame showing www.ncz-os.com, drawn by the engine as the last pass and kept legible by the same automatic ink choice as the telemetry overlay. On by default; set promo=false to hide it. Re-read at the next start: the option set is resolved once per process. |
+| `--facts` | bool | `true` |  | A short black hole fact under the project link, changing about every 12 seconds. Facts come from the sourced object catalog and a list of well-known physics and history; none is shown when the frame is too small to hold two lines of text. |
 | `--telemetry-font` | enum | `hud` | `hud,classic` | Telemetry bitmap font: hud uses squared 7x11 cells; classic preserves the original 5x8 face. Integer nearest sampling, tabular figures, no blur. Applied at next start. |
 | `--baked-noise` | enum | `on` | on, off | on: the disk's noise field is sampled from a tileable texture baked once at startup instead of being computed per pixel; the look is the same. off: keep the per-pixel procedural noise. If the texture cannot be baked the per-pixel path is used either way. |
 | `--preset` | string | `(empty)` |  | Named bundle of options (see --list-presets): applied above the saved config file and below environment and command line. Empty = none. |
 | `--randomize` | enum | `off` | off, look, everything | Re-roll the look on each start. off: keep your settings. look: pick a new palette and look/tuning values inside the safe ranges. everything: also pick the scene type (preset) at random from the scenes this GPU class may run (a scene flagged above the class needs the heavy pool). The roll is printed with its seed; set Random seed (or NCZ_BLACKHOLE_SEED / --seed) to reproduce it. Ranges are listed in docs/BLACKHOLE-RANDOMIZE.md. |
-| `--palette` | enum | `stylized` | stylized, kipthorne, thermal, singularity, slingshot, whitehole, eht, psychedelic, synthwave, cygnus, ember, frost | stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). thermal: shifted Planck colour mapped to the display at one chosen exposure (faithful is an alias). singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false colour by design (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. cygnus: the NCZ-OS 26.10 magenta and cyan on violet-black. ember: Warm blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. frost: Cool blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. |
-| `--eht-beam` | float | `0` | 0 to 60 | Telescope resolution effect. Gaussian full width at half maximum in microarcseconds, using the scene mass and source distance. Zero disables it. |
+| `--palette` | enum | `stylized` | stylized, kipthorne, thermal, singularity, slingshot, whitehole, eht, psychedelic, synthwave, cygnus, ember, frost, lilac, halloween, winter, valentine, stpatrick, independence, pride, lunarnew, diwali, thanksgiving, easter, hanukkah, christmas | stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). thermal: shifted Planck colour mapped to the display at one chosen exposure (faithful is an alias). singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false colour by design (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. cygnus: the NCZ-OS 26.10 magenta and cyan on violet-black. ember: Warm blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. frost: Cool blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. Lilac is a cool violet hybrid. Holiday palettes are available by name. |
+| `--seasonal` | enum | `off` | auto,off,stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas | Auto uses the launch-day holiday palette in half of seeded cycles when palette is unset and a window is active; with no active window it stays in the configured sequence. Off disables automatic selection. A palette name pins it. |
+| `--eht-look` | bool | `false` |  | Blurs the image like the Event Horizon Telescope saw it (20 uas beam). Off keeps the sharp ray-traced image. Applies to single holes with a known mass and distance (Sgr A*, M87*). |
+| `--eht-beam` | float | `0` | 0 to 60 | Telescope resolution effect. Gaussian full width at half maximum in microarcseconds, using the scene mass and source distance. Zero disables it. An explicit value overrides the EHT look toggle. |
 | `--eht-distance` | float | `0` | 0 to 1000 | Physical source distance for the telescope beam. Zero requires a preset with a source distance. |
 | `--palette-transition` | float | `8` | 0 to 120 | Seconds to cross-fade when the palette changes (palette cycling). 0 switches instantly. |
-| `--cycle-palettes` | string | `(empty)` | stylized, kipthorne, thermal, singularity, slingshot, whitehole, eht, psychedelic, synthwave, cygnus, ember, frost | Comma separated palettes to cycle through after the first one. Empty disables cycling. |
+| `--cycle-palettes` | string | `(empty)` | stylized, kipthorne, thermal, singularity, slingshot, whitehole, eht, psychedelic, synthwave, cygnus, ember, frost, lilac, halloween, winter, valentine, stpatrick, independence, pride, lunarnew, diwali, thanksgiving, easter, hanukkah, christmas | Comma separated palettes to cycle through after the first one. Empty disables cycling. |
 | `--cycle-interval` | float | `90` | 5 to 3600 | Seconds each palette stays before cross-fading to the next one in the cycle list. |
 | `--exposure` | float | `1` | 0.2 to 4 | Overall brightness multiplier applied before tone mapping. |
 | `--disk-brightness` | float | `1` | 0.2 to 3 | Surface brightness of the accretion disk relative to the per-launch value. |
@@ -137,12 +142,13 @@ GPU frame equivalence; runtime capture parity remains an acceptance gate.
 | `--doppler` | enum | `on` | on, off, cinematic | on uses the orbital Doppler shift for colour. off suppresses its colour contribution. cinematic uses quarter strength. The bolometric transport of artistic palettes still uses the local velocity. |
 | `--disk-streaks` | float | `0` | 0 to 1 | Artistic orbital texture stretch. 0 keeps the original texture. 1 gives a 6:1 radial-to-azimuthal frequency multiplier. The shader changes frequency constants with no extra per-pixel operations, passes or texture reads. |
 | `--disk-shear` | float | `0` | 0 to 1 | Advect turbulence with the local orbital angular speed. 0 keeps the original texture. |
+| `--disk-swirl` | float | `0` | 0 to 1 | Galactic-swirl disk texture: a logarithmic-spiral phase wind shears the orbital noise into spiral filaments, opens radial dust lanes, and lowers the brightness floor. 0 keeps the original flat-disk texture (bit-identical); 1 is the full swirl. (`swirl` preset) |
 | `--hardening` | float | `1` | 1 to 3 | Thermal colour temperature multiplier with inverse fourth-power dilution. 1 disables hardening. |
 | `--doppler-shift` | float | `1` | 0 to 2 | Scales Doppler colour shift. At 1 the thermal spectrum uses the physical shift with Doppler on. Above 1 exaggerates the shift. |
 | `--stars` | enum | `spectral` | off,spectral | Two seeded spectral star tiers sampled along the escaped trajectory; off skips star shading. |
 | `--disk-detail` | enum | `filaments` | filaments,legacy | Differentially rotating orbital filaments; legacy restores isotropic detail. |
 | `--star-density` | float | `1` | 0 to 3 | Multiplier on the number of background stars. |
-| `--mass` | string | `auto` |  | auto draws 5..1e10 Msun logarithmically; off preserves legacy framing and speed; numeric pins mass. Artistic observer-distance law. |
+| `--mass` | string | `auto` |  | auto draws 5..1e10 Msun logarithmically; off preserves legacy framing and speed; numeric pins mass from 5 to 1e11 Msun. Artistic observer-distance law. |
 | `--lens-boost` | float | `1` | 1 to 2 | Artistic background-only deflection gain. 1 preserves GR; unpinned mass=auto uses 1.25. |
 | `--ejecta` | enum | `on` | off,on,rich | Analytic jet knots and broad disk wind on the existing bent ray samples; off restores the previous jet. |
 | `--ejecta-rate` | float | `1` | 0 to 4 | Outward wind animation rate; zero disables the added emission. |
@@ -174,10 +180,50 @@ GPU frame equivalence; runtime capture parity remains an acceptance gate.
 | `--tonemap` | enum | `classic` | classic, luminance, aces | classic: the original per-channel curve (default). luminance: compresses brightness and keeps the hue, so hot saturated regions stay colored with a pale core (enhanced default). aces: a film-like ACES shoulder, so the photon ring and the beamed approach keep their colour instead of clipping to a flat white cap. |
 | `--disk-structure` | float | `0` | 0 to 2 | Strength of the orbiting hot spots and the spiral density wave in the disk. 0 = the original disk (default); enhanced uses 1. |
 
+### Seasonal palettes
+
+With `--seasonal=auto`, the launch-day holiday is resolved once at startup.
+When that holiday is active and no `palette` is set, each palette cycle uses
+the active local holiday palette with a seeded 50% chance; the regular palette
+sequence supplies the other cycles. When no holiday window is active, auto
+stays in the configured sequence and the seasonal shader branches are omitted
+from the compiled program. An explicitly set `palette` takes precedence over
+auto. Seasonal cycling defaults to `off`. Pass a palette name to pin it
+regardless of date. All names also work with `--palette`. Set
+`NCZ_BLACKHOLE_DATE=YYYY-MM-DD` to use a fixed local date for a capture.
+
+Windows include both endpoints. Overlaps use the closest holiday date, with
+ties resolved in the order below. Winter uses Dec 25 and Pride uses Jun 15.
+Hanukkah starts on the civil date of the opening evening. Lunar New Year and
+Diwali use approximate new moons.
+
+| Palette | Local date window | Look |
+|---|---|---|
+| `halloween` | Oct 18 to Nov 1 | Burnt orange and purple with green sparks |
+| `winter` | Dec 10 to Jan 2 | Ice blue with gold and red rim accents |
+| `valentine` | Feb 7 to Feb 14 | Rose and magenta with a pink-white rim |
+| `stpatrick` | Mar 10 to Mar 17 | Green and gold with dark emerald edges |
+| `independence` | Jul 1 to Jul 4 | Red, white and blue radial bands |
+| `pride` | Jun 1 to Jun 30 | Artistic radial spectrum |
+| `lunarnew` | Lunar New Year −5 to +10 days | Red and gold |
+| `diwali` | Diwali −3 to +3 days | Saffron and gold with warm sparks |
+| `thanksgiving` | Fourth Thursday in November −5 to +2 days | Amber, brown and deep red |
+| `easter` | Gregorian Easter Sunday −7 to +1 days | Muted lilac, mint and butter-yellow |
+| `hanukkah` | Opening evening through the eighth day, 25 Kislev onward | Deep blue and silver-white |
+| `christmas` | 24 and 25 December | Deep green, red and gold |
+
+Lilac uses a violet-tinted 14,000 K to 7,000 K ramp and Frost's reduced
+transport. Try it in the binary and merger scenes.
+
 **Observer and wavelength caveat.** The thermal palette evaluates visible Planck radiance at the shifted colour temperature. The disk reference sets the shared display gain before tone mapping.
 Frost maps a fixed artistic window from about 12,000 K at the inner disk to 6,500 K at the outer disk. Select it explicitly with `--palette=frost`, `NCZ_BLACKHOLE_COLORS=frost`, or `--preset=frost`.
 
 ## Physics
+
+Use `--tidal=auto` for stylised tides based on black hole mass, environment
+classification and representative body sizes and masses. Strong exaggerates
+the response. With mass or the environment disabled, the scene uses legacy
+tides. The sprite cap applies to fragments generated by the tidal model.
 
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
@@ -200,6 +246,8 @@ Frost maps a fixed artistic window from about 12,000 K at the inner disk to 6,50
 | `--torus-density` | float | `1` | 0 to 2 | Artistic extinction and scattering strength. Zero removes the torus. |
 | `--clouds` | enum | `normal` | off, light, normal, rich | Artistic red, teal and mixed ionised clouds in supermassive nuclei. Bound cloud motion uses Schwarzschild test-particle orbits. |
 | `--infall` | enum | `normal` | off, light, normal, rich | Seeded bodies in single-hole scenes. Test-particle orbits use Schwarzschild gravity. Appearance and population are artistic. Heating and tides are approximate. The weak tier defaults to light. Off disables the environment. |
+| `--tidal` | enum | `off` | auto, off, strong | Auto scales tides with mass. Off restores legacy visuals. Strong multiplies tidal strain above onset and debris yield by 1.5. |
+| `--debris-level` | enum | `auto` | auto, low, medium, high | Caps new tidal debris sprites at 8, 24 or 48. Auto uses the GPU tier cap. The GPU tier can lower any setting. |
 | `--infall-rate` | float | `1` | 0 to 4 | Multiplier for randomized replacement arrivals. Zero disables replacements. |
 | `--infall-classes` | string | `all` | all, stars, clouds, debris, comets, streams | Comma-separated classes. All uses the environment mix. |
 | `--infall-time-scale` | float | `1` | 0 to 8 | Scales the compressed orbit clock. Zero stops the bodies. |
@@ -367,8 +415,13 @@ settings are unpinned.
 
 ## EHT beam
 
-The EHT palette uses false colour. M87* and Sagittarius A* use a 20 µas
-Gaussian beam by default. The Schwarzschild shadow diameter uses
+The EHT palette uses false colour. The telescope blur is OFF by default for
+M87* and Sagittarius A* (operator decision, 2026-12-03): both presets ship
+`eht-beam=0` and leave the new `eht-look` toggle at `false`, so they keep the
+sharp ray-traced image. Turn on `eht-look` for the 20 µas Gaussian beam, or
+set the advanced `eht-beam` to another width. Effective FWHM = `eht-beam` when
+it is > 0, else 20 µas when `eht-look` is true, else 0. Scenes without a known
+mass and distance keep the sharp image and print the existing stderr note. The Schwarzschild shadow diameter uses
 `2 sqrt(27) GM / (c² D)` with the preset mass and source distance.
 The nominal models give about 40 µas at 16.8 Mpc for M87* and 52 µas
 at 7.9 kpc for Sagittarius A*. Published ring diameters and model shadow
@@ -381,7 +434,7 @@ beams at high resolutions. The overlay stays sharp.
 
 ## Performance notes
 
-`quality=auto` (default) with `adaptive=true` adapts the ray-step budget to the display refresh; see `BLACKHOLE-STUTTER.md`. `NCZ_BLACKHOLE_PERF_LOG=2` prints frame-time statistics. At startup the shader omits thermal code when the palette sequence excludes thermal, ember, and frost. Palette changes during a run cross-fade over `palette-transition` seconds. Render resolution is a shared, generic option (`--render-scale`, `--max-render-height`, `--render-scale-mode`, see `RENDER-AND-GUARD.md`).
+`quality=auto` (default) with `adaptive=true` adapts the ray-step budget to the display refresh; see `BLACKHOLE-STUTTER.md`. `NCZ_BLACKHOLE_PERF_LOG=2` prints frame-time statistics. At startup the shader omits thermal code when the palette sequence excludes thermal, ember, frost, and lilac. Palette changes during a run cross-fade over `palette-transition` seconds. Render resolution is a shared, generic option (`--render-scale`, `--max-render-height`, `--render-scale-mode`, see `RENDER-AND-GUARD.md`).
 
 ## Flyby camera paths
 
@@ -602,7 +655,7 @@ behind the procedural stars. These are artistic skies, baked once per launch
 into a mipmapped 256-square linear RGBA8 cubemap (about 2 MiB).
 
 `mass=auto|off|<Msun>` defaults to a log-uniform 5..1e10 solar-mass draw, with
-M87 and Sagittarius A* preset pins of 6.5e9 and 4e6. The cinematic distance
+named presets that pin published mass estimates. The cinematic distance
 law ranges from 42 to 5.4 rs (far distance twice that); heavy holes animate
 more slowly. `lens-boost=1..2` is an artistic gain on background deflection
 only, identity at 1; auto mass selects 1.25 unless explicitly overridden.

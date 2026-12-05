@@ -238,6 +238,9 @@ def opt_table():
         if char == "{":
             depth += 1
             if depth == 1:
+                # The split removed the array's outer "{", so each option
+                # row's own "{" opens at depth 1; depth 2+ is a nested
+                # initialiser (none today) and must not restart the row.
                 current = ""
                 continue
         if char == "}":

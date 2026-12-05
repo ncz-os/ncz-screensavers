@@ -234,6 +234,17 @@ uniform float u_lensing, u_nebula_amt, u_hot_sector, u_fade;
 // 0 = luminance (hue-preserving) tone map, 1 = classic per-channel Reinhard.
 // Disk structure: amplitude of the orbiting hot spots and the spiral wave.
 uniform float u_tonemap, u_structure;
+// Hard bound of every ray march: a literal, so no uniform can make one draw run away. u_max_steps
+// can only stop the loop earlier. 4000 is the top of the capture-steps range.
+#define BH_MARCH_CAP 4000
+// BH_LITE 1 is the weak-GPU class: the extra effects are dropped (see docs/BLACKHOLE-QUALITY.md).
+#ifndef BH_LITE
+#define BH_LITE 0
+#endif
+// 1 when a full-class GPU has tripped the frame budget three times. It only thins the small plane
+// fragments (26 to 12). The victim, its solid pieces and the disk are never removed mid-scene.
+uniform float u_lite;
+uniform float u_disk_swirl; /* galactic-swirl phase wind; 0 keeps the flat disk bit-identical */
 // Jet duty envelope (0..1, from C: jets come and go on a slow cycle).
 uniform float u_jet_duty;
 // Opt-in looks (style=enhanced or set individually): photon ring and bright
@@ -359,6 +370,9 @@ uniform vec4 u_gw2;        // scene time, merge time (<0 none), wave speed, ring
 uniform vec4 u_fx;         // merger flash, ringdown wobble, minidisk visibility, remnant r_s
 uniform vec4 u_tde;        // star position, star radius
 uniform vec4 u_tde2;       // time since pericenter, r_p, pericenter angle, orbit sense
+#ifdef BH_TIDAL
+uniform vec4 u_tidal;      // enabled, debris fraction, stream length, transverse scale
+#endif
 uniform vec4 u_tde3;       // tidal stretch, flare, disk outer radius, disk brightness
 uniform vec4 u_gal;        // arms, pitch, disk scale length, rotation phase
 uniform vec4 u_gal2;       // hue, dust, bulge sigma, variation
@@ -728,7 +742,46 @@ vec3 mixOk(vec3 a,vec3 b,float k){
  float m=max(max(max(a.r,a.g),max(a.b,b.r)),max(max(b.g,b.b),1e-4));
  return max(oklab2lin(mix(lin2oklab(a/m),lin2oklab(b/m),k)),vec3(0.))*m;
 }
+#ifdef BH_NEW_PALETTES
+// Two parameter rows, one for each endpoint of the existing palette transition.
+uniform vec4 u_palette_data[18];
+const float BH_FIRST_NEW_PALETTE=12.;
+/* Row 0 holds u_pal_a, row 9 holds u_pal_b. The endpoint equality checks make
+ * each row selector independent of the other uniform; modes that match neither
+ * endpoint fall back to row 9. */
+int paletteRow(float mode){return mode==u_pal_b?9:(mode==u_pal_a?0:9);}
+vec3 newPaletteTint(float mode,float dop,float grav,float r,float a,float sector){
+ int i=paletteRow(mode);
+ vec4 params=u_palette_data[i+7];
+ vec4 spark=u_palette_data[i+6];
+ float radial=clamp((r-u_isco)/max(g_dout-u_isco,.001),0.,1.);
+ float transverse=sqrt(1.-.5/max(r-1.,2.));
+ float projection=(1.-transverse/max(dop,1e-6))*(params.y>0.?1.2:1.);
+ float limitedDop=transverse/(1.-clamp(projection,-1./3.,1./3.));
+ float clump=pow(.5+.5*cos(9.*a+5.*r),12.)*(.35+.65*sector);
+ vec3 rgb=ramp5(1.-radial,u_palette_data[i].rgb,u_palette_data[i+1].rgb,
+                u_palette_data[i+2].rgb,u_palette_data[i+3].rgb,u_palette_data[i+4].rgb);
+ const vec3 weights=vec3(.2126,.7152,.0722);
+#if BH_THERMAL
+ if(params.y>0.){
+  float colorDop=pow(max(.001,mix(1.,limitedDop,u_doppler_shift*dopplerStrength())),params.x);
+  float kelvin=mix(params.y,params.z,radial)+1900.*(colorDop-1.)+2000.*(pow(grav,params.x)-1.);
+  float width=max(float(textureSize(u_thermal,0).x),1.);
+  float coord=(.5+(width-1.)*clamp(clamp(kelvin,params.z,params.y)/40000.,0.,1.))/width;
+  rgb=texture(u_thermal,vec2(coord,.5)).rgb;
+  rgb=mix(vec3(dot(rgb,weights)),rgb*u_palette_data[i+8].rgb,.25+.75*radial);
+ }
+#endif
+ rgb=mix(rgb,spark.rgb,spark.a*clump);
+ float y=min(.85,(.045+.955*pow(1.-radial,1.65))*pow(limitedDop*grav,4.*params.x)
+                 *params.w*(1.+spark.a*clump));
+ return rgb*(y/max(dot(rgb,weights),1e-6));
+}
+#endif
 vec3 palTint(float mode,float hm,float dop,float grav,float r,float a,float paletteT,float sector,float drama){
+#ifdef BH_NEW_PALETTES
+ if(mode>=BH_FIRST_NEW_PALETTE)return newPaletteTint(mode,dop,grav,r,a,sector);
+#endif
  float dopE=1.;
  if(mode<.5){
   // stylized: unchanged look, hot sector gated by the option (default 0.22)
@@ -861,6 +914,20 @@ float shearAngle(float a,float r){
  float remainder=(band-float(i))*(.3/64.)*u_rotation*u_shear*u_time;
  return a-u_shear_phase[i/4][i%4]-remainder+u_shear*u_rotation*(.3/64.)*band*g_delay;
 }
+// Galactic swirl noise lookup (disk-swirl > 0 only). Returns the texture
+// coordinate for a base sampling point with the azimuthal component replaced
+// by a logarithmic-spiral phase phi' = phase + pitch*log(r): the noise is
+// stretched 2.03x along the orbit direction (galactic arms wind up, they do
+// not average into rings). drift offsets the y-component to keep the two
+// noise copies (phA/phB windows) decorrelated. Global because GLSL ES 3.00
+// forbids nested function definitions; called only from the swirl branch of
+// disk_color, so at u_disk_swirl == 0 the shader is bit-identical.
+vec2 swirl_tex(vec2 base,float phase,float drift,float pitch,float logR,float stretch){
+ float ang=phase+pitch*logR;
+ float ax=cos(ang)*BH_AZIMUTH_FREQ(5.)*stretch;
+ float ay=sin(ang)*(BH_AZIMUTH_FREQ(5.)*stretch*2.03)+drift;
+ return base+vec2(ax,ay);
+}
 // Page-Thorne Schwarzschild flux shape, x=sqrt(r/M)=sqrt(2r/rs).
 // Normalised to unit peak (r/rs approximately 4.775); zero torque at 3 rs.
 float pageThorneFlux(float r){
@@ -906,21 +973,42 @@ vec3 disk_color(vec3 p,vec3 diskN,float drama){
  float uA=mod(emitTime,TW),uB=mod(emitTime+.5*TW,TW);
  float wA=smoothstep(.5*FW,1.5*FW,min(uA,TW-uA));
  float phA=a-omr*uA+1.7*floor(emitTime/TW),phB=a-omr*uB+1.7*floor(emitTime/TW+.5)+.9;
- // Scale disk noise frequencies without adding samples.
- float detail=u_disk_detail>.5?BH_RADIAL_FREQ(4.):BH_RADIAL_FREQ(1.);
- float originalR=r;
- r*=detail;
  float n,s3ph;
- if(wA>.999){
-  n=mix(fbm(vec2(r*2.7+cos(phA)*BH_AZIMUTH_FREQ(5.),sin(phA)*BH_AZIMUTH_FREQ(5.)+emitTime*.08+noiseSeed()*.01)),fbm(vec2(r*9.+cos(phA)*BH_AZIMUTH_FREQ(13.),sin(phA)*BH_AZIMUTH_FREQ(13.)-emitTime*.17)),.42);
-  s3ph=sin(phA*3.);
+ if(u_disk_swirl<=0.){
+  // Scale disk noise frequencies without adding samples.
+  float detail=u_disk_detail>.5?BH_RADIAL_FREQ(4.):BH_RADIAL_FREQ(1.);
+  float originalR=r;
+  r*=detail;
+  if(wA>.999){
+   n=mix(fbm(vec2(r*2.7+cos(phA)*BH_AZIMUTH_FREQ(5.),sin(phA)*BH_AZIMUTH_FREQ(5.)+emitTime*.08+noiseSeed()*.01)),fbm(vec2(r*9.+cos(phA)*BH_AZIMUTH_FREQ(13.),sin(phA)*BH_AZIMUTH_FREQ(13.)-emitTime*.17)),.42);
+   s3ph=sin(phA*3.);
+  }else{
+   float nA=mix(fbm(vec2(r*2.7+cos(phA)*BH_AZIMUTH_FREQ(5.),sin(phA)*BH_AZIMUTH_FREQ(5.)+emitTime*.08+noiseSeed()*.01)),fbm(vec2(r*9.+cos(phA)*BH_AZIMUTH_FREQ(13.),sin(phA)*BH_AZIMUTH_FREQ(13.)-emitTime*.17)),.42);
+   float nB=mix(fbm(vec2(r*2.7+cos(phB)*BH_AZIMUTH_FREQ(5.),sin(phB)*BH_AZIMUTH_FREQ(5.)+emitTime*.08+noiseSeed()*.01+3.1)),fbm(vec2(r*9.+cos(phB)*BH_AZIMUTH_FREQ(13.),sin(phB)*BH_AZIMUTH_FREQ(13.)-emitTime*.17+5.3)),.42);
+   n=.5+(wA*nA+(1.-wA)*nB-.5)/sqrt(wA*wA+(1.-wA)*(1.-wA));   // variance-preserving blend
+   s3ph=wA*sin(phA*3.)+(1.-wA)*sin(phB*3.);
+  }
+  r=originalR;
  }else{
-  float nA=mix(fbm(vec2(r*2.7+cos(phA)*BH_AZIMUTH_FREQ(5.),sin(phA)*BH_AZIMUTH_FREQ(5.)+emitTime*.08+noiseSeed()*.01)),fbm(vec2(r*9.+cos(phA)*BH_AZIMUTH_FREQ(13.),sin(phA)*BH_AZIMUTH_FREQ(13.)-emitTime*.17)),.42);
-  float nB=mix(fbm(vec2(r*2.7+cos(phB)*BH_AZIMUTH_FREQ(5.),sin(phB)*BH_AZIMUTH_FREQ(5.)+emitTime*.08+noiseSeed()*.01+3.1)),fbm(vec2(r*9.+cos(phB)*BH_AZIMUTH_FREQ(13.),sin(phB)*BH_AZIMUTH_FREQ(13.)-emitTime*.17+5.3)),.42);
-  n=.5+(wA*nA+(1.-wA)*nB-.5)/sqrt(wA*wA+(1.-wA)*(1.-wA));   // variance-preserving blend
-  s3ph=wA*sin(phA*3.)+(1.-wA)*sin(phB*3.);
+  // Galactic swirl: logarithmic-spiral phase phi' = phi + k*ln(r) - omega(r)*t
+  // (t bounded to the TW window, so the Keplerian term never loses fp32
+  // precision at large u_time). The noise is sampled at that azimuthally
+  // stretched phase, so filaments wind up like galactic arms instead of
+  // averaging to rings.
+  float swirlPitch=u_disk_swirl*1.8,swirlStretch=u_disk_swirl*2.5;
+  float logR=log(max(r,diskEdge));
+  vec2 tA=vec2(r*2.7,emitTime*.08+noiseSeed()*.01),tB=vec2(r*9.,-emitTime*.17);
+  if(wA>.999){
+   n=mix(fbm(swirl_tex(tA,phA,0.,swirlPitch,logR,swirlStretch)),fbm(swirl_tex(tB,phA,-5.3,swirlPitch,logR,swirlStretch)),.42);
+  }else{
+   float nA=mix(fbm(swirl_tex(tA,phA,0.,swirlPitch,logR,swirlStretch)),fbm(swirl_tex(tB,phA,-5.3,swirlPitch,logR,swirlStretch)),.42);
+   float nB=mix(fbm(swirl_tex(tA,phB,3.1,swirlPitch,logR,swirlStretch)),fbm(swirl_tex(tB,phB,0.,swirlPitch,logR,swirlStretch)),.42);
+   n=.5+(wA*nA+(1.-wA)*nB-.5)/sqrt(wA*wA+(1.-wA)*(1.-wA));   // variance-preserving blend
+  }
+  // Phase-weighted harmonic (kept for continuity with the legacy path).
+  float pS=swirlPitch*logR;
+  s3ph=wA*sin(phA*3.+3.*pS)+(1.-wA)*sin(phB*3.+3.*pS);
  }
- r=originalR;
  bool photoDisk=u_pal_a>1.5&&u_pal_a<2.5;
  float innerWidth=max(.24,1.6*g_fw*length(g_cam));
  float inner=photoDisk?smoothstep(diskEdge,diskEdge+innerWidth,r):smoothstep(diskEdge,diskEdge+.7,r);
@@ -989,7 +1077,7 @@ vec3 disk_color(vec3 p,vec3 diskN,float drama){
   transport=sourceFlux*g2*g2;
  }
 #endif
-#if BH_THERMAL
+#if BH_THERMAL || defined(BH_NEW_PALETTES)
 #ifdef BH_EMBER_TRANSPORT
  bool thermalA=u_pal_a==2.||u_pal_a==BH_PALETTE_EMBER;
  bool thermalB=u_pal_mix>.001&&(u_pal_b==2.||u_pal_b==BH_PALETTE_EMBER);
@@ -999,6 +1087,10 @@ vec3 disk_color(vec3 p,vec3 diskN,float drama){
 #if BH_FROST
  thermalA=thermalA||u_pal_a==BH_PALETTE_FROST;
  thermalB=thermalB||(u_pal_mix>.001&&u_pal_b==BH_PALETTE_FROST);
+#endif
+#ifdef BH_NEW_PALETTES
+ thermalA=thermalA||u_pal_a>=BH_FIRST_NEW_PALETTE;
+ thermalB=thermalB||(u_pal_mix>.001&&u_pal_b>=BH_FIRST_NEW_PALETTE);
 #endif
  if(thermalA||thermalB){
   if(u_pal_mix>.001){
@@ -1056,7 +1148,64 @@ vec3 disk_color(vec3 p,vec3 diskN,float drama){
   material=(1.+.35*u_ejecta*stream*heatUp)*
            (1.-.35*min(u_ejecta,1.5)*grazing*stream*(1.-heatUp));
  }
- return transport*cA*edge*max(.32+1.2*g_diskTurb*n+spots*(.6+.8*n),.05)*streak*u_density*u_disk_emission*turbulent*material;
+ float lanes=1.,armGain=1.,swirlCore=0.;
+ if(u_disk_swirl>0.){
+  float lr=log(max(r,diskEdge));
+  float k=clamp(u_disk_swirl,0.,1.);
+  // Logarithmic-spiral dust lanes riding the same swirl phase wind. Every azimuthal term is an
+  // integer harmonic of a: a half-angle term here drew a straight seam across the disk at a = +-PI.
+  float sAng=a+u_disk_swirl*1.8*lr;
+  lanes=1.-u_disk_swirl*.62*.5*(1.+cos(3.*lr+sAng));
+  // Bright spiral arms: a two-armed log spiral on the orbital phase with dark gaps between the arms,
+  // its edges torn by the disk noise, plus a fainter three-armed set wound tighter. The pattern turns
+  // rigidly (continuous in a, no window seam) and its phase is wrapped before it reaches the cosine,
+  // so it keeps its precision at large u_time.
+  float armPh=2.*sAng-mod(.32*emitTime,6.2831853)+1.5*(n-.5);
+  float arm=pow(.5+.5*cos(armPh),2.6);
+  float arm3=pow(.5+.5*cos(3.*(a+u_disk_swirl*2.6*lr)+mod(.21*emitTime,6.2831853)+1.3),4.);
+  // Filaments: fine strands wound along the arms, braided and broken by the noise, so the disk
+  // reads as streams of gas spiralling in and not as a smooth painted surface.
+  float f1=.5+.5*sin(31.*lr+3.*a+2.6*n-mod(.5*emitTime,6.2831853));
+  float f2=.5+.5*sin(57.*lr+4.*a+5.*n+1.7);
+  float f3=.5+.5*sin(76.*lr+7.*a+6.5*n+mod(.3*emitTime,6.2831853));
+  // Each strand set fades to its mean once a pixel spans more than about a quarter of its period
+  // (far side of the disk, grazing views), where it would only alias into dots.
+  float px=g_fw*length(g_cam)/max(r,1.)/max(abs(dot(diskN,g_photon)),.06);
+  float strands=.55*mix(.3125,f1*f1*f1,1.-smoothstep(.5,1.6,31.*px))
+               +.32*mix(.2734,f2*f2*f2*f2,1.-smoothstep(.5,1.6,57.*px))
+               +.20*mix(.2734,f3*f3*f3*f3,1.-smoothstep(.5,1.6,76.*px));
+  float broken=smoothstep(.15,.75,n);
+  // Dark dust mottling toward the rim, a hot core, dim outskirts.
+  float span=max(g_dout-diskEdge,1.);
+  float outer=smoothstep(.30,.95,(r-diskEdge)/span);
+  float dust=1.-k*.80*outer*smoothstep(.42,.72,fbm(vec2(cos(sAng)*2.3+lr*4.+noiseSeed()*.01,sin(sAng)*2.3-lr*2.)));
+  float fall=mix(1.,.10+2.4*pow(diskEdge/max(r,diskEdge),1.15),k);
+  armGain=mix(1.,(.08+1.95*arm+.50*arm3)*(.30+1.75*strands*(.55+.45*broken)),k)*dust*fall;
+  swirlCore=k*.8*exp(-(r-diskEdge)/(.16*span+.6));
+ }
+ // The flat disk returns here, exactly as before the swirl existed.
+ if(u_disk_swirl<=0.)
+ return transport*cA*edge*max(.32+(1.2*g_diskTurb+u_disk_swirl*1.8)*n*lanes+spots*(.6+.8*n),.05)*armGain*streak*u_density*u_disk_emission*turbulent*material;
+ vec3 res=transport*cA*edge*max(.32+(1.2*g_diskTurb+u_disk_swirl*1.8)*n*lanes+spots*(.6+.8*n),.05)*armGain*streak*u_density*u_disk_emission*turbulent*material;
+ // The swirl keeps the hue of the palette: deeper in the arms, and the hot core runs to a pale tint of
+ // the same hue instead of a neutral white (which turned every palette grey toward the middle).
+ {
+  const vec3 W=vec3(.2126,.7152,.0722);
+  float k=clamp(u_disk_swirl,0.,1.);
+  float lum=dot(res,W);
+  vec3 deep=max(mix(vec3(lum),res,1.+.9*k),0.);
+  deep*=lum/max(dot(deep,W),1e-6);
+  float pale=.45;
+  // Ember is a pale blackbody ramp by design; in the swirl it burns orange, yellow-white only at the core.
+  if(u_pal_a>9.5&&u_pal_a<10.5&&u_pal_mix<.001){
+   float radial=clamp((r-diskEdge)/max(g_dout-diskEdge,1.),0.,1.);
+   vec3 fire=mix(srgbLin(vec3(1.,.66,.22)),srgbLin(vec3(.95,.30,.06)),smoothstep(0.,.7,radial));
+   deep=mix(deep,fire*(lum/dot(fire,W)),.92*k);
+   pale=.18;
+  }
+  res=mix(deep,mix(deep,vec3(dot(deep,W)),pale)*1.25,swirlCore);
+ }
+ return res;
 }
 // Convert a world-space sample to the local Schwarzschild-radius units used
 // by flow_sample. Keep this shared by both integrators.
@@ -1481,6 +1630,13 @@ bool compSeg(vec3 a,vec3 b,inout vec3 color,inout float trans){
 // nebula tint, halo color, palette bloom strength, interior haze amount.
 void palSky(float mode,out float neb,out vec3 base,out vec3 stint,out vec3 ntint,out vec3 halo,out float pbloom,out float haze){
  neb=1.;base=vec3(.002,.003,.007);stint=vec3(1.);ntint=vec3(1.);halo=vec3(1.);pbloom=0.;haze=0.;
+#ifdef BH_NEW_PALETTES
+ if(mode>=BH_FIRST_NEW_PALETTE){
+  int i=paletteRow(mode);
+  neb=0.;base=u_palette_data[i+5].rgb;pbloom=u_palette_data[i+5].a;
+  halo=u_palette_data[i+6].rgb;return;
+ }
+#endif
  if(mode<2.5)return;
 #ifdef BH_EMBER_TRANSPORT
  if(mode==BH_PALETTE_EMBER){neb=0.;base=vec3(0.);return;}
@@ -1656,7 +1812,8 @@ void traceMulti(vec3 cam,vec3 ray,float drama,inout vec3 color,inout float trans
  vec3 x=cam,v=ray;cap=false;
  float Rout=length(cam)+40.;
  int nx=0;   // plane crossings shaded: primary image, far-side arch, one secondary
- for(int i=0;i<int(u_max_steps);i++){
+ for(int i=0;i<BH_MARCH_CAP;i++){
+  if(i>=int(u_max_steps))break;
   vec3 acc=vec3(0.);float mr=1e9;
   for(int k=0;k<3;k++){
    float rs=u_holes[k].w;
@@ -1712,7 +1869,80 @@ void traceMulti(vec3 cam,vec3 ray,float drama,inout vec3 color,inout float trans
 // Tidal disruption. The star is a lensed sphere (tested against each ray
 // segment of the integrator), stretched toward the hole. Its debris lies in
 // the disk plane, so it is shaded at the plane crossings and is lensed too.
+// Fragment surface maps (tools/bh-fragment-maps.py): R height, GB normal xy. Linear, repeating, no
+// mip chain, and always read with an explicit LOD: these lookups sit inside the integrator loop, where
+// implicit derivatives are undefined (that is what printed the dash lattice from the baked disk noise).
+// They are used on the star and on discrete fragments only, never on the disk.
+uniform mediump sampler2DArray u_frag_maps;
+#define TDE_CHUNKS 10
+vec4 g_chP[TDE_CHUNKS];   // centre xyz, radius (0 = absent)
+vec4 g_chQ[TDE_CHUNKS];   // spin angle, material (0 rock, 1 ice, 2 molten, 3 burning planet), erosion 0..1, orbital radius
+// BH_TDE_SOLID 1: the big fragments are irregular solid bodies sphere-traced from baked signed-distance
+// volumes (tools/bh-body-volumes.py), the star is a smooth union of blobs that necks and tears, and
+// bodies shed volumetric tails. 0 (weak GPUs, quality=low): the ellipsoid fragments and the ellipsoid star.
+#ifndef BH_TDE_SOLID
+#define BH_TDE_SOLID 0
+#endif
+#if BH_TDE_SOLID
+uniform mediump sampler3D u_body_vol;   // eight 40^3 volumes side by side along x; .5 = surface
+vec4 g_chA[TDE_CHUNKS];   // spin axis xyz, shape index
+vec4 g_chT[TDE_CHUNKS];   // tail direction xyz, tail length (0 = none)
+vec4 g_chField=vec4(0.);  // one sphere round every body and tail (w 0 = no bodies); see g_chSlab
+float g_chSlab=0.;        // the bodies lie within this height of the orbital plane
+const float TDE_VOLS=8.,TDE_VOL_N=40.,TDE_VOL_RANGE=.30;
+#endif
+vec3 tdeGas(float heat);
+float tdeNoise(vec2 p);
+// The victim of this event, chosen on the CPU from the seed: x kind (0 star, 1 rocky, 2 gas giant, 3 ice
+// giant, 4 comet or icy body), y effective temperature in K (stars), z size scale, w type id (0 = none:
+// the legacy look). The wake takes its colour and its bodies their size and material from it.
+uniform vec4 u_victim;
+// For giants: x cloud class (gas: 0 ammonia, 1 water, 2 cloudless blue, 3 alkali dark, 4 silicate hot,
+// 5 methane dwarf; ice: 0 cyan, 1 deep blue, 2 green-teal, 3 hazy), y band count, z band contrast.
+uniform vec4 u_victim2;
+// The two band colours of a giant, display values (docs/BLACKHOLE-VICTIMS-NOTES-20261201.md).
+void tdeGiantBands(out vec3 A,out vec3 B){
+ float c=u_victim2.x;
+ if(u_victim.w>6.5){
+  if(c<.5){A=vec3(.45,.85,.90);B=vec3(.20,.60,.75);}
+  else if(c<1.5){A=vec3(.20,.38,.80);B=vec3(.10,.20,.55);}
+  else if(c<2.5){A=vec3(.62,.86,.78);B=vec3(.36,.66,.62);}
+  else{A=vec3(.70,.80,.82);B=vec3(.45,.60,.66);}
+ }else if(c<.5){A=vec3(.86,.76,.58);B=vec3(.58,.34,.18);}
+ else if(c<1.5){A=vec3(.92,.93,.95);B=vec3(.66,.70,.76);}
+ else if(c<2.5){A=vec3(.24,.42,.78);B=vec3(.10,.20,.50);}
+ else if(c<3.5){A=vec3(.27,.23,.23);B=vec3(.46,.16,.12);}
+ else if(c<4.5){A=vec3(1.,.50,.18);B=vec3(.70,.18,.30);}
+ else{A=vec3(.62,.44,.34);B=vec3(.55,.20,.42);}
+}
+vec3 tdeBB(float kelvin){vec3 c=pow(blackbodyRGB(kelvin),vec3(2.2));return c/max(max(c.r,max(c.g,c.b)),1e-3);}
+// Cool (far from the hole) and hot (near it) colours of what a planet sheds, display values.
+void tdeVictimTint(out vec3 cool,out vec3 hot){
+ float id=u_victim.w;
+ if(id<7.5){vec3 A,B;tdeGiantBands(A,B);cool=B;hot=mix(A,vec3(1.),.30);}  // giants: their own band colours, dark band far, light band whitening near
+ else if(id<8.5){cool=vec3(.26,.13,.08);hot=vec3(1.,.62,.26);}       // rocky: dark dust that reddens, then glows
+ else if(id<9.5){cool=vec3(.24,.44,.74);hot=vec3(.90,.96,1.);}       // ocean: stripped air and water vapour
+ else if(id<10.5){cool=vec3(.50,.08,.02);hot=vec3(1.,.76,.30);}      // lava world
+ else{cool=vec3(.50,.60,.72);hot=vec3(.95,.98,1.);}                  // comet, icy body
+}
+vec3 tdePaletteGlow();
+// Height (x) and bump slope (yz, 0..1) of one map at the unit direction d: three planar projections.
+vec3 tdeMap(vec3 d,float layer,float scale,vec2 off){
+ vec3 w=abs(d);w*=w;w*=w;w/=(w.x+w.y+w.z);
+ vec3 a=textureLod(u_frag_maps,vec3(d.yz*scale+off,layer),0.).rgb;
+ vec3 b=textureLod(u_frag_maps,vec3(d.zx*scale+off.yx+.37,layer),0.).rgb;
+ vec3 c=textureLod(u_frag_maps,vec3(d.xy*scale-off+.71,layer),0.).rgb;
+ return a*w.x+b*w.y+c*w.z;
+}
+vec3 tdeStarColorLegacy();
 vec3 tdeStarColor(){
+ if(u_victim.w>.5){
+  if(u_victim.x<.5)return tdeBB(u_victim.y);                       // a star: its blackbody colour
+  vec3 cool,hot;tdeVictimTint(cool,hot);return pow(mix(cool,hot,.6),vec3(2.2));
+ }
+ return tdeStarColorLegacy();
+}
+vec3 tdeStarColorLegacy(){
  // Operator, 2026-10-29: "the star is white, really should be variable color
  // and size". This used to be a fixed warm white (1,.86,.62), and tdeStar()
  // then applied a 3x gain that clipped every channel to 1.0 anyway -- the star
@@ -1726,103 +1956,707 @@ vec3 tdeStarColor(){
  c/=max(max(c.r,max(c.g,c.b)),1e-3);
  return mix(c,mix(c,palette(.85),.22),.35);
 }
-// Returns (radiance, 1 if hit) for the segment a..b.
-vec4 tdeStar(vec3 a,vec3 b){
- // Size and tidal stretch vary per launch, so the same scene does not open on
- // the same ball every time.
+// Procedural value noise for the tidal scene. The baked noise texture is sampled with implicit
+// derivatives, and these lookups sit inside the integrator loop on coordinates that jump between
+// neighbouring pixels (windings, fragments), which picked wrong mip levels and printed a lattice of
+// dim dashes over the debris.
+float tdeNoise(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+1.),f.x),f.y);
+}
+// The weak class takes one octave everywhere: the noise is the cost of the debris on an integrated GPU.
+#if BH_LITE
+float tdeFbm(vec2 p){return tdeNoise(p);}
+#define TDE_N2(a,b) tdeNoise(a)
+#else
+float tdeFbm(vec2 p){return .57*tdeNoise(p)+.29*tdeNoise(p*2.03+vec2(17.13,-11.7))+.14*tdeNoise(p*4.12+vec2(-3.1,8.9));}
+#define TDE_N2(a,b) (.62*tdeNoise(a)+.38*tdeNoise(b))
+#endif
+// Returns (radiance, 1 if hit) for the segment a..b. A miss returns the glow of the star's
+// envelope along the segment with w = 0.
+// The star's size, axis and reach, worked out once per pixel: the test below runs on every step of every ray.
+vec3 g_stC=vec3(0.),g_stEr=vec3(1.,0.,0.),g_stAB=vec3(0.);float g_stReach=0.;
+void tdeStarSetup(){
+ g_stReach=0.;
  float hS=fract(sin(mod(u_seed,8317.)*57.113)*27193.71);
  float hE=fract(sin(mod(u_seed,9133.)*41.717)*19391.37);
- float R=u_tde.w*(.72+.62*hS);               // 0.72x .. 1.34x
- if(R<=.01)return vec4(0.);
- if(dot(u_tde.xyz,u_tde.xyz)<1e-6)return vec4(0.);
+ float R=u_tde.w*(.72+.62*hS)*(u_victim.w>.5?u_victim.z:1.);               // 0.72x .. 1.34x, times the victim's size
+ if(R<=.01)return;
+ if(dot(u_tde.xyz,u_tde.xyz)<1e-6)return;
  vec3 C=u_tde.xyz,er=normalize(C);
- vec3 ab=b-a;float l2=max(dot(ab,ab),1e-6);
- float t=clamp(dot(C-a,ab)/l2,0.,1.);
- vec3 q=a+ab*t-C;
- float al=dot(q,er);vec3 pe=q-er*al;
- float stretch=u_tde3.x*(1.+0.45*hE);        // stronger tidal elongation
- float m=dot(pe,pe)/(R*R)+al*al/(R*R*max(stretch*stretch,1e-4));
- if(m>1.)return vec4(0.);
- float mu=sqrt(1.-m);
- // Gain 1.05, not 3.0: a hot core still reads bright, but the limb keeps the
- // star's own colour instead of clipping to white.
- return vec4(tdeStarColor()*(.40+1.05*mu)*(1.+0.55*pow(mu,6.)),1.);
+ float A=max(R*u_tde3.x*(1.+0.45*hE),1e-4),B=R;   // stronger tidal elongation
+#ifdef BH_TIDAL
+ if(u_tidal.x>0.){A=max(R*u_tde3.x,1e-4);B=max(R*u_tidal.w,1e-4);}   // volume-preserving ellipsoid
+#endif
+ // The ellipsoid is a unit sphere in a space scaled by 1/A along the radial axis and 1/B across it.
+ // The segment is intersected there exactly: shading from the closest point of each integrator step
+ // drew the step boundaries on the surface as stripes.
+ g_stC=C;g_stEr=er;g_stAB=vec3(A,B,R);g_stReach=3.2*max(A,B);
 }
-// Debris stream density at plane point X. The bound debris is analytic: the
-// orbital conic r_p (1+e)/(1 + e cos ang), wrapping forward around the hole
-// and circularizing as e shrinks. The unbound debris is a 13-point polyline
-// along the parabola behind the pericenter, spreading outward.
+#if BH_TDE_SOLID
+vec4 tdeStarSolid(vec3 a,vec3 b);
+#endif
+vec4 tdeStar(vec3 a,vec3 b){
+#if BH_TDE_SOLID
+#ifdef BH_TIDAL
+ if(u_tidal.x<=0.)
+#endif
+ return tdeStarSolid(a,b);
+#endif
+ // Size and tidal stretch vary per launch, so the same scene does not open on
+ // the same ball every time.
+ if(g_stReach<=0.)return vec4(0.);
+ vec3 C=g_stC,er=g_stEr;float A=g_stAB.x,B=g_stAB.y,R=g_stAB.z;
+ vec3 ab=b-a,d0=a-C;
+ // Far from the star this is the whole cost of the call: it runs on every step of every ray.
+ {float reach=length(ab)+g_stReach;if(dot(d0,d0)>reach*reach)return vec4(0.);}
+ float ar=dot(ab,er),dr=dot(d0,er);
+ vec3 sa=(ab-er*ar)/B+er*(ar/A);
+ vec3 sd0=(d0-er*dr)/B+er*(dr/A);
+ float qa=max(dot(sa,sa),1e-8),qb=dot(sd0,sa),qc=dot(sd0,sd0)-1.;
+ float disc=qb*qb-qa*qc;
+ if(disc>0.){
+  float t0=(-qb-sqrt(disc))/qa;
+  if(t0<0.&&qc<0.)t0=0.;
+  if(t0>=0.&&t0<=1.){
+   vec3 n=sd0+sa*t0;
+   float mu=clamp(-dot(n,sa)*inversesqrt(qa),0.,1.);
+   // Boiling surface: two layers of granulation drifting over each other, a dark limb so the body
+   // reads as a sphere, and the face turned to the hole heated by the tide.
+#if BH_LITE
+   float gran=.75;                                   // no surface map on the weak class
+#else
+   float gran=.62*tdeMap(n,6.,.30,vec2(u_tde2.x*.006,noiseSeed()*.003)).x
+             +.38*tdeMap(n.zxy,6.,.62,vec2(.4,-u_tde2.x*.010)).x;
+#endif
+   float tide=smoothstep(-.2,1.,-dot(n,er))*clamp(u_tde3.x-1.,0.,1.5);
+   vec3 c=tdeStarColor()*(.34+1.45*mu)*(1.+0.40*pow(mu,6.))*(.50+.85*gran);
+   return vec4(c+vec3(1.,.82,.6)*tide*(.25+.5*gran),1.);
+  }
+ }
+ if(BH_LITE==1)return vec4(0.);                   // no glow envelope on the weak class
+ float tc=clamp(-qb/qa,0.,1.);
+ vec3 qm=sd0+sa*tc;
+ float m=dot(qm,qm);
+ return vec4(tdeStarColor()*exp(-max(m-1.,0.)*1.5)*(length(ab)/max(R,.05))*.30,0.);
+}
+// Colour of shredded stellar gas by temperature: deep red where it has cooled far from the hole,
+// orange and yellow in the stream, white to blue-white where it is compressed close to the hole.
+float g_tdeHeat=.6,g_tdeStripe=.5;
+vec3 tdeGas(float heat){
+ heat=clamp(heat,0.,1.);
+ if(u_victim.w>.5){
+  // Tidal heating pushes everything hotter and whiter toward the hole; the far tail stays the victim's own colour.
+  vec3 c;
+  if(u_victim.x<.5)c=tdeBB(mix(.55*u_victim.y,max(1.7*u_victim.y,9000.),heat*heat));
+  else{
+   vec3 cool,hot;tdeVictimTint(cool,hot);
+   if(u_victim.x>1.5&&u_victim.x<3.5){
+    // a giant's wake is striped in its own two band colours, which whiten as they heat
+    vec3 A,B;tdeGiantBands(A,B);
+    c=pow(mix(B,A,smoothstep(.12,.88,g_tdeStripe)),vec3(2.2));c=mix(c,pow(hot,vec3(2.2)),.35*heat);
+   }else c=pow(mix(cool,hot,heat),vec3(2.2));
+   c=mix(c,tdeBB(9000.),smoothstep(.78,1.,heat)*.6);
+  }
+  return c*(.30+1.7*heat);
+ }
+ vec3 c=blackbodyRGB(mix(1400.,11500.,pow(heat,2.4)));
+ c/=max(max(c.r,max(c.g,c.b)),1e-3);
+ return c*c*(.30+1.7*heat);
+}
+// Orbit of fragment fi at scene time tau: its own conic (pericenter q, eccentricity ee, above 1 it is
+// thrown clear on a hyperbola), true anomaly th and radius rh. h holds its four random numbers.
+// False before the fragment is shed and after it is gone.
+bool tdeFragment(float fi,float tau,float rp,out vec4 h,out float ee,out float q,out float th,out float rh,out float life,out float age){
+ h=vec4(hash21(vec2(fi,3.7)),hash21(vec2(fi,9.1)),hash21(vec2(fi,5.3)),hash21(vec2(fi,33.3)));
+ age=tau-(hash21(vec2(fi,21.9))*9.-.5)+((u_victim.w>.5&&((u_victim.x>.5&&u_victim.x<1.5)||u_victim.x>3.5))?7.:0.);
+ ee=0.;q=0.;th=0.;rh=0.;life=0.;
+ if(age<=0.)return false;
+ ee=.2+1.15*h.x;
+ q=rp*(.7+1.2*h.y);
+ th=2.*atan(age*(.2+.44*h.z)*pow(rp/q,1.5));
+ if(ee<1.)th+=age*.5*pow((1.-ee)*rp/q,1.5);          // bound pieces keep circling
+ else th=min(th,acos(-1./ee)-.25);
+ rh=q*(1.+ee)/max(1.+ee*cos(th),.04);
+ life=smoothstep(0.,.8,age)*(1.-smoothstep(38.,62.,age))*(1.-smoothstep(34.,58.,rh));
+ return life>0.;
+}
+// The first TDE_CHUNKS fragments are the big ones and are drawn as solid bodies (tdeChunks).
+float tdeFragRadius(float fi,vec4 h,float age){
+ float rb=fi<float(TDE_CHUNKS)?.55+.80*h.w:.10+.30*h.w*h.w*h.w;
+ return rb*(1.-.55*smoothstep(8.,45.,age));
+}
+// Grains of debris: two jittered layers of dots of mixed size, about half the cells empty.
+float tdeGrains(vec2 gp,float salt){
+ float g=0.;
+ for(int l=0;l<(BH_LITE==1?1:2);l++){
+  vec2 q=l==0?gp:gp.yx*1.73+vec2(gp.x*.31,5.2);
+  vec2 gc=floor(q)+vec2(salt,float(l)*37.);
+  float gh=hash21(gc);
+  vec2 go=vec2(hash21(gc+3.1),hash21(gc+7.7))-.5;
+  float gr=.05+.17*gh*gh;
+  g+=smoothstep(gr,gr*.35,length(fract(q)-.5-.8*go))*step(.52,fract(gh*7.31))*(.5+1.2*gh);
+ }
+ return g;
+}
+// Debris density at plane point X; also sets g_tdeHeat, the density-weighted temperature there.
+// All of it lies in the orbital plane and is shaded at the plane crossings, so it is lensed with the
+// disk and costs nothing along the rest of the ray. Four parts:
+//  - before pericenter, a tongue of gas pulled off the star, running ahead of it and down to the hole;
+//  - the bound stream on the orbital conic r_p (1+e)/(1 + e cos ang), wrapping forward and
+//    circularizing as e shrinks: a dense torn core, a wide halo, strands drawn out along the flow
+//    and a field of grains;
+//  - the unbound fan spreading along the parabola behind the pericenter;
+//  - fragments of the star, each on its own conic (own pericenter, eccentricity and apsidal line,
+//    some unbound) with a lumpy head and a trail laid along its own path.
 float tdeStream(vec2 X){
- float tau=u_tde2.x;
- if(tau<-1.5)return 0.;
- float rp=u_tde2.y,om=u_tde2.z,sg=u_tde2.w;
- float grow=clamp((tau+1.5)/3.,0.,1.);
- float e=mix(.95,.25,smoothstep(0.,50.,tau));
- float wrap=6.2831853*1.4*(1.-exp(-max(tau,0.)/14.))+.4*grow;
- float lead=grow*(1.2+min(max(tau,0.)*.05,1.5));
- float dens=0.;
- // Bound debris, analytic: the stream is the curve r(ang) = r_p (1+e)/(1 + e cos ang)
- // for ang in [0, wrap] (ang measured from the pericenter in the orbit's
- // sense). For this point, test the two windings its polar angle can be on;
- // the radial distance to the curve gives a smooth band with no polygon corners.
+ float tau=u_tde2.x,rp=u_tde2.y;
+ g_tdeHeat=.6;
+ if(tau<-9.||rp<=0.)return 0.;
+#ifdef BH_TIDAL
+ if(u_tidal.x>0.&&u_tidal.y<=0.)return 0.;
+#endif
+ float om=u_tde2.z,sg=u_tde2.w;
+ float sd=mod(u_seed,977.)*.37;
  float R=length(X);
  float ph=sg*(atan(X.y,X.x)-om);
- ph=ph-6.2831853*floor(ph/6.2831853);             // 0..2pi; enters r() only through cos
- for(int k=0;k<2;k++){
-  float ang=ph+6.2831853*float(k);
-  if(ang>wrap)break;
-  float rs=rp*(1.+e)/(1.+e*cos(ang));
-  rs=rs/(1.+rs/(14.*rp));                           // smooth cap on the apocenter (a hard min() made corners)
-  // "needs to be more particles, smaller objects": the band is narrower and
-  // broken into beads travelling along the debris curve.
-  float w=(.30+.022*rs)*.48;
-  float d=R-rs;
-  float fadeTail=1.-smoothstep(wrap*.8,wrap,ang);  // the tail thins out
-  // Two octaves of beads: a dense fine one that never lets the stream break,
-  // and a coarse one that makes clumps of clumps (a dotted line is as wrong as
-  // a smooth rope: real debris is lumpy and continuous).
-  float b1=ang*9.5,b1i=floor(b1),b1f=fract(b1);
-  float bead1=mix(.45,1.,pow(max(0.,1.-abs(2.*b1f-1.)),1.5))
-              *(.62+.7*fract(sin(b1i*78.233+u_seed*.031)*3758.5453));
-  float b2=ang*2.3,b2i=floor(b2),b2f=fract(b2);
-  float bead2=mix(.30,1.,pow(max(0.,1.-abs(2.*b2f-1.)),1.2))
-              *(.5+1.0*fract(sin(b2i*17.77+u_seed*.007)*8317.19));
-  float bead=bead1*bead2;
-  dens=max(dens,exp(-d*d/(w*w))*fadeTail*bead);
- }
- // Unbound debris: along the parabola behind the pericenter point, spreading.
- vec2 prev=vec2(0.);
- for(int i=0;i<=12;i++){
-  float u=float(i)/12.;
-  float ang=-u*lead;
-  float r=min(2.*rp/(1.+cos(clamp(ang,-2.6,2.6)))*(1.+u*max(tau,0.)*.03),45.);
-  vec2 P=r*vec2(cos(om+sg*ang),sin(om+sg*ang));
-  if(i>0){
-   vec2 ab=P-prev;float t=clamp(dot(X-prev,ab)/max(dot(ab,ab),1e-4),0.,1.);
-   vec2 d=X-prev-ab*t;
-   float w=(.30+.022*length(P)+.3*u)*.55;
-   float t1=u*15.,t1i=floor(t1),t1f=fract(t1);
-   float tb1=mix(.40,1.,pow(max(0.,1.-abs(2.*t1f-1.)),1.6))
-             *(.55+.9*fract(sin(t1i*51.77+u_seed*.017)*9173.31));
-   float t2=u*4.,t2i=floor(t2),t2f=fract(t2);
-   float tb2=mix(.35,1.,pow(max(0.,1.-abs(2.*t2f-1.)),1.3))
-             *(.5+1.0*fract(sin(t2i*23.31+u_seed*.011)*6137.53));
-   dens=max(dens,exp(-dot(d,d)/(w*w))*.55*tb1*tb2);
+ ph-=6.2831853*floor(ph/6.2831853);                 // 0..2pi
+ float phs=ph>3.14159265?ph-6.2831853:ph;           // -pi..pi
+ float vk=u_victim.w>.5?u_victim.x:0.;
+ bool vRock=(vk>.5&&vk<1.5)||vk>3.5,vFluid=vk>1.5&&vk<3.5;
+ float dens=0.,hsum=0.;
+ float hot=.8*exp(-R/(1.3*rp));
+ if(tau<.3){
+  vec2 C=u_tde.xy;
+  float fa=sg*(atan(C.y,C.x)-om);fa-=6.2831853*floor(fa/6.2831853+.5);
+  float pull=smoothstep(-9.,-1.5,tau);
+  float span=.25+2.4*pull;
+  float dphi=phs-fa;dphi-=6.2831853*floor(dphi/6.2831853+.5);
+  float t=dphi/span;
+  if(t>-.16&&t<1.){
+   float rpar=2.*rp/(1.+cos(clamp(fa+dphi,-2.6,2.6)));
+   float tp=max(t,0.),tn=max(-t,0.);
+   float rc=rpar*(1.-.62*pull*tp*tp)*(1.+.9*tn*tn);
+   float wB=max(u_tde.w,.9)*(.95*(1.-tp)*(1.-1.6*tn)+.16)+.12;
+   float nb=tdeFbm(vec2(t*5.-tau*.5+sd,(R-rc)/wB*1.1))-.5;
+   float d=R-rc+nb*wB*1.5*(tp+tn);
+   float rag=.30+1.5*tdeFbm(vec2(t*11.-tau*.9,d*1.9+sd));
+   float prof=exp(-d*d/(wB*wB))*(1.-smoothstep(.45,1.,tp))*(1.-6.*tn)*smoothstep(u_isco+.3,u_isco+3.5,R)*rag*pull*(1.-smoothstep(-.7,.3,tau));
+   dens+=prof*1.25;hsum+=prof*1.25*mix(.42,.70,tp);
   }
-  prev=P;
  }
- return dens*grow*(.4+.8*exp(-max(tau,0.)/25.));
+ if(tau>-.8){
+  float grow=clamp((tau+.8)/1.7,0.,1.);
+  float e=mix(.95,.25,smoothstep(0.,50.,tau));
+  float wrap=6.2831853*1.4*(1.-exp(-max(tau,0.)/14.))+1.1*grow;
+  for(int k=0;k<3;k++){
+   // k=0 is the head just before the pericenter: the curve overlaps itself where the polar angle wraps.
+   float ang=ph+6.2831853*float(k-1);
+   if(ang<-.6)continue;
+   if(ang>wrap)break;
+   float rs=rp*(1.+e)/(1.+e*cos(ang));
+   rs=rs/(1.+rs/(14.*rp));                           // smooth cap on the apocenter (a hard min() made corners)
+   float a01=clamp(ang/max(wrap,.05),0.,1.);
+   float w=(.42+.045*rs)*(1.+1.8*grow)*(1.+1.1*a01);
+#ifdef BH_TIDAL
+   if(u_tidal.x>0.)w/=max(u_tidal.z,1e-4);
+#endif
+   float uf=ang*2.6-tau*.22;                         // material streams forward along the curve
+   float v=(R-rs)/w;
+   vec2 mp=vec2(uf*.8+sd,v*.45+tau*.021);
+   float mean=TDE_N2(mp,mp*2.03+3.7)-.5;
+   float wv=v+mean*2.6*(.5+a01);                     // the band meanders and tears
+   float core=exp(-wv*wv*4.5),halo=exp(-wv*wv*.5);
+   vec2 sp=vec2(uf*.55+sd*.3,wv*(vFluid?8.5:3.2)+mean*3.);
+   float st=smoothstep(.32,.70,TDE_N2(sp,sp*2.07+7.3));   // two octaves only: finer ones alias near the hole
+   vec2 cp=vec2(uf*1.2-7.,wv*1.6+sd);
+   float cl=TDE_N2(cp,cp*2.11+1.9);cl=cl*cl*3.4;
+   vec2 gp=vec2((ang-tau*.085)*rp*2.4,(R-rs)*2.1+mean*5.);
+   float grain=tdeGrains(gp,float(k)*17.+sd)*smoothstep(.55*rp,1.1*rp,R);   // none where a cell is a pixel
+   float fade=(1.-smoothstep(wrap*.78,wrap,ang))*smoothstep(-.6,0.,ang);
+#if BH_LITE
+   float gap=1.;
+#else
+   float gap=smoothstep(.30,.62,tdeNoise(vec2(uf*.9+sd*1.7,wv*.35+tau*.05+float(k)*3.1)));
+#endif
+   fade*=1.-.8*smoothstep(40.,75.,tau);                 // the stream drains into the disk
+   float dn=fade*(core*(vRock?.55:1.)*(.30+1.6*st)*(.12+1.25*cl)*(.25+.95*gap)+halo*(.05+.34*st*cl)+(vRock?1.2:0.)*grain*exp(-wv*wv*.3)+grain*exp(-wv*wv*.16)*exp(-max(tau,0.)/12.));
+   dens+=dn;hsum+=dn*clamp(hot*1.3+.10*core+.2*grain,0.,1.);
+   if(dn>.02&&vFluid){
+    float bw=tdeNoise(vec2(uf*.7+sd,wv*.5));                       // bands of uneven width, sheared along the flow
+    g_tdeStripe=.5+.5*sin(wv*max(u_victim2.y,4.)*(.22+.22*bw)+mean*5.+ang*1.3+3.*bw);
+   }
+  }
+  float lead=grow*(1.2+min(max(tau,0.)*.05,1.4));
+#ifdef BH_TIDAL
+  if(u_tidal.x>0.)lead*=u_tidal.z;
+#endif
+  if(phs<0.&&phs>-lead){
+   float u=-phs/lead;
+   float rc=2.*rp/(1.+cos(max(phs,-2.6)))*(1.+u*max(tau,0.)*.03);
+   float w=(.5+.05*rc)*(1.+3.5*u)*(1.+grow);
+   float v=(R-rc)/w;
+   float uf=u*6.+tau*.12;
+   float mean=tdeFbm(vec2(uf+sd+11.,v*.5))-.5;
+   float wv=v+mean*2.4*u;
+   vec2 sp=vec2(uf*.5+sd,wv*3.);
+   float st=smoothstep(.34,.68,TDE_N2(sp,sp*2.07+7.3));
+   vec2 gp=vec2(u*lead*rp*2.4+tau*.2,(R-rc)*1.6+mean*4.);
+   float grain=BH_LITE==1?0.:tdeGrains(gp,91.+sd);
+   float dn=pow(1.-u,1.5)*smoothstep(0.,.12,u)*grow*.7*
+            (exp(-wv*wv*3.)*(.3+1.1*st)+exp(-wv*wv*.4)*(.05+.2*st)+grain*exp(-wv*wv*.15)*.8*exp(-max(tau,0.)/12.));
+   dens+=dn;hsum+=dn*clamp(hot*1.1,0.,.8);
+  }
+  for(int i=0;i<(BH_LITE==1?5:26);i++){
+   if(u_lite>.5&&i>=12)break;
+   if(vFluid)break;                                   // a fluid body leaves no knots, only filaments
+   float fi=float(i);
+   vec4 hf;float ee,q,th,rh,life,age;
+   if(!tdeFragment(fi,tau,rp,hf,ee,q,th,rh,life,age))continue;
+   float h1=hf.x,h3=hf.z,h5=hf.w;
+   bool solid=BH_LITE==0&&i<TDE_CHUNKS;          // the weak class has no solid bodies: every piece is a knot
+   float s=th-(ph-(h5-.5)*1.9);                        // each piece has its own apsidal line
+   s-=6.2831853*floor(s/6.2831853);                    // angle behind the head, 0..2pi
+   float sh=s>3.14159265?s-6.2831853:s;
+   float L=min((.35+2.6*h3*h3)*min(age*.22,1.),th+.2);
+   float rb=tdeFragRadius(fi,hf,age);
+   float dh=R-rh,arc=sh*rh;
+#if BH_LITE
+   float lump=1.;
+#else
+   float lump=.7+.6*tdeNoise(vec2(arc/rb*1.3+fi,dh/rb*1.3));
+#endif
+   // A small piece is a glowing knot. A big one is a solid body (tdeChunks); here it only gets the
+   // dust it sheds around itself.
+   float dn=solid?.22*exp(-(dh*dh+arc*arc*.45)/(rb*rb*3.2)*lump):1.5*exp(-(dh*dh+arc*arc*.45)/(rb*rb)*lump);
+   if(s<L){
+    float rc=q*(1.+ee)/max(1.+ee*cos(th-s),.04);
+    float u=s/L;
+    float wt=rb*(.55+2.4*u);
+#if BH_LITE
+    float d=R-rc;
+#else
+    float d=R-rc+(tdeNoise(vec2(s*7.+fi*3.,tau*.1))-.5)*wt*1.2;
+#endif
+    dn+=exp(-d*d/(wt*wt))*pow(1.-u,1.4)*(BH_LITE==1?1.:.25+1.5*tdeNoise(vec2(s*rc*1.6-tau*.6+fi*5.,d*3.)))*1.3;
+   }
+   dn*=life*(vRock?1.7:1.);
+   dens+=dn;hsum+=dn*clamp(exp(-rh/(1.6*rp))*.85+.12+.28*h1,0.,1.);
+  }
+ }
+#ifdef BH_TIDAL
+ if(u_tidal.x>0.)dens*=u_tidal.y;
+#endif
+ g_tdeHeat=hsum/max(dens,1e-4);
+ return dens*(.34+.46*exp(-max(tau,0.)/30.));
 }
 vec3 tdeStreamColor(float r){
+ vec3 gas=tdeGas(g_tdeHeat);
+ float glow=.45+1.1*g_tdeHeat;
  // ember/frost keep their own warm / steel-blue stream; Cygnus is id 9 only.
  // Contiguous ranges; frost capped at <11.5 for future ids.
- if(u_pal_a>=9.5&&u_pal_a<10.5)return mixOk(srgbLin(vec3(1.,.42,.14)),srgbLin(vec3(1.,.85,.55)),clamp(1.3-r*.06,0.,1.))*1.8;
- if(u_pal_a>=10.5&&u_pal_a<11.5)return mixOk(srgbLin(vec3(.42,.60,.95)),srgbLin(vec3(.80,.90,1.)),clamp(1.3-r*.06,0.,1.))*1.8;
- if(u_pal_a>8.5&&u_pal_a<9.5)return mixOk(srgbLin(vec3(.878,.188,.620)),srgbLin(vec3(.133,.827,.933)),clamp(1.3-r*.06,0.,1.))*1.8;
- if(u_pal_a<.5||u_pal_a>6.5)return palette(clamp(.95-r*.03,.3,.95))*1.6;
- if(u_pal_a>2.5&&u_pal_a<3.5)return vec3(1.);
- return blackbodyRGB(mix(4500.,14000.,clamp(1.6/max(r*.25,.4),0.,1.)))*1.4;
+ if(u_pal_a>=9.5&&u_pal_a<10.5)return mixOk(srgbLin(vec3(1.,.42,.14)),srgbLin(vec3(1.,.85,.55)),clamp(1.3-r*.06,0.,1.))*1.8*glow;
+ if(u_pal_a>=10.5&&u_pal_a<11.5)return mixOk(srgbLin(vec3(.42,.60,.95)),srgbLin(vec3(.80,.90,1.)),clamp(1.3-r*.06,0.,1.))*1.8*glow;
+ if(u_pal_a>8.5&&u_pal_a<9.5)return mixOk(srgbLin(vec3(.878,.188,.620)),srgbLin(vec3(.133,.827,.933)),clamp(1.3-r*.06,0.,1.))*1.8*glow;
+ if(u_pal_a>2.5&&u_pal_a<3.5)return vec3(glow);
+ // Every other palette: the debris is hot gas and keeps its thermal colour, with a trace of the palette.
+ if(u_pal_a<.5||u_pal_a>6.5)return mix(gas,palette(clamp(.95-r*.03,.3,.95))*dot(gas,vec3(.33)),.15)*1.6;
+ return gas*1.6;
 }
+// What glows from inside a molten fragment: the palette's own colour.
+vec3 tdePaletteGlow(){
+ if(u_pal_a>=9.5&&u_pal_a<10.5)return srgbLin(vec3(1.,.50,.16));
+ if(u_pal_a>=10.5&&u_pal_a<11.5)return srgbLin(vec3(.50,.70,1.));
+ if(u_pal_a>8.5&&u_pal_a<9.5)return srgbLin(vec3(.878,.188,.620));
+ if(u_pal_a>2.5&&u_pal_a<3.5)return vec3(1.);
+ if(u_pal_a<.5||u_pal_a>6.5)return palette(.8);
+ return tdeGas(.5);
+}
+// Positions of the big fragments, once per pixel.
+void tdeChunkSetup(){
+ float tau=u_tde2.x,rp=u_tde2.y,om=u_tde2.z,sg=u_tde2.w;
+#if BH_TDE_SOLID
+ vec3 bmin=vec3(1e9),bmax=vec3(-1e9);g_chField=vec4(0.);g_chSlab=0.;
+#endif
+ for(int i=0;i<TDE_CHUNKS;i++){
+  g_chP[i]=vec4(0.);g_chQ[i]=vec4(0.);
+#if BH_TDE_SOLID
+  g_chA[i]=vec4(0.,0.,1.,0.);g_chT[i]=vec4(0.);
+#endif
+  if(rp<=0.||tau<=-.5)continue;
+  float fi=float(i);vec4 h;float ee,q,th,rh,life,age;
+  if(!tdeFragment(fi,tau,rp,h,ee,q,th,rh,life,age))continue;
+  if(rh<1.7)continue;
+  float ang=om+sg*(th+(h.w-.5)*1.9);
+  // It crumbles close to the hole, with age, and as it fades out.
+  float ero=clamp(.75*smoothstep(1.5*rp,.55*rp,rh)+.7*smoothstep(22.,50.,age)+(1.-life),0.,1.);
+  float rb=tdeFragRadius(fi,h,age)*smoothstep(0.,1.5,age);
+  g_chP[i]=vec4(rh*cos(ang),rh*sin(ang),(h.y-.5)*.9*rb,rb);
+  float mat=floor(fract(h.x*17.3)*2.999);
+  if(u_victim.w>.5){
+   // What the victim is made of decides what its pieces are. Sizes follow a power law: many small, few large.
+   float id=u_victim.w,pick=fract(h.x*17.3);
+   rb*=mix(.45,1.9,pow(h.w,2.6))*clamp(u_victim.z,.5,1.5);
+   if(id<5.5)rb=0.;                                             // a lone star sheds plasma only
+   else if(id<6.5){if(i>2)rb=0.;mat=pick<.5?0.:1.;}             // gas giant: a few core chunks, rock or ice
+   else if(id<7.5){if(i>3)rb=0.;mat=1.;}                        // ice giant: bright ice
+   else if(id<8.5){mat=pick<.7?0.:2.;rb*=1.35;}                 // rocky world: dark chunks, some molten
+   else if(id<9.5)mat=pick<.6?0.:1.;                            // ocean world: rock and ice
+   else if(id<10.5)mat=2.;                                      // lava world
+   else if(id<11.5){if(i>4)rb=0.;mat=1.;rb*=.6;}                // comet
+  }
+  g_chP[i].w=rb;
+  if(rb<=0.)continue;
+#if BH_TDE_SOLID
+  // Two of the eight are small burning planets; the rest draw a shape from the asteroid, shard and crust volumes.
+  bool planet=(i==0||i==4)&&(u_victim.w<.5||u_victim.w>11.5);   // only a planetary system carries whole planets
+  if(planet){mat=3.;rb*=1.45;}
+  float k1=hash21(vec2(fi,61.)),k2=hash21(vec2(fi,67.)),k3=hash21(vec2(fi,71.));
+  g_chA[i]=vec4(normalize(vec3(k1-.5,k2-.5,k3-.2)),planet?7.:floor(k2*6.999));
+  vec3 rad=vec3(cos(ang),sin(ang),0.),vel=sg*vec3(-rad.y,rad.x,0.);
+  float tl=planet?9.+9.*h.z:(mat>1.5?4.+6.*h.z:0.);        // rock and ice shed their dust in the plane; only hot bodies carry a tail
+  g_chT[i]=vec4(normalize(-vel+.30*rad+vec3(0.,0.,.25*(k3-.5))),rb*tl*smoothstep(.5,4.,age));
+  g_chP[i].w=rb;
+  {float reach=rb*2.6+g_chT[i].w;vec3 c=g_chP[i].xyz;bmin=min(bmin,c-reach);bmax=max(bmax,c+reach);g_chSlab=max(g_chSlab,abs(c.z)+reach);}
+#endif
+  g_chQ[i]=vec4(6.2831853*h.x+age*(.25+.9*h.z)*(h.y<.5?-1.:1.),mat,ero,rh);
+ }
+#if BH_TDE_SOLID
+ if(bmax.x>bmin.x)g_chField=vec4(.5*(bmin+bmax),.5*length(bmax-bmin));
+#endif
+}
+// The big fragments: ellipsoids drawn out toward the hole, each wrapped in one of the surface maps with
+// its own spin, scale and offset. Rock is dark, ice pale and glinting, molten pieces a dark crust
+// whose cracks glow in the palette's colour. All are lit from the hole: the near face hot, the far
+// side dark. Erosion eats the map from its low points, so a fragment gets a ragged rim and breaks
+// into holes and grains as it nears the hole. Returns (radiance, 1 if hit) for the segment a..b.
+vec4 tdeChunks(vec3 a,vec3 b){
+ vec3 ab=b-a;float l2=max(dot(ab,ab),1e-8);
+ for(int i=0;i<TDE_CHUNKS;i++){
+  float rb=g_chP[i].w;
+  if(rb<=0.)continue;
+  vec3 C=g_chP[i].xyz;float rh=g_chQ[i].w;
+  vec3 d0=a-C;
+  float st=1.+.9*clamp(pow(u_tde2.y/rh,3.),0.,1.6);
+  float A=rb*st,B=rb*inversesqrt(st)*(.60+.40*hash21(vec2(float(i),67.)));   // no two the same shape
+  vec3 cp=d0+ab*clamp(-dot(d0,ab)/l2,0.,1.);
+  if(dot(cp,cp)>A*A)continue;
+  vec3 er=normalize(vec3(C.xy,0.));
+  float ar=dot(ab,er),dr=dot(d0,er);
+  vec3 sa=(ab-er*ar)/B+er*(ar/A);
+  vec3 s0=(d0-er*dr)/B+er*(dr/A);
+  float qa=max(dot(sa,sa),1e-8),qb=dot(s0,sa),qc=dot(s0,s0)-1.;
+  float disc=qb*qb-qa*qc;
+  if(disc<=0.)continue;
+  float t0=(-qb-sqrt(disc))/qa;
+  if(t0<0.&&qc<0.)t0=0.;
+  if(t0<0.||t0>1.)continue;
+  vec3 n=s0+sa*t0;
+  float mu=clamp(-dot(n,sa)*inversesqrt(qa),0.,1.);
+  float fi=float(i);
+  float k1=hash21(vec2(fi,61.)),k2=hash21(vec2(fi,67.)),k3=hash21(vec2(fi,71.));
+  vec3 ax=normalize(vec3(k1-.5,k2-.5,k3-.2));
+  float cs=cos(g_chQ[i].x),sn=sin(g_chQ[i].x);
+  vec3 d=n*cs+cross(ax,n)*sn+ax*dot(ax,n)*(1.-cs);
+  float mat=g_chQ[i].y;
+  vec3 m=tdeMap(d,mat*2.+step(.5,k3),.13+.09*k1,vec2(k2,k3)*7.);
+  if(m.x<g_chQ[i].z*.85+pow(1.-mu,1.5)*.78-.12)continue;
+  vec3 N=normalize((n-er*dot(n,er))/B+er*(dot(n,er)/A));
+  vec3 t1=normalize(cross(N,abs(N.z)<.9?vec3(0.,0.,1.):vec3(1.,0.,0.))),t2=cross(N,t1);
+  vec2 g=m.yz*2.-1.;
+  N=normalize(N+1.2*(g.x*t1+g.y*t2));
+  vec3 Lh=-normalize(C);
+  float diff=max(dot(N,Lh),0.);
+  float prox=u_tde2.y/max(rh,1.);                          // 1 at the pericenter radius
+  vec3 light=tdeGas(.62)*(2.6+3.4*prox)*(1.+.6*u_tde3.y);
+  vec3 amb=vec3(.030,.027,.025)+.07*tdeGas(.4);
+  float cav=.45+.55*m.x;
+  vec3 col;
+  if(mat<.5){
+   col=mix(vec3(.085,.070,.060),vec3(.34,.29,.24),m.x)*(light*diff+amb)*cav;
+  }else if(mat<1.5){
+   vec3 V=-normalize(ab);
+   float spec=pow(max(dot(reflect(-Lh,N),V),0.),22.);
+   col=mix(vec3(.40,.52,.66),vec3(.90,.95,1.),m.x)*(light*diff+amb*1.6)*cav+light*spec*.18;
+  }else{
+   float crack=smoothstep(.46,.10,m.x);
+   col=vec3(.10,.085,.075)*(light*diff+amb)*cav+tdePaletteGlow()*crack*(1.1+2.4*prox);
+  }
+  col+=tdeGas(.45+.25*min(prox,1.4))*diff*diff*smoothstep(.25,1.3,prox)*2.2;   // the near face runs hot
+  return vec4(col*(.30+.70*mu),1.);
+ }
+ return vec4(0.);
+}
+#if BH_TDE_SOLID
+// Signed distance, in cube units, to shape `shape` at p in [-1,1]^3.
+float tdeVol(vec3 p,float shape){
+ vec3 q=clamp(p*.5+.5,.5/TDE_VOL_N,1.-.5/TDE_VOL_N);
+ return (textureLod(u_body_vol,vec3((q.x+shape)/TDE_VOLS,q.y,q.z),0.).r*255.-128.)*(2.*TDE_VOL_RANGE/255.);
+}
+// World offset q from the body centre -> the body's own unit frame: undo the tidal stretch along er, then spin.
+vec3 tdeLocal(vec3 q,vec3 er,float A,float B,vec3 ax,float cs,float sn){
+ float qr=dot(q,er);
+ vec3 u=(q-er*qr)/B+er*(qr/A);
+ return u*cs+cross(ax,u)*sn+ax*dot(ax,u)*(1.-cs);
+}
+// The shape with erosion: as ero rises the surface retreats unevenly, so the body pits, thins and comes apart.
+float tdeShape(vec3 p,float shape,float ero){
+ float d=tdeVol(p,shape);
+ if(ero>0.)d+=ero*(.05+.22*tdeNoise(p.xy*3.1+p.z*2.3+shape));
+ return d;
+}
+// The big fragments as solid bodies, intersected along the bent ray one integrator segment at a time:
+// a bounding-sphere test, then at most 18 sphere-tracing steps inside it. The normal is the gradient of
+// the volume; fine relief comes from the surface maps. `glow` collects what is not solid: the tail of gas
+// and dust each body sheds down its wake, and the burning atmosphere of the planets.
+vec4 tdeSolid(vec3 a,vec3 b,inout vec3 glow){
+ // No bodies (a star), a segment wholly above or below them, or one that misses the sphere round them all: nothing to do.
+ if(g_chField.w<=0.)return vec4(0.);
+ if(min(abs(a.z),abs(b.z))>g_chSlab&&a.z*b.z>0.)return vec4(0.);
+ vec3 ab=b-a;float len=length(ab);
+ if(len<1e-5)return vec4(0.);
+ vec3 rd=ab/len;
+ {vec3 fo=a-g_chField.xyz;vec3 fc=fo+rd*clamp(-dot(fo,rd),0.,len);if(dot(fc,fc)>g_chField.w*g_chField.w)return vec4(0.);}
+ for(int i=0;i<TDE_CHUNKS;i++){
+  float rb=g_chP[i].w;
+  if(rb<=0.)continue;
+  vec3 C=g_chP[i].xyz;float rh=g_chQ[i].w,mat=g_chQ[i].y,ero=g_chQ[i].z;
+  vec3 oc=a-C;float tb=-dot(oc,rd);
+  float prox=u_tde2.y/max(rh,1.);
+  vec4 T=g_chT[i];
+  if(T.w>0.){
+   vec3 m=oc+rd*(.5*len);float sT=dot(m,T.xyz);
+   if(sT>-.3*rb&&sT<T.w){
+    float u=clamp(sT/T.w,0.,1.);vec3 pr=m-T.xyz*sT;
+    float w=rb*(.32+1.05*u);
+    float dn=exp(-dot(pr,pr)/(w*w))*(1.-u)*(1.-u);
+    if(dn>.004){
+     float nz=tdeNoise(vec2(sT*1.9/rb-u_tde2.x*1.6+float(i)*7.,dot(pr,vec3(1.3,1.7,.9))*1.6/rb));
+     float nz2=tdeNoise(vec2(sT*.6/rb-u_tde2.x*.5,dot(pr,vec3(-.8,1.1,1.9))*.7/rb+float(i)));
+     vec3 tc=mat>2.5?mix(tdeGas(.66),tdeGas(.26),u)
+            :mat>1.5?mix(tdeGas(.55),tdeGas(.22),u)
+            :mat>.5?vec3(.55,.70,.90)*(.22+.5*prox):tdeGas(.30)*(.20+.6*prox)+vec3(.035,.03,.025);
+     glow+=tc*dn*(.10+2.6*nz*nz*nz2)*(len/rb)*(mat>2.5?.75:.55)*(.35+.65*ero+(mat>1.5?.5:0.));
+    }
+   }
+  }
+  float st=1.+.9*clamp(pow(u_tde2.y/rh,3.),0.,1.6);
+  float A=rb*st,B=rb*inversesqrt(st);
+  vec3 cp=oc+rd*clamp(tb,0.,len);float d2=dot(cp,cp);
+  if(mat>2.5&&d2<A*A*2.6){
+   // the planet burns: a shell of fire hugging the limb, brightest on the face toward the hole
+   float sh=sqrt(d2)/A;
+   float face=.45+.55*clamp(dot(normalize(cp),-normalize(C)),0.,1.);
+   glow+=tdeGas(.58)*pow(1.-smoothstep(.75,1.45,sh),2.)*face*(len/A)*(.22+.5*prox);
+  }
+  if(d2>A*A)continue;
+  float hh=sqrt(A*A-d2),t0=max(tb-hh,0.),t1=min(tb+hh,len);
+  if(t0>=t1)continue;
+  vec3 er=normalize(vec3(C.xy,0.)),ax=g_chA[i].xyz;float shape=g_chA[i].w;
+  float cs=cos(g_chQ[i].x),sn=sin(g_chQ[i].x);
+  float t=t0;bool hit=false;vec3 p=vec3(0.);
+  for(int k=0;k<18;k++){
+   p=tdeLocal(oc+rd*t,er,A,B,ax,cs,sn);
+   float d=tdeShape(p,shape,ero)*B;
+   if(d<.012*rb){hit=true;break;}
+   t+=max(d*.9,.02*rb);
+   if(t>t1)break;
+  }
+  if(!hit)continue;
+  const vec2 e=vec2(.07,-.07);
+  vec3 g=normalize(e.xyy*tdeShape(p+e.xyy,shape,ero)+e.yyx*tdeShape(p+e.yyx,shape,ero)
+                  +e.yxy*tdeShape(p+e.yxy,shape,ero)+e.xxx*tdeShape(p+e.xxx,shape,ero));
+  vec3 gu=g*cs-cross(ax,g)*sn+ax*dot(ax,g)*(1.-cs);
+  float gr=dot(gu,er);
+  vec3 N=normalize((gu-er*gr)/B+er*(gr/A));
+  float fi=float(i);
+  float k1=hash21(vec2(fi,61.)),k2=hash21(vec2(fi,67.)),k3=hash21(vec2(fi,71.));
+  float layer=mat>2.5?5.:min(mat,2.)*2.+step(.5,k3);
+  vec3 m=tdeMap(p,layer,.34+.16*k1,vec2(k2,k3)*7.);
+  vec3 t1v=normalize(cross(N,abs(N.z)<.9?vec3(0.,0.,1.):vec3(1.,0.,0.))),t2v=cross(N,t1v);
+  vec2 bg=m.yz*2.-1.;
+  N=normalize(N+.9*(bg.x*t1v+bg.y*t2v));
+  float mu=clamp(-dot(N,rd),0.,1.);
+  vec3 Lh=-normalize(C);
+  float diff=max(dot(N,Lh),0.);
+  vec3 light=tdeGas(.62)*(2.6+3.4*prox)*(1.+.6*u_tde3.y);
+  vec3 amb=vec3(.030,.027,.025)+.07*tdeGas(.4);
+  float cav=.45+.55*m.x;
+  vec3 col;
+  if(mat<.5){
+   col=mix(vec3(.085,.070,.060),vec3(.34,.29,.24),m.x)*(light*diff+amb)*cav;
+  }else if(mat<1.5){
+   float spec=pow(max(dot(reflect(-Lh,N),-rd),0.),22.);
+   col=mix(vec3(.40,.52,.66),vec3(.90,.95,1.),m.x)*(light*diff+amb*1.6)*cav+light*spec*.18;
+  }else{
+   // molten crust; on a planet the canyons of the volume run with lava too, and the whole day side burns
+   float crack=smoothstep(.46,.10,m.x);
+   if(mat>2.5)crack=max(crack,smoothstep(.02,-.05,tdeVol(p*.94,shape)-tdeVol(p*1.02,shape)+.035));
+   col=vec3(.10,.085,.075)*(light*diff+amb)*cav+tdePaletteGlow()*crack*(1.1+2.4*prox)*(mat>2.5?1.6:1.);
+   if(mat>2.5)col+=tdeGas(.6)*diff*(.15+.5*prox)*(.4+.6*m.x);
+  }
+  col+=tdeGas(.45+.25*min(prox,1.4))*diff*diff*smoothstep(.25,1.3,prox)*2.2;
+  return vec4(col*(.30+.70*mu),1.);
+ }
+ return vec4(0.);
+}
+// The star as one body that tears: four blobs strung along the tidal axis and joined by a smooth union.
+// As the tear parameter runs from 0 to 1 the blobs move apart and the union tightens, so the body is first
+// drawn out, then necks, then separates into pieces that shrink away while the stream takes their gas.
+// Before pericenter the axis points at the hole; afterwards it swings round to the direction of travel.
+float g_stTear=0.,g_stCrack=0.,g_stFrac=0.,g_stRho=1.;
+// The victim as it is destroyed. Three kinds of body, three sequences (docs/BLACKHOLE-VICTIMS-NOTES-20261201.md):
+//  - rocky, lava, ocean worlds and comets have strength, so they BREAK FIRST: while still compact the crust
+//    cracks into a few large jagged blocks (g_stFrac), the cracks glowing, the interior showing; then the
+//    pieces are drawn out, each into a streak, because the crack pattern is tied to the body's own length.
+//    The dense core holds together longest.
+//  - gas and ice giants are fluid: they STRETCH FIRST into a smooth spindle that thins from its ends, then
+//    come apart everywhere at once into a spray of droplets (a fine noise field, not geometry), with a
+//    small dense core left behind for a while.
+//  - a star frays into the plasma stream and never breaks like rock.
+// g_stTear is the stretch 0..1, g_stCrack the nearness to an opening crack, g_stRho the distance from the
+// axis as a fraction of the body's original radius (below 1 on a broken face: interior). kk is unused.
+float tdeStarField(vec3 x,vec3 ax,vec3 side,float R,float sep,float kk){
+ float kind=u_victim.w>.5?u_victim.x:0.;
+ bool rocky=(kind>.5&&kind<1.5)||kind>3.5,giant=kind>1.5&&kind<3.5;
+ float s=dot(x,ax);
+ float Lh=.04*R+1.7*max(sep-.28*R,0.);
+ float el=clamp(Lh/R,0.,1.);                     // 0 a sphere, 1 fully drawn out
+ float sd=mod(u_seed,613.)*.37;
+ vec3 sideB=cross(ax,side);
+ vec3 perp=x-ax*s;
+ float sn=s/max(Lh,.5*R),u=clamp(s/Lh,-1.,1.);
+ float tp=u*u*(2.-u*u);                           // taper with no slope at the ends: the caps join without a crease
+ float rad0=R*(.92-(giant?.80*(.6+.4*g_stTear):.55)*tp*el);
+ float rad=rad0*(1.-(rocky?.10:giant?.30:.52)*g_stTear);
+ float over=max(abs(s)-Lh,0.),rl=length(perp);
+ float d=sqrt(rl*rl+over*over)-rad;
+ g_stRho=rl/max(rad0,1e-3);g_stCrack=0.;
+ float q1=dot(perp,side)/R,q2=dot(perp,sideB)/R;
+ d+=R*(.08+.16*g_stTear)*(tdeNoise(vec2(sn*2.6+sd,q1*1.4+q2*.9))-.5);
+ if(rocky){
+  float c1=tdeNoise(vec2(sn*3.3+sd*3.+q2*2.1,q1*2.9+7.3)),c2=tdeNoise(vec2(sn*6.9-sd+q1*3.3,q2*4.1+2.1));
+  float f=g_stFrac;
+  float held=1.-.85*(1.-smoothstep(.22,.52,g_stRho+abs(sn)*.8))*(1.-smoothstep(.75,1.,g_stTear));
+  float open1=smoothstep(.52,.68,c1)*smoothstep(.15,.55,f),open2=smoothstep(.56,.72,c2)*smoothstep(.45,.95,f);
+  g_stCrack=max(smoothstep(.48,.56,c1)*(1.-smoothstep(.56,.64,c1))*smoothstep(.05,.40,f),
+                smoothstep(.53,.60,c2)*(1.-smoothstep(.60,.68,c2))*smoothstep(.30,.80,f));
+  d+=R*.62*max(open1,open2)*held;
+ }else if(giant){
+  float brk=smoothstep(.50,.95,g_stTear);
+  if(brk>0.){
+   float sr=s/R;
+   float dr=.6*tdeNoise(vec2(sr*5.+q2*4.3+sd,q1*5.7-sr*1.9))+.4*tdeNoise(vec2(sr*11.-q1*8.+sd,q2*10.+sr*3.+3.));
+   d+=R*brk*(.60*smoothstep(.40,.60,dr)-.05);
+  }
+  if(g_stTear>.6){
+   float core=length(x)-R*.07*smoothstep(.6,.8,g_stTear)*(1.-smoothstep(.92,1.,g_stTear));
+   if(core<d){d=core;g_stRho=0.;}
+  }
+ }else{
+  float brk=smoothstep(.40,.95,g_stTear);
+  float f1=tdeNoise(vec2(sn*3.1+sd*3.,7.3));
+  d+=R*.25*brk*smoothstep(.55,.75,f1);
+ }
+ return d*.7;                                    // a displaced field is not an exact distance
+}
+vec4 tdeStarSolid(vec3 a,vec3 b){
+ float tau=u_tde2.x;
+ if(tau<-14.||tau>19.||dot(u_tde.xyz,u_tde.xyz)<1e-6||u_tde2.y<=0.)return vec4(0.);
+ float hS=fract(sin(mod(u_seed,8317.)*57.113)*27193.71);
+ bool strong0=u_victim.w>.5&&((u_victim.x>.5&&u_victim.x<1.5)||u_victim.x>3.5);
+ float fade=1.-smoothstep(strong0?9.:7.,strong0?19.:16.,tau);
+ // A body with strength cracks while it is still compact and is drawn out afterwards; fluid bodies and stars stretch at once.
+ bool strong=u_victim.w>.5&&((u_victim.x>.5&&u_victim.x<1.5)||u_victim.x>3.5);
+ bool fluid=u_victim.w>.5&&u_victim.x>1.5&&u_victim.x<3.5;
+ // Deformation starts about 6 s before pericenter, the fracture shows by about 3 s before, and the body is spaghetti by about 5 s after.
+ float tear=strong?smoothstep(-6.,3.5,tau):fluid?smoothstep(-8.,1.5,tau):smoothstep(-6.,1.5,tau);
+ g_stFrac=strong?smoothstep(-9.,-3.5,tau):0.;
+ float R=2.*(.72+.62*hS)*(u_victim.w>.5?u_victim.z:1.)*(1.-.25*tear)*sqrt(fade);
+ if(R<.03)return vec4(0.);
+ vec3 C=u_tde.xyz,er=normalize(C);
+ vec3 tang=u_tde2.w*vec3(-er.y,er.x,0.);
+ vec3 ax=normalize(mix(er,tang,smoothstep(-1.,2.,tau)));
+ vec3 side=vec3(0.,0.,1.);
+ float sep=R*(.14*u_tde3.x+1.05*tear*tear)+.14*max(tau,0.);
+ float kk=0.;
+ g_stTear=tear;
+ vec3 ab=b-a;float len=length(ab);
+ if(len<1e-5)return vec4(0.);
+ vec3 rd=ab/len,oc=a-C;
+ float tb=-dot(oc,rd);
+ vec3 cp=oc+rd*clamp(tb,0.,len);
+ float Rb=1.35*R+1.7*sep;
+ float d2=dot(cp,cp);
+ if(d2>Rb*Rb*2.2)return vec4(0.);
+ // glowing envelope: orange-red gas round a white-hot body, thicker as it tears
+ float dm=tdeStarField(cp,ax,side,R,sep,kk);
+ vec3 env=mix(tdeGas(.40),tdeStarColor(),.25+.35*exp(-max(dm,0.)/(.15*R)));
+ // The envelope fades to nothing at the bound of this test (it used to stop there, as the edge of a flat disc),
+ // and a solid world has none until it starts to break.
+ float envK=(1.-smoothstep(Rb*Rb*1.1,Rb*Rb*2.2,d2))*(u_victim.x>.5?.35*clamp(g_stFrac*.7+tear,0.,1.):1.);
+ vec4 outc=vec4(env*exp(-max(dm,0.)/(.38*R))*(len/R)*(.22+.55*tear)*fade*envK,0.);
+ if(d2>Rb*Rb)return outc;
+ float hh=sqrt(Rb*Rb-d2),t0=max(tb-hh,0.),t1=min(tb+hh,len);
+ if(t0>=t1)return outc;
+ float t=t0;bool hit=false;vec3 x=vec3(0.);
+ for(int k=0;k<20;k++){
+  x=oc+rd*t;
+  float d=tdeStarField(x,ax,side,R,sep,kk);
+  if(d<.01*R){hit=true;break;}
+  t+=max(d*.9,.015*R);
+  if(t>t1)break;
+ }
+ if(!hit)return outc;
+ const vec2 e=vec2(.03,-.03);
+ float h=R;
+ vec3 n=normalize(e.xyy*tdeStarField(x+e.xyy*h,ax,side,R,sep,kk)+e.yyx*tdeStarField(x+e.yyx*h,ax,side,R,sep,kk)
+                 +e.yxy*tdeStarField(x+e.yxy*h,ax,side,R,sep,kk)+e.xxx*tdeStarField(x+e.xxx*h,ax,side,R,sep,kk));
+ float mu=clamp(-dot(n,rd),0.,1.);
+ tdeStarField(x,ax,side,R,sep,kk);
+ vec3 sp=x/R;
+ float gran=.62*tdeMap(sp,6.,.30,vec2(tau*.006,noiseSeed()*.003)).x
+           +.38*tdeMap(sp.zxy,6.,.62,vec2(.4,-tau*.010)).x;
+ float tide=smoothstep(-.2,1.,-dot(n,er))*clamp(u_tde3.x-1.,0.,1.5);
+ // the necks and the torn faces are the hottest: thin gas, freshly exposed
+ float thin=smoothstep(.55*R,.15*R,length(x-ax*dot(x,ax)))*tear;
+ // The light comes from the stream and the envelope; the surface itself is lit softly, with no bright round highlight.
+ vec3 c=tdeStarColor()*(.55+.90*mu)*(.50+.85*gran);
+ c+=vec3(1.,.82,.6)*tide*(.25+.5*gran)+vec3(1.,.93,.82)*thin*(.5+.8*gran);
+ float crack=g_stCrack;                            // from the last field evaluation, at the surface
+ if(u_victim.w>.5&&u_victim.x>.5){
+  // A planet does not shine: it is lit by the hole, and only its torn and heated faces glow.
+  float id=u_victim.w,lat=sp.z/max(length(sp),1e-3);
+  vec3 alb;
+  if(id<7.5){vec3 A,B;tdeGiantBands(A,B);float bw=.5+.5*sin(lat*max(u_victim2.y,4.)+gran*3.);alb=mix(mix(A,B,.5),mix(A,B,bw),clamp(u_victim2.z,.2,1.))*(.78+.35*gran);}   // banded giant, bands by class
+  else if(id<8.5)alb=mix(vec3(.16,.13,.11),vec3(.50,.36,.26),gran);                                       // rock
+  else if(id<9.5)alb=mix(mix(vec3(.05,.18,.42),vec3(.22,.30,.12),smoothstep(.55,.62,tdeMap(sp.yzx,0.,.25,vec2(3.1,.7)).x)),vec3(.92),smoothstep(.62,.80,gran)); // ocean, land, cloud
+  else if(id<10.5)alb=vec3(.05,.04,.04);                                                                  // lava crust
+  else alb=mix(vec3(.45,.50,.58),vec3(.90,.94,1.),gran);                                                  // ice
+  alb=pow(alb,vec3(2.2));
+  float diff=max(dot(n,-er),0.);
+  vec3 cool,hot;tdeVictimTint(cool,hot);
+  c=alb*(tdeBB(6000.)*(2.2+2.*tear)*(.25+.75*diff)+.16)*(.35+.65*mu);
+  if(id>9.5&&id<10.5)c+=pow(hot,vec3(2.2))*smoothstep(.45,.15,gran)*2.2;                                   // lava rivers
+  c+=pow(hot,vec3(2.2))*(tide*.5+thin*.45)*(.4+.8*gran);
+  // glowing fault lines where it is about to part: the interior showing through the crust
+  c+=pow(hot,vec3(2.2))*crack*.55+tdeBB(7000.)*crack*crack*.15;
+  if((u_victim.x>.5&&u_victim.x<1.5)||u_victim.x>3.5){
+   // A layered world: a broken face shows the interior. Mantle glows orange-red; the iron core is
+   // incandescent when first exposed and cools to a grey metal that is only lit by the hole.
+   float exposed=(1.-smoothstep(.55,.92,g_stRho))*smoothstep(.10,.50,g_stFrac);
+   float rough=tdeMap(sp,1.,.45,vec2(2.3,5.1)).x;                 // fractured rock on every face, so nothing is flat
+   c*=.55+.9*rough;
+   vec3 mantle=pow(vec3(1.,.36,.08),vec3(2.2))*(.55+1.5*mu)*(.55+.9*rough);
+   vec3 metal=pow(vec3(.42,.43,.46),vec3(2.2))*(tdeBB(6000.)*2.*diff+.12)+tdeBB(3200.)*.25;
+   vec3 coreC=mix(tdeBB(5200.)*1.5,metal,smoothstep(3.,10.,tau));
+   if(u_victim.x<3.5)c=mix(c*.6,mix(coreC*(.45+.6*mu),mantle,smoothstep(.06,.26,g_stRho)),exposed);   // dark crust, a mantle face, a small core
+   else c=mix(c,vec3(.80,.90,1.)*(tdeBB(6000.)*1.6*diff+.25),exposed*.7);       // a comet is ice through and through
+  }else if(g_stRho<.01)c=pow(vec3(.30,.26,.22),vec3(2.2))*(tdeBB(6000.)*2.*diff+.10)+pow(hot,vec3(2.2))*.15;   // a giant's dense core
+ }
+ return vec4(c,1.);
+}
+#endif
 #endif
 
 #if BH_SCENE==4
@@ -2158,6 +2992,12 @@ void traceSingle(vec3 cam,vec3 ray,vec3 diskN,vec3 right,float closeFX,
 }
 #endif
 void main(){
+#if BH_SCENE==3
+ tdeStarSetup();
+#endif
+#if BH_SCENE==3 && !BH_LITE
+ tdeChunkSetup();
+#endif
  vec2 p=(2.*(gl_FragCoord.xy+u_jitter)-u_resolution)/u_resolution.y/u_radius+u_drift;
  g_dout=u_disk_out;
  g_fw=1.5/(u_resolution.y*u_radius);   // radians per pixel (vertical field ~ 2/u_radius)
@@ -2631,7 +3471,8 @@ void main(){
  // to gate the 2.8..13 band. The radial dist is taken in world XY because
  // the disk normal can be non-+Z; in disk_color the point is rotated into
  // the disk-local frame and the actual polar coords (r,a) live there.
- for(int i=0;i<int(u_max_steps);i++){
+ for(int i=0;i<BH_MARCH_CAP;i++){
+  if(i>=int(u_max_steps))break;
    float step=.04*(1.-.62*exp(-12.*(u-.667)*(u-.667)));
    du+=.5*(-u+u_lensing*1.5*u*u)*step;
    u+=du*step;
@@ -2671,7 +3512,14 @@ void main(){
    trans*=1.-clamp(dot(emitted,vec3(.2126,.7152,.0722))*.08,0.,.12);
   }
 #if BH_SCENE==3
-   {vec4 st=tdeStar(old,pos);if(st.w>0.){color+=trans*st.rgb;trans=0.;captured=true;break;}}
+   {vec4 st=tdeStar(old,pos);if(st.w>0.){color+=trans*st.rgb;trans=0.;captured=true;break;}color+=trans*st.rgb;}
+#if !BH_LITE
+#if BH_TDE_SOLID
+   {vec3 gl=vec3(0.);vec4 ch=tdeSolid(old,pos,gl);color+=trans*gl;if(ch.w>0.){color+=trans*ch.rgb;trans=0.;captured=true;break;}}
+#else
+   {vec4 ch=tdeChunks(old,pos);if(ch.w>0.){color+=trans*ch.rgb;trans=0.;captured=true;break;}}
+#endif
+#endif
 #endif
    float od=dot(old,diskN);
    float pd=dot(pos,diskN);
@@ -2686,12 +3534,14 @@ void main(){
      g_hit=float(nhit);nhit++;
      g_dout=u_tde3.z;g_soft=3.;
      vec3 e=(u_flow<.5&&rd<u_tde3.z+1.&&u_tde3.w>0.)?disk_color(x,diskN,closeFX)*u_tde3.w:vec3(0.);
+     if(dot(e,e)>0.&&(u_pal_a<.5||u_pal_a>6.5&&u_pal_a<8.5)){g_tdeHeat=clamp(.84-rd/(1.9*u_tde2.y),.16,.72);e=mix(e,tdeGas(g_tdeHeat)*dot(e,vec3(.2126,.7152,.0722)),.95);}
      float sd=tdeStream(x.xy);
+     if(sd>0.)
      e+=u_disk_emission*sd*tdeStreamColor(rd)*(1.+1.4*u_tde3.y);
      // disk-emission also gates the TDE stream and its opacity, so dark-lens
      // is dark in this scene too (review 2026-10-27: both bypassed it).
      color+=trans*e;
-     if(sd>.05||(u_flow<.5&&rd<u_tde3.z+1.))trans*=1.-.28*u_disk_emission;
+     trans*=1.-.28*u_disk_emission*((u_flow<.5&&rd<u_tde3.z+1.)?1.:clamp(sd*6.,0.,1.));
     }
 #else
     if(u_flow<.5&&rd>u_isco-.2&&rd<u_disk_out+1.){
@@ -2796,12 +3646,23 @@ void main(){
    }
    color=filtered*.25;
   }
+#ifdef BH_NEW_PALETTES
+  if(!captured&&!kerrRay&&(u_pal_a>=BH_FIRST_NEW_PALETTE||u_pal_b>=BH_FIRST_NEW_PALETTE)){
+   float q=max(impact-2.598076211353316,0.)/max(criticalWidth,1e-5);
+   vec3 haloA=u_pal_a>=BH_FIRST_NEW_PALETTE?hlA*pbA:vec3(0.);
+   int row=paletteRow(u_pal_b);
+   vec3 haloB=u_pal_b>=BH_FIRST_NEW_PALETTE?
+               u_palette_data[row+6].rgb*u_palette_data[row+5].a:vec3(0.);
+   color+=mix(haloA,haloB,u_pal_mix)*min(u_bloom,1.)*exp(-q*q*.16);
+  }
+#endif
 #endif
  }
 #if BH_MULTI
  if(u_gw.x>0.){float g=max(gwGlow,0.);color+=(captured?.2:1.)*jet_tint()*g*g*.3;}
 #else
 #if BH_SCENE==3
+ g_tdeHeat=.8;
  if(u_tde3.y>0.&&!captured)color+=trans*u_tde3.y*tdeStreamColor(3.)*.12*exp(-max(impact-2.6,0.)*.35);
 #endif
 #if BH_SCENE==3
@@ -2854,9 +3715,16 @@ void main(){
    float width=.0025*depth;
    float point=exp(-dot(perp,perp)/(width*width));
    float fade=smoothstep(0.,.2,min(h.x,min(h.y,h.z)))*exp(-depth*.5);
-   color+=vec3(.20,.22,.25)*point*fade*min(u_flight_dust,1.)*step(.86,h.x);
+   color+=vec3(.20,.22,.25)*point*fade*min(u_flight_dust,1.)*step(.93,h.x);
   }
  }
+#ifdef BH_NEW_PALETTES
+ if(captured){
+  float shadowA=u_pal_a>=BH_FIRST_NEW_PALETTE?u_palette_data[8].a:0.;
+  float shadowB=u_pal_b>=BH_FIRST_NEW_PALETTE?u_palette_data[paletteRow(u_pal_b)+8].a:0.;
+  color*=1.-mix(shadowA,shadowB,u_pal_mix);
+ }
+#endif
 #if (defined(BH_EMBER_TRANSPORT) || BH_FROST) && (BH_SCENE==0 || BH_SCENE==4)
  // Keep the circular highlight on rays that used Schwarzschild bending.
  bool ringKerrRay=u_kerr_ray>1.5||(u_kerr_ray>.5&&kerrRay);
@@ -3016,6 +3884,9 @@ void main(){
  float R=length(eye.xyz);
  vec4 pos,vel,emit;
  float temperature;
+#ifdef BH_TIDAL
+ float tidalStretch=0.;
+#endif
  if(index<u_count
 #ifdef BH_AMBIENT_VOLUMES
     ||u_cluster_points!=0
@@ -3026,6 +3897,9 @@ void main(){
   emit=texelFetch(u_bodies,ivec2(2,index),0);
   vec4 material=texelFetch(u_bodies,ivec2(3,index),0);
   temperature=material.x;
+#ifdef BH_TIDAL
+  tidalStretch=material.z;
+#endif
 #ifdef BH_AMBIENT_VOLUMES
   if(vel.w==5.)v_cloud_seed=material.y;
 #endif
@@ -3147,6 +4021,16 @@ void main(){
   tangentScreen=vec2(-direction.y,direction.x);
   elongation=max(elongation,min(18.,.35/max(alignment,.018)));
  }
+#ifdef BH_TIDAL
+ float transverse=1.;
+ if(tidalStretch>=1.){
+  vec2 projected=vec2(dot(radial,xr.xyz),dot(radial,yr.xyz));
+  float visibility=clamp(dot(projected,projected),0.,1.);
+  transverse=inversesqrt(tidalStretch);
+  elongation=sqrt(mix(transverse*transverse,tidalStretch*tidalStretch,visibility));
+  tangentScreen=projected;
+ }
+#endif
  vec2 along=length(tangentScreen)>1e-5?normalize(tangentScreen):vec2(1,0);
  float size=max(.75,pos.w*u_size.y/1080.);
  // Local angular magnification transverse to the great circle.
@@ -3174,7 +4058,11 @@ void main(){
  }
  vec2 corner=vec2((gl_VertexID&1)==0?-1.:1.,(gl_VertexID&2)==0?-1.:1.);
  vec2 pixel=center-u_sprite_jitter+
+#ifdef BH_TIDAL
+            size*(corner.x*along*elongation+corner.y*across*transverse*(1.+abs(v_curve)));
+#else
             size*(corner.x*along*elongation+corner.y*across*(1.+abs(v_curve)));
+#endif
  gl_Position=vec4(2.*pixel/u_size,0.,1.);
  v_shape=corner;
  if(u_linear<.5)v_light=pow(max(v_light,vec3(0.)),vec3(1./2.2))*u_fade;

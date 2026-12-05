@@ -15,6 +15,9 @@
 #ifndef NCZ_GLES3_HARNESS_PNG_H
 #define NCZ_GLES3_HARNESS_PNG_H
 
+#ifdef NCZ_SDL
+#include "ncz_preset_io.h"
+#endif
 #include <png.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,7 +47,11 @@ static int ncz_write_png_rgba(const char *path, const unsigned char *rgba,
         fprintf(stderr, "[png] libpng longjmp error\n");
         return 4;
     }
+#ifdef NCZ_SDL
+    FILE *fp = ncz_fopen(path, "wb");
+#else
     FILE *fp = fopen(path, "wb");
+#endif
     if (!fp) {
         fprintf(stderr, "[png] cannot open %s\n", path);
         png_destroy_write_struct(&png, &info);

@@ -26,6 +26,15 @@ the in-house row.
 
 ![contact sheet: space](docs/screenshots/contact-sheet-space.jpg)
 
+## Black Hole screensaver (macOS, Windows, Linux)
+
+`blackhole_gles3` also ships as a standalone real-time black hole screensaver for macOS and Windows.
+Download the installers from the [releases page](../../releases), read
+[docs/BLACKHOLE-INSTALL.md](docs/BLACKHOLE-INSTALL.md) for setup, and see
+[docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md) for what to expect on your hardware.
+
+![Black Hole](docs/screenshots/blackhole/black-hole-tidal-disruption.jpg)
+
 ## Documentation
 
 - **[docs/user-guide.md](docs/user-guide.md)** — turn it on, choose a saver,

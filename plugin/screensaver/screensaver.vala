@@ -12,11 +12,127 @@ public void peas_register_types (TypeModule module) {
 
 public class ScreensaverPlugin : Object, Singularity.Plugin {
     private ScreensaverBackend backend = create_screensaver_backend ();
+    private PluginContext? context;
+    private QuickTile? screensaver_tile;
+    private QuickTile? wallpaper_tile;
 
     public void activate (PluginContext context) {
+        this.context = context;
+        var saver = new QuickTile ("dev.ncz.screensaver.tile", "Screensaver",
+                                   "preferences-desktop-screensaver-symbolic");
+        saver.toggleable = false;
+        saver.set_detail_page (() => get_settings_widget () ?? new ScreensaverUnavailable ());
+        saver.clicked.connect (() => saver.open_detail_page ());
+        screensaver_tile = saver;
+        context.add_quick_tile (saver);
+
+        var wallpaper = new QuickTile ("dev.ncz.wallpaper.tile", "Wallpaper",
+                                       "preferences-desktop-wallpaper-symbolic");
+        wallpaper.toggleable = false;
+        wallpaper.set_detail_page (() => create_wallpaper_detail ());
+        wallpaper.clicked.connect (() => wallpaper.open_detail_page ());
+        wallpaper_tile = wallpaper;
+        context.add_quick_tile (wallpaper);
     }
 
     public void deactivate () {
+        if (context != null) {
+            if (screensaver_tile != null) context.remove_quick_tile (screensaver_tile);
+            if (wallpaper_tile != null) context.remove_quick_tile (wallpaper_tile);
+        }
+        screensaver_tile = null;
+        wallpaper_tile = null;
+        context = null;
+    }
+
+    private Gtk.Widget create_wallpaper_detail () {
+        // Self-contained page: the desktop is Singularity Settings, not GNOME,
+        // so we write the picture directly via the desktop GSettings schema
+        // rather than launching an external control-center binary.
+        var settings_box = new Gtk.Box (Gtk.Orientation.VERTICAL, 6);
+        settings_box.margin_top = 12;
+        settings_box.margin_bottom = 12;
+        settings_box.margin_start = 12;
+        settings_box.margin_end = 12;
+
+        var label = new Gtk.Label ("Choose a picture for the desktop background.");
+        label.wrap = true;
+        label.xalign = 0;
+
+        var button = new Gtk.Button.with_label ("Choose picture");
+        button.halign = Gtk.Align.START;
+
+        bool schema_ok = false;
+        // The schema source is GLib's; the bare `Settings.get_default` call
+        // resolves to Gtk.Settings under `using Gtk`, which has no schema lookup.
+        var source = GLib.SettingsSchemaSource.get_default ();
+        var schema = source.lookup ("dev.sinty.desktop", false);
+        if (schema != null && schema.has_key ("background-picture-uri"))
+            schema_ok = true;
+
+        if (schema_ok) {
+            // The schema and key are confirmed present: constructing the
+            // Settings object here can never abort.
+            var settings = new GLib.Settings ("dev.sinty.desktop");
+            var current = settings.get_string ("background-picture-uri");
+            var current_label = new Gtk.Label (current);
+            current_label.xalign = 0;
+            current_label.wrap = true;
+            // Refresh the label whenever the wallpaper changes (for example
+            // after our own set_string, or from another writer of the schema).
+            settings.changed.connect ((s, key) => {
+                if (key == null || key == "background-picture-uri")
+                    current_label.label = s.get_string ("background-picture-uri");
+            });
+
+            button.clicked.connect (() => {
+                // Gtk.FileDialog is GTK 4's async chooser: open() yields a File
+                // (or null on cancel) without blocking the shell's main loop.
+                // The title and filters are properties; there is no action enum
+                // and no constructor taking them.
+                var dialog = new Gtk.FileDialog ();
+                dialog.title = "Choose a picture";
+                var filter = new Gtk.FileFilter ();
+                filter.add_pattern ("*.png");
+                filter.add_pattern ("*.jpg");
+                filter.add_pattern ("*.jpeg");
+                filter.add_pattern ("*.webp");
+                var filters = new GLib.ListStore (typeof (Gtk.FileFilter));
+                filters.append (filter);
+                dialog.set_filters (filters);
+                // GTK4 Gtk.FileDialog.open is async. With this SDK's gtk4.vapi
+                // (open (Gtk.Window?, GLib.Cancellable?)) the begin form takes
+                // (parent, cancellable, callback); a bare 2-arg call is a
+                // compile error, and an async lambda cannot be passed to the
+                // non-async clicked signal.
+                dialog.open.begin (null, null, (obj, res) => {
+                    File? file;
+                    try {
+                        file = dialog.open.end (res);
+                    } catch (GLib.Error e) {
+                        warning ("Could not open file chooser: %s", e.message);
+                        return;
+                    }
+                    if (file == null)
+                        return; // cancelled
+                    var uri = file.get_uri ();
+                    settings.set_string ("background-picture-uri", uri);
+                });
+            });
+            settings_box.append (label);
+            settings_box.append (current_label);
+            settings_box.append (button);
+        } else {
+            // Schema or key missing: show a note instead of an aborting write.
+            var note = new Gtk.Label ("Wallpaper settings are not available on this system.");
+            note.wrap = true;
+            note.xalign = 0;
+            settings_box.append (label);
+            settings_box.append (note);
+            settings_box.append (button);
+            button.sensitive = false;
+        }
+        return settings_box;
     }
 
     public Gtk.Widget? get_settings_widget () {
@@ -490,7 +606,7 @@ public class StillRow : Gtk.ListBoxRow {
 // The settings of one hack: simple mode (sliders, swatches, scene, presets) when the engine ships
 // a simple-mode file, else the simple option set, and everything else under Advanced.
 public class HackOptionsPanel : Gtk.Box {
-    private const string[] SHOWN_FIRST = { "palette", "scene", "preset" };
+    private const string[] SHOWN_FIRST = { "palette", "scene", "preset", "eht-look" };
     private ScreensaverBackend backend;
     private ScreensaverHack hack;
     private bool refreshing = false;
@@ -659,6 +775,23 @@ public class HackOptionsPanel : Gtk.Box {
                 schedule_still (300);
             });
             group.add_row (pills);
+        }
+        // The EHT look: the telescope blur is off by default for the named
+        // holes (Sgr A*, M87*); this switch is the user-facing on/off control,
+        // stored like every other option and honoured at the next start.
+        var eht_look = find (options, "eht-look");
+        if (eht_look != null && eht_look.kind == "bool") {
+            var row = new SwitchRow (eht_look.label, eht_look.description,
+                backend.option_value (hack.id, "eht-look") == "true");
+            row.switch_btn.notify["active"].connect (() => {
+                if (refreshing)
+                    return;
+                backend.set_option (hack.id, "eht-look", row.switch_btn.active ? "true" : "false");
+                schedule_still (300);
+            });
+            bindings.add (new OptionBinding (hack.id, eht_look, row));
+            group.add_row (row);
+            basic_content = true;
         }
         // Randomize: only shown when the engine exposes the option (0.8.9+).
         if (find (options, "randomize") != null) {

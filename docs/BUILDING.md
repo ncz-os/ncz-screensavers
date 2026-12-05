@@ -41,6 +41,7 @@ build`:
 
 | Option | Type | Default | Effect |
 |---|---|---|
+| `platform_backend` | combo | `wayland` | Select the Wayland suite or the [SDL3 Black Hole build](../ports/sdl/README.md) (`sdl`). |
 | `install-extras` | boolean | `false` | Also install shaders of non-ship (development-only) hacks. |
 | `magma-audio` | boolean | `true` | Build optional audio capture (`NCZ_AUDIO_CAPTURE`) into the beats a saver reacts to. |
 | `gtk4-reference-app` | boolean | `false` | Also install the reference GTK4/libadwaita front end (`contrib/gtk4-reference-app`); the Debian packaging turns it on. |

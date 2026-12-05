@@ -50,8 +50,10 @@ Look:
       Re-roll the look on each start. off: keep your settings. look: pick a new palette and look/tuning values inside the safe ranges. everything: also pick the scene type (preset) at random from the scenes this GPU class may run (a scene flagged above the class needs the heavy pool). The roll is printed with its seed; set Random seed (or NCZ_BLACKHOLE_SEED / --seed) to reproduce it. Ranges are listed in docs/BLACKHOLE-RANDOMIZE.md.
   --palette=stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost  (stylized)
       stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). thermal: shifted Planck colour mapped to the display at one chosen exposure (faithful is an alias). singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false colour by design (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. cygnus: the NCZ-OS 26.10 magenta and cyan on violet-black. ember: Warm blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. frost: Cool blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission.
+  --eht-look=bool  (false)
+      Blurs the image like the Event Horizon Telescope saw it (20 uas beam). Off keeps the sharp ray-traced image. Applies to single holes with a known mass and distance (Sgr A*, M87*).
   --eht-beam=float  (0)
-      Telescope resolution effect. Gaussian full width at half maximum in microarcseconds, using the scene mass and source distance. Zero disables it.
+      Telescope resolution effect. Gaussian full width at half maximum in microarcseconds, using the scene mass and source distance. Zero disables it. An explicit value overrides the EHT look toggle.
   --eht-distance=float  (0)
       Physical source distance for the telescope beam. Zero requires a preset with a source distance.
   --palette-transition=float  (8)
@@ -292,6 +294,8 @@ Look:
       Automatic per-corner text colour for the telemetry overlay: each corner samples the mean brightness behind it about twice a second and picks the dim amber or a near-black ink, whichever reads better (WCAG 4.5:1 target, with hysteresis and smoothing so the text never flickers). On by default; set telemetry-contrast=false to keep the dim amber everywhere. Re-read at the next start.
   --telemetry=bool  (true)
       Small dim amber readouts in the four corners of the frame: encounter (top left), geometry (top right), render (bottom left) and clock (bottom right). Drawn by the engine itself as the last pass; only values the engine actually resolved are shown. On by default; set telemetry=false (or turn the Settings toggle off) to hide it. Re-read at the next start: the option set is resolved once per process.
+  --promo=bool  (true)
+      A larger line at the bottom centre of the frame showing www.ncz-os.com, drawn by the engine as the last pass and kept legible by the same automatic ink choice as the telemetry overlay. On by default; set promo=false to hide it. Re-read at the next start: the option set is resolved once per process.
 Capture:
   --capture=string  (empty)
       Capture-quality mode: write 16-bit PNG frames and exit. A literal filename or one %d or %0Nd conversion (width up to 9) is accepted; %% writes a percent sign. Empty = normal screensaver.

@@ -40,9 +40,15 @@
 #define BLACKHOLE_OVERLAY_H
 
 #include <stddef.h>
+#include "blackhole_objects.h"
 
 /* Corners. BHO_Q_* index bho_layout.b; BHO_Q_NONE means "no block yet". */
-enum { BHO_Q_TL = 0, BHO_Q_TR = 1, BHO_Q_BL = 2, BHO_Q_BR = 3, BHO_QCORNERS = 4, BHO_Q_NONE = -1 };
+enum { BHO_Q_TL = 0, BHO_Q_TR = 1, BHO_Q_BL = 2, BHO_Q_BR = 3, BHO_QCORNERS = 4, BHO_Q_PROMO = 4, BHO_QINKS = 5, BHO_Q_NONE = -1 };
+
+/* The promo line: a larger bottom-centre readout drawn as its own layout so it
+ * stays on whether or not the telemetry corners are. */
+#define BHO_PROMO_TEXT "www.ncz-os.com"
+#define BHO_PROMO_SCALE 2
 
 /* Margin from the frame edge, as a fraction of the SHORT side (about 3%). */
 #define BHO_MARGIN_FRAC 0.03f
@@ -62,6 +68,8 @@ int bho_font_texel(int font, int g, int col, int row);
 /* Line pitch and line length limits. */
 #define BHO_LINE_GAP 1
 #define BHO_MAX_LINES 4
+/* Storage per block: the caption block may wrap a long name plus the description. */
+#define BHO_BLOCK_LINES 6
 #define BHO_MAX_CHARS 18
 /* Numeric fields are recomposed at most this many times a second. */
 #define BHO_REFRESH_HZ 4
@@ -141,14 +149,23 @@ int bho_pick_ink(float bg);
  * The first sample seeds the average and picks the ink outright. */
 int bho_contrast_feed(bho_ink *ink, float measured, float dt);
 
+/* Opacity (0..0.6) of a backing plate for text drawn in this corner's ink: 0 when
+ * the ink reaches the contrast target with margin, rising smoothly as it falls
+ * short, so mid-tone backgrounds get a dark (or, for dark ink, light) plate. */
+float bho_plate_alpha(const bho_ink *ink);
+
 /* Reset a corner to the power-on state: amber ink, no samples yet. */
 void bho_contrast_reset(bho_ink *ink);
 
 /* Reset all four corners. */
-void bho_contrast_reset_all(bho_ink inks[BHO_QCORNERS]);
+void bho_contrast_reset_all(bho_ink inks[BHO_QINKS]);
 
 /* Mean luminance at the centres of up to 8 by 8 equal cells. */
 float bho_grid_luminance(const unsigned char *rgba,int w,int h);
+
+/* Mean luminance of the brightest quarter of the same cells: what the worst
+ * part of a text run sits on. */
+float bho_grid_peak(const unsigned char *rgba,int w,int h);
 
 /* Sample cadence gate: nonzero when a background sample is due at scene
  * time bt, 0 when the caller should keep the current ink. Owns the
@@ -204,19 +221,60 @@ typedef struct {
     float x, y, w, h;
     int px;                    /* cell height in pixels, a multiple of native height */
     int line_count;
-    char lines[BHO_MAX_LINES][BHO_MAX_CHARS + 1];
+    char lines[BHO_BLOCK_LINES][BH_CAPTION_MAX + 1];
     int max_chars;             /* the truncation width this block was given */
+    int pitch;                 /* line pitch in pixels; 0 = (cell height + BHO_LINE_GAP) * scale */
 } bho_block;
 
 typedef struct {
     int n;
     int font;
-    bho_block b[BHO_QCORNERS];
+    bho_block b[BHO_QINKS];
 } bho_layout;
+
+/* Declare the size of the frame the scene was rendered at when the overlay is
+ * laid out and drawn on a larger surface (the harness upscaled the scene to the
+ * drawable and the text is drawn after that, 1:1 with the drawable). The glyph
+ * scale of every layout call below is then the scene frame's scale times the
+ * surface/scene size ratio, rounded to a whole number, so the text has the
+ * on-screen size it has inside the scene frame and only its texels get finer.
+ * Margins and positions follow the surface. Persists until the next call;
+ * scene_w or scene_h <= 0 (or a scene the size of the surface) restores the
+ * plain rule. Pure state, no GL. */
+void bho_set_scene_size(int scene_w, int scene_h);
 
 /* Compose and place the corners for a render of w x h pixels. Returns 0 on
  * success, -1 (and a layout with n = 0) for a frame that cannot hold text. */
 int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h);
+/* Caption with no promo/fact stack to clear (anchor at the bottom margin). */
+void bho_caption_layout(bho_layout *layout, const bho_layout *corners,
+                        const bh_object *object, int w, int h);
+/* Lay the object caption out horizontally centred and bottom-anchored one line
+ * pitch above anchor_top, the top y of the lowest block already drawn above the
+ * bottom margin (promo, or the facts block when no promo). anchor_top <= 0
+ * means nothing is drawn there and the bottom margin is the anchor. The corner
+ * blocks are an extra bound. layout->n == 0 when the caption does not fit. */
+void bho_caption_layout_above(bho_layout *layout, const bho_layout *corners,
+                              float anchor_top, const bh_object *object, int w, int h);
+/* Top y of the stack of promo/fact blocks that bh_draw_promo draws for this
+ * frame (0 when neither is drawn), computed from the same layout calls. */
+float bho_caption_anchor(int w, int h, int promo, int facts);
+
+/* Compose the promo line alone, centred above the bottom margin at
+ * BHO_PROMO_SCALE times the telemetry cell size. Returns 0 on success, -1 (n = 0)
+ * for a frame too small to hold it. Pure C, no GL. */
+int bho_promo_build(bho_layout *l, int w, int h);
+
+/* The same, raised by lift pixels so a fact block can sit beneath it. */
+int bho_promo_build_lift(bho_layout *l, int w, int h, float lift);
+
+/* Pixels the promo line is raised to leave room for a two-line fact block. */
+float bho_fact_lift(int w, int h);
+
+/* Wrap one fact into at most two centred lines at the bottom margin. Returns
+ * 0 on success, -1 (n = 0) when the text does not fit two lines of avail_w
+ * pixels (avail_w <= 0 means the full frame width less the margins). */
+int bho_fact_layout(bho_layout *l, const char *text, int w, int h, float avail_w);
 
 /* The quantised value-update slot of a scene time: numeric fields refresh
  * once per slot (BHO_REFRESH_HZ per second), so within a slot the composed
@@ -241,7 +299,7 @@ void bho_draw(const bho_layout *l, int w, int h);
 /* Draw with a per-corner ink: dark[q] nonzero draws corner q in the dark
  * ink, zero draws it in amber. NULL is the same as all-amber (bho_draw).
  * The alpha and the blend-state save/restore are unchanged. */
-void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QCORNERS]);
+void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]);
 
 /* Release the GL objects bho_draw created (safe to call at any time). */
 void bho_release(void);

@@ -19,7 +19,9 @@
 #include <string.h>
 
 #include <GLES3/gl32.h>
+#ifndef NCZ_SDL
 #include <GLES3/gl3ext.h>
+#endif
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 

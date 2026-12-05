@@ -29,7 +29,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef NCZ_SDL
+#include "ncz_compat.h"
+#else
 #include <strings.h>
+#endif
 #include <time.h>
 
 #include <GLES3/gl32.h>
@@ -86,9 +90,13 @@ static tier_state_t g_state;
 /* ---- Helpers ---- */
 
 static double mono_now(void) {
+#ifdef NCZ_SDL
+    return ncz_now();
+#else
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
+#endif
 }
 
 /* Sort a copy of the window and return the median. The window is at

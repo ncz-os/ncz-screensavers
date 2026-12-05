@@ -29,12 +29,16 @@
  *     they do not shimmer.
  */
 #define _POSIX_C_SOURCE 200809L
+#include <assert.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "blackhole_overlay.h"
+#ifdef NCZ_SDL
+#include "ncz_compat.h"
+#endif
 
 #ifdef NCZ_GLES3_BUILD
 #include <GLES3/gl32.h>
@@ -248,6 +252,36 @@ static void bho_block_br(bho_block *b, const bho_fields *f) {
 static int bho_scale(int px, int font) { int s = px / bho_font_height(font); return s > 0 ? s : 1; }
 static int bho_advance(int px, int font) { return (bho_font_width(font) + (font == BHO_FONT_CLASSIC ? 1 : 2)) * bho_scale(px, font); }
 
+/* Short side of the frame the scene was rendered at, when the overlay is laid
+ * out on a larger surface (bho_set_scene_size); 0 = the overlay frame is the
+ * scene frame. */
+static int bho_ref_short;
+
+void bho_set_scene_size(int scene_w, int scene_h) {
+    bho_ref_short = scene_w > 0 && scene_h > 0 ? (scene_w < scene_h ? scene_w : scene_h) : 0;
+}
+
+/* Integer glyph scale for a frame whose short side is shortside. Alone it is
+ * the rule above: the cell height is 16/1080 of the short side, rounded to a
+ * whole number of font cells (HUD rounds to nearest, classic rounds down).
+ * With a scene size set, the scale is the one the scene frame gets, multiplied
+ * by the surface/scene ratio and rounded to a whole number, so the text keeps
+ * the on-screen size it has when drawn into the scene frame and only its
+ * texels get finer. Equal sizes give the same answer as no scene size. */
+static int bho_glyph_scale(int shortside, int gh, int round_nearest) {
+    int target = (int)(shortside * 16.f / 1080.f + .5f);
+    int scale = (target + (round_nearest ? gh / 2 : 0)) / gh;
+    if (scale < 1) scale = 1;
+    if (bho_ref_short > 0 && bho_ref_short != shortside) {
+        int ref_target = (int)(bho_ref_short * 16.f / 1080.f + .5f);
+        int ref_scale = (ref_target + (round_nearest ? gh / 2 : 0)) / gh;
+        if (ref_scale < 1) ref_scale = 1;
+        scale = (int)((double)ref_scale * (double)shortside / (double)bho_ref_short + .5);
+        if (scale < 1) scale = 1;
+    }
+    return scale;
+}
+
 int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
     if (!l) return -1;
     l->n = 0;
@@ -257,9 +291,7 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
     int font = f->font == BHO_FONT_CLASSIC ? BHO_FONT_CLASSIC : BHO_FONT_HUD;
     l->font = font;
     int gh = bho_font_height(font), gw = bho_font_width(font);
-    int target = (int)(shortside * 16.f / 1080.f + .5f);
-    int scale = (target + (font == BHO_FONT_HUD ? gh / 2 : 0)) / gh;
-    if (scale < 1) scale = 1;
+    int scale = bho_glyph_scale(shortside, gh, font == BHO_FONT_HUD);
     int px = gh * scale;
     float margin = roundf((float)shortside * BHO_MARGIN_FRAC);
     int adv = bho_advance(px, font), pitch = (gh + BHO_LINE_GAP) * scale;
@@ -309,6 +341,231 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
         l->b[l->n++] = blk;
     }
     return l->n ? 0 : -1;
+}
+
+
+int bho_promo_build(bho_layout *l, int w, int h) {
+    return bho_promo_build_lift(l, w, h, 0.f);
+}
+
+int bho_promo_build_lift(bho_layout *l, int w, int h, float lift) {
+    if (!l) return -1;
+    l->n = 0;
+    if (w < 64 || h < 64) return -1;
+    int shortside = w < h ? w : h;
+    int font = BHO_FONT_HUD;
+    l->font = font;
+    int gh = bho_font_height(font), gw = bho_font_width(font);
+    int scale = bho_glyph_scale(shortside, gh, 1);
+    scale *= BHO_PROMO_SCALE;
+    int px = gh * scale;
+    float margin = roundf((float)shortside * BHO_MARGIN_FRAC);
+    int adv = bho_advance(px, font);
+    int len = (int)strlen(BHO_PROMO_TEXT);
+    float bw = (float)((len - 1) * adv + gw * scale);
+    float bh = (float)(gh * scale);
+    if (bw + 2.f * margin > (float)w || bh + 2.f * margin > (float)h) return -1;
+    bho_block *b = &l->b[0];
+    memset(b, 0, sizeof *b);
+    b->q = BHO_Q_PROMO;
+    b->px = px;
+    b->max_chars = len;
+    b->line_count = 1;
+    memcpy(b->lines[0], BHO_PROMO_TEXT, (size_t)len + 1);
+    b->w = bw;
+    b->h = bh;
+    b->x = roundf(((float)w - bw) * 0.5f);
+    b->y = (float)h - margin - bh - lift;
+    l->n = 1;
+    return 0;
+}
+
+static int bho_fact_scale(int w, int h) {
+    int shortside = w < h ? w : h;
+    return bho_glyph_scale(shortside, bho_font_height(BHO_FONT_HUD), 1);
+}
+
+static float bho_fact_pitch(int scale) {
+    return (float)((bho_font_height(BHO_FONT_HUD) + BHO_LINE_GAP + 3) * scale);
+}
+
+float bho_fact_lift(int w, int h) {
+    if (w < 64 || h < 64) return 0.f;
+    int scale = bho_fact_scale(w, h);
+    return 2.f * bho_fact_pitch(scale) + (float)(bho_font_height(BHO_FONT_HUD) * scale);
+}
+
+int bho_fact_layout(bho_layout *l, const char *text, int w, int h, float avail_w) {
+    if (!l) return -1;
+    l->n = 0;
+    if (!text || !*text || w < 64 || h < 64) return -1;
+    int shortside = w < h ? w : h;
+    int scale = bho_fact_scale(w, h);
+    int gh = bho_font_height(BHO_FONT_HUD), gw = bho_font_width(BHO_FONT_HUD);
+    int px = gh * scale;
+    int adv = bho_advance(px, BHO_FONT_HUD);
+    float margin = roundf((float)shortside * BHO_MARGIN_FRAC);
+    float room = avail_w > 0.f && avail_w < (float)w - 2.f * margin ? avail_w : (float)w - 2.f * margin;
+    int maxc = (int)(room / (float)adv);
+    if (maxc > BH_CAPTION_MAX) maxc = BH_CAPTION_MAX;
+    if (maxc < 12) return -1;
+    char lines[2][BH_CAPTION_MAX + 1];
+    int len_of[2] = {0, 0};
+    const char *p = text;
+    int n = 0;
+    while (*p) {
+        while (*p == ' ') p++;
+        if (!*p) break;
+        if (n >= 2) return -1;
+        int len = (int)strlen(p), take = len;
+        if (len > maxc) {
+            take = maxc;
+            while (take > 0 && p[take] != ' ') take--;
+            if (take == 0) return -1;
+        }
+        int e = take;
+        while (e > 0 && p[e - 1] == ' ') e--;
+        memcpy(lines[n], p, (size_t)e);
+        lines[n][e] = 0;
+        len_of[n] = e;
+        n++;
+        p += take;
+    }
+    if (n == 0) return -1;
+    float pitch = bho_fact_pitch(scale);
+    float y0 = (float)h - margin - 2.f * pitch;
+    l->font = BHO_FONT_HUD;
+    for (int k = 0; k < n; k++) {
+        bho_block *b = &l->b[k];
+        memset(b, 0, sizeof *b);
+        b->q = BHO_Q_PROMO;
+        b->px = px;
+        b->max_chars = maxc;
+        b->line_count = 1;
+        memcpy(b->lines[0], lines[k], (size_t)len_of[k] + 1);
+        b->w = (float)((len_of[k] - 1) * adv + gw * scale);
+        b->h = (float)(gh * scale);
+        b->x = roundf(((float)w - b->w) * 0.5f);
+        b->y = y0 + (float)k * pitch;
+    }
+    l->n = n;
+    return 0;
+}
+
+
+float bho_caption_anchor(int w, int h, int promo, int facts) {
+    if (w < 1 || h < 1) return 0.f;
+    float lift = facts ? bho_fact_lift(w, h) : 0.f;
+    if (promo) {
+        bho_layout p;
+        memset(&p, 0, sizeof p);
+        if (bho_promo_build_lift(&p, w, h, lift) == 0 && p.n > 0) return p.b[0].y;
+    }
+    if (facts && w >= 64 && h >= 64) {
+        int shortside = w < h ? w : h;
+        return (float)h - roundf((float)shortside * BHO_MARGIN_FRAC) - 2.f * bho_fact_pitch(bho_fact_scale(w, h));
+    }
+    return 0.f;
+}
+
+void bho_caption_layout(bho_layout *layout, const bho_layout *corners,
+                        const bh_object *object, int w, int h)
+{
+    bho_caption_layout_above(layout, corners, 0.f, object, w, h);
+}
+
+void bho_caption_layout_above(bho_layout *layout, const bho_layout *corners,
+                              float anchor_top, const bh_object *object, int w, int h)
+{
+    /* Clear the block storage immediately: the caption block lives at
+     * layout->b[0], and on every early return below layout->n is 0 while
+     * layout->b[0] must not keep the lines of a previous successful layout. */
+    memset(&layout->b[0], 0, sizeof layout->b[0]);
+    layout->n = 0;
+    layout->font = corners->font;
+    int fgh = bho_font_height(layout->font);
+    /* Same cell scale as the telemetry corners, so a 4K frame does not get a
+     * 1x caption beside 3x corners. */
+    int shortside = w < h ? w : h;
+    int scale = bho_glyph_scale(shortside, fgh, layout->font == BHO_FONT_HUD);
+    int gh = fgh * scale;                       /* glyph height in pixels */
+    int adv = bho_advance(gh, layout->font);
+    /* The outline pass redraws every glyph one scale step out in 8 directions,
+     * so adjacent lines need 2 * scale beyond the plain pitch or their outlines
+     * merge: glyph + gap + outline clearance on both sides. */
+    int pitch = (fgh + BHO_LINE_GAP + 2) * scale;
+    int margin = (int)roundf((w < h ? w : h) * BHO_MARGIN_FRAC);
+    int columns = (w - 2 * margin) / adv;
+    if (columns > BH_CAPTION_MAX) columns = BH_CAPTION_MAX;
+    if (columns < 1) return;
+
+    int longest = 0;
+    bho_block b;
+    memset(&b, 0, sizeof b);
+    b.q = BHO_Q_NONE;
+    b.px = gh;
+    b.pitch = pitch;
+    b.max_chars = columns;
+    /* The line buffers are char[BH_CAPTION_MAX + 1]; enforce that at compile
+     * time so the NUL write b.lines[i][length] (length <= BH_CAPTION_MAX) can
+     * never land one byte past the end. */
+    assert(BH_CAPTION_MAX < (int)sizeof(b.lines[0]));
+    /* The name is wrapped like the description, so a name longer than the
+     * frame is shown whole on several lines instead of dropping the caption.
+     * `src` always points at the start of the next word. Every copied fragment
+     * satisfies 1 <= length <= columns <= BH_CAPTION_MAX, so the NUL write
+     * lands inside the buffer. A word longer than the line is truncated and
+     * its remainder skipped. `length` is always >= 1 and `src` advances by at
+     * least one character per iteration, so the loop terminates. Every early
+     * return leaves layout->n == 0 and layout->b[0] cleared. */
+    const char *parts[2] = {object->name, object->caption};
+    const char *src = parts[0];
+    for (int part = 0; part < 2; part++) {
+        src = parts[part];
+        while (*src && b.line_count < BHO_BLOCK_LINES) {
+            int length = (int)strlen(src);
+            if (length > columns) {
+                length = columns;
+                while (length > 0 && src[length] != ' ') length--;
+            }
+            if (length <= 0) length = columns;
+            memcpy(b.lines[b.line_count], src, (size_t)length);
+            b.lines[b.line_count][length] = 0;
+            b.line_count++;
+            if (length > longest) longest = length;
+            const char *next = src + length;
+            while (*next && *next != ' ') next++;
+            if (*next == ' ') next++;
+            src = next;
+        }
+        if (*src) return; /* did not fit in BHO_BLOCK_LINES */
+    }
+    if (b.line_count < 1) return;
+
+    float top = margin, bottom = h - margin;
+    /* Bottom-anchor one line pitch above the promo/fact stack. */
+    if (anchor_top > 0.f && anchor_top - pitch < bottom) bottom = anchor_top - pitch;
+    for (int i = 0; i < corners->n; i++) {
+        const bho_block *corner = &corners->b[i];
+        if (corner->q == BHO_Q_TL || corner->q == BHO_Q_TR)
+            top = fmaxf(top, corner->y + corner->h + pitch);
+        else if (corner->q == BHO_Q_BL || corner->q == BHO_Q_BR)
+            bottom = fminf(bottom, corner->y - pitch);
+        /* BHO_Q_NONE or an unknown quadrant is never a frame corner: skip it. */
+    }
+    b.h = (b.line_count - 1) * pitch + gh;
+    if (bottom - top < b.h) {
+        /* Do not leave a previous layout's block in layout->b[0]: clear the
+         * block storage together with layout->n so an empty result never
+         * exposes stale lines from an earlier call. */
+        memset(&layout->b[0], 0, sizeof layout->b[0]);
+        return;
+    }
+    b.w = (longest - 1) * adv + bho_font_width(layout->font) * scale;
+    b.x = floorf((w - b.w) / 2);
+    b.y = floorf(bottom - b.h);
+    layout->b[0] = b;
+    layout->n = 1;
 }
 
 /* ---- automatic ink selection ------------------------------------------
@@ -365,9 +622,9 @@ void bho_contrast_reset(bho_ink *ink) {
     ink->valid = 0;
 }
 
-void bho_contrast_reset_all(bho_ink inks[BHO_QCORNERS]) {
+void bho_contrast_reset_all(bho_ink inks[BHO_QINKS]) {
     if (!inks) return;
-    for (int q = 0; q < BHO_QCORNERS; q++) bho_contrast_reset(&inks[q]);
+    for (int q = 0; q < BHO_QINKS; q++) bho_contrast_reset(&inks[q]);
 }
 
 float bho_grid_luminance(const unsigned char *rgba,int w,int h) {
@@ -380,6 +637,23 @@ float bho_grid_luminance(const unsigned char *rgba,int w,int h) {
         sum+=bho_rel_luminance(p[0]/255.f,p[1]/255.f,p[2]/255.f);
     }
     return (float)(sum/(nx*ny));
+}
+
+float bho_grid_peak(const unsigned char *rgba,int w,int h) {
+    if(!rgba||w<=0||h<=0)return -1.f;
+    int nx=w<8?w:8, ny=h<8?h:8, n=nx*ny;
+    float v[64];
+    int k=0;
+    for(int j=0;j<ny;j++)for(int i=0;i<nx;i++){
+        size_t x=(size_t)(2*i+1)*w/(2*nx), y=(size_t)(2*j+1)*h/(2*ny);
+        const unsigned char *p=rgba+4*(y*w+x);
+        v[k++]=bho_rel_luminance(p[0]/255.f,p[1]/255.f,p[2]/255.f);
+    }
+    for(int a=1;a<n;a++){float t=v[a];int b=a-1;while(b>=0&&v[b]<t){v[b+1]=v[b];b--;}v[b+1]=t;}
+    int top=n/4>0?n/4:1;
+    double sum=0;
+    for(int a=0;a<top;a++)sum+=v[a];
+    return (float)(sum/top);
 }
 
 int bho_contrast_tick(int *init, double *last, double bt, float *dt_out) {
@@ -398,6 +672,15 @@ int bho_contrast_tick(int *init, double *last, double bt, float *dt_out) {
     *last = bt;
     if (dt_out) *dt_out = dt;
     return 1;
+}
+
+float bho_plate_alpha(const bho_ink *ink) {
+    if (!ink || !ink->valid) return 0.f;
+    float c = bho_contrast_ratio(ink->avg, ink->dark ? bho_dark_lum() : bho_amber_lum());
+    float a = (BHO_CONTRAST_TARGET + 1.0f - c) / 3.0f;
+    if (!(a > 0.f)) return 0.f;
+    if (a > 1.f) a = 1.f;
+    return a * 0.6f;
 }
 
 int bho_contrast_feed(bho_ink *ink, float measured, float dt) {
@@ -620,7 +903,7 @@ void bho_draw(const bho_layout *l, int w, int h) {
     bho_draw_ink(l, w, h, NULL);
 }
 
-void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QCORNERS]) {
+void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]) {
 #ifdef NCZ_GLES3_BUILD
     if (!l || l->n == 0 || w <= 0 || h <= 0) return;
 
@@ -641,7 +924,7 @@ void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QCORNERS
     size_t counts[2] = {0, 0};
     for (int i = 0; i < l->n; i++) {
         const bho_block *b = &l->b[i];
-        int is_dark = (dark && b->q >= 0 && b->q < BHO_QCORNERS) ? !!dark[b->q] : 0;
+        int is_dark = (dark && b->q >= 0 && b->q < BHO_QINKS) ? !!dark[b->q] : 0;
         for (int line = 0; line < b->line_count; line++)
             for (const char *c = b->lines[line]; *c; c++)
                 if (*c > ' ') counts[is_dark]++;
@@ -650,8 +933,8 @@ void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QCORNERS
     size_t fill[2] = {0, off_dark};
     for (int i = 0; i < l->n; i++) {
         const bho_block *b = &l->b[i];
-        int is_dark = (dark && b->q >= 0 && b->q < BHO_QCORNERS) ? !!dark[b->q] : 0;
-        int adv = bho_advance(b->px, font), pitch = (bho_font_height(font) + BHO_LINE_GAP) * bho_scale(b->px, font);
+        int is_dark = (dark && b->q >= 0 && b->q < BHO_QINKS) ? !!dark[b->q] : 0;
+        int adv = bho_advance(b->px, font), pitch = b->pitch > 0 ? b->pitch : (bho_font_height(font) + BHO_LINE_GAP) * bho_scale(b->px, font);
         for (int line = 0; line < b->line_count; line++) {
             const char *t = b->lines[line];
             for (int k = 0; t[k]; k++) {

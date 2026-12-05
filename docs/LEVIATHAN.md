@@ -83,7 +83,7 @@ These follow the operator rule for new savers: simulations with variable setting
 
 ## A/B against v1
 
-The contact sheet uses the same seed (0.137, 0.421, 0.731, 0.953) and time codes 5/20/45/90/150/240/300/360/400 s. Rows are v1, v2 rich, v2 weak; the sheet was built on HYDRA (see the round notes for its path).
+The contact sheet uses the same seed (0.137, 0.421, 0.731, 0.953) and time codes 5/20/45/90/150/240/300/360/400 s. Rows are v1, v2 rich, v2 weak; the sheet was built on the dev proxy host (see the round notes for its path).
 
 - **v1:** the lavender ring lattice at every time code except 45 and 240 s (pink terrain).
 - **v2:** t=5 a hull edge beside a planet; t=20 a long lit hull, a ring and the bay; t=45/90 the runway toward the superstructure; t=150/240 the hangar; t=300 the gate; t=360 the coda handing to the quiet room; t=400 the room thinning to stars.

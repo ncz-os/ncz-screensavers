@@ -124,7 +124,7 @@ def _neg(v):
 # before use.  argtypes/restype are NOT optional here: on LP64 (aarch64) ctypes
 # defaults every return type to c_int, so a bare `gl.glGenFramebuffers(1)` would
 # truncate a 64-bit pointer to 32 bits.  Getting these wrong is what made the
-# real test host D run die before the first render.
+# real build-host run die before the first render.
 #
 # Signatures are transcribed from the canonical installed headers on this host:
 #   /usr/include/EGL/egl.h        (eglDisplay/eglConfig/eglContext are pointers,
@@ -238,6 +238,7 @@ class Gl:
     def __init__(self, egl_lib="libEGL.so.1", gl_lib="libGLESv2.so.2"):
         self.egl = ctypes.CDLL(egl_lib)
         self.gl = ctypes.CDLL(gl_lib)
+        self.bind_all()
         self.dpy = self._display()
         self.cfg = None
         self.ctx = None

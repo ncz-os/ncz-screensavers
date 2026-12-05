@@ -14,17 +14,22 @@ Precedence, lowest to highest: built-in defaults, `blackhole.conf`, **the preset
 
 The measurements below predate the current physics changes. See [physics status](BLACKHOLE-PHYSICS-STATUS.md) for the validated quantities.
 
+The `measured=` line in `sagittarius-a-star.conf` and `m87-star.conf` predates the beam and infall changes; it is left as recorded rather than re-measured. The EHT telescope blur (`eht-beam`) is off by default in both presets (operator decision, 2026-12-03); set `eht-beam=20` or turn on the `eht-look` toggle for the telescope-resolution look.
+
 ## Accuracy labels
 
-Preset accuracy covers the whole scene. Radio false colour, procedural structures and cinematic settings carry the artistic label.
+Preset accuracy covers the whole scene. Radio false colour, procedural structures and cinematic settings carry the artistic label. For measurements, sources and caption controls, see the [named object library](BLACKHOLE-OBJECTS.md).
 
 **About the EHT numbers.** The quoted Sgr A* and M87* figures (masses, shadows, inclinations) come from the Event Horizon Telescope, whose images are *reconstructed interferometric radio observations at a 1.3 mm wavelength*, not visible-light photographs. The presets are visualisations **inspired by those observations and by the models they constrain**, not renderings of the radio data; the rendered colours are a display choice, not physical wavelengths mapped to RGB. The same applies to the `ton-618` and `quasar*` luminosity and mass claims: they are quoted from the literature to set scale and are labelled `artistic`, so nothing in the rendering is a measurement.
 
 | Preset | Accuracy | What it shows | Numbers used |
 |---|---|---|---|
-| sagittarius-a-star | artistic | orange crescent from approximate radio emission, nominally 30 degrees from the pole | 4.0e6 solar masses in the preset, shadow about 52 microarcseconds in EHT 2022, mass and distance estimates in GRAVITY 2019 |
+| sagittarius-a-star | artistic | orange crescent from approximate radio emission, nominally 30 degrees from the pole | 4.154e6 solar masses in the preset, shadow about 52 microarcseconds in EHT 2022, mass and distance estimates in GRAVITY 2019 |
 | m87-star | artistic | approximate radio crescent and jet, nominally 17 degrees from the disk normal | 6.5e9 solar masses, 16.8 Mpc and emission-ring diameter about 42 microarcseconds (EHT 2019). Spin 0.94 and nominal jet inclination 17° follow the model library and viewing geometry in [EHT Paper V](https://doi.org/10.3847/2041-8213/ab0f43). |
-| ton-618 | artistic | hyperluminous quasar: enormous disk, twin jets, dusty torus | published mass and luminosity estimates motivate the display scale. The renderer mass remains on auto |
+| ton-618 | artistic | hyperluminous quasar: enormous disk, twin jets, dusty torus | published mass and luminosity estimates motivate the display scale. The preset uses the estimated published mass |
+| cygnus-x-1 | artistic | hot disk and faint jet around a stellar black hole | black hole mass and orbital inclination from Miller-Jones et al. 2021 |
+| phoenix-a | artistic | quasar scene inspired by the active nucleus of the Phoenix cluster | McDonald et al. 2012 |
+| gw150914 | artistic | inspiral, merger and ringdown | remnant mass and progenitor mass ratio from the 2016 discovery paper |
 | quasar | artistic | bright disk and twin jets, viewed above the disk plane | unified model (Antonucci 1993, Urry and Padovani 1995) |
 | quasar-edge-on | artistic | the same nucleus seen through the torus plane: disk hidden, jets to the sides | same |
 | blazar | artistic | jet pointing at us, strong beaming, disk face-on | Urry and Padovani 1995 |
@@ -33,7 +38,8 @@ Preset accuracy covers the whole scene. Radio false colour, procedural structure
 | binary | artistic | two holes with minidisks inside a circumbinary ring, mutual lensing, gravitational-wave ripples | Kepler orbit; see `BLACKHOLE-SCENES-DESIGN.md` |
 | binary-quasars | artistic | a feeding supermassive pair in faithful colors, mass ratio 0.35, seen from above | OJ 287 as the motivating candidate |
 | merger | artistic | inspiral, coalescence of the shadows, ringdown, the disk refilling; no flash (vacuum mergers emit no light) | Peters 1964 inspiral, GW150914 energy budget |
-| tidal-disruption | artistic | a star torn apart at pericenter; the debris wraps into a flaring disk | Barker's equation, fallback ~ t^(-5/3) |
+| tidal-disruption | artistic | a star with a boiling surface is drawn out toward the hole, a tongue of gas running ahead of it, and is torn apart at pericenter into a turbulent stream of hot gas and grains; the big fragments are solid tumbling bodies of rock, ice and half-molten metal, lit from the hole and crumbling as they near it, the small ones glowing knots, each on its own orbit with a trail along its path; the stream winds into a new spiral disk | Barker's equation, fallback ~ t^(-5/3); debris colour by temperature; the turbulence, the fragment orbits and their materials are art direction |
+| swirl | artistic | a large disk that reads as gas spiralling in: two bright log-spiral arms of fine wound strands with dark lanes between them, dust mottling toward the rim and a hot core, in the hue of the selected palette (ember burns orange) | logarithmic-spiral arm geometry (pitch angle), art direction; not a resolved disk simulation |
 | galaxy-zoom | artistic | a dive from a whole spiral galaxy to the hole in its nucleus | exponential disk, logarithmic arms, Gaussian bulge |
 | three-body | artistic | three equal holes on the figure-eight choreography | Moore 1993, Chenciner and Montgomery 2000 |
 | psychedelic | artistic | the psychedelic palette cross-fading to synthwave | art direction |
@@ -73,6 +79,106 @@ Two presets pin the viewing geometry. Unlike the older presets they pin `disk-in
 Both presets use the shifted Planck palette and single-hole coordinate delay.
 
 Both spinning thin-disk presets pin prograde rotation.
+
+## Catalog object presets
+
+The remaining objects of the [named object library](BLACKHOLE-OBJECTS.md) are
+generated by `tools/bh_objects_gen.py` from `data/blackhole-objects.tsv`; do not
+edit the table by hand. Scene, environment and camera are illustrative, and a
+preset with no catalog mass leaves the mass off.
+
+<!-- bh_objects_gen:begin -->
+| Preset | Accuracy | What it shows | Numbers used |
+|---|---|---|---|
+| ngc-4889 | artistic | NGC 4889 in the Coma cluster hides a quiet black hole of roughly 20 billion suns, with a wide error bar. | 21000000000 solar masses in the preset |
+| ngc-1277 | artistic | NGC 1277's black hole was once called overweight; later measurements disagree, from about 1 to 17 billion suns. | no catalog mass; mass off |
+| holm-15a | artistic | Holm 15A's black hole was weighed by its stars at about 40 billion suns, among the heaviest measured. | 40000000000 solar masses in the preset |
+| s5-0014-81 | artistic | S5 0014+81, a distant blazar; a disk-model fit suggests about 40 billion suns, but the method is indirect. | 40000000000 solar masses in the preset |
+| oj-287 | artistic | OJ 287 flares about every 12 years; one model sees two black holes in orbit, but their masses are disputed. | no catalog mass; mass off |
+| 3c-273 | artistic | 3C 273, the first quasar found: GRAVITY watched its gas disk rotate and weighed the black hole at about 300 million suns. | 260000000 solar masses in the preset |
+| centaurus-a | artistic | Centaurus A, about 12 million light-years away, holds a black hole of roughly 55 million suns behind its dust lane. | 55000000 solar masses in the preset |
+| ngc-1068 | artistic | NGC 1068's black hole, about 10 million suns, is hidden behind a thick dusty ring imaged in infrared. | 8000000 solar masses in the preset |
+| cygnus-a | artistic | Cygnus A, a famous radio galaxy, blows two giant lobes from a black hole of about 2.5 billion suns. | 2500000000 solar masses in the preset |
+| m31-star | artistic | Andromeda's black hole, about 140 million suns, is ringed by a tiny disk of young blue stars. | 140000000 solar masses in the preset |
+| m104 | artistic | The Sombrero Galaxy's bright bulge hides a black hole of about 660 million suns, weighed by its stars. | 660000000 solar masses in the preset |
+| uhz1 | artistic | UHZ1, seen about 470 million years after the Big Bang, may hold an early black hole; the X-ray detection is disputed. | no catalog mass; mass off |
+| ghz9 | artistic | GHZ9, seen about 470 million years after the Big Bang, may host a black hole estimated at tens of millions of suns. | 48000000 solar masses in the preset |
+| j0529-4351 | artistic | J0529-4351, the brightest quasar known: a black hole of about 17 billion suns, estimated to gain about a sun per day. | 17378008287 solar masses in the preset |
+| poniuaena | artistic | Poniua'ena: a quasar seen 700 million years after the Big Bang, with a black hole of about 1.5 billion suns. | 1500000000 solar masses in the preset |
+| apm-08279 | artistic | APM 08279+5255, a lensed quasar 12 billion years back; light echoes suggest about 10 billion suns. | 10000000000 solar masses in the preset |
+| 4c-37-11 | artistic | 4C +37.11 holds two black hole cores about 24 light-years apart, slowly orbiting over an estimated 30,000 years. | no catalog mass; mass off |
+| ngc-4258 | artistic | M106's black hole, about 40 million suns, is weighed by a thin disk of natural masers that also anchors cosmic distances. | 40000000 solar masses in the preset |
+| ngc-4261 | artistic | NGC 4261 shows a dark dust disk around a black hole of about 1.7 billion suns, feeding two radio jets. | 1670000000 solar masses in the preset |
+| ansky | artistic | Ansky woke up in 2019 and now flashes in X-rays every few days; its black hole is estimated at about a million suns. | 1000000 solar masses in the preset |
+| mrk-421 | artistic | Markarian 421 aims its jet almost at Earth; its black hole is estimated at a few hundred million suns. | no catalog mass; mass off |
+| ngc-1275 | artistic | Perseus A's black hole, very roughly a billion suns, blows bubbles in the hot gas of its cluster. | 800000000 solar masses in the preset |
+| hercules-a | artistic | Hercules A's jets drove a shock through its cluster; the black hole behind them has no published mass here. | no catalog mass; mass off |
+| ms0735 | artistic | MS 0735 holds bubbles each about 650,000 light-years wide, carved by its black hole's jets. | no catalog mass; mass off |
+| ngc-3842 | artistic | NGC 3842's black hole, about 10 billion suns, outweighs what its galaxy's stars predict. | 9700000000 solar masses in the preset |
+| ic-1101 | artistic | IC 1101 is one of the largest galaxies known; its black hole has never been weighed, only inferred. | no catalog mass; mass off |
+| ngc-4151 | artistic | NGC 4151, a bright active galaxy, has a black hole of a few tens of millions of suns by several methods. | 37600000 solar masses in the preset |
+| ulas-j1120 | artistic | ULAS J1120+0641 shines from 770 million years after the Big Bang, powered by about 1.5 to 2 billion suns. | 1520000000 solar masses in the preset |
+| smss-j2157 | artistic | J2157-3602, a brilliant early quasar, holds an estimated 34 billion suns of black hole. | 34000000000 solar masses in the preset |
+| h1821-643 | artistic | H1821+643, a quasar inside a galaxy cluster, has a black hole of billions of suns spinning at a moderate rate. | no catalog mass; mass off |
+| cid-947 | artistic | CID-947's black hole, about 7 billion suns, weighs roughly a tenth of its whole galaxy. | 6900000000 solar masses in the preset |
+| m60-ucd1 | artistic | M60-UCD1, a tiny galaxy perhaps stripped from a bigger one, seems to hold a black hole of about 21 million suns. | 21000000 solar masses in the preset |
+| ngc-6240 | artistic | NGC 6240 is two galaxies merging, with two active black holes less than a few thousand light-years apart. | no catalog mass; mass off |
+| m32 | artistic | M32, Andromeda's small companion, holds a black hole of about 2.5 million suns, weighed by its stars. | 2500000 solar masses in the preset |
+| v404-cyg | artistic | V404 Cygni: a black hole of about 9 Suns whose 2015 outburst sent jets swinging in new directions within minutes. | 9 solar masses in the preset |
+| grs-1915 | artistic | GRS 1915+105: a black hole of about 12 Suns, 28,000 light-years away, that fires blobs which seem to outrun light. | 10.1 solar masses in the preset |
+| gx-339-4 | artistic | GX 339-4: a black hole of uncertain mass (about 2 to 10 Suns) that cycles through outbursts every few years. | no catalog mass; mass off |
+| a0620-00 | artistic | A0620-00: a black hole of about 6.6 Suns roughly 3,500 light-years away, among the closest known. | 6.6 solar masses in the preset |
+| xte-j1118 | artistic | XTE J1118+480: a black hole of roughly 7 to 8.5 Suns circled by a small star every 4 hours. | no catalog mass; mass off |
+| gro-j1655 | artistic | GRO J1655-40: a black hole of about 6 Suns whose 1994 jets may or may not have looked faster than light, depending on its distance. | 6.3 solar masses in the preset |
+| lmc-x1 | artistic | LMC X-1: a black hole of about 11 Suns in a neighbouring galaxy, feeding on a giant star every 3.9 days. | 10.91 solar masses in the preset |
+| m33-x7 | artistic | M33 X-7: an eclipsing black hole in another galaxy, recently re-estimated at about 11 Suns instead of 16. | no catalog mass; mass off |
+| ic10-x1 | artistic | IC 10 X-1: a black hole orbiting a Wolf-Rayet star; its once-famous 30-solar-mass estimate is no longer trusted. | no catalog mass; mass off |
+| ss-433 | artistic | SS 433: a probable black hole firing twin jets at about a quarter of light speed, wobbling in a 162-day corkscrew. | no catalog mass; mass off |
+| maxi-j1820 | artistic | MAXI J1820+070: a black hole of about 6 to 9 Suns that flared brightly in 2018, roughly 9,700 light-years away. | no catalog mass; mass off |
+| gaia-bh1 | artistic | Gaia BH1: a quiet black hole of about 9.6 Suns, 1,560 light-years away, betrayed only by the Sun-like star circling it. | 9.62 solar masses in the preset |
+| gaia-bh2 | artistic | Gaia BH2: an unseen black hole of about 9 Suns tugging a red giant around a 3.5-year orbit. | 8.9 solar masses in the preset |
+| gaia-bh3 | artistic | Gaia BH3: a dormant black hole of about 33 Suns, 1,900 light-years away, with an ancient star on an 11.6-year orbit. | 32.7 solar masses in the preset |
+| xte-j1550 | artistic | XTE J1550-564: a black hole of about 9 Suns with a small companion on a 37-hour orbit. | 9.1 solar masses in the preset |
+| grs-1124 | artistic | Nova Muscae 1991: a black hole of about 11 Suns whose 1991 outburst lasted eight months. | 11 solar masses in the preset |
+| cyg-x3 | artistic | Cygnus X-3: a compact object, black hole or neutron star, buried in the wind of a Wolf-Rayet star. | 5 solar masses in the preset |
+| gs-2000 | artistic | GS 2000+25: a black hole of roughly 5.5 to 9 Suns stripping a small orange star. | no catalog mass; mass off |
+| 1e-1740 | artistic | 1E 1740.7-2942: a probable black hole near the Galaxy's centre with twin radio jets. | no catalog mass; mass off |
+| gro-j0422 | artistic | GRO J0422+32: possibly one of the lightest black holes known, about 3 to 4 Suns, though estimates vary. | no catalog mass; mass off |
+| ogle-2011-blg-0462 | artistic | OGLE-2011-BLG-0462: a lone black hole of about 6 to 8 Suns, found only by how it bent a distant star's light. | no catalog mass; mass off |
+| xte-j1650 | artistic | XTE J1650-500: a black hole of perhaps 4 to 7 Suns with a companion on a 7.7-hour orbit. | no catalog mass; mass off |
+| 4u-1543 | artistic | 4U 1543-47: a black hole of several solar masses orbiting a hot A-type star about every 27 hours. | no catalog mass; mass off |
+| v4641-sgr | artistic | V4641 Sgr: a black hole of about 6.4 Suns paired with a hot blue giant star. | 6.4 solar masses in the preset |
+| igr-j17091 | artistic | IGR J17091-3624: a likely black hole whose X-rays pulse in a steady 'heartbeat' rhythm. | no catalog mass; mass off |
+| sn-1997d | artistic | SN 1997D: a faint supernova that may have left a black hole behind; none has been seen directly. | no catalog mass; mass off |
+| w49b | artistic | W49B: a young supernova remnant that may hide a black hole, or may have come from a white dwarf explosion. | no catalog mass; mass off |
+| cxou-j132527 | artistic | In Centaurus A, a brief X-ray flare that may mark a black hole feeding on a hidden companion. | no catalog mass; mass off |
+| gro-j1719 | artistic | GRO J1719-24: a black hole of about 6 Suns, its orbit recently measured at 6.7 hours. | 5 solar masses in the preset |
+| lb-1 | artistic | LB-1 was announced as a 70-solar-mass black hole; later studies found two ordinary stars instead. | no catalog mass; mass off |
+| lmc-x3 | artistic | LMC X-3: a black hole of about 7 Suns in the Large Magellanic Cloud, spinning slowly by current estimates. | 6.98 solar masses in the preset |
+| ngc300-x1 | artistic | NGC 300 X-1: a black hole of perhaps 17 Suns orbiting a Wolf-Rayet star in another galaxy; mass still uncertain. | 17 solar masses in the preset |
+| maxi-j1659 | artistic | MAXI J1659-152: a black hole of roughly 3 to 7.5 Suns with a companion whipping around every 2.4 hours. | no catalog mass; mass off |
+| gs-1354 | artistic | GS 1354-64: a black hole confirmed by its companion's orbital motion, which repeats every 2.5 days. | no catalog mass; mass off |
+| gw151226 | artistic | A lighter pair, about 14 and 8 suns, whose signal chirped for about a second and hinted that at least one hole was spinning. | 20.5 solar masses in the preset |
+| gw170104 | artistic | Two black holes of about 31 and 20 suns merged about a gigaparsec away; their spins were probably not both aligned. | 48.9 solar masses in the preset |
+| gw170608 | artistic | One of the lightest black hole pairs seen merging, about 11 and 8 suns, similar to black holes found in our own galaxy. | 17.8 solar masses in the preset |
+| gw170814 | artistic | First black hole merger caught by three detectors at once, which pinned its sky position about 20 times more tightly. | 53.2 solar masses in the preset |
+| gw190412 | artistic | A lopsided pair: a black hole of about 30 suns swallowed one of about 8, and the signal carried extra higher harmonics. | 37.3 solar masses in the preset |
+| gw190521 | artistic | A brief burst from black holes of an estimated 85 and 66 suns that formed a hole of about 140 suns; the masses depend on the model used. | 142 solar masses in the preset |
+| gw190814 | artistic | A 23-sun black hole merged with a 2.6-sun object that is either the heaviest neutron star or lightest black hole known. | 25.6 solar masses in the preset |
+| gw230529 | artistic | A compact object of about 3.6 suns, likely a light black hole, merged with what was probably a neutron star. | no catalog mass; mass off |
+| gw231123 | artistic | The heaviest black hole pair yet heard, an estimated 190-265 suns in total, with both holes spinning fast. | 222 solar masses in the preset |
+| gw250114 | artistic | The clearest black hole merger yet recorded; it showed the final horizon's area was larger than the two original ones combined. | 62.7 solar masses in the preset |
+| hlx-1 | artistic | A flaring X-ray source in another galaxy, likely a black hole of thousands of suns, though its mass is still uncertain. | no catalog mass; mass off |
+| omega-cen-imbh | artistic | Seven stars racing near the heart of Omega Centauri suggest a black hole of at least 8,200 suns sits there unseen. | no catalog mass; mass off |
+| m82-x1 | artistic | X-ray flickers from a source in galaxy M82 suggest a black hole of about 400 suns, if the timing scales as assumed. | no catalog mass; mass off |
+| ngc205-imbh | artistic | The core of Andromeda's small companion M110 may hold a black hole of a few thousand suns; the evidence is still weak. | no catalog mass; mass off |
+| g1-imbh | artistic | A giant star cluster in Andromeda might hide a black hole of about 20,000 suns, but other studies dispute it. | no catalog mass; mass off |
+| at2022cmc | artistic | A star torn apart by a distant giant black hole launched a jet pointed nearly at Earth, seen from redshift about 1.2. | no catalog mass; mass off |
+| tde-first-context | artistic | In 1988 Martin Rees predicted that stars wandering too close to giant black holes would be torn apart and briefly light up. | no catalog mass; mass off |
+| sdss-j1201-30 | artistic | A star shredded in a quiet galaxy produced a flare with odd dips, possibly a second black hole interrupting the feast. | no catalog mass; mass off |
+| pg1302-102 | artistic | A quasar that seemed to brighten every five years, possibly two giant black holes in a tight orbit; newer data cast doubt. | no catalog mass; mass off |
+| sdss-j1502-1115 | artistic | Two merging galaxies each host an active black hole; a claimed third, very close companion may be just jet hotspots. | no catalog mass; mass off |
+<!-- bh_objects_gen:end -->
 
 ## Screenshots
 
@@ -143,4 +249,17 @@ The shader computes a clamped Schwarzschild circular-orbit speed, and projects i
 | enhanced | The single hole with the 2026-09-29 review improvements bundled: `style=enhanced` (director camera, luminance tone map, disk hot spots and spiral wave, photon ring, bright stars, precessing and duty-cycled jets, burn-in drift) with the four-corner telemetry overlay on. Cost is the enhanced look, not a new scene: measured 52 fps, p95 33.6 ms on the UHD 630 at the weak-class defaults and 60 fps on Mali-G720 and RTX 2060. |
 | ember | Warm blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. A narrow camera sweep around a 45° setting, with spin 0.6. Select Ember explicitly as a preset, palette, or cycle entry. |
 | frost | Cool blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. A narrow camera sweep around a 45° setting, with spin 0.7 and disk streaks 0.6. |
+| lilac | Violet-white rim and indigo sky. Inclination 70 and spin 0.6. |
+| halloween | Burnt orange and purple with green sparks. Inclination 70 and spin 0.6. |
+| winter | Ice blue with gold and red rim accents. Inclination 70 and spin 0.6. |
+| valentine | Rose and magenta with a pink-white rim. Inclination 70 and spin 0.6. |
+| stpatrick | Green and gold with dark emerald edges. Inclination 70 and spin 0.6. |
+| independence | Red, white and blue radial bands. Inclination 70 and spin 0.6. |
+| pride | Artistic radial spectrum. Inclination 70 and spin 0.6. |
+| lunarnew | Red and gold. Inclination 70 and spin 0.6. |
+| diwali | Saffron and gold with warm sparks. Inclination 70 and spin 0.6. |
+| thanksgiving | Amber, brown and deep red. Inclination 70 and spin 0.6. |
+| easter | Muted lilac, mint and butter-yellow. Inclination 70 and spin 0.6. |
+| hanukkah | Deep blue and silver-white. Inclination 70 and spin 0.6. |
+| christmas | Deep green, red and gold. Inclination 70 and spin 0.6. |
 | cygnus | The `cygnus` palette (NCZ-OS 26.10 magenta #E0309E and cyan #22D3EE on violet-black #0B0714) with the enhanced bundle above it and the director camera. Same cost as `enhanced`: the palette only changes colours. |

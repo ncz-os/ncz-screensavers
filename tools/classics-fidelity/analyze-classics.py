@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """analyze-classics.py — Pillow + numpy fidelity/blur metrics for the classics
-audit.  Replaces the magick-based pipeline so it runs anywhere (any test host,
+audit.  Replaces the magick-based pipeline so it runs anywhere (lab host, build host,
 NFS share) without external dependencies beyond Pillow and numpy.
 
 Inputs:

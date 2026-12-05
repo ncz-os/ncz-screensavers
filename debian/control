@@ -15,6 +15,9 @@ Build-Depends:
  ninja-build,
  pkgconf,
  python3,
+ python3-gi,
+ python3-numpy,
+ python3-pil,
  wayland-protocols,
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
@@ -27,6 +30,9 @@ Depends:
  ${shlibs:Depends},
  libglib2.0-0t64 | libglib2.0-0,
  python3,
+ python3-gi,
+ python3-numpy,
+ python3-pil,
  libwayland-client0,
 Recommends:
  grim,
@@ -64,6 +70,9 @@ Depends:
  ${misc:Depends},
  ncz-screensavers (>= ${source:Version}),
  python3,
+ python3-gi,
+ python3-numpy,
+ python3-pil,
  python3-gi,
  gir1.2-gtk-4.0,
 Suggests:

@@ -248,7 +248,8 @@ would compress to. The largest (`julia` at 3.7 MB) is a dense Julia
 fractal — that's what a dense Julia set would compress to. **All
 five shaders and 21 captures were inspected, and every one shows
 the expected shader character, not a black frame or compositor
-fallback.** The sample images are not kept in the repository.
+fallback.** Sample images are bundled under
+`docs/hyprsaver-shots/`.
 
 ### Multiple captures per shader — why this matters
 
@@ -363,6 +364,7 @@ the same `_demo` launch-and-replace lifecycle.
 | `tools/build-hyprsaver.sh`                        | Build wrapper (cargo → `build/hyprsaver/hyprsaver`) |
 | `tools/hyprsaver-wrap.sh`                         | Launch wrapper, one slot, one shader, --list / --quit |
 | `tools/rotation-launcher.sh`                      | Slot picker across `build/*_demo` + hyprsaver shaders |
+| `docs/hyprsaver-shots/*.png`                      | 8 sample captures — one per shader for 5 different shaders (julia, plasma, starfield, wormhole, snowfall) plus 3 mid-cycle rotation captures demonstrating the launch/capture/SIGTERM/launch pattern works end-to-end. Reference images only, ~9.5 MB total |
 | `docs/HYPRSAVER-INTEGRATION-2026-08-20.md`        | This document |
 
 Build artifacts (`build/hyprsaver/hyprsaver`, `build/*_demo`,

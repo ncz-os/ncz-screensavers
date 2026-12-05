@@ -282,7 +282,8 @@ class RenderEnvSourceFieldTests(unittest.TestCase):
 
     def test_render_scale_applied_when_source_is_calibration(self):
         """A 'calibration' source (real measurement) still gets the
-        weak default scale."""
+        weak default scale on a hack that has not opted into the native
+        scale."""
         cal_plan = {
             "gpu": None,
             "offload": False,
@@ -295,7 +296,7 @@ class RenderEnvSourceFieldTests(unittest.TestCase):
             mock.patch.object(ns, "plan_for", return_value=cal_plan),
         ):
             env = ns.render_env(
-                "blackhole_gles3", {"render-scale-mode": "auto"}
+                "xshadertoy_voronoi_gles3", {"render-scale-mode": "auto"}
             )
         self.assertEqual(env.get("NCZ_RENDER_SCALE"), "0.50")
 

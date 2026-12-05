@@ -2,6 +2,9 @@
 /* ncz_audio_layer.c - see ncz_audio_layer.h. */
 #define _POSIX_C_SOURCE 200809L
 #include "ncz_audio_layer.h"
+#ifdef NCZ_SDL
+#include "ncz_platform.h"
+#endif
 
 #include <math.h>
 #include <stdio.h>
@@ -238,9 +241,13 @@ float ncz_audio_layer_phase_at(int index) {
 }
 
 static double mono_now(void) {
+#ifdef NCZ_SDL
+    return ncz_now();
+#else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+#endif
 }
 
 static double clock_now(void) { return g_test_clock ? g_test_clock() : mono_now(); }
@@ -299,7 +306,13 @@ void ncz_audio_layer_configure_optin(const ncz_opts *o, int opt_in) {
 
     /* An unknown mode is "off": the harness validates the option, this is the
      * belt-and-braces path for a raw environment variable. */
+#ifdef NCZ_SDL
+    int audio = 0;
+    if (ncz_audio_layer_mode_code(mode) > 0)
+        fprintf(stderr, "[audio] capture unavailable in the SDL backend\n");
+#else
     int audio = ncz_audio_layer_mode_code(mode);
+#endif
     int mode_off = (audio <= 0);
     if (mode_off) audio = 0;
 

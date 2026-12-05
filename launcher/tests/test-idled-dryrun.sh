@@ -39,7 +39,7 @@ check "everything off" '{"saver":null,"lock":null,"dpms":null,"lock_on_suspend":
 # dev.sinty.lockscreen:idle-delay = hack-idle-delay), so this daemon must arm NO
 # lock timer of its own. Two lock clients started at the same instant otherwise
 # race the lock's renderer socket, the loser's unlink() leaves the survivor with
-# no frame source, and the screensaver never renders (2026-10-13).
+# no frame source, and the screensaver never renders (headless test host, 2026-10-13).
 # Suspend locking stays with the daemon (it covers system suspends the shell
 # does not), so lock_on_suspend remains as the schema has it.
 gsettings set $S mode one

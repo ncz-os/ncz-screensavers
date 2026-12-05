@@ -31,6 +31,7 @@ disk	-	-	-	Disk	Size, heat, structure and spin of the accretion disk	Compact	Vas
 disk	disk-outer	linear	0=7,50=12,100=34
 disk	temperature	linear	0=0.75,50=1,100=1.35
 disk	disk-structure	linear	0=0,50=0,100=1.2
+disk	disk-swirl	linear	0=0,50=0,100=1
 disk	spin	linear	0=0,50=0,100=0.9
 detail	-	-	-	Detail	Ray-march quality and scene quality (above the centre needs a faster GPU)	Fast	Finest
 detail	quality	step	0=low,25=medium,50=auto,75=high,100=ultra

@@ -32,7 +32,7 @@ def test_companion_is_traced_on_the_bent_ray():
     # the star and stream are tested on each geodesic step (old -> pos), not along the
     # straight camera ray, and only when the option is on
     assert "companionAlong" not in FRAG
-    loop = FRAG[FRAG.index("for(int i=0;i<int(u_max_steps);i++)") :]
+    loop = FRAG[FRAG.index("for(int i=0;i<BH_MARCH_CAP;i++)") :]
     assert "if(u_comp>0.&&compSeg(old,pos,color,trans))break;" in loop
     # The companion is built in the world disk plane from the world disk normal;
     # the integrator's positions are world space.

@@ -71,7 +71,7 @@ static inline double bh_thermal_luma(double kelvin,const float rgb[BH_THERMAL_SI
     return y;
 }
 #define BH_THERMAL_TARGET .30
-#define BH_THERMAL_MAX_GAIN 136.
+#define BH_THERMAL_MAX_GAIN 92.
 static inline float bh_thermal_exposure(double kelvin,const float rgb[BH_THERMAL_SIZE][3]) {
     double y=bh_thermal_luma(kelvin,rgb);
     return (float)(BH_THERMAL_TARGET/fmax(y,BH_THERMAL_TARGET/BH_THERMAL_MAX_GAIN));
@@ -107,10 +107,10 @@ static inline double bh_thermal_disk_luma(double temperature,double edge,double 
     }
     return weight>0.?sum/weight:0.;
 }
-/* Mean disk luminance the display gain aims for. It is the same for every
- * spin and temperature, so the frame brightness does not depend on where the
- * inner edge sits or on how redshifted the emitting annuli are. */
-#define BH_THERMAL_MEAN_TARGET .085
+/* Linear disk-luminance target before the display tonemapper. Calibrated so
+ * the 320x180 thermal capture stays within its display-luma and clipping
+ * bounds, including the high-spin prograde samples. */
+#define BH_THERMAL_MEAN_TARGET .03
 static inline float bh_thermal_disk_gain(double temperature,double edge,double outer,int page_thorne,const float rgb[BH_THERMAL_SIZE][3]) {
     double y=bh_thermal_disk_luma(temperature,edge,outer,page_thorne,rgb);
     return (float)(BH_THERMAL_MEAN_TARGET/fmax(y,BH_THERMAL_MEAN_TARGET/BH_THERMAL_MAX_GAIN));

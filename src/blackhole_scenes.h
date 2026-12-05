@@ -18,12 +18,13 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#include "blackhole_tidal.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
 
-#define BH_SCENES "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar"
+#define BH_SCENES "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,random"
 enum { BH_SC_SINGLE, BH_SC_BINARY, BH_SC_MERGER, BH_SC_TDE, BH_SC_GALAXY, BH_SC_THREE, BH_SC_QUASAR, BH_SC_COUNT };
 
 /* Keep the telemetry lookup sized to the scene enum. Quasar used to read a
@@ -68,6 +69,9 @@ typedef struct {
     float sep;      /* separation option, 0 = default */
     float ripples;  /* gravitational-wave ripple strength */
     uint32_t seed;
+    double tidal_ratio, tidal_strength;
+    double body_scale; /* bhi_body_scale(mass) for the tidal stream; 0 = legacy (scale-bodies=off or unset) */
+    int tidal_regime;
 } BhSceneCfg;
 
 /* Everything the shader needs for one frame. */
@@ -80,6 +84,8 @@ typedef struct {
     float tde[4];     /* star position xyz, star radius (0 = gone) */
     float tde2[4];    /* time since pericenter, r_p, pericenter angle, orbit sense */
     float tde3[4];    /* tidal stretch, flare, disk outer radius, disk brightness */
+    double tidal_beta;
+    float tidal[4];   /* enabled, debris fraction, stream length scale, transverse scale */
     float gal[4];     /* arms, pitch (tan), disk scale length, rotation phase */
     float gal2[4];    /* hue, dust, bulge sigma, cycle variation */
     float zoom[4];    /* camera distance (0 = path), star density scale, nebula scale, galaxy brightness */
@@ -252,6 +258,49 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
         f->tde3[2] = (float)(3.8 + (2.3 * rp - 3.8) * bhs_sstep(3, 45, tau));
         /* a faint quiescent disk before, the new disk after the disruption */
         f->tde3[3] = (float)(0.12 + bhs_sstep(2, 18, tau) * (0.45 + 0.9 * exp(-tau / 28.0)));
+        if (c->tidal_strength > 0.) {
+            int regime = c->tidal_regime;
+            int capture = regime == BH_TIDAL_CAPTURE;
+            double ratio = c->tidal_ratio;
+            /* Keep the encounter in frame while preserving its physical beta.
+             * Near the Hills limit the pericenter stays outside the horizon. */
+            double physical_rp = capture ? 1. : fmax(1.01, ratio / 2.2);
+            double beta = ratio / physical_rp;
+            rp = capture ? 1.f : (float)fmax(physical_rp < 2. ? 1.1 : 2.5,
+                                             fmin(14., pow(physical_rp, .42) * 2.2));
+            r = capture ? 1. - .62 * tau : rp * (1. + D * D);
+            f->tde[0] = (float)(r * cos(om + sg * fa));
+            f->tde[1] = (float)(r * sin(om + sg * fa));
+            double fraction = capture ? 0. : tidal_fraction(beta);
+            /* The hole's mass sets the victim's size on every axis (tde[3] is the
+             * radius both the stretch and the transverse scale multiply); the
+             * tidal strain below only deforms it. Unscaled (body_scale <= 0)
+             * keeps the legacy radius. */
+            double bscale = c->body_scale > 0. ? c->body_scale : 1.;
+            f->tde[3] = capture ? (r > 1. ? (float)(.75 * bscale) : 0.f) :
+                (float)(1.35 * bscale * (1. - fraction * bhs_sstep(-.55, .35, D)));
+            double physical_r = capture ? r : physical_rp * (1. + D * D);
+            double stretch = stretch_factor(1., ratio, physical_r, c->tidal_strength);
+            if (capture && r > 1.)
+                stretch += .18 * c->tidal_strength * pow(ratio / r, 3.);
+            f->tde2[1] = rp;
+            f->tde3[0] = (float)stretch;
+            double gain = regime == BHI_STELLAR ? 2.2 : regime == BHI_INTERMEDIATE ? 1.3 : 1.8;
+            f->tde3[1] = capture ? (float)(.06 * flare_envelope(tau / .35) *
+                                          (1. - bhs_sstep(.35, 1.4, tau))) :
+                (float)(gain * fraction * c->tidal_strength * flare_envelope(tau / 4.));
+            f->tde3[2] = (float)(3.8 + fmax(0., 2.3 * rp - 3.8) * bhs_sstep(3, 45, tau));
+            f->tde3[3] = (float)(.12 + f->tde3[1] * bhs_sstep(0, 5, tau));
+            f->tidal_beta = beta;
+            f->tidal[0] = 1;
+            f->tidal[1] = (float)fraction;
+            /* With scale-bodies=auto (body_scale > 0) the stream follows the hole's mass:
+             * heavy holes leave long, thin streams (length x tidal_stretch, width x scale),
+             * light ones short, broad clumps. body_scale 0 keeps the legacy values. */
+            f->tidal[2] = (float)((regime == BHI_STELLAR ? 1.55 : regime == BHI_INTERMEDIATE ? 1.15 : 1.3)
+                                  * tidal_stretch(c->body_scale));
+            f->tidal[3] = (float)tidal_transverse(stretch);
+        }
         break;
     }
     case BH_SC_GALAXY: {
@@ -282,5 +331,33 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
     default:
         break;
     }
+}
+/* Debris sprites of the tidal-disruption scene. body_scale is bhi_body_scale(mass)
+ * (the same value the scene frame's stream uses); <= 0 (scale-bodies=off or unset)
+ * reproduces the legacy count and radius exactly. */
+static int bh_tde_debris_rows(const BhSceneFrame *f,int regime,double strength,double body_scale,
+                              int cap,float data[][BHI_TEXELS][4]){
+ double t=f->tde2[0];
+ if(t<=-1.5||f->tde2[1]<=0.)return 0;
+ int count=debris_count_scaled(regime,f->tidal_beta,strength,cap,body_scale);
+ double grow=fmin(1.,(t+1.5)/3.),age=fmax(0.,t);
+ double e=.95-.7*bhs_sstep(0,50,age);
+ for(int i=0;i<count;i++){
+  int bound=(i%2)==0;
+  double u=(i/2+.5)/((count+1)/2);
+  double angle=bound?u*(8.8*(1.-exp(-age/14.))+.4*grow):
+                     -u*grow*(1.2+fmin(age*.05,1.5))*f->tidal[2];
+  double rp=f->tde2[1],r=rp*(1.+e)/(1.+e*cos(angle));
+  r=bound?r/(1.+r/(14.*rp)):fmin(45.,r*(1.+u*age*.03));
+  double phi=f->tde2[2]+f->tde2[3]*angle;
+  float light=2.f*grow*f->tidal[1]*exp(-age/40.)*(1.-.65*u);
+  const float row[BHI_TEXELS][4]={
+   {r*cos(phi),r*sin(phi),.035*r,tidal_sprite_radius(u,body_scale)},
+   {-.25*sin(phi)*f->tde2[3],.25*cos(phi)*f->tde2[3],0,BHI_DEBRIS},
+   {1.,.54,.26,light},{10500.,0.,0.,0.}
+  };
+  memcpy(data[i],row,sizeof row);
+ }
+ return count;
 }
 #endif

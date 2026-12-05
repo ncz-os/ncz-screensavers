@@ -138,20 +138,20 @@ and checks 30 000 seeded rolls.
 
 | option | schema range | weak | mid | strong | why |
 |---|---|---|---|---|---|
-| `exposure` | 0.2–4 | 0.60–1.40 | 0.60–1.60 | 0.60–1.80 | lower bound keeps the frame off black, upper keeps the disk from clipping |
+| `exposure` | 0.2–4 | 0.60–1.40 | 0.60–1.60 | 0.60–1.60 | lower bound keeps the frame off black, upper keeps the disk from clipping |
 | `disk-brightness` | 0.2–3 | 0.70–1.40 | 0.70–1.50 | 0.70–1.60 | same, relative to the per-launch disk |
-| `bloom` | 0–3 | 0.00 | 0.00–0.90 | 0.00–1.80 | the audit's rule: no bloom on weak; limited on mid |
+| `bloom` | 0–3 | 0.00 | 0.00–0.90 | 0.00–1.20 | the audit's rule: no bloom on weak; limited on mid |
 | `fringe` | 0–1 | 0–0.35 | 0–0.35 | 0–0.35 | fringing adds high-frequency colour, not brightness |
 | `beaming` | 0–2 | 0.50–1.60 | 0.50–1.60 | 0.50–1.60 | keeps both the bright and dim side visible |
 | `star-density` | 0–3 | 0.40–1.00 | 0.50–1.40 | 0.50–1.80 | weak default is halved; cap keeps the star loop bounded |
 | `nebula` | 0–2 | 0.00–0.60 | 0.20–1.20 | 0.20–1.50 | weak halves it, and it is a full-screen fill |
-| `jet` | 0–2 | 0.40–1.50 | 0.40–1.50 | 0.40–1.50 | always-on jets (operator 2026-09-25) |
+| `jet` | 0–2 | 0.40–1.00 | 0.40–1.00 | 0.40–1.00 | always-on jets (operator 2026-09-25); a rolled jet is drawn at 60% so it stays in the background |
 | `hot-sector` | 0–1 | 0.05–0.45 | 0.05–0.45 | 0.05–0.45 | stylized disk feature only |
 | `temperature` | 0.3–1.6 | 0.70–1.30 | 0.70–1.30 | 0.70–1.30 | colour shift, harmless to brightness |
 | `rotation-speed` | 0–3 | 0.40–1.60 | 0.40–1.60 | 0.40–1.60 | motion, no cost |
 | `precession` | 0–4 | 0.30–1.80 | 0.30–1.80 | 0.30–1.80 | motion, no cost |
 | `disk-outer` | 6–80 | 8–30 | 8–30 | 8–30 | larger disks cost fill-rate on weak |
-| `jet-length` | 5–250 | 10–60 | 10–60 | 10–60 | long jets are mostly sky fill |
+| `jet-length` | 5–250 | 10–40 | 10–40 | 10–40 | long jets are mostly sky fill |
 | `jet-beaming` | 0–1.5 | 0.20–1.20 | 0.20–1.20 | 0.20–1.20 | both lobes stay clearly visible (the receding lobe never drops below ~0.45×) |
 | `jet-width` | 0.3–3 | 0.60–1.60 | 0.60–1.60 | 0.60–1.60 | thin/wide collimation, no cost |
 | `spin` | 0–0.998 | 0–0.90 | 0–0.90 | 0–0.90 | the analytic Kerr table is the cost |

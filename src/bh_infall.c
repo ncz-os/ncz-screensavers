@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "bh_infall.h"
+#include "blackhole_tidal.h"
 #include <math.h>
 #include <string.h>
 
@@ -19,6 +20,59 @@ int bhi_profile(double mass, const char *override)
     if (!strcmp(override, "off")) return BHI_OFF;
     if (mass <= 0) return BHI_SUPERMASSIVE;
     return mass < 100 ? BHI_STELLAR : mass < 1e5 ? BHI_INTERMEDIATE : BHI_SUPERMASSIVE;
+}
+
+static double smooth(double x)
+{
+    x = fmax(0, fmin(1, x));
+    return x*x*(3-2*x);
+}
+
+/* Named log-mass anchors for the continuous body scale (see bhi_body_scale).
+ * Numeric literals only: strict C11 forbids a function call in a static initializer. */
+#define BHI_LM_MIN  0.69897000433601886 /* log10(5), 5 Msun */
+#define BHI_LM_MID1 4.0                 /* 1e4 Msun */
+#define BHI_LM_MID2 5.0                 /* 1e5 Msun */
+#define BHI_LM_HIGH 10.0                /* 1e10 Msun */
+#define BHI_LM_MAX  11.0                /* 1e11 Msun */
+
+/* Continuous body-size scale, smooth in log10(mass) with documented anchors:
+ *   ~1.6x near 5..20 Msun (light holes: large clumpy bodies)
+ *   ~1.0x near 1e4..1e5 Msun (intermediate: the legacy size)
+ *   ~0.35x at 1e10 Msun, falling to ~0.28x at 1e11 Msun (supermassive: fine specks)
+ * The curve is flat near each anchor (smoothstep) so there are no steps or slope breaks
+ * at the tier boundaries (100 Msun, 1e5 Msun). Negative mass is the sentinel for
+ * scale-bodies=off and returns 1.0 exactly (legacy behaviour). mass == 0 is the
+ * supermassive default (1e9 Msun). */
+double bhi_body_scale(double mass)
+{
+    if (!(mass >= 0)) return 1.0;  /* scale-bodies=off sentinel (negative; NaN is treated alike) */
+    if (mass == 0) mass = 1e9; /* supermassive default */
+    double lm = fmax(BHI_LM_MIN, fmin(BHI_LM_MAX, log10(mass)));
+    double s;
+    if (lm <= BHI_LM_MID1)
+        s = 1.6 - 0.6 * smooth((lm - BHI_LM_MIN) / (BHI_LM_MID1 - BHI_LM_MIN));
+    else if (lm <= BHI_LM_MID2)
+        s = 1.0;
+    else if (lm <= BHI_LM_HIGH)
+        s = 1.0 - 0.65 * smooth((lm - BHI_LM_MID2) / (BHI_LM_HIGH - BHI_LM_MID2));
+    else
+        s = 0.35 - 0.07 * smooth((lm - BHI_LM_HIGH) / (BHI_LM_MAX - BHI_LM_HIGH));
+    return s;
+}
+
+/* Mass-scaled body cap: more bodies on heavier holes, within BHI_MAX.
+ * Negative mass is the sentinel for scale-bodies=off: the tier cap is returned
+ * unchanged. mass == 0 is the supermassive default (1e9 Msun). At 5..20 Msun the
+ * tier cap is kept; near 1e9 and above the full BHI_MAX applies to every tier. */
+int bhi_body_cap(int tier_cap, double mass)
+{
+    tier_cap = (int)fmax(0, fmin(BHI_MAX, tier_cap));
+    if (!(mass >= 0)) return tier_cap;  /* scale-bodies=off: legacy tier cap */
+    if (mass == 0) mass = 1e9;
+    double lm = fmax(BHI_LM_MIN, fmin(BHI_LM_MAX, log10(mass)));
+    int cap = (int)(tier_cap + (BHI_MAX - tier_cap) * smooth((lm - BHI_LM_MIN) / (BHI_LM_MAX - BHI_LM_MIN)));
+    return (int)fmin(BHI_MAX, fmax(tier_cap, cap));
 }
 
 unsigned bhi_class_mask(const char *list)
@@ -138,14 +192,29 @@ static void spawn(BhiPopulation *pop, BhiBody *b, int initial)
     unsigned mask = profile->colors[b->kind], choices[8], count = 0;
     for (unsigned i = 0; i < 8; i++) if (mask & (1u << i)) choices[count++] = i;
     unsigned color = choices[(unsigned)(count * uniform(pop))];
-    for (int j = 0; j < 3; j++) b->color[j] = colors[color][j] * (.83 + .17 * uniform(pop));
     b->temperature = 2400 + 16000 * uniform(pop);
-    b->radius = profile->size * exp(log(60.) * pow(uniform(pop), 3.4));
+    {
+        /* The colour of a glowing body is that of its temperature, as for a star: red through
+         * yellow-white to blue-white. A quarter of the class colour stays as a hint of what it is.
+         * The picks used to come straight from the table: pink, cyan, violet and green orbs. */
+        double t = b->temperature / 100.0, bb[3];
+        bb[0] = t <= 66 ? 1.0 : fmin(1.0, fmax(0.0, 1.292936186 * pow(t - 60, -0.1332047592)));
+        bb[1] = t <= 66 ? fmin(1.0, fmax(0.0, 0.3900815788 * log(t) - 0.6318414438))
+                        : fmin(1.0, fmax(0.0, 1.129890861 * pow(t - 60, -0.0755148492)));
+        bb[2] = t >= 66 ? 1.0 : t <= 19 ? 0.0 : fmin(1.0, fmax(0.0, 0.5432067892 * log(t - 10) - 1.196254089));
+        /* Softer than before (was .83 to 1). Still one draw per channel, so a body consumes the
+         * same number of random values as it did and the stream does not drift; the temperature is
+         * now drawn before the three channel draws, so which value lands on which channel differs
+         * from the old order (colours changed anyway, by design). */
+        for (int j = 0; j < 3; j++)
+            b->color[j] = (float)((.75 * bb[j] + .25 * colors[color][j]) * (.55 + .12 * uniform(pop)));
+    }
+    b->radius = profile->size * pop->body_scale * exp(log(60.) * pow(uniform(pop), 3.4));
     if (b->kind == BHI_STREAM) b->radius = fmax(b->radius, 5.);
     double u1 = uniform(pop);
     double u2 = uniform(pop);
     double normal = sqrt(-2 * log(u1)) * cos(tau * u2);
-    b->luminosity = profile->luminosity * exp(fmax(-4.5, fmin(4.5, 2.1 * normal))) * .35;
+    b->luminosity = profile->luminosity * pop->body_scale * exp(fmax(-4.5, fmin(4.5, 2.1 * normal))) * .35;
     b->flicker = tau * uniform(pop);
     double node = tau * uniform(pop), inc = 2 * uniform(pop) - 1;
     double a = cos(node), s = sin(node), h = sqrt(1 - inc * inc);
@@ -167,16 +236,26 @@ static void spawn(BhiPopulation *pop, BhiBody *b, int initial)
 }
 
 void bhi_init(BhiPopulation *pop, uint32_t seed, int profile, int cap,
-              unsigned classes_mask, double rate_multiplier, const double *class_roll)
+              unsigned classes_mask, double rate_multiplier, const double *class_roll, double mass)
 {
     *pop = (BhiPopulation){.rng=seed ? seed : 1, .profile=profile,
         .cap=classes_mask && profile<BHI_OFF ? (int)fmax(0, fmin(cap, BHI_MAX)) : 0,
-        .classes=classes_mask, .rate=rate_multiplier};
+        .classes=classes_mask, .rate=rate_multiplier, .mass=mass, .body_scale=1.};
+    bhi_set_scale(pop, mass);
     if (profile < BHI_OFF)
         for (int i = 0; i < BHI_CLASSES; i++)
             pop->weight[i] = bhi_profiles[profile].weight[i] * (class_roll ? class_roll[i] : 1);
     for (int i = 0; i < pop->cap; i++) spawn(pop, &pop->bodies[i], 1);
     pop->next = pop->rate > 0 ? -log(uniform(pop))/pop->rate : INFINITY;
+}
+
+void bhi_set_scale(BhiPopulation *pop, double mass)
+{
+    /* NaN is the same "off" as the negative sentinel: store the sentinel so every
+     * reader (pack_tidal's pop->mass < 0 test included) sees one value. */
+    if (!(mass >= 0)) mass = -1.;
+    pop->mass = mass;
+    pop->body_scale = bhi_body_scale(mass);
 }
 
 void bhi_update(BhiPopulation *pop, double time)
@@ -230,6 +309,58 @@ void bhi_pack(const BhiPopulation *pop, float data[BHI_MAX][BHI_TEXELS][4])
     }
 }
 
+int bhi_pack_tidal(const BhiPopulation *pop, double mass, double strength, int cap,
+                   float data[BHI_MAX][BHI_TEXELS][4], float debris[][BHI_TEXELS][4])
+{
+    bhi_pack(pop, data);
+    if (strength <= 0 || mass <= 0) return 0;
+
+    /* Representative physical bodies. Sprite size is an independent draw. */
+    static const double masses[] = {1., .01, 1e-9, 1e-12, .1};
+    static const double radii[] = {1., .2, .0002, .00001, .45};
+    if (cap > BH_TIDAL_DEBRIS_MAX) cap = BH_TIDAL_DEBRIS_MAX;
+    /* scale-bodies=off (negative pop->mass) must reproduce the legacy debris exactly. */
+    double tidal_scale = pop->mass < 0 ? 0. : pop->body_scale;
+    int count = 0;
+    for (int i = 0; i < pop->cap; i++) {
+        const BhiBody *body = &pop->bodies[i];
+        if (data[i][2][3] <= 0 || body->r <= 0) continue;
+        double ratio = tidal_radius_ratio(mass, masses[body->kind], radii[body->kind]);
+        int regime = tidal_regime(pop->profile, ratio);
+        double beta = ratio / body->r;
+        double stretch = stretch_factor(1., ratio, body->r, strength);
+        if (regime == BH_TIDAL_CAPTURE)
+            stretch += .18 * strength * pow(beta, 3.);
+        if (stretch > 1.) data[i][3][2] = (float)stretch;
+        double fraction = regime == BH_TIDAL_CAPTURE ? 0. : tidal_fraction(beta);
+        float light = data[i][2][3];
+        data[i][2][3] *= 1. - .9 * fraction;
+        int fragments = debris_count_scaled(regime, beta, strength, cap - count, tidal_scale);
+        for (int k = 0; k < fragments; k++) {
+            float (*row)[4] = debris[count++];
+            memcpy(row, data[i], sizeof debris[0]);
+            int bound = k % 2 == 0;
+            double u = (k / 2 + .5) / ((fragments + 1) / 2);
+            /* The debris stream follows the hole's mass: heavy holes tear bodies into
+             * long, thin filaments, light holes leave short, broad clumps. tidal_stretch
+             * is 1/body_scale capped at BH_TIDAL_STRETCH_MAX, and exactly 1 when
+             * scale-bodies=off (pop->mass < 0), which keeps the legacy trail. */
+            double trail = (regime == BHI_STELLAR ? 2.2 : 1.3) * tidal_stretch(tidal_scale);
+            double angle = body->phi + (bound ? 1 : -1) * trail * u;
+            double r = body->r * (bound ? 1. + .65 * sin(tau * .5 * u) : 1. + trail * u);
+            double c = cos(angle), s = sin(angle);
+            for (int j = 0; j < 3; j++) {
+                row[0][j] = r * (c * body->plane[0][j] + s * body->plane[1][j]);
+                row[1][j] = .25 * (-s * body->plane[0][j] + c * body->plane[1][j]);
+            }
+            row[0][3] = fmin(6., fmax(1., body->radius * .35));
+            row[1][3] = BHI_DEBRIS;
+            row[2][3] = light * fraction * (1. - .8 * u) * (regime == BHI_STELLAR ? .65 : .4);
+        }
+    }
+    return count;
+}
+
 void bhi_nucleus_caps(int tier, int quality, int *stars, int *clouds)
 {
     static const int star_cap[] = {150, 500, BHI_NUCLEUS_MAX};
@@ -256,7 +387,9 @@ void bhi_nucleus_seed(uint32_t seed, BhiClusterStar *stars, int star_count,
                       BhiBody *clouds, int cloud_count, double disk_outer)
 {
     static const float star_color[][3] = {{.48,.67,1}, {1,.88,.65}, {1,.54,.29}, {.8,.86,1}};
-    static const float line_color[][3] = {{1,.035,.16}, {.025,.9,.66}, {.58,.17,1}};
+    /* Emission-line clouds: a hint of the line colour over the warm glow of heated gas. These were pure
+     * red, green and violet, which read as coloured stage lights. */
+    static const float line_color[][3] = {{1,.52,.40}, {.78,.86,.72}, {.74,.64,.92}};
     BhiPopulation rng = {.rng = seed ? seed : 1};
     for (int i = 0; i < star_count; i++) {
         BhiClusterStar *s = &stars[i];
@@ -284,7 +417,7 @@ void bhi_nucleus_seed(uint32_t seed, BhiClusterStar *stars, int star_count,
         double e = (narrow ? .17 : .34)*uniform(&rng);
         bhi_bound(b, fmax(6.5+2*e, 2*r), e, tau*uniform(&rng));
         b->radius = (narrow ? 2.8 : .85)*(.65+1.2*uniform(&rng));
-        b->luminosity = .32+1.35*pow(uniform(&rng), 2.);
+        b->luminosity = .6*(.32+1.35*pow(uniform(&rng), 2.));
         b->flicker = uniform(&rng)*tau;
         memcpy(b->color, line_color[i%3], sizeof b->color);
         if (i%12 == 0 || i%12 == 3) {
@@ -367,12 +500,6 @@ void bhi_nucleus_pack(const BhiClusterStar *stars, int star_count, BhiBody *clou
         data[i][3][1] = is_star ? 0 : b->flicker;
         data[i][3][2] = data[i][3][3] = 0;
     }
-}
-
-static double smooth(double x)
-{
-    x = fmax(0, fmin(1, x));
-    return x*x*(3-2*x);
 }
 
 double bhi_torus_depth(const double origin[3], const double direction[3],

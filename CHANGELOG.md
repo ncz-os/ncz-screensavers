@@ -4,7 +4,47 @@ Release history of `ncz-screensavers` (engine, launcher and lock-hosted feed).
 The Debian changelog in `debian/changelog` carries the same entries in package
 form, plus every release before 0.8.10.
 
+## Black Hole 0.1.5 (macOS and Windows installers)
+
+- First public installers: `NCZ-BlackHole-0.1.5.dmg` (app, settings app, screen saver) and
+  `NCZ-BlackHole-Setup-0.1.5.exe`. Builds are not notarized or code-signed; see docs/BLACKHOLE-INSTALL.md.
+- Default scene is `random`, rotating every 5 minutes; scenes the GPU cannot hold are dropped and remembered.
+- macOS: the saver is dismissed by input polling; the Dock and menu bar hide in fullscreen; one engine per display.
+- Render scale starts from a 1080p pixel budget on large panels.
+- Settings read presets from flat or grouped folders.
+- Known issues with measurements: docs/KNOWN-ISSUES.md.
+
 ## Unreleased
+
+- Black Hole: the EHT telescope blur is off by default for Sagittarius A* and
+  M87* (both presets now ship `eht-beam=0`, keeping their palette and physics
+  values). A new `eht-look` on/off toggle in the Look group turns the 20 µas
+  Event Horizon Telescope look back on, from the Linux/Singularity settings
+  pane, the Windows settings app and the Mac saver; the advanced `eht-beam`
+  value still wins when set. Scenes without a known mass and distance keep the
+  sharp image. It shows as a checkbox beside the palette controls in the
+  Windows Settings dialog (the widget sits on the same option row as every
+  other Look entry and the file it saves to is shown in the Settings dialog;
+  the value round-trips through that file on save and reload) and in the
+  Linux pane's Look section. The repo has no macOS settings UI; the Mac saver
+  runs the same engine, which reads the option from the same config file.
+
+- Black Hole starts at native resolution, capped at 1080p on Mali and on Intel
+  above 1440 lines, instead of starting at half resolution on a weak GPU class.
+  The render-scale controller still steps down only when frames miss the 40 ms
+  target. Every other shader screensaver keeps its current default.
+
+- Add Screensaver and Wallpaper quick settings tiles, visible by default. The
+  Screensaver tile opens the plugin's settings page; the Wallpaper tile opens a
+  self-contained detail page that shows the current picture and offers a
+  "Choose picture" button that writes the chosen file to the desktop wallpaper
+  setting (`dev.sinty.desktop` `background-picture-uri`), disabled when the
+  desktop schema or key is missing. Both can be hidden or reordered in the
+  Quick Settings editor.
+
+- Add opt-in mass-dependent tidal stretching, capture and debris in Black Hole.
+  Use `--tidal=auto` or `--tidal=strong` to enable the model.
+- Add six named Black Hole objects with sourced estimates and optional captions.
 
 - Add a CPU-baked Kerr shadow and thin-disk lensing for spinning single black holes.
   The new `--kerr=off|auto|on` option (default `auto`) ray-traces the shadow and
@@ -26,6 +66,7 @@ Default Black Hole scenes now have nearly aligned disks and jets. Pinned equator
   the environment or `--torus=off --clouds=off` to keep the cluster without dust
   or line clouds.
 
+- Add the Black Hole lilac palette, eleven holiday palettes, and seeded seasonal cycling.
 - Add the Black Hole frost palette and preset and an artistic disk streaks option.
 - Add the Black Hole ember palette and preset with a warm blackbody ramp and reduced relativistic transport.
 - Add seeded mass-dependent infall, rename the thermal palette and add an EHT telescope beam.
@@ -56,6 +97,17 @@ Default Black Hole scenes now have nearly aligned disks and jets. Pinned equator
 - A11. Measured single-hole shadow and ring-position errors across tier budgets.
 - A12. Added a physics status table with CPU measurements and rendering costs.
 - B. Fixed telemetry pixel-pack handling, framebuffer selection, contrast sampling and long clock gaps.
+
+## 0.8.23 (2026-11-23)
+
+- Black Hole: supermassive environment (dusty torus, line clouds, nuclear star
+  cluster), seeded automatic disk tilt capped at 15 degrees, seeded infall
+  bodies with mass-aware environments, and an EHT-style beam.
+- Black Hole: ember and frost palettes; Kerr shadow with a load-independent
+  bake, cancel and ring state; mass-dependent tidal disruption and debris.
+- Idle-aware Black Hole console saver daemon.
+- Fixed stale test expectations on master (exposure, xshadertoy sync,
+  magmasimplex options).
 
 ## 0.8.22 (2026-11-18)
 

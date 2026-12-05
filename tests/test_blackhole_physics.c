@@ -245,12 +245,12 @@ int main(void){
         CHECK(fabs(xyz[0]/sum-locus[i][1])<.005 && fabs(xyz[1]/sum-locus[i][2])<.005);
     }
     double last_gain=bh_thermal_exposure(0,lut);
-    CHECK(last_gain==136.f);
+    CHECK(last_gain==BH_THERMAL_MAX_GAIN);
     for(int kelvin=2500;kelvin<=8000;kelvin+=500){
         double gain=bh_thermal_exposure(kelvin,lut),xyz[3],unit[3];
         bh_thermal_xyz(kelvin,xyz);
         bh_thermal_xyz(6500,unit);
-        CHECK(gain<=last_gain&&gain>0.&&gain<=136.);
+        CHECK(gain<=last_gain&&gain>0.&&gain<=BH_THERMAL_MAX_GAIN);
         /* Below 3000 K the LUT's sRGB gamut floor lifts its luma slightly. */
         if(kelvin>=3500)CHECK(gain<last_gain && fabs(gain*xyz[1]/unit[1]-.30)<.008);
         last_gain=gain;
@@ -278,8 +278,8 @@ int main(void){
                     for(int c=0;c<3;c++)y+=wt[c]*(lut[j][c]+(ux-j)*(lut[j+1][c]-lut[j][c]));
                     sum+=gain*y*w;wsum+=w;
                 }
-                if(gain<136.f)CHECK(fabs(sum/wsum/BH_THERMAL_MEAN_TARGET-1)<.03);
-                CHECK(gain>0.f&&gain<=136.f);
+                if(gain<BH_THERMAL_MAX_GAIN)CHECK(fabs(sum/wsum/BH_THERMAL_MEAN_TARGET-1)<.03);
+                CHECK(gain>0.f&&gain<=BH_THERMAL_MAX_GAIN);
                 (void)last;
             }
         }

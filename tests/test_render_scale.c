@@ -184,9 +184,24 @@ int main(void) {
                                NCZ_RENDER_WARMUP_FRAMES);
         int early = 0;
         unsigned long g;
+        /* An ordinary overload (under 4.5 times the target) changes nothing in the warm-up. */
         for (g = 1; g <= NCZ_RENDER_WARMUP_FRAMES; g++)
-            if (ncz_render_scale_update(&c, 500.0, g)) early++;
+            if (ncz_render_scale_update(&c, 150.0, g)) early++;
         CHECKF(early == 0, "controller reacted during the warm-up (%d changes)\n", early);
+        /* A severe one changes nothing in the first 30 frames (compile hitches), and is acted on
+         * at once after them: a GPU drawing two frames a second cannot wait out 120 frames. */
+        ncz_render_scale_init(&c, 1.0, NCZ_RENDER_SCALE_MIN, 1.0,
+                               NCZ_RENDER_TARGET_MS, NCZ_RENDER_REALLOC_FRAMES,
+                               NCZ_RENDER_WARMUP_FRAMES);
+        early = 0;
+        for (g = 1; g <= 30; g++)
+            if (ncz_render_scale_update(&c, 500.0, g)) early++;
+        CHECKF(early == 0, "controller reacted to the first frames (%d changes)\n", early);
+        int late = 0;
+        for (g = 31; g <= 40; g++)
+            if (ncz_render_scale_update(&c, 500.0, g)) late++;
+        CHECKF(late >= 1 && ncz_render_scale_value(&c) < 0.5,
+               "a severe overload after the first frames was not acted on (%d changes)\n", late);
     }
 
     /* ---- 8. a shrink step is capped at 1/8, not forced to it ---------- */

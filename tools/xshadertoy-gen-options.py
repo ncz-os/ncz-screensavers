@@ -22,6 +22,7 @@ validation (the tool resolves each preset with --print-config and compares).
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -172,6 +173,7 @@ def main():
                     check=False,
                     text=True,
                     errors="replace",
+                    env={**os.environ, "NCZ_PRESET_DIR": str(pdir)},
                     cwd=root,
                     timeout=60,
                 )

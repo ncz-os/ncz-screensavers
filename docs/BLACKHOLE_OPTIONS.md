@@ -13,7 +13,7 @@ asserts every option and uniform name in this doc exists in the source.
 
 ## Runtime versus compile-time
 
-- **Runtime** (this doc): all 137 options below. Set via command line,
+- **Runtime** (this doc): all 147 options below. Set via command line,
   `NCZ_BLACKHOLE_*` environment, the saved config file, presets, or the
   chooser plugin (TSV + env column). Parsed once per launch in
   `ncz_hack_preinit` (`src/gles3_blackhole.c`), resolved in `bh_resolve`;
@@ -35,11 +35,13 @@ asserts every option and uniform name in this doc exists in the source.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `preset` | string | `` |  |  | `NCZ_BLACKHOLE_PRESET` | Look | Named bundle of options (see --list-presets): applied above the saved config file and below environment and command line. |
 | `randomize` | enum | `off` | off,look,everything |  | `NCZ_BLACKHOLE_RANDOMIZE` | Look | Re-roll the look on each start. |
-| `palette` | enum | `stylized` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost |  | `NCZ_BLACKHOLE_PALETTE` | Look | stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). thermal: shifted Planck colour mapped to the display at one chosen exposure (faithful is an alias). singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false colour by design (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. cygnus: the NCZ-OS 26.10 magenta and cyan on violet-black. ember: Warm blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. frost: Cool blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. |
-| `eht-beam` | float | `0` | 0..60 | µas | `NCZ_BLACKHOLE_EHT_BEAM` | Look | Telescope resolution effect. Gaussian full width at half maximum in microarcseconds, using the scene mass and source distance. Zero disables it. |
+| `palette` | enum | `stylized` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_PALETTE` | Look | stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). thermal: shifted Planck colour mapped to the display at one chosen exposure (faithful is an alias). singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false colour by design (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. cygnus: the NCZ-OS 26.10 magenta and cyan on violet-black. ember: Warm blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. frost: Cool blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. Lilac is a cool violet hybrid. Holiday palettes are available by name. |
+| `seasonal` | enum | `off` | auto,off,stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_SEASONAL` | Look | Auto uses the launch-day holiday palette in half of seeded cycles when palette is unset and a window is active; with no active window it stays in the configured sequence. Off disables automatic selection. A palette name pins it. |
+| `eht-look` | bool | `false` |  |  | `NCZ_BLACKHOLE_EHT_LOOK` | Look | Blurs the image like the Event Horizon Telescope saw it (20 µas beam). Off keeps the sharp ray-traced image. Applies to single holes with a known mass and distance (Sgr A*, M87*). |
+| `eht-beam` | float | `0` | 0..60 | µas | `NCZ_BLACKHOLE_EHT_BEAM` | Look | Telescope resolution effect. Gaussian full width at half maximum in microarcseconds, using the scene mass and source distance. Zero disables it. An explicit value overrides the EHT look toggle. |
 | `eht-distance` | float | `0` | 0..1000 | Mpc | `NCZ_BLACKHOLE_EHT_DISTANCE` | Look | Physical source distance for the telescope beam. Zero requires a preset with a source distance. |
 | `palette-transition` | float | `8` | 0..120 | s | `NCZ_BLACKHOLE_PALETTE_TRANSITION` | Look | Seconds to cross-fade when the palette changes (palette cycling). |
-| `cycle-palettes` | string | `` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost |  | `NCZ_BLACKHOLE_CYCLE_PALETTES` | Look | Comma separated palettes to cycle through after the first one. Empty disables cycling. |
+| `cycle-palettes` | string | `` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_CYCLE_PALETTES` | Look | Comma separated palettes to cycle through after the first one. Empty disables cycling. |
 | `cycle-interval` | float | `90` | 5..3600 | s | `NCZ_BLACKHOLE_CYCLE_INTERVAL` | Look | Seconds each palette stays before cross-fading to the next one in the cycle list. |
 | `exposure` | float | `1` | 0.2..4 | x | `NCZ_BLACKHOLE_EXPOSURE` | Look | Overall brightness multiplier applied before tone mapping. |
 | `disk-brightness` | float | `1` | 0.2..3 |  | `NCZ_BLACKHOLE_DISK_BRIGHTNESS` | Look | Surface brightness of the accretion disk relative to the per-launch value. |
@@ -56,6 +58,7 @@ asserts every option and uniform name in this doc exists in the source.
 | `shutter` | float | `0` | 0..360 | | `NCZ_BLACKHOLE_SHUTTER` | Camera | Screen-space motion blur in degrees of a frame, when temporal AA is active. 0 disables blur. |
 | `disk-streaks` | float | `0` | 0..1 | | `NCZ_BLACKHOLE_DISK_STREAKS` | Look | Artistic orbital texture stretch. 0 keeps the original texture. 1 gives a 6:1 radial-to-azimuthal frequency multiplier. |
 | `disk-shear` | float | `0` | 0..1 | | `NCZ_BLACKHOLE_DISK_SHEAR` | Look | Advect turbulence with the local orbital angular speed. 0 keeps the original texture. |
+| `disk-swirl` | float | `0` | 0..1 | | `NCZ_BLACKHOLE_DISK_SWIRL` | Look | Galactic-swirl disk texture: a logarithmic-spiral phase wind shears the orbital noise into spiral filaments, opens radial dust lanes, and lowers the brightness floor. 0 keeps the original flat-disk texture bit-identical; 1 is the full swirl (`swirl` preset). |
 | `light-travel-time` | bool | `false` |  | | `NCZ_BLACKHOLE_LIGHT_TRAVEL_TIME` | Physics | Delay disk patterns along single-hole table rays in Schwarzschild coordinate time. |
 | `synchrotron` | bool | `false` |  | | `NCZ_BLACKHOLE_SYNCHROTRON` | Physics | Single-hole optically thin radio flow with approximate absorption and EHT false colour. |
 | `hardening` | float | `1` | 1..3 | | `NCZ_BLACKHOLE_HARDENING` | Look | Thermal colour temperature multiplier with inverse fourth-power dilution. 1 disables hardening. |
@@ -79,7 +82,7 @@ asserts every option and uniform name in this doc exists in the source.
 | `framing` | enum | `close` | close,legacy | | `NCZ_BLACKHOLE_FRAMING` | Camera | close holds the default single-hole camera near ten degrees elevation with a large shadow; legacy retains the random path. |
 | `taa` | enum | `auto` | auto,on,off | | `NCZ_BLACKHOLE_TAA` | System | One history buffer with image-motion reprojection and YCoCg variance clipping. auto enables on mid/weak GPUs. Captures bypass it. |
 | `star-density` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_STAR_DENSITY` | Look | Multiplier on the number of background stars. |
-| `mass` | string | `auto` | auto, off, 5..1e10 | — | `NCZ_BLACKHOLE_MASS` | Look | auto draws 5..1e10 Msun logarithmically; off preserves legacy framing and speed; numeric pins mass. Artistic observer-distance law. |
+| `mass` | string | `auto` | auto, off, 5..1e11 | — | `NCZ_BLACKHOLE_MASS` | Look | auto draws 5..1e10 Msun logarithmically; off preserves legacy framing and speed; numeric pins mass from 5 to 1e11 Msun. Artistic observer-distance law. |
 | `lens-boost` | float | `1` | 1..2 | — | `NCZ_BLACKHOLE_LENS_BOOST` | Look | Artistic background-only deflection gain. 1 preserves GR; unpinned mass=auto uses 1.25. |
 | `ejecta` | enum | `on` | off,on,rich | — | `NCZ_BLACKHOLE_EJECTA` | Look | Analytic jet knots and broad disk wind on the existing bent ray samples; off restores the previous jet. |
 | `ejecta-rate` | float | `1` | 0..4 | — | `NCZ_BLACKHOLE_EJECTA_RATE` | Look | Outward wind animation rate; zero disables the added emission. |
@@ -103,11 +106,12 @@ asserts every option and uniform name in this doc exists in the source.
 | `jet-width` | float | `1` | 0.3..3 |  | `NCZ_BLACKHOLE_JET_WIDTH` | Look | Multiplier on the collimation (width) of both jets. |
 | `jet-color` | enum | `auto` | auto,palette,blue,white,orange,cyan |  | `NCZ_BLACKHOLE_JET_COLOR` | Look | Colour of the jets: auto and palette track the disk palette; blue, white, orange, cyan are fixed non-thermal colours, consistent across palettes. |
 | `hot-sector` | float | `0.22` | 0..1 |  | `NCZ_BLACKHOLE_HOT_SECTOR` | Look | Amplitude of the rotating bright sector in the stylized palette. |
-| `scene` | enum | `single` | single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar |  | `NCZ_BLACKHOLE_SCENE` | Scene | single: one black hole (default). |
+| `scene` | enum | `random` | single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,random |  | `NCZ_BLACKHOLE_SCENE` | Scene | random: pick a scene at launch and move on to another every scene-rotate seconds, skipping scenes this GPU cannot hold at a playable frame rate (default). single: one black hole. |
 | `scene-quality` | enum | `auto` | auto,light,rich |  | `NCZ_BLACKHOLE_SCENE_QUALITY` | Scene | light: thin-lens approximation for integrated GPUs; rich: every ray is integrated through the field of all holes. |
 | `mass-ratio` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_MASS_RATIO` | Scene | Mass of the lighter hole divided by the heavier one (binary and merger); 0 = random per launch or per merger. |
 | `separation` | float | `0` | 0..40 | Rs | `NCZ_BLACKHOLE_SEPARATION` | Scene | Orbital separation in Schwarzschild radii of the heavier hole (binary, merger start, three-body size); 0 = scene default. |
 | `scene-cycle` | float | `0` | 0..3600 | s | `NCZ_BLACKHOLE_SCENE_CYCLE` | Scene | Seconds per cycle of the repeating scenes (merger, tidal-disruption, galaxy-zoom); 0 = scene default (75, 110, 80). |
+| `scene-rotate` | float | `300` | 0..3600 | s | `NCZ_BLACKHOLE_SCENE_ROTATE` | Scene | With scene random: seconds before the saver moves on to another scene; 0 = keep the first pick. A scene that cannot hold the frame rate on this GPU is dropped and remembered. |
 | `ripples` | float | `1` | 0..2 | x | `NCZ_BLACKHOLE_RIPPLES` | Scene | Strength of the artistic gravitational-wave ripples (binary and merger). |
 | `lens` | float | `0` | 0..6 | deg | `NCZ_BLACKHOLE_LENS` | Camera | Zoom factor of the view: vertical field of view is about 2 atan(1/lens) (1 = 90 degrees, immersive; 2.5 to 3.5 = a compressed, telephoto... |
 | `frame-x` | float | `0` | -1..1 |  | `NCZ_BLACKHOLE_FRAME_X` | Camera | Shifts the composition sideways (negative puts the hole right of center, 0.55 is about a third of a 16:9 frame). |
@@ -137,10 +141,13 @@ asserts every option and uniform name in this doc exists in the source.
 | `torus-density` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_TORUS_DENSITY` | Physics | Artistic extinction and scattering strength. Zero removes the torus. |
 | `clouds` | enum | `normal` | off,light,normal,rich |  | `NCZ_BLACKHOLE_CLOUDS` | Physics | Artistic red, teal and mixed ionised clouds in supermassive nuclei. Bound cloud motion uses Schwarzschild test-particle orbits. |
 | `infall` | enum | `normal` | off,light,normal,rich |  | `NCZ_BLACKHOLE_INFALL` | Physics | Seeded bodies in single-hole scenes. Test-particle orbits use Schwarzschild gravity. Appearance and population are artistic. Heating and tides are approximate. The weak tier defaults to light. Off disables the environment. |
+| `tidal` | enum | `off` | auto,off,strong | x | `NCZ_BLACKHOLE_TIDAL` | Physics | Auto scales tides with mass. Off restores legacy visuals. Strong multiplies tidal strain above onset and debris yield by 1.5. |
+| `debris-level` | enum | `auto` | auto,low,medium,high | x | `NCZ_BLACKHOLE_DEBRIS_LEVEL` | Physics | Caps new tidal debris sprites at 8, 24 or 48. Auto uses the GPU tier cap. The GPU tier can lower any setting. |
 | `infall-rate` | float | `1` | 0..4 | x | `NCZ_BLACKHOLE_INFALL_RATE` | Physics | Multiplier for randomized replacement arrivals. Zero disables replacements. |
 | `infall-classes` | string | `all` | all,stars,clouds,debris,comets,streams |  | `NCZ_BLACKHOLE_INFALL_CLASSES` | Physics | Comma-separated classes. All uses the environment mix. |
 | `infall-time-scale` | float | `1` | 0..8 | x | `NCZ_BLACKHOLE_INFALL_TIME_SCALE` | Physics | Scales the compressed orbit clock. Zero stops the bodies. |
 | `infall-max` | int | `0` | 0..64 |  | `NCZ_BLACKHOLE_INFALL_MAX` | Physics | Limits the number of orbiting and plunging bodies. Zero uses the tier and environment cap. |
+| `scale-bodies` | enum | `auto` | auto,off |  | `NCZ_BLACKHOLE_SCALE_BODIES` | Physics | Auto scales body sizes, brightness and tidal debris with the hole's mass: heavy holes show fine specks and thin long streams, light holes large clumpy bodies. Off keeps the legacy tier sizes exactly. |
 | `environment` | enum | `auto` | auto,stellar,intermediate,supermassive,off |  | `NCZ_BLACKHOLE_ENVIRONMENT` | Physics | Auto selects by black hole mass. Stellar adds a feeding companion. Intermediate models a globular cluster. Supermassive models a galactic nucleus. Distances and populations are artistically compressed. Off disables infall. |
 | `companion` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_COMPANION` | Physics | Strength of the blue supergiant companion and feeding stream. Stellar environments enable it by default. The star and stream follow the bent light rays and can be hidden by the disk or shadow. Artistic. |
 | `style` | enum | `classic` | classic,enhanced |  | `NCZ_BLACKHOLE_STYLE` | Look | classic: the original Black Hole look (default). enhanced: thermal disk material by default (an explicit palette wins), plus the director camera for flyby=auto, luminance tone map, disk hot spots and spiral wave, photon ring, bright star layer, jet precession and occlusion, jet duty 0.75 and burn-in drift. Options set explicitly always win. |
@@ -151,9 +158,12 @@ asserts every option and uniform name in this doc exists in the source.
 | `tonemap` | enum | `classic` | classic,luminance,aces |  | `NCZ_BLACKHOLE_TONEMAP` | Look | classic: the original per-channel curve (default). |
 | `disk-structure` | float | `0` | 0..2 | x | `NCZ_BLACKHOLE_DISK_STRUCTURE` | Look | Strength of the orbiting hot spots and the spiral density wave in the disk. |
 | `lensing` | bool | `true` |  |  | `NCZ_BLACKHOLE_LENSING` | Physics | Turn off to draw straight rays (debugging). |
+| `caption` | enum | `auto` | auto,off,always |  | `NCZ_BLACKHOLE_CAPTION` | Look | Named object caption. Auto shows it for the first 12 seconds. Off hides it. Always keeps it visible. |
 | `telemetry-font` | enum | `hud` | hud,classic |  | `NCZ_BLACKHOLE_TELEMETRY_FONT` | Look | Telemetry bitmap font: hud uses squared 7x11 cells; classic preserves the original 5x8 face. Integer nearest sampling, tabular figures, no blur. Applied at next start. |
 | `telemetry` | bool | `true` |  |  | `NCZ_BLACKHOLE_TELEMETRY` | Look | Four-corner telemetry readout (encounter, geometry, render, clock), drawn by the engine as the final pass. On by default; the cygnus and enhanced presets turn it on. |
 | `telemetry-contrast` | bool | `true` |  |  | `NCZ_BLACKHOLE_TELEMETRY_CONTRAST` | Look | Automatic per-corner text colour for the telemetry overlay: each corner samples the brightness behind it about twice a second and picks the dim amber or a near-black ink, whichever reaches the 4.5:1 contrast target (with hysteresis and smoothing). On by default; off keeps the dim amber everywhere. |
+| `promo` | bool | `true` |  |  | `NCZ_BLACKHOLE_PROMO` | Look | A larger line at the bottom centre of the frame showing www.ncz-os.com, drawn by the engine as the last pass and kept legible by the same automatic ink choice as the telemetry overlay. On by default; set promo=false to hide it. Re-read at the next start: the option set is resolved once per process. |
+| `facts` | bool | `true` |  |  | `NCZ_BLACKHOLE_FACTS` | Look | A short black hole fact under the project link, changing about every 12 seconds. Facts come from the sourced object catalog and a list of well-known physics and history; none is shown when the frame is too small to hold two lines of text. |
 | `capture` | string | `` |  |  | `NCZ_BLACKHOLE_CAPTURE` | Capture | Capture-quality mode: write frames as 16-bit PNG to this printf pattern (for example shots/bh-%04d.png) and exit. |
 | `capture-at` | float | `0` | 0..36000 | s | `NCZ_BLACKHOLE_CAPTURE_AT` | Capture | Scene time of the first captured frame (the animation clock is driven by the capture, not the wall clock). |
 | `capture-frames` | int | `1` | 1..100000 |  | `NCZ_BLACKHOLE_CAPTURE_FRAMES` | Capture | Number of frames to capture. |
@@ -170,6 +180,21 @@ asserts every option and uniform name in this doc exists in the source.
 | `sweep-range` | float | `60` | 0..90 |  | `NCZ_BLACKHOLE_SWEEP_RANGE` | Camera | Half-amplitude of the inclination sweep (flyby=sweep): the camera moves between the base inclination minus this and plus this. 0 holds the camera at the base inclination. |
 | `sweep-phase` | float | `0` | 0..360 |  | `NCZ_BLACKHOLE_SWEEP_PHASE` | Camera | Starting phase of the inclination sweep (flyby=sweep): 0 starts at the base inclination moving toward face-on. Only the sweep direction still comes from the seed. |
 | `seed` | int | `0` | 0..4.29497e+09 |  | `NCZ_BLACKHOLE_SEED` | System | Fixes the per-launch randomness so a run can be reproduced; 0 = random. |
+
+### Disk swirl (galactic swirl preset)
+
+`disk-swirl` (float, `0`..`1`, default `0`, env `NCZ_BLACKHOLE_DISK_SWIRL`,
+preset `swirl`) applies a logarithmic-spiral phase wind
+`phi' = phi + k*ln(r) - omega(r)*t` to the disk's orbital noise lookup:
+the noise is azimuthally stretched (filaments wind like galactic arms),
+radial dust-lane gaps are opened, and the brightness modulation floor is
+lowered. At `0` the shader path is bit-identical to the original flat disk;
+at `1` (the `swirl` preset) the full swirl is active. The Keplerian term is
+bounded by the existing 80 s shear window, so large scene times do not lose
+fp32 precision. The swirl-contrast metric (`tools/bh-swirl-metric.py`) gates
+the azimuthal variance of disk luminance at fixed annulus radius: the
+baseline (`disk-swirl=0`) must stay below `0.08` CV and the swirl case must
+exceed `1.4` times that baseline at normalized radius `0.5`.
 
 ## Shader uniforms
 
@@ -192,6 +217,7 @@ once in `init_blackhole` with the `L` / `LS` binding macros). Uniforms are
 | `u_disk_emission`, `u_turbulence` | `disk-emission`, `turbulence` |
 | `u_tonemap` | `tonemap` |
 | `u_structure` | `disk-structure` |
+| `u_disk_swirl` | `disk-swirl` |
 | `u_photon_ring` | `photon-ring` |
 | `u_bright_stars` | `bright-stars` |
 | `u_star_density` | `star-density` |
@@ -239,7 +265,7 @@ once in `init_blackhole` with the `L` / `LS` binding macros). Uniforms are
 
 ### Scene (computed per frame from scene state)
 
-`u_holes`, `u_scn`, `u_gw`, `u_gw2`, `u_fx`, `u_tde`, `u_tde2`, `u_tde3`,
+`u_holes`, `u_scn`, `u_gw`, `u_gw2`, `u_fx`, `u_tde`, `u_tde2`, `u_tde3`, `u_tidal`,
 `u_gal`, `u_gal2`, `u_zoom` — driven by `scene`, `scene-quality`,
 `mass-ratio`, `separation`, `scene-cycle`, `ripples` via the scene fields
 (`bh_tick`, `bh_frame_uniforms`).

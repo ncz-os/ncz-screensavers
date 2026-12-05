@@ -94,10 +94,35 @@ static const ncz_opt_def *find_opt(const ncz_opt_def *opts, size_t n, const char
 }
 
 static char *write_conf(const char *body) {
-    static char path[] = "/tmp/ncz_ms_opts_test_XXXXXX";
+    static char path[4096];
     static int made;
-    if (!made) { int fd = mkstemp(path); (void)close(fd); made = 1; }
-    FILE *f = fopen(path, "w"); fputs(body, f); fclose(f);
+    if (!made) {
+        const char *dir = getenv("TMPDIR");
+        if (!dir || !*dir) dir = ".";
+        int n = snprintf(path, sizeof path, "%s/ncz_ms_opts_test_XXXXXX", dir);
+        if (n < 0 || (size_t)n >= sizeof path) {
+            fprintf(stderr, "cannot form Magmasimplex test fixture path\n");
+            exit(EXIT_FAILURE);
+        }
+        int fd = mkstemp(path);
+        if (fd < 0) {
+            perror("cannot create Magmasimplex test fixture");
+            exit(EXIT_FAILURE);
+        }
+        (void)close(fd);
+        made = 1;
+    }
+    FILE *f = fopen(path, "w");
+    if (!f) {
+        perror("cannot open Magmasimplex test fixture");
+        exit(EXIT_FAILURE);
+    }
+    int failed = fputs(body, f) == EOF;
+    if (fclose(f) != 0) failed = 1;
+    if (failed) {
+        fprintf(stderr, "cannot write Magmasimplex test fixture\n");
+        exit(EXIT_FAILURE);
+    }
     return path;
 }
 

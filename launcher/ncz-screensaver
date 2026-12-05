@@ -152,6 +152,12 @@ RENAMED_IDS = {
 }
 COPY_BUDGET_MS = 8.0  # measured dGPU-to-scanout copy above this lowers the render scale
 WEAK_DEFAULT_SCALE = 0.5  # render scale shader hacks get on a weak GPU in Auto
+# Hacks that define ncz_hack_native_scale() returning 1 in their C source start
+# at native resolution whatever the GPU class, so Auto mode leaves their render
+# scale alone (the C harness enforces the same for the scale it starts with).
+# Keep this set and the C hook definitions in agreement; the launcher tests
+# read the sources and fail when one side drifts.
+NATIVE_SCALE_HACKS = frozenset({"blackhole_gles3"})
 GPU_ENV_NEVER = ("DRI_PRIME", "__NV_PRIME_RENDER_OFFLOAD", "__VK_LAYER_NV_optimus")
 SECRET_WORDS = ("password", "token", "secret")
 
@@ -2062,10 +2068,14 @@ def render_env(hack_id, settings, plan=None):
         and cap == 0
     ):
         cap = default_render_cap(hack_id)
-    if (
+    auto_scale = (
         "render-scale" not in override
         and scale >= 1.0
         and str(settings.get("render-scale-mode", "auto")) == "auto"
+        and hack_id not in NATIVE_SCALE_HACKS
+    )
+    if (
+        auto_scale
         and is_shader_hack(hack_id)
         and (plan or plan_for(hack_id, settings))["class"] == "weak"
         # Only apply the weak default scale when the class came from a real
@@ -2076,13 +2086,7 @@ def render_env(hack_id, settings, plan=None):
     ):
         scale = WEAK_DEFAULT_SCALE
     plan = plan or plan_for(hack_id, settings)
-    if (
-        plan["class"] == "mid"
-        and "render-scale" not in override
-        and scale >= 1.0
-        and str(settings.get("render-scale-mode", "auto")) == "auto"
-        and is_shader_hack(hack_id)
-    ):
+    if auto_scale and plan["class"] == "mid" and is_shader_hack(hack_id):
         scale = min(scale, load_render_hints().get(hack_id, 1.0))
     if (
         plan["offload"]

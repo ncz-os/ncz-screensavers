@@ -94,7 +94,7 @@ def doc_option_rows():
     rows = {}
     for line in doc_text().splitlines():
         m = re.match(
-            r"^\|\s*`([a-z0-9-]+)`\s*\|\s*([a-z]+)\s*\|\s*`([^`|]*)`", line)
+            r"^\|\s*`([a-z0-9_-]+)`\s*\|\s*([a-z]+)\s*\|\s*`([^`|]*)`", line)
         if m and m.group(2) in ("boolean", "feature", "string", "combo"):
             rows[m.group(1)] = (m.group(2), m.group(3).strip())
     return rows

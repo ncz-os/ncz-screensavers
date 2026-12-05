@@ -16,8 +16,15 @@
 #include "ncz_options.h"
 
 /* Returns an exit code (>= 0) when the process should exit now (help, list,
- * version, schema dump, or a command-line error), else -1. */
+ * version, schema dump, a command-line error, or an initialisation failure
+ * such as memory exhaustion: a positive code), else -1, which alone means
+ * "continue and render". */
 int ncz_harness_cfg_init(int argc, char **argv);
+
+/* Test hook: when non-NULL, replaces realloc for the --list-presets table. */
+extern void *(*ncz_harness_cfg_realloc_hook)(void *, size_t);
+/* Test hook: when non-NULL, replaces calloc for the merged option table. */
+extern void *(*ncz_harness_cfg_calloc_hook)(size_t, size_t);
 
 /* The merged, resolved option set (generic plus the hack's own). */
 const ncz_opts *ncz_harness_opts(void);

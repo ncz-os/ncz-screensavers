@@ -116,13 +116,13 @@
       </choices>
       <default>'auto'</default>
       <summary>Render quality mode</summary>
-      <description>auto: shader screensavers render at native resolution unless the platform data (render-defaults.tsv) caps the height, for example on a 4K panel driven by an integrated GPU. fixed: use render-scale and max-render-height exactly as set.</description>
+      <description>auto: shader screensavers render at native resolution unless the platform data (render-defaults.tsv) caps the height, for example on a 4K panel driven by an integrated GPU, or the GPU class is weak and the screensaver does not opt into the native scale. Black Hole starts at native resolution, capped at 1080p on Mali and on Intel above 1440 lines. fixed: use render-scale and max-render-height exactly as set.</description>
     </key>
     <key name="render-scale" type="d">
       <range min="0.25" max="1.0"/>
       <default>1.0</default>
       <summary>Render scale</summary>
-      <description>Fraction of the native resolution shader screensavers render at (passed as NCZ_RENDER_SCALE). Lower values reduce GPU load and stutter on high resolution screens.</description>
+      <description>Fraction of the native resolution shader screensavers render at (passed as NCZ_RENDER_SCALE). Lower values reduce GPU load and stutter on high resolution screens. In auto mode a weak GPU class starts at 0.5 unless the screensaver opts into the native scale: Black Hole starts at native resolution, capped at 1080p on Mali and on Intel above 1440 lines.</description>
     </key>
     <key name="max-render-height" type="i">
       <range min="0" max="8192"/>

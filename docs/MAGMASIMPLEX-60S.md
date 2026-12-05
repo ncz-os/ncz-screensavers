@@ -39,7 +39,8 @@ Branch `feat/magmasimplex-60s-2026-09-29`, cut from
 
 Sources, URLs and names: docs/research/magmasimplex-palette-sources.md (not packaged).
 
-Reference photos (operator-supplied, found online; kept outside this repository):
+Reference photos (operator-supplied, found online; kept in the internal artifact store
+`.../magmasimplex-60s/references/`, not in this repository):
 
 | ref | what it shows | what we took |
 |---|---|---|
@@ -173,7 +174,7 @@ names), agreed with LEAD 2 as optional fields.
 |---|---|---|
 | photos | 9 | the four reference photographs plus five sixties pairings, set by eye |
 | footage | 5 | medians of masked pixels in frames of the three videos (analysis only) |
-| era-pairings | 20 1960s + 3 1970s/80s | pairings the a collector reference site era pages, the a 1960s UK maker page and the a collector timeline timelines document in words (research summary kept outside this repository), with colors chosen for the words: yellow/orange and blue/green (the standard sixties pair), clear/red, Champagne Mist (cream in hazy amber), fluorescent green/red, blue-green/yellow, lavender/cream (the 1965 original) and lavender/blue, the 1968 late-1960s mists (blue mist/blue, orange mist/yellow, green mist/lime, green mist/mint and red), the prototypes red/pale blue and amber/yellow, glitter lamps (emerald, gold, silver), a 1960s UK maker Port (ruby in rose) and Starboard (topaz in blue-green), 1970s blue/white, 1980s yellow/red and clear/gold |
+| era-pairings | 20 1960s + 3 1970s/80s | pairings the a collector reference site era pages, the a 1960s UK maker page and the a collector timeline timelines document in words (research summary kept internally), with colors chosen for the words: yellow/orange and blue/green (the standard sixties pair), clear/red, Champagne Mist (cream in hazy amber), fluorescent green/red, blue-green/yellow, lavender/cream (the 1965 original) and lavender/blue, the 1968 late-1960s mists (blue mist/blue, orange mist/yellow, green mist/lime, green mist/mint and red), the prototypes red/pale blue and amber/yellow, glitter lamps (emerald, gold, silver), a 1960s UK maker Port (ruby in rose) and Starboard (topaz in blue-green), 1970s blue/white, 1980s yellow/red and clear/gold |
 | codes-1992-2004 | 43 | USA color codes 1992-2004 (a collector reference site reference chart), ids keep the code numbers. Colors were SAMPLED: each swatch cropped, outline and specular pixels dropped, 2-means clustering, liquid = the cluster that dominates the swatch edges. Corrections: 08, 21, 22 and 25 had the clusters swapped (fixed by the liquid named first); 16a's wax was taken as the median of the dark pixels; white wax (03, 05, 26, glitter lamps) set to white, since the chart draws it tinted by the liquid. The chart itself is not reproduced anywhere in the repository |
 | magmasimplex-ways | 30 | the original colourways (`ways[]`, same values and indices, way-NN = colourway=N) |
 
@@ -263,7 +264,7 @@ simulation space:
 
 | host | GPU | settings | inside | glass | show | field |
 |---|---|---|---|---|---|---|
-| HYDRA (headless sway) | AMD Phoenix iGPU | 1920x1080, full quality | 60 fps, p95 16.1 ms | 60, 16.1 | 60, 16.1 | 60, 16.1 |
+| Headless sway host | AMD Phoenix iGPU | 1920x1080, full quality | 60 fps, p95 16.1 ms | 60, 16.1 | 60, 16.1 | 60, 16.1 |
 | test host B | Intel UHD 630 (DRI_PRIME offload) | weak-class defaults: scale 0.5 (768x480 of 1536x960), light quality | 60 fps, p95 16.9 ms | 60, 16.9 | 60, 16.8 | 60, 16.8 |
 | test host B | Intel UHD 630 | headroom probe: scale 1.0, light | 33 fps, p95 32.6 ms | 39, 27.6 | 60, 16.8 | 60, 16.9 |
 | test host B | Intel UHD 630 | scale 1.0, full quality, show | | | 25 fps, p95 43.0 ms | |
@@ -295,7 +296,7 @@ All numbers are steady-state harness `[stats]`, 30 s runs, with the idle daemon 
     larger than 4/255, in the whole frame or in any cell of a 16x9 grid.
 
   Validated in both directions, on synthetic controls and on real
-  recordings (HYDRA, seed 4242):
+  recordings (headless host, seed 4242):
 
   | recording | flat tiles | smooth tiles | worst component above 3 Hz |
   |---|---|---|---|
@@ -350,7 +351,7 @@ All numbers are steady-state harness `[stats]`, 30 s runs, with the idle daemon 
 - **Frame gates on PNG dumps**: NCZ_FRAME_DUMP writes two files per frame
   and stalls the renderer (p95 above 130 ms), so the real sampling rate was
   about 7.6 Hz, too slow to see 3 Hz flicker. The gates now read a
-  wf-recorder capture decoded at 30 Hz (wf-recorder was installed on HYDRA:
+  wf-recorder capture decoded at 30 Hz (wf-recorder was installed on the capture host:
   one package, zero removals, simulated first).
 - **The flat gate alone would have passed the old engine** (0.042 flat
   tiles): its field is smooth and low in contrast, not truly flat. The
@@ -362,7 +363,7 @@ All numbers are steady-state harness `[stats]`, 30 s runs, with the idle daemon 
 - **Palette draws**: the generator roll sat inside the retry loop, so every
   rejected table pick rolled again and generated pairs came out 29 % of the
   time. It is now one up-front roll (16 %).
-- **zoder review of chunk 1** (all verified against the source). Real and
+- **Review of chunk 1** (all verified against the source). Real and
   fixed: a strand could follow a new body that reused a slot within one step
   (bodies now carry ids); a stalactite kept growing when its drip had no room;
   a hard sign flip in the vertical slide-past (now tanh); reversed smoothstep

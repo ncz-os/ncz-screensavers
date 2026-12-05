@@ -112,7 +112,7 @@ Files: `launcher/ncz-screensaver` (Python launcher and CLI), `launcher/ncz-scree
 `launcher/ncz-screensaver-run-compat` (old `--start/--stop/--preview` interface), `config/dev.ncz.screensaver.gschema.xml`,
 `debian/ncz-screensavers.postinst` (disables the older `ncz-idle-manager` user unit), `tools/host-test.sh` with
 `tools/host-test-agent.py`, `tools/wl_poke.py` (raw-wire Wayland client: virtual pointer, virtual keyboard, idle inhibitor,
-registry dump), `tools/gen-host-results-md.py`. Results are written by the tool as a Markdown report (see `TOOLS.md`).
+registry dump), `tools/gen-host-results-md.py`. Results: `docs/HOST-TEST-RESULTS.md`.
 
 Decisions confirmed or changed while building:
 
@@ -183,7 +183,7 @@ widgets only (`PreferencesGroup`, `SwitchRow`, `SpinRow`, `SelectionRow`, `Actio
   from `/opt/singularity`; libsingularity itself is only linked by soname, so the same recipe builds on amd64 and arm64).
   The main `meson.build` builds it with `-Dsingularity-plugin=enabled`; it installs `libscreensaver.so` (0755) and
   `screensaver.plugin` (0644) into `/opt/singularity/lib/singularity/plugins/screensaver/`, the layout of the siblings.
-- **Evidence.** Screenshots taken on test hosts B, B2 and A after a greetd restart and scripted login (not kept in the repository): settings search
+- **Evidence.** `docs/ux-shots/` (test hosts B, B2 and A after a greetd restart and scripted login): settings search
   result, the Plugins list with the entry, and the plugin page including the black hole, graphics (test host A only) and per-hack
   groups. Clicking the switches and spin buttons changes `dev.sinty.lockscreen` and `dev.ncz.screensaver` as expected.
 
@@ -219,8 +219,8 @@ refresh, release, status; a stale lock is reported and never removed silently). 
 waits for a load below 2, runs the agent under `timeout`, refreshes the lock and cleans up on exit. Builds take it in build
 mode, run under `nice -n 10` with at most six jobs, and never on a host that is being tested.
 
-**Transport and drivers.** `tools/host-test.sh` connects by ssh key or agent only (`BatchMode`, so a missing key fails
-instead of prompting; host keys are recorded on first use; see `TOOLS.md`). The harness records the kernel GPU driver (Mali: `mali_kbase` or `panthor`) in every result
+**Transport and drivers.** The host test harness connects with password authentication only (forced, no key
+fallback, host keys checked). The harness records the kernel GPU driver (Mali: `mali_kbase` or `panthor`) in every result
 and fails an aarch64 run when only `panthor` is loaded unless `--allow-panthor` is given: the open driver reports GLES 3.1
 and the hacks need 3.2 shader syntax, so numbers from it are not comparable.
 

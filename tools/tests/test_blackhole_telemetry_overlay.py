@@ -39,13 +39,16 @@ MESON = (ROOT / "meson.build").read_text()
 
 def test_overlay_is_drawn_by_the_engine_after_the_scene():
     """The overlay pass runs inside the engine's draw, after the scene pass."""
-    assert "bh_draw_telemetry(s,rw,rh,bt,s->cam_rs)" in C_SRC, (
+    assert "bh_overlay_pass(s,rw,rh,rw,rh,bt," in C_SRC, (
         "the engine never draws the overlay"
     )
+    assert "bh_draw_telemetry(s,w,h,bt,cam_rs)" in C_SRC, (
+        "the overlay pass never draws the telemetry"
+    )
     draw = C_SRC.index("static void draw_blackhole(ModeInfo*m){")
-    body = C_SRC[draw : C_SRC.index("\nstatic void cap_write", draw)]
+    body = C_SRC[draw : C_SRC.index("\nvoid ncz_hack_overlay_native_target", draw)]
     scene_pass = body.index("bh_draw_pass(s,rw,rh,bt,")
-    overlay_pass = body.index("bh_draw_telemetry(")
+    overlay_pass = body.index("bh_overlay_pass(")
     assert overlay_pass > scene_pass, (
         "the overlay must be a final pass: drawn after the scene, so bloom and "
         "tone mapping do not touch it"

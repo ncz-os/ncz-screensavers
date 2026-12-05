@@ -145,7 +145,7 @@ static int count_images(const BhtTable *atlas,const BhiBody *b,double R,
 static void project_population(const BhtTable *atlas)
 {
     BhiPopulation pop;
-    bhi_init(&pop,12345^0xa5f39591u,BHI_SUPERMASSIVE,39,bhi_class_mask("all"),1,NULL);
+    bhi_init(&pop,12345^0xa5f39591u,BHI_SUPERMASSIVE,39,bhi_class_mask("all"),1,NULL,-1.);
     /* Fixed orbiting observer. The framebuffer test also includes finite
      * sprite sizes, camera framing, emission and the opaque disk. */
     unsigned long long cells=0,eligible=0;

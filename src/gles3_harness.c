@@ -142,6 +142,7 @@ struct app {
     struct wl_compositor           *compositor;
     struct wl_seat                 *seat;
     struct wl_keyboard             *keyboard;
+    struct wl_pointer              *pointer;
     struct wl_output               *output;
     struct zwlr_layer_shell_v1     *layer_shell;
     struct xdg_wm_base             *wm_base;
@@ -260,6 +261,38 @@ static const struct wl_keyboard_listener kbd_listener = {
     .repeat_info = keyh_repeat,
 };
 
+/* A screensaver shows no mouse pointer: give the compositor an empty cursor when the pointer enters. */
+static void ptr_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *sf,
+                      wl_fixed_t x, wl_fixed_t y) {
+    (void)d; (void)sf; (void)x; (void)y;
+    wl_pointer_set_cursor(p, serial, NULL, 0, 0);
+}
+static void ptr_leave(void *d, struct wl_pointer *p, uint32_t s, struct wl_surface *sf) {
+    (void)d; (void)p; (void)s; (void)sf;
+}
+static void ptr_motion(void *d, struct wl_pointer *p, uint32_t t, wl_fixed_t x, wl_fixed_t y) {
+    (void)d; (void)p; (void)t; (void)x; (void)y;
+}
+static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, uint32_t b, uint32_t st) {
+    (void)d; (void)p; (void)s; (void)t; (void)b; (void)st;
+}
+static void ptr_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fixed_t v) {
+    (void)d; (void)p; (void)t; (void)a; (void)v;
+}
+static void ptr_frame(void *d, struct wl_pointer *p) { (void)d; (void)p; }
+static void ptr_axis_source(void *d, struct wl_pointer *p, uint32_t s) { (void)d; (void)p; (void)s; }
+static void ptr_axis_stop(void *d, struct wl_pointer *p, uint32_t t, uint32_t a) {
+    (void)d; (void)p; (void)t; (void)a;
+}
+static void ptr_axis_discrete(void *d, struct wl_pointer *p, uint32_t a, int32_t v) {
+    (void)d; (void)p; (void)a; (void)v;
+}
+static const struct wl_pointer_listener ptr_listener = {
+    .enter = ptr_enter, .leave = ptr_leave, .motion = ptr_motion, .button = ptr_button,
+    .axis = ptr_axis, .frame = ptr_frame, .axis_source = ptr_axis_source,
+    .axis_stop = ptr_axis_stop, .axis_discrete = ptr_axis_discrete,
+};
+
 static void seat_caps(void *d, struct wl_seat *s, enum wl_seat_capability c) {
     (void)s;
     struct app *a = d;
@@ -267,6 +300,11 @@ static void seat_caps(void *d, struct wl_seat *s, enum wl_seat_capability c) {
         a->keyboard = wl_seat_get_keyboard(a->seat);
         if (a->keyboard)
             wl_keyboard_add_listener(a->keyboard, &kbd_listener, a);
+    }
+    if ((c & WL_SEAT_CAPABILITY_POINTER) && !a->pointer) {
+        a->pointer = wl_seat_get_pointer(a->seat);
+        if (a->pointer)
+            wl_pointer_add_listener(a->pointer, &ptr_listener, a);
     }
 }
 static void seat_name(void *d, struct wl_seat *s, const char *n) {
@@ -296,6 +334,8 @@ static bool g_gl_colorspace;
 /* Headless capture (NCZ_HARNESS_HEADLESS): no compositor, no surface. Set here
  * so EGL setup can pick the surfaceless platform before anything talks to
  * Wayland. */
+/* A hack may fix its render size outright (returns 1 and fills rw, rh). */
+extern int ncz_hack_fixed_render_size(int surface_w, int surface_h, int *rw, int *rh) __attribute__((weak));
 static int g_headless;
 #ifndef EGL_PLATFORM_SURFACELESS_MESA
 #define EGL_PLATFORM_SURFACELESS_MESA 0x31DD
@@ -328,6 +368,8 @@ static void apply_render_size(struct app *a, int nw, int nh) {
     if (!expl) cap = ncz_render_platform_cap(rend, vh);
     int rw = vw, rh = vh;
     int scaled = ncz_render_size(vw, vh, a->rscale, cap, &rw, &rh);
+    if (ncz_hack_fixed_render_size && ncz_hack_fixed_render_size(vw, vh, &rw, &rh))
+        scaled = rw != vw || rh != vh;
     if (virt && (rw != nw || rh != nh)) scaled = 1;
     if (scaled && !a->viewporter) {
         fprintf(stderr, "[diag] gles3_harness: wp_viewporter unavailable; rendering at native %dx%d\n", nw, nh);
@@ -964,6 +1006,7 @@ static void app_fini(struct app *a) {
     if (a->xdg_surface)  { xdg_surface_destroy(a->xdg_surface);  a->xdg_surface  = NULL; }
     if (a->wm_base)      { xdg_wm_base_destroy(a->wm_base);      a->wm_base      = NULL; }
     if (a->layer_shell) { zwlr_layer_shell_v1_destroy(a->layer_shell); a->layer_shell = NULL; }
+    if (a->pointer) { wl_pointer_release(a->pointer); a->pointer = NULL; }
     if (a->seat) { wl_seat_release(a->seat); a->seat = NULL; }
     if (a->output) { wl_output_release(a->output); a->output = NULL; }
     if (a->compositor) { wl_compositor_destroy(a->compositor); a->compositor = NULL; }
@@ -1184,10 +1227,35 @@ int main(int argc, char **argv) {
         app.height = hh;
         app.nat_w = hw;
         app.nat_h = hh;
+        /* A headless run with no capture is a benchmark. Bound its size: a large
+         * unpresented target on a busy GPU is how a test run froze a laptop. */
+        {
+            const char *cap = getenv("NCZ_BLACKHOLE_CAPTURE");
+            int capture = (cap && *cap) || getenv("NCZ_HARNESS_HEADLESS_ANY_SIZE");
+            for (int i = 1; i < argc && !capture; i++)
+                if (!strncmp(argv[i], "--capture=", 10) && argv[i][10]) capture = 1;
+            if (!capture && (long)hw * (long)hh > 1536L * 960L) {
+                fprintf(stderr, "gles3_harness: headless %dx%d refused: over the %d-pixel budget for "
+                                "a run without a capture\n", hw, hh, 1536 * 960);
+                return 2;
+            }
+        }
         fprintf(stderr, "[diag] gles3_harness: headless %dx%d (no surface)\n", hw, hh);
         hack_init_once(&app);
-        for (unsigned long i = 0; i < 100000UL && app.running; i++)
+        /* Never an unpaced draw loop: with no swap to wait on, frames used to
+         * be queued as fast as the CPU could issue them, and the GPU then
+         * worked through a backlog nothing could interrupt. Each frame is
+         * finished before the next is issued, and a lost context ends the run. */
+        for (unsigned long i = 0; i < 100000UL && app.running; i++) {
             hack->draw_cb(&app.mi);
+            glFinish();
+            if (glGetError() == 0x0507 /* GL_CONTEXT_LOST */) {
+                fprintf(stderr, "gles3_harness: GL context lost; exiting\n");
+                app_fini(&app);
+                g_app = NULL;
+                return 3;
+            }
+        }
         fprintf(stderr, "gles3_harness: headless run ended without the hack exiting\n");
         app_fini(&app);
         g_app = NULL;

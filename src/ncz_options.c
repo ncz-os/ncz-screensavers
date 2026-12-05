@@ -2,13 +2,18 @@
 /* ncz_options.c - see ncz_options.h */
 #define _POSIX_C_SOURCE 200809L
 #include "ncz_options.h"
+#include "ncz_preset_io.h"
 
 #include <ctype.h>
 #include <errno.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef NCZ_SDL
+#include "ncz_compat.h"
+#else
 #include <strings.h>
+#endif
 
 static void warn(ncz_opts *o, const char *tag, const char *fmt, const char *a, const char *b, const char *c) {
     o->warnings++;
@@ -131,14 +136,29 @@ int ncz_opt_validate(const ncz_opt_def *d, const char *in, char *out, size_t out
     }
 }
 
+/* Test hooks: replace calloc/free for the three arrays (NULL = libc). */
+void *(*ncz_opts_calloc_hook)(size_t, size_t) = NULL;
+void (*ncz_opts_free_hook)(void *) = NULL;
+static void *opts_calloc(size_t n, size_t sz) {
+    return ncz_opts_calloc_hook ? ncz_opts_calloc_hook(n, sz) : calloc(n, sz);
+}
+static void opts_free(void *p) {
+    if (ncz_opts_free_hook) ncz_opts_free_hook(p); else free(p);
+}
+
 int ncz_opts_init(ncz_opts *o, const ncz_opt_def *defs, size_t n) {
     memset(o, 0, sizeof *o);
     o->defs = defs;
     o->n = n;
-    o->val = calloc(n ? n : 1, sizeof *o->val);
-    o->set = calloc(n ? n : 1, 1);
-    o->src = calloc(n ? n : 1, 1);
-    if (!o->val || !o->set || !o->src) return -1;
+    o->val = opts_calloc(n ? n : 1, sizeof *o->val);
+    o->set = opts_calloc(n ? n : 1, 1);
+    o->src = opts_calloc(n ? n : 1, 1);
+    if (!o->val || !o->set || !o->src) {
+        /* Never hand back a half-built table: release whatever was allocated. */
+        opts_free(o->val); opts_free(o->set); opts_free(o->src);
+        o->val = NULL; o->set = NULL; o->src = NULL; o->n = 0;
+        return -1;
+    }
     for (size_t i = 0; i < n; i++) {
         char why[96];
         if (ncz_opt_validate(&defs[i], defs[i].def, o->val[i], NCZ_OPT_VALMAX, why, sizeof why) != 0)
@@ -148,7 +168,7 @@ int ncz_opts_init(ncz_opts *o, const ncz_opt_def *defs, size_t n) {
 }
 
 void ncz_opts_free(ncz_opts *o) {
-    free(o->val); free(o->set); free(o->src);
+    opts_free(o->val); opts_free(o->set); opts_free(o->src);
     o->val = NULL; o->set = NULL; o->src = NULL; o->n = 0;
 }
 
@@ -184,7 +204,7 @@ static void set_one(ncz_opts *o, int idx, const char *value, const char *tag, in
 }
 
 void ncz_opts_apply_keyfile(ncz_opts *o, const char *path, const char *group, const char *tag) {
-    FILE *f = path ? fopen(path, "r") : NULL;
+    FILE *f = path ? ncz_fopen(path, "r") : NULL;
     if (!f) return;
     int src = (tag && strstr(tag, "preset")) ? NCZ_SRC_PRESET : NCZ_SRC_CONFIG;
     char line[512], cur[64] = "";
@@ -220,7 +240,7 @@ void ncz_opts_apply_keyfile(ncz_opts *o, const char *path, const char *group, co
     fclose(f);
 }
 
-static const char *sys_getenv(const char *n) { return getenv(n); }
+static const char *sys_getenv(const char *n) { return ncz_path_env(n); }
 
 static void envname(const char *prefix, const char *opt, char *out, size_t sz) {
     size_t k = 0;
@@ -273,6 +293,13 @@ int ncz_opts_apply_argv(ncz_opts *o, int argc, char **argv, const char *prog) {
         }
         if (idx < 0) { warn(o, "command line", "unknown option '%.60s'%s%s", a, "", ""); flags |= 4; continue; }
         if (eq) set_one(o, idx, eq + 1, "command line", NCZ_SRC_ARGV);
+        else if (!strcmp(o->defs[idx].name, "caption") &&
+                 i + 1 < argc && argv[i + 1] && strncmp(argv[i + 1], "--", 2) != 0)
+            /* The caption enum takes a bare value ("--caption off"), but every
+             * other value option requires `--opt=value`. The `--` check keeps a
+             * flag-style token from being stolen as the value, and a positional
+             * argument after an unknown option is still warned as stray. */
+            set_one(o, idx, argv[++i], "command line", NCZ_SRC_ARGV);
         else if (o->defs[idx].type == NCZ_OPT_BOOL) set_one(o, idx, neg ? "false" : "true", "command line", NCZ_SRC_ARGV);
         else { char m[128]; snprintf(m, sizeof m, "option '%.40s' needs a value (--%.40s=VALUE); ignored", o->defs[idx].name, o->defs[idx].name); warn(o, "command line", "%s%s%s", m, NULL, NULL); }
     }
@@ -294,6 +321,11 @@ int ncz_opts_resolve_preset(ncz_opts *o, const char *prefix, const char *group,
         if (ov && *ov) snprintf(path, sizeof path, "%s", ov);
         else {
             const char *x = getenv_fn("XDG_CONFIG_HOME"), *h = getenv_fn("HOME");
+#ifdef _WIN32
+            const char *ad = getenv_fn("APPDATA");
+            if (ad && *ad && !(x && *x)) snprintf(path, sizeof path, "%s\\ncz-os\\blackhole\\%s.conf", ad, group);
+            else
+#endif
             if (x && *x) snprintf(path, sizeof path, "%s/ncz-screensavers/%s.conf", x, group);
             else if (h && *h) snprintf(path, sizeof path, "%s/.config/ncz-screensavers/%s.conf", h, group);
         }

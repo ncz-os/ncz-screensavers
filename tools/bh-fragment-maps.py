@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Bake the Black Hole fragment surface maps into src/bh_fragment_maps.h.
+
+The tidal-disruption scene wraps these height maps on the large fragments of
+the torn star (and one on the star itself), so a fragment reads as a lump of
+rock, ice or half-molten metal and not as a flat bright disc. Seven tileable
+128x128 8-bit height maps:
+
+  0 rock, cratered        1 rock, fractured
+  2 ice, cracked sheet    3 ice, faceted
+  4 metal plates          5 molten flow with a crack network
+  6 stellar granulation
+
+Every map is periodic in both axes, so the shader can wrap it with GL_REPEAT.
+The renderer derives the normals at load time; only heights are stored.
+
+The output is deterministic: a fixed seed, and the arrays are rounded to 8 bits
+before they are written. Run it again after changing a recipe and commit the
+header with the script.
+
+Usage:
+    python3 tools/bh-fragment-maps.py            # rewrite src/bh_fragment_maps.h
+    python3 tools/bh-fragment-maps.py --check    # exit 1 if the header is stale
+    python3 tools/bh-fragment-maps.py --sheet maps.png   # contact sheet to look at
+"""
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+HEADER = ROOT / 'src/bh_fragment_maps.h'
+SIZE = 128
+SEED = 20261201
+NAMES = ('rock-cratered', 'rock-fractured', 'ice-cracked', 'ice-faceted',
+         'metal-plates', 'molten-flow', 'star-granulation')
+
+
+def norm(a):
+    a = a - a.min()
+    return a / max(a.max(), 1e-12)
+
+
+def spectral(rng, slope, lo=1.0, hi=64.0):
+    """Periodic fractal noise: random phases under a power-law spectrum."""
+    f = np.fft.fftfreq(SIZE) * SIZE
+    k = np.hypot(*np.meshgrid(f, f))
+    amp = np.where((k >= lo) & (k <= hi), np.maximum(k, 1e-6) ** -slope, 0.0)
+    phase = rng.uniform(0, 2 * np.pi, (SIZE, SIZE))
+    return norm(np.real(np.fft.ifft2(amp * np.exp(1j * phase))))
+
+
+def voronoi(rng, count):
+    """Periodic Voronoi: (distance to nearest site, gap to the second nearest, cell id)."""
+    pts = rng.uniform(0, SIZE, (count, 2))
+    yy, xx = np.mgrid[0:SIZE, 0:SIZE]
+    best = np.full((SIZE, SIZE), 1e9)
+    second = np.full((SIZE, SIZE), 1e9)
+    ident = np.zeros((SIZE, SIZE), dtype=np.int64)
+    for i, (px, py) in enumerate(pts):
+        dx = np.abs(xx - px)
+        dy = np.abs(yy - py)
+        d = np.hypot(np.minimum(dx, SIZE - dx), np.minimum(dy, SIZE - dy))
+        closer = d < best
+        second = np.where(closer, best, np.minimum(second, d))
+        ident = np.where(closer, i, ident)
+        best = np.where(closer, d, best)
+    return best, second - best, ident
+
+
+def craters(rng, count, rmin, rmax):
+    yy, xx = np.mgrid[0:SIZE, 0:SIZE]
+    out = np.zeros((SIZE, SIZE))
+    for _ in range(count):
+        px, py = rng.uniform(0, SIZE, 2)
+        r = rng.uniform(rmin, rmax)
+        dx = np.abs(xx - px)
+        dy = np.abs(yy - py)
+        d = np.hypot(np.minimum(dx, SIZE - dx), np.minimum(dy, SIZE - dy)) / r
+        bowl = np.where(d < 1.0, -(1.0 - d * d), 0.0)
+        rim = 0.45 * np.exp(-((d - 1.0) ** 2) / 0.02)
+        out += (bowl + rim) * (r / rmax)
+    return out
+
+
+def bake():
+    rng = np.random.default_rng(SEED)
+    maps = []
+    # 0 rock, cratered
+    maps.append(norm(spectral(rng, 1.7) + 0.35 * spectral(rng, 1.0, 8) + 0.9 * norm(craters(rng, 26, 4, 17)) - 0.45))
+    # 1 rock, fractured: ridges and a coarse crack network
+    ridge = 1.0 - np.abs(2.0 * spectral(rng, 1.5) - 1.0)
+    _, gap, _ = voronoi(rng, 22)
+    maps.append(norm(0.75 * ridge ** 1.6 + 0.4 * spectral(rng, 1.2, 6) + 0.55 * np.clip(gap / 5.0, 0, 1)))
+    # 2 ice, cracked sheet: smooth, with sharp fracture lines and fine frost
+    _, gap, _ = voronoi(rng, 34)
+    maps.append(norm(0.55 * spectral(rng, 2.4) + 0.75 * np.clip(gap / 2.5, 0, 1) + 0.10 * spectral(rng, 0.6, 16)))
+    # 3 ice, faceted: flat facets at different heights
+    _, gap, ident = voronoi(rng, 40)
+    level = rng.uniform(0.25, 1.0, 40)[ident]
+    maps.append(norm(level * np.clip(gap / 1.6, 0, 1) + 0.12 * spectral(rng, 1.8)))
+    # 4 metal plates: wide plates with deep seams
+    _, gap, ident = voronoi(rng, 14)
+    level = rng.uniform(0.7, 1.0, 14)[ident]
+    maps.append(norm(level * np.clip(gap / 4.0, 0, 1) ** 0.6 + 0.10 * spectral(rng, 1.3, 4)))
+    # 5 molten flow: crust islands in a crack network that the shader lights from inside
+    _, gap, _ = voronoi(rng, 48)
+    flow = spectral(rng, 2.0)
+    maps.append(norm(np.clip(gap / 3.2, 0, 1) ** 0.8 * (0.55 + 0.45 * flow) + 0.08 * spectral(rng, 1.0, 12)))
+    # 6 stellar granulation: bright cells, dark lanes
+    dist, gap, _ = voronoi(rng, 90)
+    maps.append(norm(np.clip(gap / 3.0, 0, 1) ** 0.7 * (1.0 - 0.35 * np.clip(dist / 9.0, 0, 1)) + 0.18 * spectral(rng, 1.4)))
+    return [np.clip(np.rint(m * 255.0), 0, 255).astype(np.uint8) for m in maps]
+
+
+def render_header(maps):
+    lines = [
+        '/* Generated by tools/bh-fragment-maps.py; do not edit by hand. */',
+        '#ifndef BH_FRAGMENT_MAPS_H',
+        '#define BH_FRAGMENT_MAPS_H',
+        '',
+        '/* Tileable 8-bit height maps for the fragments of the tidal-disruption scene. */',
+        f'#define BH_FRAGMENT_MAPS {len(maps)}',
+        f'#define BH_FRAGMENT_MAP_SIZE {SIZE}',
+        f'/* layers: {", ".join(f"{i} {n}" for i, n in enumerate(NAMES))} */',
+        'static const unsigned char bh_fragment_maps[BH_FRAGMENT_MAPS][BH_FRAGMENT_MAP_SIZE*BH_FRAGMENT_MAP_SIZE] = {',
+    ]
+    for m in maps:
+        lines.append(' {')
+        flat = m.ravel()
+        for start in range(0, flat.size, 32):
+            lines.append('  ' + ','.join(str(int(v)) for v in flat[start:start + 32]) + ',')
+        lines.append(' },')
+    lines += ['};', '', '#endif', '']
+    return '\n'.join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--check', action='store_true', help='exit 1 if the committed header differs')
+    parser.add_argument('--sheet', type=Path, help='also write a contact sheet PNG (needs Pillow)')
+    args = parser.parse_args()
+    maps = bake()
+    text = render_header(maps)
+    if args.sheet:
+        from PIL import Image
+        Image.fromarray(np.hstack(maps)).save(args.sheet)
+    if args.check:
+        if not HEADER.is_file() or HEADER.read_text() != text:
+            print(f'{HEADER} is stale: run tools/bh-fragment-maps.py', file=sys.stderr)
+            return 1
+        return 0
+    HEADER.write_text(text)
+    print(f'wrote {HEADER} ({len(text)} bytes, {len(maps)} maps of {SIZE}x{SIZE})')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -10,7 +10,7 @@
 #include "ncz_options.h"
 #include "blackhole_scenes.h"
 
-#define BH_PALETTES "stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost"
+#define BH_PALETTES "stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas"
 #define BH_FLYBYS   "auto,orbit,slow-orbit,equatorial,polar,plunge,slingshot,drift,sweep,random,director,legacy,probe"
 #define BH_FLOWS "disk,torus,riaf,spherical"
 #define BH_SPINS "auto,prograde,retrograde"
@@ -50,9 +50,18 @@ static const ncz_opt_def BH_OPTS[] = {
   {"randomize", NCZ_OPT_ENUM, "off", 0, 0, "off,look,everything", "", NULL,
   "Randomize", "Re-roll the look on each start. off: keep your settings. look: pick a new palette and look/tuning values inside the safe ranges. everything: also pick the scene type (preset) at random from the scenes this GPU class may run (a scene flagged above the class needs the heavy pool). The roll is printed with its seed; set Random seed (or NCZ_BLACKHOLE_SEED / --seed) to reproduce it. Ranges are listed in docs/BLACKHOLE-RANDOMIZE.md.", "Look"},
  {"palette", NCZ_OPT_ENUM, "stylized", 0, 0, BH_PALETTES, "stylised=stylized,faithful=thermal", "NCZ_BLACKHOLE_COLORS",
-  "Palette", "stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). thermal: shifted Planck colour mapped to the display at one chosen exposure (faithful is an alias). singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false colour by design (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. cygnus: the NCZ-OS 26.10 magenta and cyan on violet-black. ember: Warm blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. frost: Cool blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission.", "Look"},
+  "Palette", "stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). thermal: shifted Planck colour mapped to the display at one chosen exposure (faithful is an alias). singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false colour by design (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. cygnus: the NCZ-OS 26.10 magenta and cyan on violet-black. ember: Warm blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. frost: Cool blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. Lilac is a cool violet hybrid. Holiday palettes are available by name.", "Look"},
+#ifdef NCZ_SDL
+ {"seasonal", NCZ_OPT_ENUM, "auto", 0, 0, "auto,off,stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas", "", NULL,
+  "Seasonal palettes", "Auto uses the launch-day holiday palette in half of seeded cycles when palette is unset and a window is active; with no active window it stays in the configured sequence. Off disables automatic selection. A palette name pins it.", "Look"},
+#else
+ {"seasonal", NCZ_OPT_ENUM, "off", 0, 0, "auto,off,stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas", "", NULL,
+  "Seasonal palettes", "Auto uses the launch-day holiday palette in half of seeded cycles when palette is unset and a window is active; with no active window it stays in the configured sequence. Off disables automatic selection. A palette name pins it.", "Look"},
+#endif
+ {"eht-look", NCZ_OPT_BOOL, "false", 0, 0, "", "", NULL,
+  "EHT look (telescope blur)", "Blurs the image like the Event Horizon Telescope saw it (20 uas beam). Off keeps the sharp ray-traced image. Applies to single holes with a known mass and distance (Sgr A*, M87*).", "Look"},
  {"eht-beam", NCZ_OPT_FLOAT, "0", 0, 60, "", "", NULL,
-  "EHT beam (µas)", "Telescope resolution effect. Gaussian full width at half maximum in microarcseconds, using the scene mass and source distance. Zero disables it.", "Look"},
+  "EHT beam (µas)", "Telescope resolution effect. Gaussian full width at half maximum in microarcseconds, using the scene mass and source distance. Zero disables it. An explicit value overrides the EHT look toggle.", "Look"},
  {"eht-distance", NCZ_OPT_FLOAT, "0", 0, 1000, "", "", NULL,
   "EHT source distance (Mpc)", "Physical source distance for the telescope beam. Zero requires a preset with a source distance.", "Look"},
  {"palette-transition", NCZ_OPT_FLOAT, "8", 0, 120, "", "", NULL,
@@ -101,6 +110,8 @@ static const ncz_opt_def BH_OPTS[] = {
   "Disk streaks", "Artistic orbital texture stretch. 0 keeps the original texture. 1 gives a 6:1 radial-to-azimuthal frequency multiplier.", "Look"},
  {"disk-shear", NCZ_OPT_FLOAT, "0", 0, 1, "", "", NULL,
   "Turbulence shear", "Advect turbulence with the local orbital angular speed. 0 keeps the original texture.", "Look"},
+ {"disk-swirl", NCZ_OPT_FLOAT, "0", 0, 1, "", "", NULL,
+  "Disk swirl", "Galactic-swirl disk texture: a logarithmic-spiral phase wind shears the orbital noise into spiral filaments, opens radial dust lanes, and lowers the brightness floor. 0 keeps the original flat-disk texture (bit-identical); 1 is the full swirl.", "Look"},
  {"hardening", NCZ_OPT_FLOAT, "1", 1, 3, "", "", NULL,
   "Spectral hardening", "Thermal colour temperature multiplier with inverse fourth-power dilution. 1 disables hardening.", "Look"},
  {"doppler-shift", NCZ_OPT_FLOAT, "1", 0, 2, "", "", NULL,
@@ -113,12 +124,16 @@ static const ncz_opt_def BH_OPTS[] = {
   "Disk detail", "Differentially rotating orbital filaments; legacy restores isotropic detail.", "Look"},
  {"framing", NCZ_OPT_ENUM, "close", 0, 0, "close,legacy", "", NULL,
   "Framing", "close holds the default single-hole camera near ten degrees elevation with a large shadow; legacy retains the random path.", "Camera"},
+#ifdef NCZ_SDL
+ {"taa", NCZ_OPT_ENUM, "off", 0, 0, "auto,on,off", "", NULL,
+#else
  {"taa", NCZ_OPT_ENUM, "auto", 0, 0, "auto,on,off", "", NULL,
+#endif
   "Temporal anti-aliasing", "One history buffer with image-motion reprojection and YCoCg variance clipping. auto enables on mid/weak GPUs. Captures bypass it.", "System"},
  {"star-density", NCZ_OPT_FLOAT, "1", 0, 3, "", "", NULL,
   "Star density", "Multiplier on the number of background stars.", "Look"},
  {"mass", NCZ_OPT_STRING, "auto", 0, 0, "", "", NULL,
-  "Black hole mass", "auto draws 5..1e10 Msun logarithmically; off preserves legacy framing and speed; numeric pins mass. Artistic observer-distance law.", "Look"},
+  "Black hole mass", "auto draws 5..1e10 Msun logarithmically; off preserves legacy framing and speed; numeric pins mass from 5 to 1e11 Msun. Artistic observer-distance law.", "Look"},
  {"lens-boost", NCZ_OPT_FLOAT, "1", 1, 2, "", "", NULL,
   "Sky lens gain", "Artistic background-only deflection gain. 1 preserves GR; unpinned mass=auto uses 1.25.", "Look"},
  {"ejecta", NCZ_OPT_ENUM, "on", 0, 0, "off,on,rich", "", NULL,
@@ -165,8 +180,8 @@ static const ncz_opt_def BH_OPTS[] = {
   "Jet colour", "Colour of the jets. auto: track the disk palette (default). palette: same. blue, white, orange, cyan: a fixed non-thermal colour, consistent across palettes.", "Look"},
  {"hot-sector", NCZ_OPT_FLOAT, "0.22", 0, 1, "", "", NULL,
   "Hot sector", "Amplitude of the rotating bright sector in the stylized palette.", "Look"},
- {"scene", NCZ_OPT_ENUM, "single", 0, 0, BH_SCENES, "", NULL,
-  "Scene", "single: one black hole (default). binary: two black holes orbiting each other, each with its own disk, inside a circumbinary ring, with gravitational-wave ripples. merger: a binary spirals in and merges; the two shadows become one that rings down, and the shared disk falls in to feed the remnant, with no flash because a vacuum merger emits no light (repeats). tidal-disruption: a star is torn apart on a close pass and its debris wraps into a new, flaring disk (repeats). galaxy-zoom: a dive from a whole spiral galaxy down to the black hole in its nucleus (repeats). three-body: three black holes chasing each other along a figure eight. quasar: a galaxy nucleus with one supermassive black hole, a luminous disk and twin jets seen about 34 degrees off the axis, both lobes visible back-to-back (continuous). All scenes are artistic.", "Scene"},
+ {"scene", NCZ_OPT_ENUM, "random", 0, 0, BH_SCENES, "", NULL,
+  "Scene", "random: pick a scene at launch and move on to another every scene-rotate seconds, skipping scenes this GPU cannot hold at a playable frame rate (default). single: one black hole. binary: two black holes orbiting each other, each with its own disk, inside a circumbinary ring, with gravitational-wave ripples. merger: a binary spirals in and merges; the two shadows become one that rings down, and the shared disk falls in to feed the remnant, with no flash because a vacuum merger emits no light (repeats). tidal-disruption: a star is torn apart on a close pass and its debris wraps into a new, flaring disk (repeats). galaxy-zoom: a dive from a whole spiral galaxy down to the black hole in its nucleus (repeats). three-body: three black holes chasing each other along a figure eight. quasar: a galaxy nucleus with one supermassive black hole, a luminous disk and twin jets seen about 34 degrees off the axis, both lobes visible back-to-back (continuous). All scenes are artistic.", "Scene"},
  {"scene-quality", NCZ_OPT_ENUM, "auto", 0, 0, "auto,light,rich", "", NULL,
   "Scene quality", "For binary, merger and three-body: light uses a thin-lens approximation; rich integrates the summed field. auto selects light on weak GPUs. Single, tidal-disruption and galaxy-zoom always use the single-hole integrator.", "Scene"},
  {"mass-ratio", NCZ_OPT_FLOAT, "0", 0, 1, "", "", NULL,
@@ -175,6 +190,8 @@ static const ncz_opt_def BH_OPTS[] = {
   "Separation", "Orbital separation in Schwarzschild radii of the heavier hole (binary, merger start, three-body size); 0 = scene default.", "Scene"},
  {"scene-cycle", NCZ_OPT_FLOAT, "0", 0, 3600, "", "", NULL,
   "Scene cycle (s)", "Seconds per cycle of the repeating scenes (merger, tidal-disruption, galaxy-zoom); 0 = scene default (75, 110, 80). Values below 30 are raised to 30.", "Scene"},
+ {"scene-rotate", NCZ_OPT_FLOAT, "300", 0, 3600, "", "", NULL,
+  "Scene rotation (s)", "With scene random: seconds before the saver moves on to another scene; 0 = keep the first pick. A scene that cannot hold the frame rate on this GPU is dropped and remembered.", "Scene"},
  {"ripples", NCZ_OPT_FLOAT, "1", 0, 2, "", "", NULL,
   "Gravitational-wave ripples", "Strength of the artistic gravitational-wave ripples (binary and merger). 0 turns them off.", "Scene"},
  {"lens", NCZ_OPT_FLOAT, "0", 0, 6, "", "", NULL,
@@ -237,6 +254,10 @@ static const ncz_opt_def BH_OPTS[] = {
   "Line-emitting clouds", "Artistic red, teal and mixed ionised clouds in supermassive nuclei. Bound cloud motion uses Schwarzschild test-particle orbits.", "Physics"},
  {"infall", NCZ_OPT_ENUM, "normal", 0, 0, "off,light,normal,rich", "", NULL,
   "Infall population", "Seeded bodies in single-hole scenes. Test-particle orbits use Schwarzschild gravity. Appearance and population are artistic. Heating and tides are approximate. The weak tier defaults to light. Off disables the environment.", "Physics"},
+ {"tidal", NCZ_OPT_ENUM, "off", 0, 0, "auto,off,strong", "", NULL,
+  "Tides", "Auto scales tides with mass. Off restores legacy visuals. Strong multiplies tidal strain above onset and debris yield by 1.5.", "Physics"},
+ {"debris-level", NCZ_OPT_ENUM, "auto", 0, 0, "auto,low,medium,high", "", NULL,
+  "Tidal debris cap", "Caps new tidal debris sprites at 8, 24 or 48. Auto uses the GPU tier cap. The GPU tier can lower any setting.", "Physics"},
  {"infall-rate", NCZ_OPT_FLOAT, "1", 0, 4, "", "", NULL,
   "Infall spawn rate", "Multiplier for randomized replacement arrivals. Zero disables replacements.", "Physics"},
  {"infall-classes", NCZ_OPT_LIST, "all", 0, 0, "all,stars,clouds,debris,comets,streams", "", NULL,
@@ -245,6 +266,8 @@ static const ncz_opt_def BH_OPTS[] = {
   "Infall time scale", "Scales the compressed orbit clock. Zero stops the bodies.", "Physics"},
  {"infall-max", NCZ_OPT_INT, "0", 0, 64, "", "", NULL,
   "Infall body cap", "Limits the number of orbiting and plunging bodies. Zero uses the tier and environment cap.", "Physics"},
+ {"scale-bodies", NCZ_OPT_ENUM, "auto", 0, 0, "auto,off", "", NULL,
+  "Body scale by mass", "Auto scales body sizes, brightness and tidal debris with the hole's mass: heavy holes show fine specks and thin long streams, light holes large clumpy bodies. Off keeps the legacy tier sizes exactly.", "Physics"},
  {"environment", NCZ_OPT_ENUM, "auto", 0, 0, "auto,stellar,intermediate,supermassive,off", "", NULL,
   "Mass environment", "Auto selects by black hole mass. Stellar adds a feeding companion. Intermediate models a globular cluster. Supermassive models a galactic nucleus. Distances and populations are artistically compressed. Off disables infall.", "Physics"},
  {"companion", NCZ_OPT_FLOAT, "0", 0, 1, "", "", NULL,
@@ -267,12 +290,18 @@ static const ncz_opt_def BH_OPTS[] = {
   "Disk structure", "Strength of the orbiting hot spots and the spiral density wave in the disk. 0 = the original disk (default); enhanced uses 1.", "Look"},
  {"lensing", NCZ_OPT_BOOL, "true", 0, 0, "", "", NULL,
   "Gravitational lensing", "Disable gravitational ray deflection (debugging). Capture masks and artistic emission remain; this is not a flat-space physical scene.", "Physics"},
+ {"caption", NCZ_OPT_ENUM, "auto", 0, 0, "auto,off,always", "", NULL,
+  "Object caption", "Named object caption. Auto shows it for the first 12 seconds. Off hides it. Always keeps it visible.", "Look"},
  {"telemetry-font", NCZ_OPT_ENUM, "hud", 0, 0, "hud,classic", "", NULL,
   "Telemetry font", "Telemetry bitmap font: hud uses squared 7x11 cells; classic preserves the original 5x8 face. Integer nearest sampling, tabular figures, no blur. Applied at next start.", "Look"},
  {"telemetry-contrast", NCZ_OPT_BOOL, "true", 0, 0, "", "", NULL,
   "Telemetry contrast", "Automatic per-corner text colour for the telemetry overlay: each corner samples the mean brightness behind it about twice a second and picks the dim amber or a near-black ink, whichever reads better (WCAG 4.5:1 target, with hysteresis and smoothing so the text never flickers). On by default; set telemetry-contrast=false to keep the dim amber everywhere. Re-read at the next start.", "Look"},
  {"telemetry", NCZ_OPT_BOOL, "true", 0, 0, "", "", NULL,
   "Telemetry overlay", "Small dim amber readouts in the four corners of the frame: encounter (top left), geometry (top right), render (bottom left) and clock (bottom right). Drawn by the engine itself as the last pass; only values the engine actually resolved are shown. On by default; set telemetry=false (or turn the Settings toggle off) to hide it. Re-read at the next start: the option set is resolved once per process.", "Look"},
+ {"promo", NCZ_OPT_BOOL, "true", 0, 0, "", "", NULL,
+  "Project link", "A larger line at the bottom centre of the frame showing www.ncz-os.com, drawn by the engine as the last pass and kept legible by the same automatic ink choice as the telemetry overlay. On by default; set promo=false to hide it. Re-read at the next start: the option set is resolved once per process.", "Look"},
+ {"facts", NCZ_OPT_BOOL, "true", 0, 0, "", "", NULL,
+  "Black hole facts", "A short black hole fact under the project link, changing about every 12 seconds. Facts come from the sourced object catalog and a list of well-known physics and history; none is shown when the frame is too small to hold two lines of text.", "Look"},
  {"capture", NCZ_OPT_STRING, "", 0, 0, "", "", NULL,
   "Capture path", "Capture-quality mode: write 16-bit PNG frames and exit. A literal filename or one %d or %0Nd conversion (width up to 9) is accepted; %% writes a percent sign. Empty = normal screensaver.", "Capture"},
  {"capture-at", NCZ_OPT_FLOAT, "0", 0, 36000, "", "", NULL,

@@ -3,12 +3,7 @@
 # the seed/style options (they don't exist for those hacks).
 set -u
 
-NCZ_TOOL=capture-upstream
-# shellcheck source=tools/ncz-test-hosts.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ncz-test-hosts.sh"
-ncz_remote_select
-
-WORK="${NCZ_TEST_WORKDIR:-$HOME/build-tmp}/classics-fidelity"
+WORK="$HOME/build-tmp/classics-fidelity"
 HACK="${1:?hack}"
 VARIANT="${2:?variant}"   # classic | classic-quarter
 shift 2
@@ -25,18 +20,29 @@ ARGS+=("$EXTRA")
 OUT="${WORK}/captures/${HACK}/${VARIANT}/seed-1"
 mkdir -p "$OUT"
 
-SSH="ssh ${NCZ_SSH_OPTS} ${NCZ_REMOTE_USER}@${NCZ_REMOTE_HOST}"
+REMOTE_USER="${REMOTE_USER:?set REMOTE_USER (lab host login)}"
+REMOTE_HOST="${REMOTE_HOST:?set REMOTE_HOST (lab host address)}"
+# Normal ssh configuration (keys, agent, ssh_config) unless SSH_PREFIX supplies a
+# password wrapper (SSH_PREFIX, with the password read from the environment,
+# never a literal on the command line; see TOOLS.md); then public-key auth is switched off so
+# the wrapper's password is the one used. Same options for ssh and scp.
+SSH_AUTH_OPTS=()
+if [ -n "${SSH_PREFIX:-}" ]; then
+    SSH_AUTH_OPTS=(-o PubkeyAuthentication=no -o IdentityAgent=none -o IdentitiesOnly=yes -o PreferredAuthentications=password -o NumberOfPasswordPrompts=1)
+fi
+# shellcheck disable=SC2206  # SSH_PREFIX is a command prefix, split on purpose
+SSH=(${SSH_PREFIX:-} ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ${SSH_AUTH_OPTS[@]+"${SSH_AUTH_OPTS[@]}"} "${REMOTE_USER}@${REMOTE_HOST}")
 
-$SSH "rm -rf /tmp/cap /tmp/cap-* && mkdir -p /tmp/cap" 2>&1 >/dev/null
+"${SSH[@]}" "rm -rf /tmp/cap /tmp/cap-* && mkdir -p /tmp/cap" 2>&1 >/dev/null
 
 ENV_CMD='cp=$(pgrep -u $(id -u) -x labwc | head -1); if [ -z "$cp" ]; then cp=$(pgrep -u $(id -u) -x Hyprland | head -1); fi; if [ -z "$cp" ]; then cp=$(pgrep -u $(id -u) -x sway | head -1); fi; if [ -z "$cp" ]; then cp=$(pgrep -u $(id -u) -x weston | head -1); fi; if [ -n "$cp" ] && [ -r /proc/$cp/environ ]; then while IFS= read -r -d "" kv; do case $kv in __EGL_VENDOR_LIBRARY_FILENAMES=*|LD_LIBRARY_PATH=*|MESA_*|GBM_*|LIBGL_*) export "$kv";; esac; done < /proc/$cp/environ; fi'
 
 CMD="cd /tmp/cap && export PATH=/usr/lib/ncz-screensavers:\$PATH && export XDG_RUNTIME_DIR=/run/user/\$(id -u) && export WAYLAND_DISPLAY=wayland-0 && ${ENV_CMD} && NCZ_FRAME_DUMP=/tmp/cap timeout --kill-after=2 5 /usr/lib/ncz-screensavers/${HACK}_gles3 ${ARGS[*]} > /tmp/cap/log.txt 2>&1; echo EXITCODE=\$?"
 
-LOG=$($SSH "$CMD" 2>&1)
+LOG=$("${SSH[@]}" "$CMD" 2>&1)
 EXIT=$(echo "$LOG" | grep -oE 'EXITCODE=[0-9]+' | tail -1 | cut -d= -f2)
 printf '%s\n' "$LOG" > "$OUT/log.txt"
-$SSH "cd /tmp/cap && tar cf - ." 2>/dev/null | (cd "$OUT" && tar xf -) 2>/dev/null
+"${SSH[@]}" "cd /tmp/cap && tar cf - ." 2>/dev/null | (cd "$OUT" && tar xf -) 2>/dev/null
 
 # Same PNG/RGBA conversion as capture-classics.sh
 W=""; H=""

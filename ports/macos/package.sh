@@ -73,10 +73,12 @@ codesign --verify --deep --strict "$app"
 stage="$out/dmg-stage"; mkdir -p "$stage"
 cp -R "$app" "$stage/"
 [ -d "$out/NCZ Black Hole Settings.app" ] && cp -R "$out/NCZ Black Hole Settings.app" "$stage/"
+"$root/ports/macos/saver/build-saver.sh" "$out" "$ver" >/dev/null
+cp -R "$out/NCZ Black Hole.saver" "$stage/"
 ln -s /Applications "$stage/Applications"
 dmg="$out/NCZ-BlackHole-$ver.dmg"
 rm -f "$dmg"
 hdiutil create -volname "NCZ Black Hole" -srcfolder "$stage" -ov -format UDZO "$dmg" >/dev/null
 rm -rf "$stage"
 ls -la "$dmg"
-echo "To use as the screen saver: ports/macos/saver/build-saver.sh \"$out\" \"$ver\" then ports/macos/install-saver.sh \"$out/NCZ Black Hole.saver\""
+echo "The screen saver is in the disk image: double-click NCZ Black Hole.saver to install it."

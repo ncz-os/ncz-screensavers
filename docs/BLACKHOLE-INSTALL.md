@@ -13,10 +13,16 @@ Sagittarius A*. Default scene is `random`; it changes every 5 minutes.
    (`NCZ Black Hole.saver`) are in the same disk image.
 3. Double-click the `.saver` to install it, then choose it in System Settings > Screen Saver (under "Other").
 
-The builds are ad-hoc signed, not notarized. The first time, macOS may say the app cannot be checked.
-Right-click the app (or the `.saver`), choose Open, and confirm. If the file was quarantined by a browser:
+The builds are ad-hoc signed, not notarized, so macOS blocks the first launch. On macOS 15 and later, open the app once,
+then go to System Settings > Privacy & Security, scroll down and click **Open Anyway** next to the message about
+NCZ Black Hole. On older macOS, right-click the app and choose Open. To skip the prompt, remove the download quarantine from
+the disk image's contents after copying them:
 
-    xattr -dr com.apple.quarantine "/Applications/NCZ Black Hole.app"
+    xattr -dr com.apple.quarantine "/Applications/NCZ Black Hole.app" "/Applications/NCZ Black Hole Settings.app"
+    xattr -dr com.apple.quarantine "$HOME/Library/Screen Savers/NCZ Black Hole.saver"
+
+To remove it all: delete the two apps from Applications, the `.saver` from `~/Library/Screen Savers`, and the settings and
+shader cache in `~/Library/Application Support/ncz-os`.
 
 More detail (multiple displays, making it the default saver): [BLACKHOLE-MACOS.md](BLACKHOLE-MACOS.md).
 

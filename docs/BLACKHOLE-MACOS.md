@@ -2,10 +2,11 @@
 
 ## Install
 
-- App: open `NCZ-BlackHole-<version>.dmg` and drag NCZ Black Hole to Applications.
-- Screen saver: `ports/macos/saver/build-saver.sh <dist-dir> [version]` wraps the app in `NCZ Black Hole.saver`
-  (ad-hoc signed, `codesign --verify --deep --strict` runs in the script). Then
-  `ports/macos/install-saver.sh "<dist-dir>/NCZ Black Hole.saver"` copies it to `~/Library/Screen Savers` and opens System Settings.
+- Disk image: open `NCZ-BlackHole-<version>.dmg`. Drag NCZ Black Hole and NCZ Black Hole Settings to Applications, and double-click
+  `NCZ Black Hole.saver` to install the screen saver (it is copied to `~/Library/Screen Savers`). See BLACKHOLE-INSTALL.md for the Gatekeeper prompt.
+- Building it yourself: `ports/macos/package.sh` builds the app, the settings app, the saver and the disk image.
+  `ports/macos/saver/build-saver.sh <dist-dir> [version]` wraps the app in `NCZ Black Hole.saver` (ad-hoc signed,
+  `codesign --verify --deep --strict` runs in the script). `ports/macos/install-saver.sh "<dist-dir>/NCZ Black Hole.saver"` copies it and opens System Settings.
 
 ## Multi-monitor
 

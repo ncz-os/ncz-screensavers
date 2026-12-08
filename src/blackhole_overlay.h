@@ -70,7 +70,7 @@ int bho_font_texel(int font, int g, int col, int row);
 #define BHO_MAX_LINES 4
 /* Storage per block: the caption block may wrap a long name plus the description. */
 #define BHO_BLOCK_LINES 6
-#define BHO_MAX_CHARS 18
+#define BHO_MAX_CHARS 26
 /* Numeric fields are recomposed at most this many times a second. */
 #define BHO_REFRESH_HZ 4
 

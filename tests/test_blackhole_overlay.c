@@ -626,6 +626,26 @@ static void test_promo_line(void) {
 
 int main(void) {
     {
+        /* ANGLE wraps the real GPU name in its own backend decoration; the readout shows only the GPU. */
+        char o[96];
+        bho_short_renderer(o, sizeof o, "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)", 40);
+        ok(!strcmp(o, "Apple M3 Ultra"), "ANGLE on Metal shows the GPU name only");
+        bho_short_renderer(o, sizeof o, "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.15.4601)", 40);
+        ok(!strcmp(o, "NVIDIA GeForce RTX 4070"), "ANGLE on D3D11 drops the shader-model suffix");
+        bho_short_renderer(o, sizeof o, "ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E9B) Direct3D11 vs_5_0 ps_5_0, D3D11)", 40);
+        ok(strstr(o, "UHD") && !strstr(o, "ANGLE") && !strstr(o, "Direct3D") && !strstr(o, "0x"), "ANGLE D3D11 drops the PCI id and backend");
+        bho_short_renderer(o, sizeof o, "ANGLE (AMD, Vulkan 1.3.0 (AMD Radeon RX 6800 (RADV NAVI21)), radv-23.0)", 40);
+        ok(strstr(o, "Radeon RX 6800") && !strstr(o, "Vulkan") && !strstr(o, "ANGLE"), "ANGLE on Vulkan shows the device name");
+        bho_short_renderer(o, sizeof o, "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)", 40);
+        ok(strstr(o, "SwiftShader") && !strstr(o, "0x") && !strstr(o, "ANGLE"), "ANGLE software renderer reads as the device");
+        bho_short_renderer(o, sizeof o, "Mesa Intel(R) UHD Graphics 630 (CFL GT2)", 40);
+        ok(strstr(o, "Intel") && !strstr(o, "Mesa"), "a native renderer string is shortened as before");
+        bho_short_renderer(o, sizeof o, "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)", 8);
+        ok(strlen(o) <= 8, "the GPU name is still cut to the block width");
+        bho_short_renderer(o, sizeof o, "ANGLE (", 40);
+        ok(o[0] != 0, "a truncated ANGLE string still yields something");
+    }
+    {
         bho_fields fields = {0}; bho_layout layout;
         char *labels[] = {fields.obj_class, fields.encounter, fields.phase,
                          fields.flyby, fields.palette, fields.gpu_class, fields.renderer};

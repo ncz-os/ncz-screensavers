@@ -522,7 +522,7 @@ def compare(rounds, base_rounds):
     base_fail = set(
         name
         for name, kinds in base_seen.items()
-        if kinds and all(k == "fail" for k in kinds)
+        if len(kinds) == len(base_rounds) and all(k == "fail" for k in kinds)
     )
     regressions = []
     for rnd in rounds:
@@ -624,7 +624,7 @@ print(json.dumps(record))" "$bdir" "$run"
 
 # --- main ------------------------------------------------------------------
 
-if [ ! -d "$REPO/.git" ]; then
+if ! git rev-parse --resolve-git-dir "$REPO/.git" >/dev/null 2>&1; then
     die "$REPO is not a git repository"
 fi
 

@@ -13,7 +13,7 @@ project(
         'warning_level=2',
         # Default -O0/-g; downstream packagers usually override.
     ],
-    version: '0.8.23',
+    version: '0.8.25',
     license: 'Apache-2.0',
 )
 
@@ -779,6 +779,9 @@ blackhole_exe = executable(
         'src/bh_infall.c',
         'src/blackhole_randomize.c',
         'src/bh_noise_bake.c',
+        'src/bh_specialize.c',
+        'src/bh_capture.c',
+        'src/bh_capture_gl.c',
         # The four-corner telemetry overlay the engine draws itself (it
         # replaced the old GTK intro card), and its compiled-in font.
         'src/blackhole_overlay.c',
@@ -1350,6 +1353,28 @@ test_blackhole_season = executable(
 test('blackhole-season', test_blackhole_season,
     env: ['NCZ_BLACKHOLE_DATE=2026-10-31'])
 test('blackhole-baked-noise', test_bh_noise_bake)
+# Black Hole uniform specialization (src/bh_specialize.c) and capture layer
+# (src/bh_capture.c + src/bh_capture_gl.c): pure logic plus counting-stub GL,
+# no GPU needed.
+test_bh_specialize = executable(
+    'test_bh_specialize',
+    files(['tests/test_bh_specialize.c', 'src/bh_specialize.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-specialize', test_bh_specialize)
+test_bh_capture = executable(
+    'test_bh_capture',
+    files(['tests/test_bh_capture.c', 'src/bh_capture.c',
+           'src/bh_capture_gl.c', 'src/bh_specialize.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-capture', test_bh_capture)
 # blackhole cadence predicate / transition: the adaptive-quality controller
 # must classify a frame's inter-draw dt against the ACTIVE feed budget
 # (warm-15, capped-30, capped-60), not just the panel refresh. This test
@@ -1369,6 +1394,17 @@ test_blackhole_cadence = executable(
     install: false,
 )
 test('blackhole-cadence', test_blackhole_cadence)
+# The tidal-disruption body path chosen per GPU class: Mali keeps the ellipsoids.
+test_bh_tde_quality = executable(
+    'test_bh_tde_quality',
+    files(['tests/test_bh_tde_quality.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    install: false,
+)
+test('bh-tde-quality', test_bh_tde_quality)
+test('linux-relaunch-env', executable('test_linux_relaunch', 'tests/test_linux_relaunch.c',
+     include_directories: inc))
 # The probe camera: Kepler solve, periapsis timing, frame-rate independence.
 test_blackhole_probe = executable(
     'test_blackhole_probe',
@@ -2056,6 +2092,9 @@ test('blackhole-infall-images', infall_images_test, timeout: 120)
 trajectory_test = executable('test_bh_trajectory', 'tests/test_bh_trajectory.c',
     include_directories: include_directories('src'), dependencies: dep_m)
 test('blackhole-trajectory', trajectory_test, timeout: 120)
+flyphase_test = executable('test_bh_flyphase', 'tests/test_bh_flyphase.c',
+    include_directories: include_directories('src'), dependencies: dep_m)
+test('blackhole-flyphase', flyphase_test, timeout: 30)
 kerr_test = executable('test_bh_kerr', 'tests/test_bh_kerr.c',
     include_directories: include_directories('src'), dependencies: dep_m)
 test('blackhole-kerr', kerr_test, timeout: 120)

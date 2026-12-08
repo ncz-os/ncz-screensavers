@@ -96,6 +96,9 @@ int  ncz_opts_resolve(ncz_opts *o, const char *prefix, const char *group,
                       const char *conf_path, int argc, char **argv, const char *prog,
                       const char *(*getenv_fn)(const char *));
 
+/* Replace the default of `name` with `value` unless a source already set it. The option still reads as
+ * unset, so code that tells a user choice from a default is not affected. Returns 1 if applied. */
+int  ncz_opts_set_default(ncz_opts *o, const char *name, const char *value);
 int         ncz_opts_is_set(const ncz_opts *o, const char *name);
 /* NCZ_SRC_* of the source that supplied `name`; NCZ_SRC_DEFAULT if unset. */
 int         ncz_opts_source(const ncz_opts *o, const char *name);

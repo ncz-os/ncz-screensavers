@@ -15,6 +15,7 @@
 #include <stdio.h>
 
 #include "ncz_feed_render.h"
+#include "ncz_feed_welcome.h"
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -74,6 +75,20 @@ int main(void) {
         CHECK(w == 1920 && h == 1080);
         ncz_feed_render_size(3, 3, 8, 1, &w, &h);           /* never below 2 x 2 */
         CHECK(w >= 2 && h >= 2);
+    }
+
+    {
+        struct { struct lfs_msg m; struct lfs_welcome w; struct lfs_output o; } pkt = {
+            {LFS_MAGIC, LFS_WELCOME, 0, sizeof pkt.w + sizeof pkt.o},
+            {LFS_VERSION, LFS_TRANSPORT_SHM, 1}, {17, 1920, 1080, 120}};
+        struct lfs_output out;
+        const char *buf = (const char *)&pkt;
+        CHECK(ncz_feed_welcome(buf, sizeof pkt, &out));
+        pkt.o.name_hash = 99;
+        CHECK(out.name_hash == 17 && out.width == 1920 && out.height == 1080);
+        CHECK(!ncz_feed_welcome(buf, sizeof pkt - 1, &out));
+        pkt.w.n_outputs = 2;
+        CHECK(!ncz_feed_welcome(buf, sizeof pkt, &out));
     }
 
     if (fails) { fprintf(stderr, "%d check(s) failed\n", fails); return 1; }

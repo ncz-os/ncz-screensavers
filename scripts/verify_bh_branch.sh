@@ -98,6 +98,10 @@ fi
 if [ -z "$JSON" ]; then
     JSON="$WORK/verdict.json"
 fi
+case "$JSON" in
+    /*) ;;
+    *) JSON="$PWD/$JSON" ;;
+esac
 
 # The build must happen on disk: a tmpfs work tree OOMs the host mid-compile and
 # silently truncates the logs we are about to reason about.

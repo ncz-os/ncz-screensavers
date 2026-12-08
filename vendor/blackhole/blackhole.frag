@@ -258,6 +258,7 @@ uniform float u_images;
 // u_jet_width: multiplier on the collimation width. u_jet_color: 0 auto / 1
 // palette (palette-tracking), 2 blue, 3 white, 4 orange, 5 cyan.
 uniform float u_jet_beaming, u_jet_precess, u_jet_width, u_jet_color;
+uniform float u_jet_sweep_rate, u_jet_sweep_amp; // lighthouse sweep (quasar scene): rad/s and cone half-angle; 0 = the slow default wobble
 // Director camera (xyz position, w = 1 when active; up = disk normal),
 // burn-in drift of the framing. Legacy spin options do not alter propagation.
 // Historical outline coordinates (no longer used): radius in r_s vs
@@ -1382,7 +1383,8 @@ vec3 jet_lobes(vec3 cam,vec3 ray,vec3 axis0){
  // slow precession of the jet around the disk normal (option-controlled now:
  // u_jet_precess==0 keeps the axis fixed, 1 is the ~5-degree wobble)
  vec3 e1=normalize(cross(axis0,abs(axis0.x)<.9?vec3(1.,0.,0.):vec3(0.,1.,0.))),e2=cross(axis0,e1);
- vec3 axis=normalize(axis0+.09*u_jet_precess*(cos(u_time*.045)*e1+sin(u_time*.045)*e2));
+ float sw_r=u_jet_sweep_rate>0.?u_jet_sweep_rate:.045,sw_a=u_jet_sweep_amp>0.?u_jet_sweep_amp:.09*u_jet_precess;
+ vec3 axis=normalize(axis0+sw_a*(cos(u_time*sw_r)*e1+sin(u_time*sw_r)*e2));
  vec3 uc=normalize(-cam);              // direction from the hole to the camera
  vec3 col=jet_color();
  float b=dot(ray,axis);
@@ -2922,7 +2924,8 @@ void traceSingle(vec3 cam,vec3 ray,vec3 diskN,vec3 right,float closeFX,
   vec3 axis=u_jet_axis<.5?normalize(u_spin_axis.xyz):diskN;
   if(u_enh>.5){
    vec3 e=normalize(cross(axis,abs(axis.z)<.9?vec3(0,0,1):vec3(0,1,0)));
-   axis=normalize(axis+.06*(e*cos(u_time*.07)+cross(axis,e)*sin(u_time*.07)));
+   {float sw_r=u_jet_sweep_rate>0.?u_jet_sweep_rate:.07,sw_a=u_jet_sweep_amp>0.?u_jet_sweep_amp:.06;
+   axis=normalize(axis+sw_a*(e*cos(u_time*sw_r)+cross(axis,e)*sin(u_time*sw_r)));}
   }
   // Trim the infinite escaping tail to the finite emitting volume.
   float edgePhase=trSample(u_tr_forward,1.-sqrt(max(1.-1./(max(4.*u_jet_len,4.)*end.x),0.)),row);

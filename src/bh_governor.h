@@ -90,7 +90,9 @@ static int bhg_frame(BhGovernor *g, double now, double dt_ms, double scale) {
         if (scale > BHG_SCALE_BEFORE_SHED + 1e-6 || g->level >= BHG_EFFECTS) return 0;
         if (now - g->last_restore < BHG_REGRET_S) {
             g->ceiling = g->level + 1; g->lock_until = now + g->lock_s;
-            if (g->lock_s < 1800.0) g->lock_s *= 2.0;
+            g->last_restore = -1e9;
+            g->lock_s *= 2.0;
+            if (g->lock_s > 1800.0) g->lock_s = 1800.0;
         }
         g->level++;
         g->last_change = now;

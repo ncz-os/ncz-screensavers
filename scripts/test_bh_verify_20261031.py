@@ -54,6 +54,21 @@ class ParseTests(unittest.TestCase):
     def test_a_document_wrapped_in_a_tests_key_is_accepted(self):
         self.assertEqual(bv.parse_testlog(json.dumps({"tests": log({"a": "OK"})})), {"a": "pass"})
 
+    def test_meson_json_lines_and_single_row(self):
+        rows = [json.dumps(row) for row in log({"first": "OK", "second": "FAIL"})]
+        self.assertEqual(bv.parse_testlog(rows[0]), {"first": "pass"})
+        self.assertEqual(bv.parse_testlog("\n".join(rows)), {"first": "pass", "second": "fail"})
+        with self.assertRaises(bv.HarnessError):
+            bv.parse_testlog(rows[0] + "\n" + rows[1][:-1])
+
+    def test_run_discovery_counts_console_only_runs_once(self):
+        with tempfile.TemporaryDirectory() as td:
+            directory = pathlib.Path(td)
+            (directory / "run1.json").write_text(json.dumps(log({"a": "OK"})))
+            for n in (1, 2):
+                (directory / f"run{n}.log").write_text("1/1 a INTERRUPT 0.01s\n")
+            self.assertEqual(bv.read_runs(directory, 2), [{"a": "pass"}, {"a": "interrupt"}])
+
     def test_incomplete_entries_are_skipped(self):
         text = json.dumps([{"name": "a", "result": "OK"}, {"name": "b"}, {"result": "FAIL"}, "junk"])
         self.assertEqual(bv.parse_testlog(text), {"a": "pass"})
@@ -142,6 +157,12 @@ class CompareTests(unittest.TestCase):
     def test_the_timeout_and_error_states_count_as_failures(self):
         verdict = bv.compare(repeated({"a": "timeout", "b": "error"}), repeated({"a": "pass", "b": "pass"}), branch=BRANCH, base=BASE)
         self.assertEqual(verdict["regressions"], ["a", "b"])
+
+    def test_unexpected_pass_and_interrupt_are_not_green(self):
+        merged = bv.parse_testlog(json.dumps(log({"a": "UNEXPECTEDPASS", "b": "INTERRUPT"})))
+        verdict = bv.compare([merged], [{"a": "pass", "b": "pass"}], branch=BRANCH, base=BASE)
+        self.assertEqual(verdict["regressions"], ["a", "b"])
+        self.assertEqual(verdict["exit"], 1)
 
     def test_a_mismatched_run_count_is_a_harness_error(self):
         with self.assertRaises(bv.HarnessError):

@@ -107,6 +107,7 @@ void ncz_render_scale_init(NczRenderScale *c, double scale, double min_scale,
     c->have_sample = 0;
     c->down_streak = 0;
     c->up_streak = 0;
+    c->overload_streak = 0;
     c->frame = 0;
     c->last_realloc_frame = 0;
     c->realloc_frames = realloc_frames ? realloc_frames : NCZ_RENDER_REALLOC_FRAMES;

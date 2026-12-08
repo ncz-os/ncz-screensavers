@@ -39,8 +39,9 @@ XFAIL = "xfail"
 XPASS = "xpass"
 TIMEOUT = "timeout"
 ERROR = "error"
+INTERRUPT = "interrupt"
 
-BAD = frozenset({FAIL, TIMEOUT, ERROR})
+BAD = frozenset({FAIL, TIMEOUT, ERROR, XPASS, INTERRUPT})
 
 _RESULT_MAP = {
     "OK": PASS,
@@ -51,12 +52,13 @@ _RESULT_MAP = {
     "UNEXPECTEDPASS": XPASS,
     "TIMEOUT": TIMEOUT,
     "ERROR": ERROR,
+    "INTERRUPT": INTERRUPT,
 }
 
 # Fallback for when the JSON log is missing: meson's console summary lines,
 # " 12/58 ncz_options            OK              0.05s".
 _STDOUT_LINE = re.compile(
-    r"^\s*\d+/\d+\s+(?P<name>.+?)\s+(?P<result>OK|FAIL|SKIP|TIMEOUT|EXPECTEDFAIL|UNEXPECTEDPASS|ERROR)\s+\d+(?:\.\d+)?s",
+    r"^\s*\d+/\d+\s+(?P<name>.+?)\s+(?P<result>OK|FAIL|SKIP|TIMEOUT|EXPECTEDFAIL|UNEXPECTEDPASS|ERROR|INTERRUPT|IGNORED)\s+\d+(?:\.\d+)?s",
     re.MULTILINE,
 )
 
@@ -75,9 +77,14 @@ def parse_testlog(text: str) -> dict[str, str]:
     try:
         data = json.loads(text)
     except ValueError as exc:
-        raise HarnessError(f"testlog is not JSON: {exc}") from exc
+        try:
+            data = [json.loads(line) for line in text.splitlines() if line.strip()]
+        except ValueError:
+            raise HarnessError(f"testlog is not JSON: {exc}") from exc
+        if not data or not all(isinstance(entry, dict) for entry in data):
+            raise HarnessError("expected one test object per line") from exc
     if isinstance(data, dict):
-        data = data.get("tests", [])
+        data = data.get("tests", [data])
     if not isinstance(data, list):
         raise HarnessError("testlog is not a list of test entries")
     results: dict[str, str] = {}
@@ -115,11 +122,12 @@ def read_run(path: Path) -> dict[str, str]:
 
 
 def read_runs(directory: Path, runs: int | None = None) -> list[dict[str, str]]:
-    """The ``run*.json`` logs of one side, in run order."""
+    """One input per run, preferring JSON over the console log."""
     directory = Path(directory)
     if not directory.is_dir():
         raise HarnessError(f"no run directory at {directory}")
-    files = sorted(directory.glob("run*.json"))
+    files = sorted({path.with_suffix(".json") for ext in ("json", "log")
+                    for path in directory.glob(f"run*.{ext}")})
     if runs is not None and len(files) != runs:
         raise HarnessError(f"{directory} holds {len(files)} run logs, expected {runs}")
     if not files:
@@ -266,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))
-    except HarnessError as exc:
+    except (HarnessError, OSError) as exc:
         sys.stderr.write(f"bh_verify: {exc}\n")
         return 2
 

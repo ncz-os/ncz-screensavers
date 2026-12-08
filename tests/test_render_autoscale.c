@@ -6,10 +6,8 @@
  * silently did nothing below ~10 fps: p95 needs 30 samples in the 3 s window,
  * and a saver at 7.5 fps produces only ~22, so the guard read -1 as "fast
  * enough". The continuous controller (NczRenderScale) keys off the per-frame
- * interval instead, so this test pins that a constant 133 ms frame time
- * (7.5 fps) drops the scale to the minimum well before 3 s of frames, and
- * that the warm-up still suppresses the first NCZ_RENDER_WARMUP_FRAMES
- * frames, so a shader compile or a resize burst cannot move the scale. */
+ * interval instead. Ordinary overload scales down after warm-up; severe
+ * overload can skip the remaining warm-up after three consecutive frames. */
 #include "ncz_render.h"
 #include <math.h>
 #include <stdio.h>
@@ -24,17 +22,14 @@ static void check_true(const char *name, int cond) {
 }
 
 int main(void) {
-    /* 1. Engagement below 10 fps: a constant 7.5 fps frame time must reach
-     *    the minimum scale long before the old 3 s sample window filled.
-     *    200 frames at 133 ms is ~26.6 s of saver time, 120 of it warm-up,
-     *    so ~80 frames of controller time must be enough to get there. */
+    /* Allow one reallocation window per 1/8 step, including the final step. */
     {
         NczRenderScale c;
         ncz_render_scale_init(&c, 1.0, NCZ_RENDER_SCALE_MIN, 1.0,
                                NCZ_RENDER_TARGET_MS, NCZ_RENDER_REALLOC_FRAMES,
                                NCZ_RENDER_WARMUP_FRAMES);
         int engaged_at = -1, f;
-        for (f = 1; f <= 200; f++) {
+        for (f = 1; f <= (int)(NCZ_RENDER_WARMUP_FRAMES + 6 * NCZ_RENDER_REALLOC_FRAMES); f++) {
             if (ncz_render_scale_update(&c, 133.0, f))
                 if (engaged_at < 0) engaged_at = f;
             if (fabs(ncz_render_scale_value(&c) - NCZ_RENDER_SCALE_MIN) < EPS) break;
@@ -42,11 +37,11 @@ int main(void) {
         check_true("low-fps-reaches-min",
                    fabs(ncz_render_scale_value(&c) - NCZ_RENDER_SCALE_MIN) < EPS);
         check_true("low-fps-engages-after-warmup",
-                   engaged_at > (int)NCZ_RENDER_WARMUP_FRAMES && engaged_at <= 200);
+                   engaged_at > (int)NCZ_RENDER_WARMUP_FRAMES && engaged_at <= (int)NCZ_RENDER_WARMUP_FRAMES + 3);
     }
 
     /* 2. The warm-up holds: nothing moves during the first
-     *    NCZ_RENDER_WARMUP_FRAMES frames, even under hopeless load. */
+     *    NCZ_RENDER_WARMUP_FRAMES frames, for ordinary overload. */
     {
         NczRenderScale c;
         ncz_render_scale_init(&c, 1.0, NCZ_RENDER_SCALE_MIN, 1.0,
@@ -54,7 +49,7 @@ int main(void) {
                                NCZ_RENDER_WARMUP_FRAMES);
         int early = 0, f;
         for (f = 1; f <= NCZ_RENDER_WARMUP_FRAMES; f++)
-            if (ncz_render_scale_update(&c, 500.0, f)) early++;
+            if (ncz_render_scale_update(&c, 150.0, f)) early++;
         check_true("warmup-holds", early == 0 &&
                    fabs(ncz_render_scale_value(&c) - 1.0) < EPS);
     }
@@ -71,6 +66,17 @@ int main(void) {
             if (ncz_render_scale_update(&c, 10.0, f)) changes++;
         check_true("fast-holds", changes == 0 &&
                    fabs(ncz_render_scale_value(&c) - 1.0) < EPS);
+    }
+
+    {
+        NczRenderScale c = { .overload_streak = 2 };
+        ncz_render_scale_init(&c, 1.0, NCZ_RENDER_SCALE_MIN, 1.0,
+                              NCZ_RENDER_TARGET_MS, NCZ_RENDER_REALLOC_FRAMES,
+                              NCZ_RENDER_WARMUP_FRAMES);
+        int first = ncz_render_scale_update(&c, 211.0, 31);
+        int second = ncz_render_scale_update(&c, 211.0, 32);
+        int third = ncz_render_scale_update(&c, 211.0, 33);
+        check_true("severe-requires-three-new-frames", !first && !second && third);
     }
 
     if (failures) {

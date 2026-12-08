@@ -47,7 +47,7 @@ static void bhd_plan(BhDirector *d, long k, double r, double e, double a) {
     d->f1y = (bhs_u(sd, k, 30) - 0.5) * 0.2;
     switch (k % 5) {
     case 0: /* establish: wide and high */
-        d->dur = 14 + 10 * u1; d->r1 = F * (0.9 + 0.2 * u2); d->e1 = (35 + 25 * u3) * deg; d->a1 = a + dir * (0.25 + 0.3 * u4); break;
+        d->dur = 12 + 8 * u1; d->r1 = F * (0.9 + 0.2 * u2); d->e1 = (35 + 25 * u3) * deg; d->a1 = a + dir * (0.7 + 0.5 * u4); break;
     case 1: /* approach: oblique, closing in, sinking toward the plane */
         d->dur = 35 + 25 * u1; d->r1 = N * (1.05 + 0.35 * u2); d->e1 = (6 + 8 * u3) * deg; d->a1 = a + dir * (0.8 + 0.8 * u4); break;
     case 2: /* reveal: rise out of the plane, the far side of the disk arches over */
@@ -55,7 +55,7 @@ static void bhd_plan(BhDirector *d, long k, double r, double e, double a) {
     case 3: /* dwell: slow drift at a revealing height */
         d->dur = 30 + 30 * u1; d->r1 = N * (1.2 + 0.6 * u2); d->e1 = (8 + 22 * u3) * deg; d->a1 = a + dir * (0.6 + 0.9 * u4); break;
     default: /* withdraw */
-        d->dur = 14 + 10 * u1; d->r1 = F * (0.7 + 0.3 * u2); d->e1 = (20 + 25 * u3) * deg; d->a1 = a + dir * (0.3 + 0.3 * u4); break;
+        d->dur = 14 + 10 * u1; d->r1 = F * (0.7 + 0.3 * u2); d->e1 = (20 + 25 * u3) * deg; d->a1 = a + dir * (0.6 + 0.4 * u4); break;
     }
     if (d->e1 < 3 * deg) d->e1 = 3 * deg;                /* never exactly edge-on */
 }

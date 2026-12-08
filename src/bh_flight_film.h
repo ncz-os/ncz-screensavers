@@ -4,7 +4,7 @@
 /* One display-space optical pass: bounded taps, no additional traced rays. */
 static const char *bh_flight_film_fs=
 "#version 300 es\nprecision highp float;\n"
-"uniform sampler2D source;uniform vec2 size;uniform vec4 optics;uniform float clock;out vec4 fragColor;\n"
+"uniform highp sampler2D source;uniform vec2 size;uniform vec4 optics;uniform float clock;out vec4 fragColor;\n"
 "vec3 bright(vec2 uv){vec3 c=texture(source,clamp(uv,vec2(0),vec2(1))).rgb;return max(c-.7,0.);}\n"
 "void main(){vec2 uv=gl_FragCoord.xy/size,edge=uv-.5;float r2=dot(edge,edge)*4.;"
 "vec2 ca=edge*r2*optics.z/size;vec3 c=texture(source,uv).rgb;"

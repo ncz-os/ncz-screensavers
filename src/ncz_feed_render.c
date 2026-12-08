@@ -25,7 +25,8 @@
  * little-endian XRGB8888 in memory (bytes B,G,R,X), rows top-down. glReadPixels
  * returns RGBA bottom-up, so each frame is swizzled and flipped on copy. */
 #include "ncz_feed_render.h"
-#include "lock_framesrc_proto.h"
+#include "ncz_feed_welcome.h"
+#include "ncz_harness_cfg.h"
 #include "ncz_hack_shim.h"
 #include "ncz_gl.h"
 #include "ncz_gpu_guard.h"
@@ -74,7 +75,6 @@
 #define FR_HOT_MC        85000  /* 85 C: pause and hold the last frame          */
 #define FR_HYST_MC       5000   /* hysteresis band to stop level flapping       */
 #define FR_MAX_MSG       LFS_MAX_MSG
-#define FR_READY_MS      5000
 #define FR_CONNECT_TRIES 200
 
 /* Distinct "no reading" sentinel; never a plausible millidegree value. A real
@@ -470,7 +470,7 @@ static EGLConfig choose_cfg(EGLDisplay d) {
 
 /* ---- off-screen framebuffer --------------------------------------------- */
 
-static GLuint make_fbo(int w, int h) {
+static GLuint make_fbo(int w, int h, GLuint *color, GLuint *zbuf) {
     GLuint tex = 0, fbo = 0, depth = 0;
     glGenTextures(1, &tex);
     glBindTexture(GL_TEXTURE_2D, tex);
@@ -489,16 +489,21 @@ static GLuint make_fbo(int w, int h) {
                               GL_RENDERBUFFER, depth);
     GLenum st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (st != GL_FRAMEBUFFER_COMPLETE) {
+        glDeleteFramebuffers(1, &fbo);
+        glDeleteTextures(1, &tex);
+        glDeleteRenderbuffers(1, &depth);
         fprintf(stderr, "ncz-feed-render: FBO incomplete (0x%x)\n", (unsigned)st);
         return 0;
     }
+    *color = tex;
+    *zbuf = depth;
     glViewport(0, 0, w, h);
     return fbo;
 }
 
 /* ---- main ---------------------------------------------------------------- */
 
-static unsigned char *fr_alloc_readback(uint32_t w, uint32_t h,
+static unsigned char *fr_alloc_readback(size_t w, size_t h,
                                         size_t *out_stride, size_t *out_size) {
     /* Reject an overflowing stride*height before it can wrap: the buffer sizes
      * are derived from the lock's advertised geometry, so this is the one place
@@ -690,8 +695,7 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
     if (div_warm < base_div) div_warm = base_div;
     /* The saver's max-render-height, which the on-screen harness applies
      * itself; here the render size is chosen below (ncz_feed_render_size). */
-    int max_h = 0;
-    if ((e = getenv("NCZ_MAX_RENDER_HEIGHT")) && *e) { int v = atoi(e); if (v >= 0 && v <= 8640) max_h = v; }
+    int max_h = ncz_cfg_max_render_height(NULL);
 
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
@@ -712,35 +716,27 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
     char buf[FR_MAX_MSG];
     int wfd = -1;
     int n = 0;
-    for (int i = 0; i < 500; i++) {   /* up to ~5 s for WELCOME */
+    for (int i = 0; i < 500 && g_run; i++) {   /* up to ~5 s for WELCOME */
         n = recv_msg(fd, buf, sizeof buf, &wfd);
-        if (n > 0) break;
+        if (n != 0) break;
         struct timespec ts = { .tv_sec = 0, .tv_nsec = 10 * 1000 * 1000 };
         nanosleep(&ts, NULL);
     }
     if (wfd >= 0) close(wfd);
-    struct lfs_msg *m = (struct lfs_msg *)buf;
-    if (n < (int)sizeof *m || m->magic != LFS_MAGIC || m->type != LFS_WELCOME) {
-        fr_log("expected WELCOME");
+    struct lfs_output output;
+    if (n <= 0 || !ncz_feed_welcome(buf, (size_t)n, &output)) {
+        fr_log("expected WELCOME with a supported output");
         close(fd);
         return 4;
     }
-    struct lfs_welcome *w = (struct lfs_welcome *)(buf + sizeof *m);
-    struct lfs_output *outs = (struct lfs_output *)(w + 1);
-    if (w->abi != LFS_VERSION || w->transport != LFS_TRANSPORT_SHM ||
-        w->n_outputs < 1) {
-        fr_log("unsupported WELCOME (abi/transport/outputs)");
-        close(fd);
-        return 4;
-    }
-    uint32_t bw = outs[0].width, bh = outs[0].height;
+    uint32_t bw = output.width, bh = output.height;
     if (bw < 2 || bh < 2 || bw > 16384 || bh > 16384) {
         fr_log("implausible output geometry");
         close(fd);
         return 4;
     }
     fprintf(stderr, "ncz-feed-render: WELCOME %ux%u scale %u/120\n",
-            bw, bh, outs[0].scale_120);
+            bw, bh, output.scale_120);
     fflush(stderr);
 
     /* EGL: surfaceless first, then a device platform, then GBM (the CIX Mali
@@ -829,7 +825,8 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
     if (rh < bh / (uint32_t)div)   /* the height cap made it smaller than bh / div */
         fprintf(stderr, "ncz-feed-render: max render height %d -> render %ux%u\n",
                 max_h, rw, rh);
-    GLuint fbo = make_fbo((int)rw, (int)rh);
+    GLuint color = 0, zbuf = 0;
+    GLuint fbo = make_fbo((int)rw, (int)rh, &color, &zbuf);
     if (!fbo) { close(fd); return 4; }
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     /* This FBO is the hack's "screen": a bind of framebuffer 0 lands here. */
@@ -967,8 +964,10 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
                         div = ndiv;
                         ncz_feed_render_size(bw, bh, div, max_h, &rw, &rh);
                         glDeleteFramebuffers(1, &fbo);
-                        fbo = make_fbo((int)rw, (int)rh);
-                        if (!fbo) { fr_log("FBO recreate failed"); g_run = 0; continue; }
+                        glDeleteTextures(1, &color);
+                        glDeleteRenderbuffers(1, &zbuf);
+                        fbo = make_fbo((int)rw, (int)rh, &color, &zbuf);
+                        if (!fbo) { fr_log("FBO recreate failed"); rc = 4; g_run = 0; continue; }
                         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
                         ncz_screen_fbo = fbo;
                         /* Allocate the new readback BEFORE freeing the old one,
@@ -976,7 +975,7 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
                          * no window where tmp is freed but still used. */
                         size_t nrs = 0, nrsz = 0;
                         unsigned char *ntmp = fr_alloc_readback(rw, rh, &nrs, &nrsz);
-                        if (!ntmp) { fr_log("readback allocation failed"); g_run = 0; continue; }
+                        if (!ntmp) { fr_log("readback allocation failed"); rc = 4; g_run = 0; continue; }
                         free(tmp);
                         tmp = ntmp; rstride = nrs; rsize = nrsz;
                         g_harness_width = (int)rw;
@@ -1091,7 +1090,7 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
         clock_gettime(CLOCK_MONOTONIC, &td);
 
         struct lfs_frame fm = {
-            .seq = seq, .output_hash = outs[0].name_hash,
+            .seq = seq, .output_hash = output.name_hash,
             .width = bw, .height = bh, .stride = (uint32_t)stride, .offset = 0,
             .format = LFS_FMT_XRGB8888, .modifier_lo = 0, .modifier_hi = 0,
         };
@@ -1107,9 +1106,10 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
 
         /* One buffer in flight: wait for READY (or STOP / close). */
         int done = 0;
-        for (int wait = 0; wait < FR_READY_MS && !done && g_run; wait++) {
+        while (!done && g_run) {
             struct pollfd p = { .fd = fd, .events = POLLIN };
-            int pr = poll(&p, 1, 1);
+            int pr = poll(&p, 1, 250);
+            if (pr < 0 && errno != EINTR) { rc = 4; g_run = 0; break; }
             if (pr > 0) {
                 int xfd = -1;
                 int xn = recv_msg(fd, buf, sizeof buf, &xfd);

@@ -4,6 +4,28 @@ Release history of `ncz-screensavers` (engine, launcher and lock-hosted feed).
 The Debian changelog in `debian/changelog` carries the same entries in package
 form, plus every release before 0.8.10.
 
+## Black Hole 0.1.7 (macOS and Windows installers) / ncz-screensavers 0.8.25 (2026-12-08)
+
+- Black Hole: optional runtime shader specialization, `NCZ_BH_SPEC=1`, off by
+  default. After a short observation window the engine bakes the values that do
+  not change into the shader, checks the result against the generic shader with
+  a speed trial, and keeps it only if it is at least 15 percent faster. Measured
+  on Linux and macOS: the tidal-disruption scene went from 83 to 23 ms per frame
+  on an Intel iGPU and from 109 to 25 ms on an Apple GPU. Software renderers
+  always run the generic shader. Drivers without parallel shader compile can opt
+  in with `NCZ_BH_SPEC_SYNC=1`. Windows (Direct3D 11 through ANGLE) measured
+  181 to 52 ms per frame on one Intel Iris Xe laptop, after a first-launch
+  shader compile that can take minutes.
+- Black Hole: the plunge flyby starts mid-dive instead of at rest.
+- Black Hole: quasar jets sweep with the observed precession cone.
+- Black Hole: telemetry gives mass, horizon size and light-crossing time in
+  plain units; the render readout shows only the GPU name.
+- Black Hole: the telemetry corners no longer run into the project link on
+  portrait displays.
+- Black Hole: scenes rotate under the lock feed.
+- Black Hole: Linux platform and performance fixes (relaunch environment, GL
+  state restore, TAA history, frame governor, noise and sky caches).
+
 ## Black Hole 0.1.5 (macOS and Windows installers)
 
 - First public installers: `NCZ-BlackHole-0.1.5.dmg` (app, settings app, screen saver) and

@@ -342,6 +342,15 @@ int ncz_opts_resolve(ncz_opts *o, const char *prefix, const char *group,
     return ncz_opts_resolve_preset(o, prefix, group, conf_path, NULL, NULL, argc, argv, prog, getenv_fn);
 }
 
+int ncz_opts_set_default(ncz_opts *o, const char *name, const char *value) {
+    int idx = find(o, name, strlen(name));
+    char out[NCZ_OPT_VALMAX], why[128];
+    if (idx < 0 || o->set[idx]) return 0;
+    if (ncz_opt_validate(&o->defs[idx], value, out, sizeof out, why, sizeof why) != 0) return 0;
+    snprintf(o->val[idx], NCZ_OPT_VALMAX, "%s", out);
+    return 1;
+}
+
 int ncz_opts_is_set(const ncz_opts *o, const char *name) {
     int i = find(o, name, strlen(name));
     return i >= 0 && o->set[i];

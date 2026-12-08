@@ -89,6 +89,8 @@ static int srgb_control_available(void) {
 #include "ncz_hack_shim.h"
 #include "ncz_platform.h"
 #include "gles3_harness_hooks.h"
+#include <unistd.h>
+#include "ncz_linux_relaunch.h"
 #include "gles3_harness_png.h"
 #include "ncz_harness_cfg.h"
 #include "ncz_render.h"
@@ -143,7 +145,6 @@ struct app {
     struct wl_seat                 *seat;
     struct wl_keyboard             *keyboard;
     struct wl_pointer              *pointer;
-    struct wl_output               *output;
     struct zwlr_layer_shell_v1     *layer_shell;
     struct xdg_wm_base             *wm_base;
     struct xdg_surface             *xdg_surface;
@@ -198,18 +199,15 @@ static const struct xdg_wm_base_listener wm_base_listener = {
 
 static void reg_global(void *d, struct wl_registry *r, uint32_t n,
                        const char *iface, uint32_t v) {
-    (void)v;
     struct app *a = d;
     if (strcmp(iface, wl_compositor_interface.name) == 0)
-        a->compositor = wl_registry_bind(r, n, &wl_compositor_interface, 4);
-    else if (strcmp(iface, wl_seat_interface.name) == 0)
-        a->seat = wl_registry_bind(r, n, &wl_seat_interface, 7);
-    else if (strcmp(iface, wl_output_interface.name) == 0 && !a->output)
-        a->output = wl_registry_bind(r, n, &wl_output_interface, 4);
+        a->compositor = wl_registry_bind(r, n, &wl_compositor_interface, v < 4 ? v : 4);
+    else if (strcmp(iface, wl_seat_interface.name) == 0 && !a->seat)
+        a->seat = wl_registry_bind(r, n, &wl_seat_interface, v < 7 ? v : 7);
     else if (strcmp(iface, zwlr_layer_shell_v1_interface.name) == 0) {
         if (!getenv("NCZ_NO_LAYER_SHELL"))
             a->layer_shell = wl_registry_bind(r, n,
-                                              &zwlr_layer_shell_v1_interface, 4);
+                                              &zwlr_layer_shell_v1_interface, v < 4 ? v : 4);
     }
     else if (strcmp(iface, wp_viewporter_interface.name) == 0)
         a->viewporter = wl_registry_bind(r, n, &wp_viewporter_interface, 1);
@@ -245,7 +243,8 @@ static void keyh_leave(void *d, struct wl_keyboard *k, uint32_t s,
 }
 static void keyh_keymap(void *d, struct wl_keyboard *k, uint32_t f, int fd,
                         uint32_t sz) {
-    (void)d; (void)k; (void)f; (void)fd; (void)sz;
+    (void)d; (void)k; (void)f; (void)sz;
+    close(fd);
 }
 static void keyh_modifiers(void *d, struct wl_keyboard *k, uint32_t s,
                            uint32_t md, uint32_t ml, uint32_t lo,
@@ -293,9 +292,24 @@ static const struct wl_pointer_listener ptr_listener = {
     .axis_stop = ptr_axis_stop, .axis_discrete = ptr_axis_discrete,
 };
 
+static void drop_keyboard(struct app *a) {
+    if (wl_keyboard_get_version(a->keyboard) >= WL_KEYBOARD_RELEASE_SINCE_VERSION)
+        wl_keyboard_release(a->keyboard);
+    else wl_keyboard_destroy(a->keyboard);
+    a->keyboard = NULL;
+}
+static void drop_pointer(struct app *a) {
+    if (wl_pointer_get_version(a->pointer) >= WL_POINTER_RELEASE_SINCE_VERSION)
+        wl_pointer_release(a->pointer);
+    else wl_pointer_destroy(a->pointer);
+    a->pointer = NULL;
+}
+
 static void seat_caps(void *d, struct wl_seat *s, enum wl_seat_capability c) {
     (void)s;
     struct app *a = d;
+    if (!(c & WL_SEAT_CAPABILITY_KEYBOARD) && a->keyboard) drop_keyboard(a);
+    if (!(c & WL_SEAT_CAPABILITY_POINTER) && a->pointer) drop_pointer(a);
     if ((c & WL_SEAT_CAPABILITY_KEYBOARD) && !a->keyboard) {
         a->keyboard = wl_seat_get_keyboard(a->seat);
         if (a->keyboard)
@@ -639,14 +653,11 @@ static void report_framebuffer(struct app *a, unsigned long frame) {
      * readable, fine enough to discriminate a "dither floor" (1..2)
      * from an "sRGB-encoded floor" (10..30). */
     size_t hist[16] = {0};
-    /* Per-channel minimums over the darkest quarter of the frame
-     * (lower-left quadrant of the readback — origin (0,0) bottom-left
-     * in GL, so visually top-left after the dump's flip). The event
+    /* Per-channel minimums over the upper-left quarter of the frame. The event
      * horizon (the wash that's bright on NVIDIA, true black on AMD)
      * typically lands in the upper-left of the rendered blackhole, so
      * sample that quadrant specifically. */
     unsigned int min_dark_r = 255, min_dark_g = 255, min_dark_b = 255;
-    unsigned int dark_count = 0;
     /* p1 / p5 percentiles over the whole frame, sorted via histogram. */
     uint64_t hash = UINT64_C(1469598103934665603);
     for (size_t i = 0; i < npixels; i++) {
@@ -667,19 +678,17 @@ static void report_framebuffer(struct app *a, unsigned long frame) {
          * image; since glReadPixels returns rows bottom-to-top, this
          * corresponds to the upper half of `pixels`). */
         size_t y = i / (size_t)a->width;
-        if (y < (size_t)a->height / 2 && (i % (size_t)a->width) < (size_t)a->width / 2) {
-            dark_count++;
+        if (y >= (size_t)a->height - (size_t)a->height / 2 && (i % (size_t)a->width) < (size_t)a->width / 2) {
             if (p[0] < min_dark_r) min_dark_r = p[0];
             if (p[1] < min_dark_g) min_dark_g = p[1];
             if (p[2] < min_dark_b) min_dark_b = p[2];
         }
     }
 
-    /* Compute p1 and p5 percentiles of the whole-frame distribution
-     * from the histogram: the rank we want is npixels/100 and
-     * 5*npixels/100. */
-    size_t target_p1 = npixels / 100;
-    size_t target_p5 = (npixels * 5) / 100;
+    /* Nearest ranks in the pooled RGB channel histogram. */
+    size_t samples = npixels * 3;
+    size_t target_p1 = samples / 100 + (samples % 100 != 0);
+    size_t target_p5 = samples / 20 + (samples % 20 != 0);
     size_t acc = 0;
     unsigned int p1 = 255, p5 = 255;
     for (int b = 0; b < 16; b++) {
@@ -722,7 +731,7 @@ static void report_framebuffer(struct app *a, unsigned long frame) {
     static char dump_dir[512];
     if (!dump_checked) {
         const char *env = getenv("NCZ_FRAME_DUMP");
-        if (env && *env) {
+        if (env && *env && strcmp(env, "0")) {
             dump_enabled = 1;
             snprintf(dump_dir, sizeof dump_dir, "%s", env);
             mkdir(dump_dir, 0755);
@@ -999,16 +1008,26 @@ static void app_fini(struct app *a) {
         eglTerminate(a->egl_display);
         a->egl_display = EGL_NO_DISPLAY;
     }
-    if (a->keyboard)  { wl_keyboard_release(a->keyboard);  a->keyboard = NULL; }
+    if (a->keyboard) drop_keyboard(a);
+    if (a->viewport) { wp_viewport_destroy(a->viewport); a->viewport = NULL; }
+    if (a->viewporter) { wp_viewporter_destroy(a->viewporter); a->viewporter = NULL; }
     if (a->layer_surface) { zwlr_layer_surface_v1_destroy(a->layer_surface); a->layer_surface = NULL; }
-    if (a->surface) { wl_surface_destroy(a->surface); a->surface = NULL; }
     if (a->xdg_toplevel) { xdg_toplevel_destroy(a->xdg_toplevel); a->xdg_toplevel = NULL; }
     if (a->xdg_surface)  { xdg_surface_destroy(a->xdg_surface);  a->xdg_surface  = NULL; }
+    if (a->surface) { wl_surface_destroy(a->surface); a->surface = NULL; }
     if (a->wm_base)      { xdg_wm_base_destroy(a->wm_base);      a->wm_base      = NULL; }
-    if (a->layer_shell) { zwlr_layer_shell_v1_destroy(a->layer_shell); a->layer_shell = NULL; }
-    if (a->pointer) { wl_pointer_release(a->pointer); a->pointer = NULL; }
-    if (a->seat) { wl_seat_release(a->seat); a->seat = NULL; }
-    if (a->output) { wl_output_release(a->output); a->output = NULL; }
+    if (a->layer_shell) {
+        if (zwlr_layer_shell_v1_get_version(a->layer_shell) >= ZWLR_LAYER_SHELL_V1_DESTROY_SINCE_VERSION)
+            zwlr_layer_shell_v1_destroy(a->layer_shell);
+        else wl_proxy_destroy((struct wl_proxy *)a->layer_shell);
+        a->layer_shell = NULL;
+    }
+    if (a->pointer) drop_pointer(a);
+    if (a->seat) {
+        if (wl_seat_get_version(a->seat) >= WL_SEAT_RELEASE_SINCE_VERSION) wl_seat_release(a->seat);
+        else wl_seat_destroy(a->seat);
+        a->seat = NULL;
+    }
     if (a->compositor) { wl_compositor_destroy(a->compositor); a->compositor = NULL; }
     if (a->registry) { wl_registry_destroy(a->registry); a->registry = NULL; }
     if (a->display) { wl_display_disconnect(a->display); a->display = NULL; }
@@ -1066,14 +1085,38 @@ static void on_usr1(int sig) { (void)sig; g_stats_req = 1; }
 /* main                                                                    */
 /* ----------------------------------------------------------------------- */
 
-int main(int argc, char **argv) {
+/* Scene rotation (scene=random): replace this process with a fresh copy of itself, same pid and arguments, so a
+ * wrapper that waits on the saver sees one long run. Returns only on failure, which leaves the scene running.
+ * Not in the lock-hosted frame-source mode: that child belongs to the feed, which restarts and rotates it. */
+static char **g_relaunch_argv;
+static char **g_relaunch_env;
+static size_t g_last_slot;
+int ncz_harness_relaunch(void) {
+    if (!g_relaunch_env || getenv("NCZ_FEED_SOCKET")) return 0;
+    const char *last = getenv("NCZ_BLACKHOLE_SCENE_LAST");
+    char scene[128];
+    if (last && snprintf(scene, sizeof scene, "NCZ_BLACKHOLE_SCENE_LAST=%s", last) >= (int)sizeof scene)
+        return 0;
+    g_relaunch_env[g_last_slot] = last ? scene : NULL;
+    execve("/proc/self/exe", g_relaunch_argv, g_relaunch_env);
+    g_relaunch_env[g_last_slot] = NULL;
+    perror("gles3_harness: relaunch");
+    return 0;
+}
+
+int main(int argc, char **argv, char **envp) {
+    g_relaunch_argv = argv;
     /* Options, --help, --list-options, --version, --dump-schema: all handled
      * before any Wayland or EGL work. Unknown options are an error (exit 2). */
     /* Hack hook (weak): engines that randomize their own scene/preset re-roll
      * before the option set is resolved, so the rolled values flow through the
      * normal precedence chain. */
     extern void ncz_hack_preinit(int argc, char **argv) __attribute__((weak));
-    if (ncz_hack_preinit) ncz_hack_preinit(argc, argv);
+    if (ncz_hack_preinit) {
+        if (!getenv("NCZ_FEED_SOCKET") && !getenv("WAYLAND_SOCKET"))
+            g_relaunch_env = ncz_linux_relaunch_env(envp, &g_last_slot);
+        ncz_hack_preinit(argc, argv);
+    }
     int early = ncz_harness_cfg_init(argc, argv);
     if (early >= 0) return early;
     /* Shared audio/beat layer: reads audio-reactive / audio-intensity and
@@ -1290,8 +1333,7 @@ int main(int argc, char **argv) {
         xdg_toplevel_add_listener(app.xdg_toplevel, &xdg_top_listener, &app);
         xdg_toplevel_set_title(app.xdg_toplevel, "ncz-gles3");
         xdg_toplevel_set_app_id(app.xdg_toplevel, "org.nclawzero.screensaver");
-        /* NULL, not app.output: reg_global binds whichever wl_output the
-         * registry happens to advertise first, which on a multi-connector
+        /* NULL, not the first advertised wl_output: on a multi-connector
          * board (O6N: DP-1/DP-2/DP-3 + 6 writeback pseudo-outputs) is not
          * necessarily the one actually connected to a monitor. Passing NULL
          * tells the compositor to pick a real output itself, per the

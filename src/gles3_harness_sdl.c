@@ -1,11 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* SDL3 window, ANGLE context and presentation for the Black Hole engine. */
 
+#if defined(__linux__) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+#ifndef _WIN32
+#include "ncz_linux_relaunch.h"
+extern char **environ;
+#endif
 #include <SDL3/SDL_events.h>
 #include <string.h>
 #ifdef _WIN32
-/* No parent-process polling on Windows: the saver stub owns the engine's lifetime. */
-static int getppid(void) { return 0; }
+#include "ncz_windows_parent.h"
 #else
 #include <unistd.h>
 #endif
@@ -20,7 +26,7 @@ static int getppid(void) { return 0; }
 #include <errno.h>
 #include <inttypes.h>
 
-#include "ncz_display_map.h"
+#include "ncz_sdl_args.h"
 #include "ncz_hack_shim.h"
 #include "ncz_preset_io.h"
 #include "ncz_harness_cfg.h"
@@ -30,6 +36,7 @@ static int getppid(void) { return 0; }
 #include "blackhole_readback.h"
 #ifndef NCZ_NO_PNG
 #include "gles3_harness_png.h"
+#endif
 
 #ifdef __APPLE__
 #include <objc/message.h>
@@ -54,7 +61,6 @@ static void hide_dock_and_menu_bar(void)
     enum { kHideDock = 1 << 1, kHideMenuBar = 1 << 3 };
     ((void (*)(void *, SEL, unsigned long))objc_msgSend)(app, sel_registerName("setPresentationOptions:"), kHideDock | kHideMenuBar);
 }
-#endif
 #endif
 
 #ifndef GL_FRAMEBUFFER_SRGB_EXT
@@ -86,8 +92,11 @@ static struct {
     unsigned long dump_every;
 } app;
 
+static void kill_children(void);
+
 static void app_fini(void)
 {
+    kill_children();
     if (app.configured) {
         app.configured = false;
         if (hack->free_cb) hack->free_cb(&app.mi);
@@ -246,13 +255,23 @@ static void report_framebuffer(unsigned long frame)
 }
 
 static bool saver_mode;
-static int disp_mode = NCZ_DISP_ALL;   /* default: cover every display (fullscreen) */
-static int disp_index;
-static bool disp_explicit;             /* --display= / --display-rect= given */
-static bool disp_have_rect;
-static ncz_disp_rect disp_rect;
+static ncz_sdl_window_args window_args = { .fullscreen = true, .mode = NCZ_DISP_ALL };
 static bool watch_parent;
+#ifdef _WIN32
+static HANDLE parent_at_start;
+static void close_parent(void) { CloseHandle(parent_at_start); }
+#else
 static pid_t parent_at_start;
+#endif
+
+static bool parent_gone(void)
+{
+#ifdef _WIN32
+    return watch_parent && !ncz_windows_parent_alive(parent_at_start);
+#else
+    return watch_parent && getppid() != parent_at_start;
+#endif
+}
 #define MAX_CHILD_DISPLAYS 15
 static SDL_Process *child_procs[MAX_CHILD_DISPLAYS];
 static int n_children;
@@ -272,8 +291,12 @@ static void kill_children(void)
         if (!child_procs[i]) continue;
         int code;
         if (!SDL_WaitProcess(child_procs[i], false, &code)) {
+            /* Windows graceful stop may only post WM_CLOSE. Don't block our
+             * own exit: the child also watches our process handle. */
             SDL_KillProcess(child_procs[i], false);
+#ifndef _WIN32
             SDL_WaitProcess(child_procs[i], true, &code);
+#endif
         }
         SDL_DestroyProcess(child_procs[i]);
         child_procs[i] = NULL;
@@ -294,11 +317,11 @@ static SDL_DisplayID pick_display(void)
             SDL_GetDisplayBounds(ids[i], &b);
             rects[i] = (ncz_disp_rect){ b.x, b.y, b.w, b.h };
         }
-        idx = disp_index;
-        if (disp_have_rect) {
-            idx = ncz_disp_match_rect(rects, m, &disp_rect);
+        idx = window_args.index;
+        if (window_args.have_rect) {
+            idx = ncz_disp_match_rect(rects, m, &window_args.rect);
             if (idx < 0) idx = 0;
-        } else if (idx >= m) {
+        } else if (idx < 0 || idx >= m) {
             idx = 0;
         }
         id = ids[idx];
@@ -319,18 +342,14 @@ static void spawn_other_displays(int argc, char **argv)
     for (int k = 1; k < n; k++) {
         char dopt[32];
         snprintf(dopt, sizeof dopt, "--display=%d", plan[k]);
-        const char *args[64];
-        int na = 0;
-        args[na++] = argv[0];
-        for (int i = 1; i < argc && na < 58; i++) args[na++] = argv[i];
-        args[na++] = dopt;
-        args[na++] = "--watch-parent";
-        args[na] = NULL;
+        const char **args = ncz_sdl_child_argv(argc, argv, dopt);
+        if (!args) { fprintf(stderr, "[diag] out of memory launching display %d\n", plan[k]); break; }
         SDL_Process *p = SDL_CreateProcess(args, false);
+        free(args);
         if (!p) { fprintf(stderr, "[diag] could not start engine for display %d: %s\n", plan[k], SDL_GetError()); continue; }
         child_procs[n_children++] = p;
     }
-    disp_index = n ? plan[0] : 0;
+    window_args.index = n ? plan[0] : 0;
 }
 static Uint64 saver_start_ns;
 static float saver_mx, saver_my;
@@ -374,7 +393,6 @@ static bool saver_exit_event(const SDL_Event *e)
 #include <ApplicationServices/ApplicationServices.h>
 #include <spawn.h>
 #include <mach-o/dyld.h>
-extern char **environ;
 
 /* The saver window passes input through to the host and never sees it, so
  * dismissal cannot depend on window events. Poll the session's input counters
@@ -414,7 +432,7 @@ int ncz_harness_splash_frame(int *w, int *h)
             return 0;
     }
     if (saver_hid_exit()) return 0;
-    if (watch_parent && getppid() != parent_at_start) return 0;
+    if (parent_gone()) return 0;
     if (n_children && !children_alive_all()) return 0;
     if (!SDL_GetWindowSizeInPixels(app.window, w, h) || *w <= 0 || *h <= 0) {
         *w = app.native_w;
@@ -453,7 +471,10 @@ static void draw_and_swap(unsigned long frame)
     if (!SDL_GL_SwapWindow(app.window)) sdl_failed("swap window");
 }
 
-static char **g_relaunch_argv;
+#ifndef _WIN32
+static char **g_relaunch_argv, **g_relaunch_env;
+static size_t g_last_slot;
+#endif
 
 /* Replace this process with a fresh copy of itself (same pid and arguments), used by
  * scene=random to move on to another scene. Returns only on failure. */
@@ -462,52 +483,73 @@ int ncz_harness_relaunch(void)
 #ifdef _WIN32
     return 0;
 #else
-    char exe[4096];
+    if (!g_relaunch_env) return 0;
 #ifdef __APPLE__
+    char exe[4096];
     uint32_t sz = sizeof exe;
     if (_NSGetExecutablePath(exe, &sz) != 0) return 0;
 #else
-    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
-    if (n <= 0) return 0;
-    exe[n] = 0;
+    const char *exe = "/proc/self/exe";
 #endif
-    if (!g_relaunch_argv) return 0;
-    SDL_setenv_unsafe("NCZ_BLACKHOLE_RELAUNCHED", "1", 1);
-    execv(exe, g_relaunch_argv);
+    const char *last = getenv("NCZ_BLACKHOLE_SCENE_LAST");
+    char *scene = NULL;
+    if (last && SDL_asprintf(&scene, "NCZ_BLACKHOLE_SCENE_LAST=%s", last) < 0) return 0;
+    g_relaunch_env[g_last_slot] = scene;
+    execve(exe, g_relaunch_argv, g_relaunch_env);
+    perror("gles3_harness_sdl: relaunch");
+    g_relaunch_env[g_last_slot] = NULL;
+    SDL_free(scene);
     return 0;
 #endif
 }
 
 int main(int argc, char **argv)
 {
-    g_relaunch_argv = argv;
-    bool fullscreen = true;
+    char **engine = ncz_sdl_parser_argv(argc, argv);
+    if (!engine) { fprintf(stderr, "gles3_harness_sdl: cannot allocate engine arguments\n"); return 1; }
     int n = 1;
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--fullscreen")) fullscreen = true;
-        else if (!strcmp(argv[i], "--windowed")) fullscreen = false;
-        else if (!strcmp(argv[i], "/s") || !strcmp(argv[i], "/S") || !strcmp(argv[i], "--saver")) { fullscreen = true; saver_mode = true; }
-        else if (!strncmp(argv[i], "--display=", 10)) {
-            int idx = 0, m = ncz_disp_parse(argv[i] + 10, &idx);
-            if (m == NCZ_DISP_INVALID) { fprintf(stderr, "gles3_harness_sdl: bad --display value '%s' (use N or all)\n", argv[i] + 10); return 2; }
-            disp_mode = m; disp_index = idx; disp_explicit = true;
+        int consumed = ncz_sdl_window_arg(&window_args, argv[i]);
+        if (consumed < 0) {
+            fprintf(stderr, "gles3_harness_sdl: invalid display option '%s'\n", argv[i]);
+            free(engine);
+            return 2;
         }
-        else if (!strncmp(argv[i], "--display-rect=", 15)) {
-            if (!ncz_disp_parse_rect(argv[i] + 15, &disp_rect)) { fprintf(stderr, "gles3_harness_sdl: bad --display-rect value (use x,y,w,h)\n"); return 2; }
-            disp_have_rect = true; disp_mode = NCZ_DISP_SINGLE; disp_explicit = true;
-        }
-        else if (!strcmp(argv[i], "--all-displays")) { disp_mode = NCZ_DISP_ALL; disp_explicit = false; }
-        else if (!strcmp(argv[i], "--watch-parent")) { watch_parent = true; parent_at_start = getppid(); }
+        if (consumed) continue;
+        if (!strcmp(argv[i], "--watch-parent")) watch_parent = true;
         else if (!strcmp(argv[i], "--warm-cache")) SDL_setenv_unsafe("NCZ_BLACKHOLE_WARM", "1", 1);
-        else if (!strncmp(argv[i], "/p", 2) || !strncmp(argv[i], "/P", 2)) return 0;
-        else if (!strncmp(argv[i], "/c", 2) || !strncmp(argv[i], "/C", 2) || !strcmp(argv[i], "--configure")) return launch_settings();
-        else argv[n++] = argv[i];
+        else if (!strncmp(argv[i], "/p", 2) || !strncmp(argv[i], "/P", 2)) { free(engine); return 0; }
+        else if (!strncmp(argv[i], "/c", 2) || !strncmp(argv[i], "/C", 2) || !strcmp(argv[i], "--configure")) { free(engine); return launch_settings(); }
+        else engine[n++] = argv[i];
     }
-    argv[n] = NULL;
-    if (saver_mode && disp_have_rect) { watch_parent = true; parent_at_start = getppid(); }
+    engine[n] = NULL;
+    bool fullscreen = window_args.fullscreen;
+    saver_mode = window_args.saver;
+    if (saver_mode && window_args.have_rect) watch_parent = true;
+    if (watch_parent) {
+#ifdef _WIN32
+        parent_at_start = ncz_windows_open_parent();
+        if (!parent_at_start) {
+            fprintf(stderr, "gles3_harness_sdl: cannot watch parent; exiting\n");
+            free(engine);
+            return 1;
+        }
+        atexit(close_parent);
+#else
+        parent_at_start = getppid();
+#endif
+    }
     saver_start_ns = SDL_GetTicksNS();
-    if (ncz_hack_preinit) ncz_hack_preinit(n, argv);
-    int early = ncz_harness_cfg_init(n, argv);
+    if (ncz_hack_preinit) {
+#ifndef _WIN32
+        g_relaunch_argv = argv;
+        g_relaunch_env = ncz_linux_relaunch_env(environ, &g_last_slot);
+        if (!g_relaunch_env) fprintf(stderr, "gles3_harness_sdl: cannot save relaunch environment\n");
+#endif
+        ncz_hack_preinit(n, engine);
+    }
+    int early = ncz_harness_cfg_init(n, engine);
+    free(engine);
     if (early >= 0) return early;
 
     ncz_audio_layer_configure_optin(ncz_harness_opts(), ncz_hack_audio_optin ? (ncz_hack_audio_optin() != 0) : 0);
@@ -545,8 +587,8 @@ int main(int argc, char **argv)
         !SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1))
         sdl_failed("configure GLES context");
 
-    if (fullscreen && !disp_explicit && disp_mode == NCZ_DISP_ALL) {
-        if (!SDL_getenv("NCZ_BLACKHOLE_RELAUNCHED")) spawn_other_displays(n, argv);
+    if (fullscreen && window_args.mode == NCZ_DISP_ALL) {
+        if (!SDL_getenv("NCZ_BLACKHOLE_RELAUNCHED")) spawn_other_displays(argc, argv);
         atexit(kill_children);
     }
     SDL_DisplayID want_display = pick_display();
@@ -625,7 +667,7 @@ int main(int argc, char **argv)
         }
         if (!running) break;
         if (saver_hid_exit()) break;
-        if (watch_parent && getppid() != parent_at_start) break;
+        if (parent_gone()) break;
         if (n_children && !children_alive_all()) break;
         int w, h;
         if (!SDL_GetWindowSizeInPixels(app.window, &w, &h)) sdl_failed("query drawable size");
@@ -657,7 +699,6 @@ int main(int argc, char **argv)
         previous = presented;
     }
     fprintf(stderr, "[diag] presented %lu frames\n", frame);
-    kill_children();
     app_fini();
     return 0;
 }

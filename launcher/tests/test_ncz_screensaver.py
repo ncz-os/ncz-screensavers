@@ -355,6 +355,17 @@ class RenderAndCacheTests(unittest.TestCase):
             )
             self.assertEqual(ns.render_env("voronoi_gles3", fixed), {})
 
+    def test_render_env_preserves_explicit_native_and_unlimited(self):
+        plan = {"gpu": None, "offload": False, "class": "weak", "copy_ms": 0.0}
+        hack = "xshadertoy_x_gles3"
+        for settings in (
+            {"hack-options": {hack: {"render-scale": "1", "max-render-height": "0"}}},
+            {"render-scale-mode": "fixed", "render-scale": 1, "max-render-height": 0},
+        ):
+            env = ns.render_env(hack, settings, plan)
+            self.assertEqual(env.get("NCZ_RENDER_SCALE"), "1.00")
+            self.assertEqual(env.get("NCZ_MAX_RENDER_HEIGHT"), "0")
+
     def test_default_cap_platform_and_igpu(self):
         with mock.patch.object(
             ns, "render_defaults", return_value={"sky1-arm64": 1080, "igpu-large": 1080}

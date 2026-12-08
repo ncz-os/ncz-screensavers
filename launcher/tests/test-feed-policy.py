@@ -16,6 +16,8 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
@@ -146,6 +148,22 @@ with with_env(NCZ_SAVER_FREEZE_AFTER_S=None):
     check("default freeze-after is 15 s", feed.freeze_after_s() == 15.0)
 with with_env(NCZ_SAVER_FREEZE_AFTER_S="3.5"):
     check("NCZ_SAVER_FREEZE_AFTER_S=3.5 -> 3.5", feed.freeze_after_s() == 3.5)
+
+print("== pending output selection ==")
+
+r0, r1 = [SimpleNamespace(pending=(3, {"w": 2, "h": 2, "stride": 8, "offset": 0,
+                                       "fmt": feed.LFS_FMT_XRGB8888}, os.open(os.devnull, os.O_RDONLY)),
+                          last_sent_ms=last, last_fd=None, output={"name_hash": i})
+          for i, last in enumerate((10, 0))]
+f = SimpleNamespace(frozen=False, paused=False, awaiting=None, lock_fd=object(),
+                    outputs=[r0, r1], lock_seq=1, frames_sent=3, note_frame=lambda now: None)
+try:
+    with patch.object(feed, "send_packet"):
+        feed.Feed.pump_lock(f)
+    check("older pending output goes first even if listed second", f.awaiting is r1)
+finally:
+    for r in (r0, r1):
+        os.close(r.last_fd if r.pending is None else r.pending[2])
 
 print("== compiled-in policy defaults (verifier marker) ==")
 d = feed.policy_defaults()

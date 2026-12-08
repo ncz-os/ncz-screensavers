@@ -624,6 +624,9 @@ class Renderer:
 
     def child_died(self, why):
         log(f"out {self.index}: renderer failed ({why})")
+        # A renderer that ran a while before exiting (a scene rotation, not a crash) is not a failure.
+        if time.monotonic() - getattr(self, "opened_at", time.monotonic()) > 60.0:
+            self.restarts = 0
         self.restarts += 1
         self.stop(quiet=True)
         # The feed keeps the lock held by re-sending the last frame until the
@@ -922,11 +925,8 @@ class Feed:
             return
         now = time.monotonic()
         # Prefer a fresh frame, oldest first.
-        chosen = None
-        for r in self.outputs:
-            if r.pending is not None:
-                chosen = r
-                break
+        chosen = min((r for r in self.outputs if r.pending is not None),
+                     key=lambda r: r.last_sent_ms, default=None)
         if chosen is not None:
             seq, meta, fd = chosen.pending
             f = _FRAME.pack(self.lock_seq, chosen.output["name_hash"],

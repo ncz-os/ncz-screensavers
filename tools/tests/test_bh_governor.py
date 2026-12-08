@@ -47,6 +47,14 @@ int main(void) {
     NczRenderScale d; ncz_render_scale_init(&d, 1.0, 0.35, 1.0, NCZ_RENDER_TARGET_MS, NCZ_RENDER_REALLOC_FRAMES, NCZ_RENDER_WARMUP_FRAMES);
     ncz_render_scale_update(&d, 16.0, 40); ncz_render_scale_update(&d, 300.0, 41); ncz_render_scale_update(&d, 16.0, 42);
     if (ncz_render_scale_value(&d) != 1.0) ok = 0;      /* one hitch changes nothing */
+    /* Only the first shed can regret a restore; backoff never exceeds 30 minutes. */
+    bhg_init(&g, 1, t);
+    g.lock_s = 960.;
+    for (int i = 0; i < 800 && g.level; i++) { t += .016; bhg_frame(&g, t, 16., .6); }
+    if (g.level) ok = 0;
+    for (int i = 0; i < 45; i++) { t += .08; bhg_frame(&g, t, 80., .6); }
+    printf("regret: ceiling=%d next_lock=%.0f\n", g.ceiling, g.lock_s);
+    if (g.level < 2 || g.ceiling != 1 || g.lock_s != 1800.) ok = 0;
     puts(ok ? "GOVERNOR OK" : "GOVERNOR FAIL");
     return !ok;
 }

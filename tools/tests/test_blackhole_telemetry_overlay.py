@@ -42,7 +42,7 @@ def test_overlay_is_drawn_by_the_engine_after_the_scene():
     assert "bh_overlay_pass(s,rw,rh,rw,rh,bt," in C_SRC, (
         "the engine never draws the overlay"
     )
-    assert "bh_draw_telemetry(s,w,h,bt,cam_rs)" in C_SRC, (
+    assert "bh_draw_telemetry(s,w,h,bt,cam_rs,NULL)" in C_SRC, (
         "the overlay pass never draws the telemetry"
     )
     draw = C_SRC.index("static void draw_blackhole(ModeInfo*m){")
@@ -53,8 +53,9 @@ def test_overlay_is_drawn_by_the_engine_after_the_scene():
         "the overlay must be a final pass: drawn after the scene, so bloom and "
         "tone mapping do not touch it"
     )
-    # And the pass itself issues the glyph draw (one call for the whole overlay).
-    assert "bho_draw(&g_bho_lay,w,h)" in C_SRC, "the overlay pass never draws"
+    # The outlined pass issues the foreground glyph draw after its outline.
+    assert "bh_draw_outlined(&g_bho_lay,w,h,NULL)" in C_SRC
+    assert "bho_draw_ink(l,w,h,dark);" in C_SRC
 
 
 def test_overlay_includes_the_shared_header():
@@ -86,16 +87,15 @@ def test_contrast_toggle_is_read_from_the_option_set():
 
 
 def test_contrast_off_keeps_amber_only():
-    """With telemetry-contrast off the pass draws exactly today's picture:
-    bho_draw (the all-amber entry), never the per-corner ink draw."""
+    """With contrast off the foreground stays amber, independent of prior ink."""
     draw = C_SRC[C_SRC.index("static void bh_draw_telemetry(State*s") :]
     draw = draw[: draw.index("static int bh_flight_active")]
     assert "if(!g_b.telemetry||w<1||h<1)return;" in draw
-    assert "bho_draw_ink(" in draw
+    assert "bh_draw_outlined(&g_bho_lay,w,h,dark);" in draw
     assert "bho_contrast_feed(" in draw
     # The off branch is the plain amber draw, and the ink state is cleared
     # so re-enabling starts from the power-on state.
-    assert "bho_draw(&g_bho_lay,w,h);" in draw
+    assert "bh_draw_outlined(&g_bho_lay,w,h,NULL);" in draw
     assert "bho_contrast_reset_all(g_bho_ink)" in draw
 
 
@@ -299,7 +299,7 @@ def test_capture_composites_telemetry_after_scene_average_and_display_conversion
     body = C_SRC[C_SRC.index("static int bh_capture_still(State*s){") :]
     average = body.index("g_cap.acc[i]/=(float)ns")
     display = body.index("if(lin){", average)
-    overlay = body.index("bh_draw_telemetry(s,g_cap.W,g_cap.H", display)
+    overlay = body.index("bh_draw_telemetry(s,g_cap.W,g_cap.H,bt,s->cam_rs,g_cap.acc)", display)
     export = body.index("if(png16(", overlay)
     assert average < display < overlay < export
     assert "rgba[4*i+3]/255.f" in body  # premultiplied composite
@@ -311,3 +311,14 @@ def test_overlay_uploads_instances_and_reads_the_red_font_channel():
     assert "texture(atlas, uv).r" in OVERLAY_C
     assert "glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)" in OVERLAY_C
     assert "glyph_scale" in OVERLAY_C
+
+
+def test_hud_shows_reproducible_launch_seed():
+    fields = C_SRC.split('static void bh_telemetry_fields(', 1)[1].split('\n}', 1)[0]
+    # The float uniform loses low bits of auto seeds above 2**24.
+    assert 'f->seed=s->launch_seed;' in fields
+
+
+def test_capture_composes_promo_without_telemetry_or_caption():
+    cap = C_SRC.split('static int bh_capture_still(State*s){', 1)[1]
+    assert 'if(g_b.promo||g_b.telemetry||bh_caption_visible(' in cap

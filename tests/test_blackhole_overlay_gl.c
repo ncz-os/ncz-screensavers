@@ -8,14 +8,20 @@
 #include "blackhole_overlay.h"
 #define CHECK(c) do {if(!(c)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#c);return 1;}}while(0)
 int main(void) {
-    EGLDisplay d=eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA,EGL_DEFAULT_DISPLAY,NULL);
+#if defined(__APPLE__) || defined(_WIN32)
+    EGLDisplay d=eglGetDisplay(EGL_DEFAULT_DISPLAY);
+#else
+    EGLDisplay d=eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA,NULL,NULL);
+#endif
     if(!eglInitialize(d,NULL,NULL))return 77;
     EGLint attrs[]={EGL_SURFACE_TYPE,EGL_PBUFFER_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,EGL_NONE};
     EGLConfig cfg; EGLint n; eglBindAPI(EGL_OPENGL_ES_API);
     if(!eglChooseConfig(d,attrs,&cfg,1,&n)||!n)return 77;
     EGLint ca[]={EGL_CONTEXT_CLIENT_VERSION,3,EGL_NONE};
     EGLContext c=eglCreateContext(d,cfg,EGL_NO_CONTEXT,ca);
-    if(!eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,c))return 77;
+    EGLint sa[]={EGL_WIDTH,1,EGL_HEIGHT,1,EGL_NONE};
+    EGLSurface surface=eglCreatePbufferSurface(d,cfg,sa);
+    if(surface==EGL_NO_SURFACE || !eglMakeCurrent(d,surface,surface,c))return 77;
     GLuint fbo,tex;glGenFramebuffers(1,&fbo);glBindFramebuffer(GL_FRAMEBUFFER,fbo);
     glGenTextures(1,&tex);glBindTexture(GL_TEXTURE_2D,tex);
     for(int fixture=0;fixture<12;fixture++) {
@@ -49,7 +55,9 @@ int main(void) {
         }
         /* A stale scene scissor must not suppress the final pass. */
         glEnable(GL_SCISSOR_TEST);glScissor(0,0,1,1);
+        glEnable(GL_CULL_FACE);
         bho_draw(&layout,w,h);
+        CHECK(glIsEnabled(GL_CULL_FACE));
         CHECK(glIsEnabled(GL_SCISSOR_TEST));CHECK(glGetError()==GL_NO_ERROR);
         unsigned char *px=malloc((size_t)w*h*4);CHECK(px);
         glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,px);
@@ -79,5 +87,5 @@ int main(void) {
     }
     bho_release();glDeleteTextures(1,&tex);glDeleteFramebuffers(1,&fbo);
     eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
-    eglDestroyContext(d,c);eglTerminate(d);return 0;
+    eglDestroySurface(d,surface);eglDestroyContext(d,c);eglTerminate(d);return 0;
 }

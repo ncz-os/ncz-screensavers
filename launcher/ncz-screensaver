@@ -2100,9 +2100,9 @@ def render_env(hack_id, settings, plan=None):
     fixed = str(settings.get("render-scale-mode", "auto")) == "fixed"
     if fixed:
         env["NCZ_RENDER_SCALE_MODE"] = "fixed"
-    if 0.25 <= scale < 1.0:
+    if 0.25 <= scale < 1.0 or (scale == 1.0 and (fixed or "render-scale" in override)):
         env["NCZ_RENDER_SCALE"] = f"{scale:.2f}"
-    if cap > 0 or (fixed and cap == 0):
+    if cap > 0 or (cap == 0 and (fixed or "max-render-height" in override)):
         env["NCZ_MAX_RENDER_HEIGHT"] = str(cap)  # an explicit 0 means unlimited
     return env
 

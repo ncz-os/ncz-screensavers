@@ -38,6 +38,7 @@ int main(void)
     BH_CHECK(bho_fact_layout(NULL, bh_facts[0].text, 1920, 1080, 0.f) == -1);
     bho_layout p;
     { int rc = bho_promo_build_lift(&p, 1920, 1080, 0.f); BH_CHECK(rc == 0); }
+    BH_CHECK(bho_promo_build_lift(&l, 640, 64, bho_fact_lift(640, 64)) == -1 && l.n == 0);
     float y0 = p.b[0].y;
     { int rc = bho_promo_build_lift(&p, 1920, 1080, bho_fact_lift(1920, 1080)); BH_CHECK(rc == 0); }
     BH_CHECK(p.b[0].y < y0);

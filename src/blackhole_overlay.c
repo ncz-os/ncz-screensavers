@@ -78,12 +78,64 @@ static int bho_word_skip(const char *w) {
     return 0;
 }
 
+/* ANGLE reports "ANGLE (<vendor>, <backend decoration> <device>, <driver>)": the readout wants the device
+ * alone. Metal puts it after "Renderer: ", Direct3D before a shader-model suffix and a PCI id, and Vulkan
+ * inside "Vulkan x.y.z (...)". Returns 1 and the device name in `out`, or 0 when `in` is not an ANGLE string
+ * or holds no device. */
+static int bho_angle_device(const char *in, char *out, size_t n) {
+    if (strncmp(in, "ANGLE (", 7) != 0) return 0;
+    char body[256];
+    snprintf(body, sizeof body, "%s", in + 7);
+    size_t bl = strlen(body);
+    if (bl && body[bl - 1] == ')') body[--bl] = 0;
+    /* The second top-level field: vendor, DEVICE, driver. */
+    char *field = NULL;
+    int depth = 0, idx = 0;
+    for (char *c = body; *c; c++) {
+        if (*c == '(') depth++;
+        else if (*c == ')' && depth > 0) depth--;
+        else if (*c == ',' && depth == 0 && c[1] == ' ') {
+            if (++idx == 1) field = c + 2;
+            else { *c = 0; break; }
+        }
+    }
+    if (!field) return 0;
+    char dev[160];
+    snprintf(dev, sizeof dev, "%s", field);
+    char *p = strstr(dev, "Renderer: ");
+    if (p) memmove(dev, p + 10, strlen(p + 10) + 1);
+    if (!strncmp(dev, "Vulkan ", 7)) {
+        char *open = strchr(dev, '(');
+        if (open) {
+            memmove(dev, open + 1, strlen(open + 1) + 1);
+            size_t dl = strlen(dev);
+            if (dl && dev[dl - 1] == ')') dev[dl - 1] = 0;
+        }
+    }
+    p = strstr(dev, " Direct3D");
+    if (p) *p = 0;
+    for (;;) {                                  /* drop every "(0x....)" PCI id */
+        char *q = strstr(dev, "(0x");
+        if (!q) break;
+        char *e = strchr(q, ')');
+        if (!e) { *q = 0; break; }
+        memmove(q, e + 1, strlen(e + 1) + 1);
+    }
+    size_t dl = strlen(dev);
+    while (dl && dev[dl - 1] == ' ') dev[--dl] = 0;
+    char *lead = dev;
+    while (*lead == ' ') lead++;
+    if (!*lead) return 0;
+    snprintf(out, n, "%s", lead);
+    return 1;
+}
+
 void bho_short_renderer(char *out, size_t n, const char *renderer, int max_chars) {
     if (!out || n == 0) return;
     out[0] = 0;
     if (!renderer || !*renderer || max_chars < 3) return;
     char tmp[256];
-    snprintf(tmp, sizeof tmp, "%s", renderer);
+    if (!bho_angle_device(renderer, tmp, sizeof tmp)) snprintf(tmp, sizeof tmp, "%s", renderer);
     char words[24][40];
     int nw = 0;
     char *saveptr;
@@ -138,6 +190,26 @@ static int bho_line(bho_block *b, const char *text) {
     return 1;
 }
 
+/* Plain-language units for the physical readouts. */
+static void bho_fmt_count(char *out, size_t n, double v, const char *unit) {
+    if (v >= 1e9) snprintf(out, n, "%.3g billion %s", v / 1e9, unit);
+    else if (v >= 1e6) snprintf(out, n, "%.3g million %s", v / 1e6, unit);
+    else if (v >= 1e4) snprintf(out, n, "%.3g thousand %s", v / 1e3, unit);
+    else snprintf(out, n, "%.3g %s", v, unit);
+}
+static void bho_fmt_km(char *out, size_t n, double km) {
+    if (km >= 1.496e8) snprintf(out, n, "%.3g AU", km / 1.496e8);
+    else bho_fmt_count(out, n, km, "km");
+}
+static void bho_fmt_secs(char *out, size_t n, double s) {
+    if (s < 1e-3) snprintf(out, n, "%.3g us", s * 1e6);
+    else if (s < 1.0) snprintf(out, n, "%.3g ms", s * 1e3);
+    else if (s < 120.0) snprintf(out, n, "%.3g s", s);
+    else if (s < 7200.0) snprintf(out, n, "%.3g min", s / 60.0);
+    else if (s < 172800.0) snprintf(out, n, "%.3g hr", s / 3600.0);
+    else snprintf(out, n, "%.3g days", s / 86400.0);
+}
+
 /* TOP-LEFT: encounter. class, seed (hex), flyby, palette. */
 static void bho_block_tl(bho_block *b, const bho_fields *f) {
     char line[64];
@@ -170,8 +242,10 @@ static void bho_block_tl(bho_block *b, const bho_fields *f) {
 static void bho_block_tr(bho_block *b, const bho_fields *f) {
     char line[64];
     if(f->mass>0.) {
-        snprintf(line,sizeof line,"M %.3g Msun",f->mass);bho_line(b,line);
-        snprintf(line,sizeof line,"rs %.3g km",f->rs_km);bho_line(b,line);
+        {char v[48];
+         bho_fmt_count(v,sizeof v,f->mass,"solar masses");bho_line(b,v);
+         char d[48];bho_fmt_km(d,sizeof d,f->rs_km);
+         snprintf(line,sizeof line,"horizon %s",d);bho_line(b,line);}
         if(f->shadow_deg>0){snprintf(line,sizeof line,"shadow %.1f deg",f->shadow_deg);bho_line(b,line);}
         snprintf(line,sizeof line,"lens %.2f art",(double)f->lens_boost);bho_line(b,line);
         return;
@@ -231,9 +305,10 @@ static void bho_block_br(bho_block *b, const bho_fields *f) {
     snprintf(line, sizeof line, "t %s", t);
     bho_line(b, line);
     if(f->mass>0.) {
-        snprintf(line,sizeof line,"tg %.3g s",f->tg);bho_line(b,line);
-        snprintf(line,sizeof line,"a %.3f edge %.3g Rs",(double)f->spin,(double)f->isco_rs);bho_line(b,line);
-        snprintf(line,sizeof line,"rs/c %.3g s",2.*f->tg);bho_line(b,line);
+        {char v[32];
+         bho_fmt_secs(v,sizeof v,f->tg);snprintf(line,sizeof line,"1 tg = %s",v);bho_line(b,line);
+         snprintf(line,sizeof line,"spin %.3f edge %.3g Rs",(double)f->spin,(double)f->isco_rs);bho_line(b,line);
+         bho_fmt_secs(v,sizeof v,2.*f->tg);snprintf(line,sizeof line,"light across rs %s",v);bho_line(b,line);}
         return;
     }
     if (f->reroll_s >= 0.f) {
@@ -300,6 +375,18 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
     int max_chars = (int)(((float)w * 0.5f - 2.f * margin) / (float)adv);
     if (max_chars > BHO_MAX_CHARS) max_chars = BHO_MAX_CHARS;
     if (max_chars < 8 || 2 * (BHO_MAX_LINES * pitch) + 2 * margin > h) return -1;
+    /* The bottom corners share the bottom edge with the centred promo line. On
+     * a portrait frame the promo is a third of the width, so a corner that may
+     * use half the frame would run into it: cap their lines at the promo's left
+     * edge, with one margin of air. (The renderer name shortens to fit.) */
+    int max_chars_bottom = max_chars;
+    {
+        bho_layout pl;
+        if (bho_promo_build(&pl, w, h) == 0 && pl.n > 0) {
+            int room = (int)((pl.b[0].x - 2.f * margin) / (float)adv);
+            if (room >= 8 && room < max_chars_bottom) max_chars_bottom = room;
+        }
+    }
 
     for (int q = 0; q < BHO_QCORNERS; q++) {
         /* Compose into a local block, then append it: a corner that resolves
@@ -309,18 +396,19 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
         memset(b, 0, sizeof *b);
         b->q = q;
         b->px = px;
-        b->max_chars = max_chars;
+        int mc = (q == BHO_Q_BL || q == BHO_Q_BR) ? max_chars_bottom : max_chars;
+        b->max_chars = mc;
         switch (q) {
         case BHO_Q_TL: bho_block_tl(b, f); break;
         case BHO_Q_TR: bho_block_tr(b, f); break;
-        case BHO_Q_BL: bho_block_bl(b, f, max_chars); break;
+        case BHO_Q_BL: bho_block_bl(b, f, mc); break;
         case BHO_Q_BR: bho_block_br(b, f); break;
         }
         if (b->line_count == 0) continue; /* nothing resolved: omit the corner */
 
         int longest = 0;
         for (int i = 0; i < b->line_count; i++) {
-            b->lines[i][max_chars] = 0;
+            b->lines[i][mc] = 0;
             int len = (int)strlen(b->lines[i]);
             if (len > longest) longest = len;
         }
@@ -364,7 +452,7 @@ int bho_promo_build_lift(bho_layout *l, int w, int h, float lift) {
     int len = (int)strlen(BHO_PROMO_TEXT);
     float bw = (float)((len - 1) * adv + gw * scale);
     float bh = (float)(gh * scale);
-    if (bw + 2.f * margin > (float)w || bh + 2.f * margin > (float)h) return -1;
+    if (bw + 2.f * margin > (float)w || bh + lift + 2.f * margin > (float)h) return -1;
     bho_block *b = &l->b[0];
     memset(b, 0, sizeof *b);
     b->q = BHO_Q_PROMO;
@@ -908,16 +996,6 @@ void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]) 
     if (!l || l->n == 0 || w <= 0 || h <= 0) return;
 
     int font = l->font == BHO_FONT_CLASSIC ? BHO_FONT_CLASSIC : BHO_FONT_HUD;
-    size_t cap = 0;
-    for (int i = 0; i < l->n; i++) {
-        const bho_block *b = &l->b[i];
-        for (int line = 0; line < b->line_count; line++)
-            for (const char *c = b->lines[line]; *c; c++)
-                if (*c > ' ') cap++;
-    }
-    if (!cap) return;
-    bho_inst *inst = malloc(cap * sizeof *inst);
-    if (!inst) return;
     /* Group the cells by ink so each ink is one instanced pass with its own
      * uniform colour. The corner of a cell comes from its block's quadrant;
      * a NULL table (bho_draw) is all amber. */
@@ -929,6 +1007,10 @@ void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]) 
             for (const char *c = b->lines[line]; *c; c++)
                 if (*c > ' ') counts[is_dark]++;
     }
+    size_t cap = counts[0] + counts[1];
+    if (!cap) return;
+    bho_inst *inst = malloc(cap * sizeof *inst);
+    if (!inst) return;
     size_t off_dark = counts[0];
     size_t fill[2] = {0, off_dark};
     for (int i = 0; i < l->n; i++) {
@@ -969,10 +1051,12 @@ void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]) 
     GLboolean prev_blend = glIsEnabled(GL_BLEND);
     GLboolean prev_depth = glIsEnabled(GL_DEPTH_TEST);
 
+    GLboolean prev_cull = glIsEnabled(GL_CULL_FACE);
     GLboolean prev_scissor = glIsEnabled(GL_SCISSOR_TEST);
 
     if (!bho_init()) goto restore;
 
+    if (prev_cull) glDisable(GL_CULL_FACE);
     glUseProgram(bho_prog);
     glBindVertexArray(bho_vao);
     glActiveTexture(GL_TEXTURE0);
@@ -993,6 +1077,7 @@ restore:
     glBindBuffer(GL_ARRAY_BUFFER, (GLuint)prev_bo);
     glBindTexture(GL_TEXTURE_2D, (GLuint)prev_tex);
     glActiveTexture((GLenum)prev_active);
+    if (prev_cull) glEnable(GL_CULL_FACE);
     if (prev_scissor) glEnable(GL_SCISSOR_TEST);
     glUseProgram((GLuint)prev_prog);
     glBlendEquationSeparate((GLenum)prev_eq, (GLenum)prev_eq_a);

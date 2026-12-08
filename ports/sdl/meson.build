@@ -31,6 +31,7 @@ blackhole = executable('blackhole_gles3', [
     src / 'ncz_audio_bus.c', src / 'ncz_audio_map.c',
     src / 'ncz_audio_layer.c', src / 'ncz_audio_uniforms.c',
     src / 'bh_infall.c', src / 'bh_noise_bake.c',
+    src / 'bh_specialize.c', src / 'bh_capture.c', src / 'bh_capture_gl.c',
     src / 'blackhole_randomize.c', src / 'blackhole_overlay.c', src / 'bho_glyphs.c', src / 'blackhole_splash.c',
 ], include_directories: include_directories('../../include', src),
    dependencies: deps, c_args: c_flags,

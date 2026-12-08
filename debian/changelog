@@ -1,3 +1,45 @@
+ncz-screensavers (0.8.26) unstable; urgency=medium
+
+  * Black Hole: each launch shows a real object from the catalog, picked at
+    random. Its measured mass, spin, viewing angle, accretion state and jets
+    set the scene wherever the option is left on automatic: quiet nuclei such
+    as Sagittarius A* get a hot, faint flow instead of a bright disk, dormant
+    black holes have no disk, and jets appear only where one is observed.
+    catalog-object=off keeps the procedural scenes.
+  * Black Hole: a marquee along the bottom names the object and scrolls
+    everything the catalog records about it: description, type, host, distance
+    and how it was measured, mass with its range, method and confidence, spin,
+    inclination, science notes and sources.
+  * Black Hole: time compression: the telemetry shows how much physical time
+    the disk motion has covered and how much faster or slower than real time
+    the scene runs, from the object's mass.
+  * Black Hole: masses come from the published value, or are drawn inside the
+    published range; where the catalog has no mass, a value for the object's
+    class is used and labeled illustrative. Large numbers use K, M, B and T.
+  * Black Hole: runtime shader specialization is on by default (NCZ_BH_SPEC=0
+    turns it off). Drivers without parallel shader compile, such as Mali, bake
+    once at start (NCZ_BH_SPEC_SYNC=0 turns that off).
+  * Black Hole: laptops with NVIDIA hybrid graphics render on the NVIDIA GPU
+    on Linux (NCZ_GPU=integrated keeps the integrated one); the Windows build
+    asks for the discrete GPU.
+  * Black Hole: catalog: Phoenix A is named; the TON 618 preset is marked
+    disputed like its catalog row.
+  * Black Hole: the result of each scene's shader specialization is saved, so
+    later runs of that scene skip the observation window. The first time a
+    scene runs on a GPU, a short "optimizing" screen explains the wait.
+  * Black Hole: in the tidal-disruption scene the star reaches its closest
+    approach about 5 seconds in, already in frame, instead of crossing empty
+    sky first.
+  * Black Hole: macOS: a very heavy frame no longer keeps the GPU busy back to
+    back, which could make the whole display look frozen.
+  * Known issue: on Intel Iris Xe and similar mobile GPUs, mainly on Windows,
+    the first start can take several minutes while the driver compiles the
+    ray tracer (about 6 minutes measured on a Surface with Iris Xe). The
+    screen shows a "first run" message meanwhile. The driver saves the result,
+    so later starts take seconds.
+
+ -- Jason Perlow <jperlow@gmail.com>  Tue, 08 Dec 2026 14:30:00 -0500
+
 ncz-screensavers (0.8.25) unstable; urgency=medium
 
   * Black Hole: optional runtime shader specialization (NCZ_BH_SPEC=1, off by

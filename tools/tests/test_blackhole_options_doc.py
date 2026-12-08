@@ -219,6 +219,21 @@ def opt_table():
     header = OPTS_H.read_text()
     scenes = (ROOT / "src" / "blackhole_scenes.h").read_text()
     body = header.split("BH_OPTS[] = {", 1)[1].rsplit("};", 1)[0]
+    # Rows that differ per build sit in #ifdef NCZ_SDL/#else pairs. The doc
+    # and the chooser describe the native (non-SDL) build, so keep the #else
+    # branch only and each option is parsed once.
+    kept, skipping = [], False
+    for line in body.splitlines():
+        directive = line.strip()
+        if directive.startswith("#"):
+            if directive.startswith("#if"):
+                skipping = True
+            elif directive.startswith(("#else", "#endif")):
+                skipping = False
+            continue
+        if not skipping:
+            kept.append(line)
+    body = "\n".join(kept)
     defines = c_defines(header, scenes)
     entries, depth, current, quoted, escaped = [], 0, "", False, False
     for char in body:

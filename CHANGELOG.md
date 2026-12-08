@@ -4,6 +4,58 @@ Release history of `ncz-screensavers` (engine, launcher and lock-hosted feed).
 The Debian changelog in `debian/changelog` carries the same entries in package
 form, plus every release before 0.8.10.
 
+## Black Hole 0.1.8 (macOS, Windows and Linux) / ncz-screensavers 0.8.26 (2026-12-08)
+
+- Black Hole: each launch shows a real object from the catalog, picked at
+  random. Its measured mass, spin, viewing angle, accretion state and jets set
+  the scene wherever the option is left on automatic: quiet nuclei such as
+  Sagittarius A* get a hot, faint flow instead of a bright disk, dormant black
+  holes have no disk, and jets appear only where one is observed. `catalog-
+  object=off` keeps the procedural scenes.
+- Black Hole: a marquee along the bottom names the object and scrolls everything
+  the catalog records about it: description, type, host, distance and how it was
+  measured, mass with its range, method and confidence, spin, inclination,
+  science notes and sources.
+- Black Hole: time compression: the telemetry shows how much physical time the
+  disk motion has covered and how much faster or slower than real time the scene
+  runs, from the object's mass.
+- Black Hole: masses come from the published value, or are drawn inside the
+  published range; where the catalog has no mass, a value for the object's class
+  is used and labeled illustrative. Large numbers use K, M, B and T.
+- Black Hole: runtime shader specialization is on by default (`NCZ_BH_SPEC=0`
+  turns it off). Drivers without parallel shader compile, such as Mali, bake
+  once at start (`NCZ_BH_SPEC_SYNC=0` turns that off).
+- Black Hole: laptops with NVIDIA hybrid graphics render on the NVIDIA GPU on
+  Linux (`NCZ_GPU=integrated` keeps the integrated one); the Windows build asks
+  for the discrete GPU.
+- Black Hole: catalog: Phoenix A is named; the TON 618 preset is marked disputed
+  like its catalog row.
+- Black Hole: the result of each scene's shader specialization is saved, so
+  later runs of that scene skip the observation window. The first time a scene
+  runs on a GPU, a short "optimizing" screen explains the wait.
+- Black Hole: in the tidal-disruption scene the star reaches its closest
+  approach about 5 seconds in, already in frame, instead of crossing empty sky
+  first.
+- Black Hole: macOS: a very heavy frame no longer keeps the GPU busy back to
+  back, which could make the whole display look frozen.
+- Black Hole: the marquee alternates with the science facts: after one full
+  pass, two facts are shown before the marquee returns.
+- Black Hole: catalog objects without a measured mass get a supermassive mass
+  between 1 million and 1 billion suns; tens of billions are left to measured
+  objects such as TON 618 and Phoenix A.
+- Black Hole: macOS: the installer sets Black Hole as the screen saver and
+  restarts the wallpaper agent so the choice sticks. On some Macs it still has
+  to be chosen once in System Settings, Screen Saver.
+- Black Hole: the marquee is clipped to its band and stays two characters
+  clear of the telemetry blocks; text that switches to dark ink over a bright
+  background no longer gets an amber outline, so it stays readable on pale
+  palettes.
+- Known issue: on Intel Iris Xe and similar mobile GPUs, mainly on Windows, the
+  first start can take several minutes while the driver compiles the ray tracer
+  (about 6 minutes measured on a Surface with Iris Xe). The screen shows a
+  "first run" message meanwhile. The driver saves the result, so later starts
+  take seconds.
+
 ## Black Hole 0.1.7 (macOS and Windows installers) / ncz-screensavers 0.8.25 (2026-12-08)
 
 - Black Hole: optional runtime shader specialization, `NCZ_BH_SPEC=1`, off by

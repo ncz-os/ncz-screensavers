@@ -13,7 +13,7 @@ project(
         'warning_level=2',
         # Default -O0/-g; downstream packagers usually override.
     ],
-    version: '0.8.25',
+    version: '0.8.26',
     license: 'Apache-2.0',
 )
 
@@ -752,6 +752,14 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_building_doc.py')],
          timeout: 120,
          is_parallel: false)
+    # Object-data audit (FB1660): every hand-written preset mass and spin must
+    # match the research-derived catalog, and docs/BLACKHOLE-OBJECTS.md must
+    # quote the catalog numbers for the six named objects. Pure source reads.
+    test('blackhole-object-audit',
+         pytest,
+         args: ['-q', files('tools/tests/test_bh_object_audit.py')],
+         timeout: 120,
+         is_parallel: false)
     # tools-catalog (FB151): the ship set, hacks.tsv freshness/determinism,
     # the per-hack options-schema-or-marker rule and the
     # schema-tsv-to-json round trip. Pure source reads; no GPU.
@@ -786,6 +794,8 @@ blackhole_exe = executable(
         # replaced the old GTK intro card), and its compiled-in font.
         'src/blackhole_overlay.c',
         'src/bho_glyphs.c',
+        # First-run and bake splash (shared with the SDL port).
+        'src/blackhole_splash.c',
     ]) + gen_sources,
     include_directories: inc,
     dependencies: common_gles3_deps + [dependency('threads')],

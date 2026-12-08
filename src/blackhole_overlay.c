@@ -192,9 +192,12 @@ static int bho_line(bho_block *b, const char *text) {
 
 /* Plain-language units for the physical readouts. */
 static void bho_fmt_count(char *out, size_t n, double v, const char *unit) {
-    if (v >= 1e9) snprintf(out, n, "%.3g billion %s", v / 1e9, unit);
-    else if (v >= 1e6) snprintf(out, n, "%.3g million %s", v / 1e6, unit);
-    else if (v >= 1e4) snprintf(out, n, "%.3g thousand %s", v / 1e3, unit);
+    /* Compact suffixes (K, M, B; T above a thousand billion) keep each
+     * readout on one short telemetry line. */
+    if (v >= 1e12) snprintf(out, n, "%.3gT %s", v / 1e12, unit);
+    else if (v >= 1e9) snprintf(out, n, "%.3gB %s", v / 1e9, unit);
+    else if (v >= 1e6) snprintf(out, n, "%.3gM %s", v / 1e6, unit);
+    else if (v >= 1e3) snprintf(out, n, "%.3gK %s", v / 1e3, unit);
     else snprintf(out, n, "%.3g %s", v, unit);
 }
 static void bho_fmt_km(char *out, size_t n, double km) {
@@ -207,12 +210,26 @@ static void bho_fmt_secs(char *out, size_t n, double s) {
     else if (s < 120.0) snprintf(out, n, "%.3g s", s);
     else if (s < 7200.0) snprintf(out, n, "%.3g min", s / 60.0);
     else if (s < 172800.0) snprintf(out, n, "%.3g hr", s / 3600.0);
-    else snprintf(out, n, "%.3g days", s / 86400.0);
+    else if (s < 3.15576e7) snprintf(out, n, "%.3g days", s / 86400.0);
+    else bho_fmt_count(out, n, s / 3.15576e7, "yr");
 }
 
-/* TOP-LEFT: encounter. class, seed (hex), flyby, palette. */
+/* Time compression: "x 27K" when the scene runs faster than physical time,
+ * "1/24K slow" when slower. */
+static void bho_fmt_rate(char *out, size_t n, double r) {
+    char v[24];
+    if (r >= 1.0) { bho_fmt_count(v, sizeof v, r, ""); snprintf(out, n, "speed x%s", v); }
+    else if (r > 0) { bho_fmt_count(v, sizeof v, 1.0 / r, ""); snprintf(out, n, "slow-mo 1/%s", v); }
+    else out[0] = 0;
+    size_t l = strlen(out);
+    while (l && out[l - 1] == ' ') out[--l] = 0;
+}
+
+/* TOP-LEFT: encounter. With a catalog object: name, class, distance, flight.
+ * Without one: class, seed (hex), flyby, palette. */
 static void bho_block_tl(bho_block *b, const bho_fields *f) {
     char line[64];
+    /* The object's name, distance and data are on the marquee line. */
     if (f->obj_class[0]) {
         snprintf(line, sizeof line, "%s", f->obj_class);
         bho_line(b, line);
@@ -244,6 +261,7 @@ static void bho_block_tr(bho_block *b, const bho_fields *f) {
     if(f->mass>0.) {
         {char v[48];
          bho_fmt_count(v,sizeof v,f->mass,"solar masses");bho_line(b,v);
+         if(f->mass_basis[0]){snprintf(line,sizeof line,"mass %s",f->mass_basis);bho_line(b,line);}
          char d[48];bho_fmt_km(d,sizeof d,f->rs_km);
          snprintf(line,sizeof line,"horizon %s",d);bho_line(b,line);}
         if(f->shadow_deg>0){snprintf(line,sizeof line,"shadow %.1f deg",f->shadow_deg);bho_line(b,line);}
@@ -306,9 +324,16 @@ static void bho_block_br(bho_block *b, const bho_fields *f) {
     bho_line(b, line);
     if(f->mass>0.) {
         {char v[32];
-         bho_fmt_secs(v,sizeof v,f->tg);snprintf(line,sizeof line,"1 tg = %s",v);bho_line(b,line);
+         if(f->sim_s>=0&&f->time_rate>0){
+          /* Time compression: physical time the disk motion has covered,
+           * and how much faster (or slower) than real time it runs. */
+          bho_fmt_secs(v,sizeof v,f->sim_s);snprintf(line,sizeof line,"sim %s",v);bho_line(b,line);
+          bho_fmt_rate(line,sizeof line,f->time_rate);bho_line(b,line);
+         }else{
+          bho_fmt_secs(v,sizeof v,f->tg);snprintf(line,sizeof line,"1 tg = %s",v);bho_line(b,line);
+         }
          snprintf(line,sizeof line,"spin %.3f edge %.3g Rs",(double)f->spin,(double)f->isco_rs);bho_line(b,line);
-         bho_fmt_secs(v,sizeof v,2.*f->tg);snprintf(line,sizeof line,"light across rs %s",v);bho_line(b,line);}
+         if(f->sim_s<0){bho_fmt_secs(v,sizeof v,2.*f->tg);snprintf(line,sizeof line,"light across rs %s",v);bho_line(b,line);}}
         return;
     }
     if (f->reroll_s >= 0.f) {
@@ -540,6 +565,84 @@ int bho_fact_layout(bho_layout *l, const char *text, int w, int h, float avail_w
     return 0;
 }
 
+
+int bho_marquee_layout(bho_layout *l, const char *label, const char *text, int w, int h,
+                       float avail_w, double scroll_chars, float *clip_x0, float *clip_x1,
+                       long *cycle_chars) {
+    if (!l) return -1;
+    l->n = 0;
+    if (!label) label = "";
+    if (!text || !*text || w < 64 || h < 64) return -1;
+    int shortside = w < h ? w : h;
+    int scale = bho_fact_scale(w, h);
+    int gh = bho_font_height(BHO_FONT_HUD), gw = bho_font_width(BHO_FONT_HUD);
+    int px = gh * scale;
+    int adv = bho_advance(px, BHO_FONT_HUD);
+    float margin = roundf((float)shortside * BHO_MARGIN_FRAC);
+    float room = avail_w > 0.f && avail_w < (float)w - 2.f * margin ? avail_w : (float)w - 2.f * margin;
+    int maxc = (int)(room / (float)adv);
+    if (maxc > BH_CAPTION_MAX - 2) maxc = BH_CAPTION_MAX - 2;
+    if (maxc < 14) return -1;
+    /* Two blank cells on each side: the corner blocks may carry a contrast
+     * plate that reaches half a cell past their text, and one cell left the
+     * scrolling text visibly touching the bottom-right block at 4K. */
+    maxc -= 4;
+    room = (float)(maxc * adv);
+    float left = roundf(((float)w - room) * 0.5f);
+    float pitch = bho_fact_pitch(scale);
+    float y = (float)h - margin - pitch;
+    l->font = BHO_FONT_HUD;
+    /* Fixed label: "NAME:" and a space, at most half the band. */
+    int lc = 0;
+    bho_block *lb = &l->b[0];
+    memset(lb, 0, sizeof *lb);
+    if (*label) {
+        int cap = maxc / 2;
+        lc = snprintf(lb->lines[0], BH_CAPTION_MAX + 1, "%.*s:", cap - 1, label);
+        if (lc > cap) lc = cap;
+        lb->q = BHO_Q_PROMO;
+        lb->px = px;
+        lb->max_chars = lc;
+        lb->line_count = 1;
+        lb->w = (float)((lc - 1) * adv + gw * scale);
+        lb->h = (float)(gh * scale);
+        lb->x = left;
+        lb->y = y;
+        lc++;  /* the space after the colon */
+    }
+    left += (float)(lc * adv);
+    maxc -= lc;
+    room = (float)(maxc * adv);
+    /* The cycle is a full band of blanks followed by the text, so the text
+     * enters from the right edge and the band is empty between loops. */
+    long len = (long)strlen(text), cycle = maxc + len;
+    if (cycle_chars) *cycle_chars = cycle;
+    double pos = fmod(scroll_chars, (double)cycle);
+    if (pos < 0) pos += (double)cycle;
+    long i0 = (long)floor(pos);
+    float frac = (float)(pos - (double)i0);
+    bho_block *b = &l->b[1];
+    memset(b, 0, sizeof *b);
+    int k = 0;
+    for (; k < maxc + 2; k++) {
+        long c = (i0 + k) % cycle;  /* 0 <= c < maxc + len, so text[c - maxc] is in bounds */
+        b->lines[0][k] = c < maxc ? ' ' : text[c - maxc];
+    }
+    b->lines[0][k] = 0;
+    b->q = BHO_Q_PROMO;
+    b->px = px;
+    b->max_chars = maxc + 2;
+    b->line_count = 1;
+    b->w = (float)((k - 1) * adv + gw * scale);
+    b->h = (float)(gh * scale);
+    b->x = left - frac * (float)adv;
+    b->y = y;
+    if (!*label) l->b[0] = *b;
+    l->n = *label ? 2 : 1;
+    if (clip_x0) *clip_x0 = left;
+    if (clip_x1) *clip_x1 = left + room;
+    return 0;
+}
 
 float bho_caption_anchor(int w, int h, int promo, int facts) {
     if (w < 1 || h < 1) return 0.f;
@@ -877,6 +980,13 @@ static GLuint bho_shader(GLenum type, const char *src) {
 
 /* One instanced pass with the given ink colour. The caller holds the saved
  * GL state and the bound VAO/program; this only uploads and draws. */
+static int bho_clip_on, bho_clip[4];
+
+void bho_set_clip(int on, int x, int y, int w, int h) {
+    bho_clip_on = on && w > 0 && h > 0;
+    bho_clip[0] = x; bho_clip[1] = y; bho_clip[2] = w; bho_clip[3] = h;
+}
+
 static void bho_draw_pass(bho_inst *inst, size_t n, float cr, float cg, float cb) {
     if (!n) return;
     glBindBuffer(GL_ARRAY_BUFFER, bho_instances);
@@ -892,7 +1002,14 @@ static void bho_draw_pass(bho_inst *inst, size_t n, float cr, float cg, float cb
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glBlendEquation(GL_FUNC_ADD);
     glDisable(GL_DEPTH_TEST);
-    glDisable(GL_SCISSOR_TEST);
+    /* A stale scene scissor must not hide the text; only a clip set with
+     * bho_set_clip applies. */
+    if (bho_clip_on) {
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(bho_clip[0], bho_clip[1], bho_clip[2], bho_clip[3]);
+    } else {
+        glDisable(GL_SCISSOR_TEST);
+    }
     glDrawArraysInstanced(GL_TRIANGLES, 0, 6, (GLsizei)n);
     glVertexAttribDivisor(1, 0);
     glVertexAttribDivisor(2, 0);
@@ -973,6 +1090,7 @@ fail:
 
 void bho_release(void) {
 #ifdef NCZ_GLES3_BUILD
+    bho_clip_on = 0;
     if (bho_vbo) glDeleteBuffers(1, &bho_vbo);
     if (bho_instances) glDeleteBuffers(1, &bho_instances);
     if (bho_vao) glDeleteVertexArrays(1, &bho_vao);
@@ -1053,6 +1171,8 @@ void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]) 
 
     GLboolean prev_cull = glIsEnabled(GL_CULL_FACE);
     GLboolean prev_scissor = glIsEnabled(GL_SCISSOR_TEST);
+    GLint prev_box[4];
+    glGetIntegerv(GL_SCISSOR_BOX, prev_box);
 
     if (!bho_init()) goto restore;
 
@@ -1078,7 +1198,8 @@ restore:
     glBindTexture(GL_TEXTURE_2D, (GLuint)prev_tex);
     glActiveTexture((GLenum)prev_active);
     if (prev_cull) glEnable(GL_CULL_FACE);
-    if (prev_scissor) glEnable(GL_SCISSOR_TEST);
+    glScissor(prev_box[0], prev_box[1], prev_box[2], prev_box[3]);
+    if (prev_scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
     glUseProgram((GLuint)prev_prog);
     glBlendEquationSeparate((GLenum)prev_eq, (GLenum)prev_eq_a);
     glBlendFuncSeparate((GLenum)prev_src, (GLenum)prev_dst, (GLenum)prev_src_a, (GLenum)prev_dst_a);

@@ -7,19 +7,19 @@ value. Preset images are artistic.
 
 | Preset and type | Estimated mass | Estimated distance or measured redshift | Spin | Inclination | Primary source |
 | --- | ---: | --- | --- | --- | --- |
-| Sagittarius A*, Galactic nucleus | 4.154 million | 8,178 pc, geometric | — | Below 70° favored in the tested models | [GRAVITY 2019] for mass and distance. [EHT Sgr A* I] and [EHT Sgr A* V] for the central black hole and model comparisons. |
+| Sagittarius A*, Galactic nucleus | 4.297 million | 8,277 pc, geometric | — | Below 70° favored in the tested models | [GRAVITY 2022] for mass and distance. [EHT Sgr A* I] and [EHT Sgr A* V] for the central black hole and model comparisons. |
 | M87*, radio galaxy nucleus | 6.5 billion | 16.8 million pc, adopted distance | — | Approx. 17° to the approaching jet, adopted in the models | [EHT M87 I] for mass, distance and jet. [EHT M87 V] for the inclination and model spin. |
 | TON 618, quasar | 66 billion, virial estimate rounded from log mass 10.82 | Redshift 2.219 | — | — | [Shemmer et al. 2004], near-infrared spectroscopy and H-beta virial estimates. |
 | Phoenix A, cool-core cluster nucleus | — | Redshift 0.596 | — | — | [McDonald et al. 2012], discovery of the Phoenix cluster and observations of its active central galaxy. |
 | Cygnus X-1, X-ray binary | 21.2 | 2,220 pc, parallax | Above 0.9985, with Kerr limit 1 | Approx. 27.5° to the orbital axis | [Miller-Jones et al. 2021], distance, dynamical model and revised spin constraint. |
-| GW150914, binary black hole merger | 62 remnant, 36 and 29 progenitors in the source frame | 410 million pc, luminosity distance | 0.60–0.72, remnant | — | [LIGO and Virgo 2016], discovery paper and parameter estimates. |
+| GW150914, binary black hole merger | 63.1 remnant, 35.6 and 30.6 progenitors in the source frame | 440 million pc, luminosity distance | 0.69, remnant | — | [LIGO and Virgo 2016] for the detection. [GWTC-1 2019] for the distance, masses and remnant spin. |
 
 The renderer uses illustrative spins for M87*, Sagittarius A* and TON 618.
 The M87* preset uses the 0.94 spin example from [EHT M87 V].
 The Cygnus X-1 preset caps spin at the renderer's 0.998 limit and converts
 orbital inclination to the renderer's angle convention. The GW150914 preset
-uses the published median remnant spin (0.67) and the ratio of the median
-progenitor masses (29/36). The Phoenix A preset uses the quasar scene as an illustration and leaves
+uses the GWTC-1 remnant spin (0.69) and the ratio of the median progenitor
+masses (30.6/35.6). The Phoenix A preset uses the quasar scene as an illustration and leaves
 the physical mass unset. The renderer selects the environment from the resolved mass using its
 existing thresholds and uses its supermassive default when the mass is unset.
 
@@ -36,10 +36,6 @@ a mass is clamped to the engine range 5 to 1e11 solar masses. Each caption is
 the catalog caption folded to ASCII. Scene, environment and camera choices
 are illustrative.
 
-Open discrepancy, not resolved here: the Sagittarius A* mass is 4.154 million
-solar masses in the table above and in the preset, and 4.297 million in
-`data/blackhole-objects.tsv`.
-
 The overlay uses the telemetry font. `--caption auto` shows the object name
 and a short caption for the first 12 seconds of a named run. `--caption off`
 hides the caption. `--caption always` keeps it visible. The caption block is
@@ -50,7 +46,8 @@ The caption is omitted when the frame has too little space to fit it between
 the top corner readouts and the promo/bottom readouts.
 Still captures use the requested frame time with the scene speed factored out.
 
-[GRAVITY 2019]: https://doi.org/10.1051/0004-6361/201935656
+[GRAVITY 2022]: https://doi.org/10.1051/0004-6361/202142465
+[GWTC-1 2019]: https://doi.org/10.1103/PhysRevX.9.031040
 [EHT Sgr A* I]: https://doi.org/10.3847/2041-8213/ac6674
 [EHT Sgr A* V]: https://doi.org/10.3847/2041-8213/ac6672
 [EHT M87 I]: https://doi.org/10.3847/2041-8213/ab0ec7

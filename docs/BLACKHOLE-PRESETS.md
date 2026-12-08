@@ -24,12 +24,12 @@ Preset accuracy covers the whole scene. Radio false colour, procedural structure
 
 | Preset | Accuracy | What it shows | Numbers used |
 |---|---|---|---|
-| sagittarius-a-star | artistic | orange crescent from approximate radio emission, nominally 30 degrees from the pole | 4.154e6 solar masses in the preset, shadow about 52 microarcseconds in EHT 2022, mass and distance estimates in GRAVITY 2019 |
+| sagittarius-a-star | artistic | orange crescent from approximate radio emission, nominally 30 degrees from the pole | 4.297e6 solar masses at 8,277 pc in the preset, shadow about 52 microarcseconds in EHT 2022, mass and distance from GRAVITY 2022 |
 | m87-star | artistic | approximate radio crescent and jet, nominally 17 degrees from the disk normal | 6.5e9 solar masses, 16.8 Mpc and emission-ring diameter about 42 microarcseconds (EHT 2019). Spin 0.94 and nominal jet inclination 17° follow the model library and viewing geometry in [EHT Paper V](https://doi.org/10.3847/2041-8213/ab0f43). |
 | ton-618 | artistic | hyperluminous quasar: enormous disk, twin jets, dusty torus | published mass and luminosity estimates motivate the display scale. The preset uses the estimated published mass |
 | cygnus-x-1 | artistic | hot disk and faint jet around a stellar black hole | black hole mass and orbital inclination from Miller-Jones et al. 2021 |
 | phoenix-a | artistic | quasar scene inspired by the active nucleus of the Phoenix cluster | McDonald et al. 2012 |
-| gw150914 | artistic | inspiral, merger and ringdown | remnant mass and progenitor mass ratio from the 2016 discovery paper |
+| gw150914 | artistic | inspiral, merger and ringdown | remnant mass 63.1, remnant spin 0.69 and progenitor mass ratio 30.6/35.6 from GWTC-1 (2019); the detection itself from the 2016 paper |
 | quasar | artistic | bright disk and twin jets, viewed above the disk plane | unified model (Antonucci 1993, Urry and Padovani 1995) |
 | quasar-edge-on | artistic | the same nucleus seen through the torus plane: disk hidden, jets to the sides | same |
 | blazar | artistic | jet pointing at us, strong beaming, disk face-on | Urry and Padovani 1995 |

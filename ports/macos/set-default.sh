@@ -24,19 +24,35 @@ sleep 1
 python3 - "$store" "$saver" <<'PY'
 import plistlib, sys, urllib.parse
 store, saver = sys.argv[1], sys.argv[2]
-url = "file://" + urllib.parse.quote(saver.rstrip("/") + "/")
+import datetime
+# Same form System Settings writes when the saver is picked by hand.
+url = "file://" + urllib.parse.quote(saver.rstrip("/"))
 cfg = plistlib.dumps({"module": {"relative": url}}, fmt=plistlib.FMT_BINARY)
+opts = plistlib.dumps({"values": {"legacyScreenSaverGenerationCount": {"picker": {"_0": {"id": "2"}}}}},
+                      fmt=plistlib.FMT_BINARY)
+SAVER = "com.apple.wallpaper.choice.screen-saver"
+# "Use Screen Saver: Automatic" is an Idle choice with the aerials provider;
+# that one is the choice in use on such Macs, so it is switched too.
+SWITCH = (SAVER, "com.apple.wallpaper.choice.aerials")
 d = plistlib.load(open(store, "rb"))
 n = 0
+now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 def walk(node):
     global n
     if isinstance(node, dict):
         idle = node.get("Idle")
         if isinstance(idle, dict):
-            for c in idle.get("Content", {}).get("Choices", []):
-                if c.get("Provider") == "com.apple.wallpaper.choice.screen-saver":
+            content = idle.get("Content", {})
+            hit = False
+            for c in content.get("Choices", []):
+                if c.get("Provider") in SWITCH:
+                    c["Provider"] = SAVER
                     c["Configuration"] = cfg
                     n += 1
+                    hit = True
+            if hit:
+                content["EncodedOptionValues"] = opts
+                idle["LastSet"] = now
         for v in node.values():
             walk(v)
     elif isinstance(node, list):
@@ -47,4 +63,7 @@ with open(store, "wb") as f:
     plistlib.dump(d, f, fmt=plistlib.FMT_BINARY)
 print("updated %d idle entries -> %s" % (n, url))
 PY
+# WallpaperAgent relaunches at once and keeps its own copy of the store, which
+# it writes back later; restart it after the write so it loads the new choice.
+pkill -x WallpaperAgent 2>/dev/null || true
 echo "done; WallpaperAgent restarts on its own. Verify in System Settings > Screen Saver."

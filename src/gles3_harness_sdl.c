@@ -32,6 +32,13 @@ extern char **environ;
 #include "ncz_harness_cfg.h"
 #include "gles3_harness_hooks.h"
 #include "ncz_audio_layer.h"
+
+#ifdef _WIN32
+/* Hybrid laptops: these exported symbols ask the NVIDIA (Optimus) and AMD
+ * (PowerXpress) drivers to run this process on the discrete GPU. */
+__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+#endif
 #include "ncz_render.h"
 #include "blackhole_readback.h"
 #ifndef NCZ_NO_PNG
@@ -76,6 +83,7 @@ extern double ncz_hack_scene_start_scale(int native_w, int native_h) __attribute
  * upscale (announce the drawable size before the draw, collect after the blit). */
 extern void ncz_hack_overlay_native_target(int native_w, int native_h) __attribute__((weak));
 extern void ncz_hack_overlay_native_draw(void) __attribute__((weak));
+extern int ncz_hack_cover_native_draw(int w, int h) __attribute__((weak));
 
 static const struct xscreensaver_function_table *const hack = &HACK_TABLE;
 static struct {
@@ -134,6 +142,9 @@ static void hack_init_once(void)
     if (hack->reshape_cb)
         hack->reshape_cb(&app.mi, g_harness_width, g_harness_height);
 }
+
+#define NCZ_GPU_DUTY_FRAME_NS (33ull * SDL_NS_PER_MS)
+#define NCZ_GPU_DUTY_REST_MAX_NS (100ull * SDL_NS_PER_MS)
 
 static void apply_render_size(int nw, int nh)
 {
@@ -464,6 +475,8 @@ static void draw_and_swap(unsigned long frame)
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (app.scaled_fbo && ncz_hack_overlay_native_draw)
         ncz_hack_overlay_native_draw();
+    if (ncz_hack_cover_native_draw)
+        ncz_hack_cover_native_draw(app.native_w, app.native_h);
     if (ncz_diag_sample_frame(frame, 60) ||
         (app.dump_dir && frame > 0 && frame % app.dump_every == 0))
         report_framebuffer(frame);
@@ -695,8 +708,22 @@ int main(int argc, char **argv)
             SDL_DelayNS(SDL_NS_PER_SECOND / 60 - (presented - start));
             presented = SDL_GetTicksNS();
         }
+        /* GPU duty cap: a frame whose work runs past NCZ_GPU_DUTY_FRAME_NS
+         * keeps the GPU busy back to back, and on macOS the window server
+         * then cannot composite (the whole display looks frozen). Wait for
+         * the GPU to drain, then leave it idle for half the frame time
+         * (at most NCZ_GPU_DUTY_REST_MAX_NS). The rest is not counted as
+         * frame time, so the render-scale controller sees the real cost. */
+        Uint64 rest = 0;
+        if (presented - start > NCZ_GPU_DUTY_FRAME_NS) {
+            glFinish();
+            Uint64 busy = SDL_GetTicksNS() - start;
+            rest = busy / 2;
+            if (rest > NCZ_GPU_DUTY_REST_MAX_NS) rest = NCZ_GPU_DUTY_REST_MAX_NS;
+            SDL_DelayNS(rest);
+        }
         if (previous) adapt_render((presented - previous) * 1e-6, frame);
-        previous = presented;
+        previous = presented + rest;
     }
     fprintf(stderr, "[diag] presented %lu frames\n", frame);
     app_fini();

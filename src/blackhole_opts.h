@@ -292,6 +292,8 @@ static const ncz_opt_def BH_OPTS[] = {
   "Gravitational lensing", "Disable gravitational ray deflection (debugging). Capture masks and artistic emission remain; this is not a flat-space physical scene.", "Physics"},
  {"caption", NCZ_OPT_ENUM, "auto", 0, 0, "auto,off,always", "", NULL,
   "Object caption", "Named object caption. Auto shows it for the first 12 seconds. Off hides it. Always keeps it visible.", "Look"},
+ {"catalog-object", NCZ_OPT_ENUM, "auto", 0, 0, "auto,off", "", NULL,
+  "Catalog object", "Catalog object a scene depicts when no preset is chosen. Auto picks a real object of the scene's type by the launch seed and uses its measured mass, spin, viewing angle and mass ratio for options left automatic; the telemetry names it. Off keeps the earlier random draws.", "Look"},
  {"telemetry-font", NCZ_OPT_ENUM, "hud", 0, 0, "hud,classic", "", NULL,
   "Telemetry font", "Telemetry bitmap font: hud uses squared 7x11 cells; classic preserves the original 5x8 face. Integer nearest sampling, tabular figures, no blur. Applied at next start.", "Look"},
  {"telemetry-contrast", NCZ_OPT_BOOL, "true", 0, 0, "", "", NULL,

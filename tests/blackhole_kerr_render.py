@@ -81,7 +81,7 @@ def test(executable, work):
         command = [
             str(executable), f"--capture={work / (name + '-%d.png')}",
             f"--capture-frames={frames}", f"--capture-at={at}", f"--capture-size={WIDTH}x{HEIGHT}",
-            "--capture-supersample=1", "--scene=single", "--flyby=orbit", "--disk-inclination=90",
+            "--capture-supersample=1", "--catalog-object=off", "--scene=single", "--flyby=orbit", "--disk-inclination=90",
             "--disk-position-angle=0", "--distance-min=16", "--distance-max=16",
             "--mass=off", "--infall=off", "--seed=42", "--randomize=off", "--no-telemetry",
             "--jet=0", "--palette=slingshot", "--disk-emission=0", "--flightcam=off",

@@ -186,6 +186,12 @@ typedef struct {
     double mass, rs_km, tg;
     float shadow_deg, lens_boost;
     char obj_class[16];        /* "single", "binary", ... (empty = unknown) */
+    char obj_name[48];         /* catalog object shown (empty = none) */
+    char mass_basis[16];       /* catalog confidence of the mass, or "illustrative" */
+    double obj_distance_pc;    /* 0 = unknown */
+    double obj_redshift;       /* used when the distance is unknown; 0 = unknown */
+    double sim_s;              /* physical time the disk motion has covered; < 0 = not shown */
+    double time_rate;          /* physical seconds per real second */
     unsigned long seed;
     int seed_set;
     char encounter[48],phase[48];
@@ -276,6 +282,17 @@ float bho_fact_lift(int w, int h);
  * pixels (avail_w <= 0 means the full frame width less the margins). */
 int bho_fact_layout(bho_layout *l, const char *text, int w, int h, float avail_w);
 
+/* The object marquee on the lower fact line: b[0] is `label` (the object's
+ * name, fixed at the left of the band), b[1] is `text` scrolling right to
+ * left in the rest of the band. scroll_chars is how far the text has moved,
+ * in characters (fractional); it enters from the right and starts again after
+ * its last character leaves. *clip_x0 and *clip_x1 receive the scrolling
+ * part (frame pixels, x); the caller clips b[1] to it. Returns 0 on success,
+ * -1 when the frame is too small. */
+int bho_marquee_layout(bho_layout *l, const char *label, const char *text, int w, int h,
+                       float avail_w, double scroll_chars, float *clip_x0, float *clip_x1,
+                       long *cycle_chars);
+
 /* The quantised value-update slot of a scene time: numeric fields refresh
  * once per slot (BHO_REFRESH_HZ per second), so within a slot the composed
  * text is stable. */
@@ -300,6 +317,12 @@ void bho_draw(const bho_layout *l, int w, int h);
  * ink, zero draws it in amber. NULL is the same as all-amber (bho_draw).
  * The alpha and the blend-state save/restore are unchanged. */
 void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]);
+
+/* Clip the following draws to a rectangle in GL window coordinates (origin
+ * bottom-left), or turn the clip off with on=0. Without a clip the text
+ * ignores the caller's scissor, so a stale scene scissor cannot hide it.
+ * Either way the caller's scissor state and box are restored after the draw. */
+void bho_set_clip(int on, int x, int y, int w, int h);
 
 /* Release the GL objects bho_draw created (safe to call at any time). */
 void bho_release(void);

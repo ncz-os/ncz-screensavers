@@ -102,6 +102,7 @@ static int bh_degraded(void);
 static void bh_budget_frame(double dt_ms);
 static void bh_scene_watch(double dt_ms);
 static const char*bh_pick_random_scene(uint32_t seed,char*out,size_t n);
+static float g_bh_obj_jet=1.f;          /* 0 when the catalog object has no jet */
 static int g_bh_scene_random;            /* scene=random: rotate, and drop scenes this GPU cannot hold */
 static double g_bh_scene_rotate_s;       /* seconds per scene when random; 0 = never */
 static char g_bh_scene_name[32];
@@ -177,6 +178,11 @@ typedef struct {
  char *spec_src;
  GLuint spec_program;
  int spec_state;
+ int spec_settled;        /* the cover splash is done for this process */
+ int spec_rec_checked;    /* the per-scene bake record was looked up */
+ int spec_known;          /* a record says this scene baked and passed before */
+ double spec_known_gen;   /* generic frame time from that record, ms */
+ double spec_cover_t0;    /* when the cover splash first showed */
  double spec_t0;
  int spec_frames;
  int spec_baked, spec_kept;
@@ -200,7 +206,7 @@ typedef struct {
  int spec_pre_live;
  char**spec_pre_dyn;       /* merged dynamic set the first bake used (owned, lives with the run) */
  int spec_pre_n;
- double mass; float lens_gain;
+ double mass; float lens_gain; int mass_illustrative;
  GLuint galaxy_tx,galaxy_near_tx; GLint galaxy_tex,galaxy_near_tex,galaxy_kind,galaxy_nucleus; long galaxy_cycle;
  GLuint sky_tx; GLint sky_tex,sky_ready,lens_boost,ejecta,ejecta_rate,ejecta_burst; int sky_attempted;
  BhTaa taa;
@@ -863,7 +869,7 @@ static void bh_view_geom(State*s,double t,float*incl,float*pa){
  * the draw just produced, never into values it already scaled). */
 static void bh_apply_overrides(State*s){
  s->v[3]*=(float)ncz_opts_get_float(&g_o,"disk-brightness");
- s->v[7]*=(float)ncz_opts_get_float(&g_o,"jet");
+ s->v[7]*=(float)ncz_opts_get_float(&g_o,"jet")*g_bh_obj_jet;
  s->v[8]*=(float)ncz_opts_get_float(&g_o,"star-density")*((!strcmp(ncz_gpu_class_current(),"weak")&&!ncz_opts_is_set(&g_o,"star-density"))?0.5f:1.f);
  s->v[2]*=(float)ncz_opts_get_float(&g_o,"temperature");
  s->v[4]*=(float)ncz_opts_get_float(&g_o,"rotation-speed")*(1.f+1.5f*g_b.spin);
@@ -1019,6 +1025,7 @@ static int g_ovl_sw,g_ovl_sh;
 static int g_bho_lw,g_bho_lh;     /* overlay frame g_bho_lay was laid out for */
 static bh_native_overlay g_nat;   /* harness-owned overlay pass (blackhole_native_overlay.h) */
 static struct{State*s;double bt,elapsed;}g_nat_frame; /* what the deferred pass needs */
+static State*g_cover_s; /* last drawn state, for the bake cover splash */
 
 /* pal_id() order (see pal_id above). */
 static const char *bh_palette_name(int id){
@@ -1062,9 +1069,24 @@ static void bh_telemetry_fields(State*s,double bt,double anim_t,int rw,int rh,fl
  bho_fields*f=&g_bho;
  memset(f,0,sizeof *f);
  snprintf(f->obj_class,sizeof f->obj_class,"%s",bh_object_class(g_b.sc.scene));
+ if(g_b.object){
+  const bh_object*o=g_b.object;
+  snprintf(f->obj_name,sizeof f->obj_name,"%s",o->name);
+  f->obj_distance_pc=o->distance_pc;f->obj_redshift=o->redshift;
+  snprintf(f->mass_basis,sizeof f->mass_basis,"%s",s->mass_illustrative||!o->confidence?"illustrative":o->confidence);
+ }
  f->seed=s->launch_seed;
  f->seed_set=1;
  f->mass=s->mass;f->lens_boost=s->lens_gain;
+ f->sim_s=-1.;
+ if(s->mass>0&&(g_b.sc.scene==BH_SC_SINGLE||g_b.sc.scene==BH_SC_QUASAR||g_b.sc.scene==BH_SC_TDE)){
+  /* The disk turns at u_rotation*0.3/r^1.5 per animation second (r in R_s);
+   * Keplerian motion is 1/(2^1.5 r^1.5) per t_g. One animation second is so
+   * 0.3*2^1.5*|u_rotation| t_g of physical time; animation runs at `speed`. */
+  double per_anim=.3*2.8284271*fabs((double)s->v[4])*bh_mass_tg(s->mass);
+  f->time_rate=per_anim*(g_b.speed>0?g_b.speed:1.);
+  f->sim_s=per_anim*(anim_t>0?anim_t:0.);
+ }
  if(s->mass>0){f->rs_km=bh_mass_rs(s->mass);f->tg=bh_mass_tg(s->mass);if(cam_rs>1&&g_b.sc.scene==BH_SC_SINGLE)f->shadow_deg=bh_mass_shadow(cam_rs);}
  snprintf(f->flyby,sizeof f->flyby,"%s",bh_flyby_name(g_b.flyby));
  if(bh_flight_active()&&s->flight_ready&&
@@ -1400,14 +1422,39 @@ static void bh_draw_outlined(const bho_layout*l,int w,int h,const int dark[BHO_Q
  int fh=bho_font_height(l->font),r=1;
  for(int i=0;i<l->n;i++){int sc=fh>0?l->b[i].px/fh:1;if(sc>r)r=sc;}
  static const int o[8][2]={{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{1,-1},{-1,1},{1,1}};
+ /* Outline only the blocks in amber ink. A block switched to dark ink sits on
+  * a bright background where the dark text already has the contrast; an
+  * amber outline as wide as the strokes there buried the text in a halo of
+  * about the background's own brightness. */
  bho_layout t=*l;
  for(int k=0;k<8;k++){
-  for(int i=0;i<l->n;i++){t.b[i].x=l->b[i].x+(float)(o[k][0]*r);t.b[i].y=l->b[i].y+(float)(o[k][1]*r);}
-  bho_draw_ink(&t,w,h,inv);
+  int m=0;
+  for(int i=0;i<l->n;i++){
+   int q=l->b[i].q;
+   if(dark&&q>=0&&q<BHO_QINKS&&dark[q])continue;
+   t.b[m]=l->b[i];
+   t.b[m].x=l->b[i].x+(float)(o[k][0]*r);t.b[m].y=l->b[i].y+(float)(o[k][1]*r);
+   m++;
+  }
+  t.n=m;
+  if(m)bho_draw_ink(&t,w,h,inv);
  }
  bho_draw_ink(l,w,h,dark);
 }
 #define BH_FACT_SECONDS 12.0
+#define BH_MARQUEE_CPS 7.0   /* marquee speed, characters per real second */
+#define BH_MARQUEE_FACTS 2   /* general facts shown between two marquee passes */
+static int g_fact_marquee;static float g_marq_x0,g_marq_x1;
+/* Wall-clock seconds since the shown object's marquee first drew: the scroll
+ * never follows the scene clock, which runs at the animation speed, and it
+ * starts again from the right edge whenever the object changes. */
+static double bh_marquee_clock(void){
+ static double t0=-1.;static const bh_object*shown;
+ double t=now();
+ if(t0<0||shown!=g_b.object){t0=t;shown=g_b.object;}
+ return t-t0;
+}
+static const char*bh_marquee_text(void){return g_b.facts?bh_object_about(g_b.object):NULL;}
 static uint16_t g_fact_order[BH_FACT_COUNT];
 _Static_assert(BH_FACT_COUNT<=65535,"fact order index is 16 bits");
 static int g_fact_ready,g_fact_slot=-1,g_fact_w,g_fact_h,g_fact_sw,g_fact_sh,g_fact_tele;
@@ -1440,12 +1487,44 @@ static void bh_fact_update(int w,int h,double bt){
  int slot=bt>0?(int)(bt/BH_FACT_SECONDS):0;
  float avail=bh_fact_avail(w);
  int tele=g_b.telemetry?1:0;
+ /* A catalog object on screen: its marquee (name fixed at the left, the
+  * record scrolling) runs one full pass, then BH_MARQUEE_FACTS general facts
+  * follow, then the marquee again. */
+ int mq_facts=0;
+ if(bh_marquee_text()&&!(tele&&avail<=0.f)){
+  bho_layout probe;long cyc=0;
+  if(bho_marquee_layout(&probe,g_b.object->name,bh_marquee_text(),w,h,avail,0,NULL,NULL,&cyc)==0&&cyc>0){
+   double pass=(double)cyc/BH_MARQUEE_CPS,period=pass+BH_MARQUEE_FACTS*BH_FACT_SECONDS;
+   double c=bh_marquee_clock(),ph=fmod(c,period);
+   if(ph<pass){
+    g_fact_lay.n=0;
+    g_fact_marquee=bho_marquee_layout(&g_fact_lay,g_b.object->name,bh_marquee_text(),w,h,avail,
+                                      BH_MARQUEE_CPS*ph,&g_marq_x0,&g_marq_x1,NULL)==0;
+    g_fact_slot=-1;   /* rebuilt every frame while it scrolls */
+    return;
+   }
+   mq_facts=1;
+   slot=(int)(c/period)*BH_MARQUEE_FACTS+(int)((ph-pass)/BH_FACT_SECONDS);
+  }
+ }
  if(slot==g_fact_slot&&w==g_fact_w&&h==g_fact_h&&g_ovl_sw==g_fact_sw&&g_ovl_sh==g_fact_sh&&tele==g_fact_tele&&avail==g_fact_avail)return;
  g_fact_slot=slot;g_fact_w=w;g_fact_h=h;g_fact_sw=g_ovl_sw;g_fact_sh=g_ovl_sh;g_fact_tele=tele;g_fact_avail=avail;
  g_fact_lay.n=0;
  if(tele&&avail<=0.f)return;
+ g_fact_marquee=0;
+ /* With a catalog object on screen, facts about other objects are skipped and
+  * the object's own fact leads (first slot, then every fourth). */
+ char own[64]="";
+ if(g_b.object&&g_b.object->catalog_id)snprintf(own,sizeof own,"o-%s",g_b.object->catalog_id);
+ if(own[0]&&slot%4==0&&!mq_facts)   /* after a marquee pass the record was just shown */
+  for(size_t i=0;i<BH_FACT_COUNT;i++)
+   if(!strcmp(bh_facts[i].id,own)){
+    if(bho_fact_layout(&g_fact_lay,bh_facts[i].text,w,h,avail)==0)return;
+    break;
+   }
  for(size_t k=0;k<BH_FACT_COUNT;k++){
   size_t idx=g_fact_order[((size_t)slot+k)%BH_FACT_COUNT];
+  if(own[0]&&!strncmp(bh_facts[idx].id,"o-",2))continue;
   if(bho_fact_layout(&g_fact_lay,bh_facts[idx].text,w,h,avail)==0)return;
  }
 }
@@ -1494,7 +1573,17 @@ static void bh_draw_promo(int w,int h,double bt,const float *scene){
   if(facts&&g_fact_lay.n>0)bh_draw_plates(&g_fact_lay,&g_bhf_ink,&g_bhf_pk,w,h);
  }
  bh_draw_outlined(&g_bhp_lay,w,h,pd);
- if(facts&&g_fact_lay.n>0)bh_draw_outlined(&g_fact_lay,w,h,fd);
+ if(facts&&g_fact_lay.n>0){
+  if(g_fact_marquee){
+   /* Fixed name (when there is one), then the scrolling text clipped to its band. */
+   bho_layout name=g_fact_lay,run=g_fact_lay;
+   name.n=1;run.b[0]=g_fact_lay.b[g_fact_lay.n-1];run.n=1;
+   if(g_fact_lay.n==2)bh_draw_outlined(&name,w,h,fd);
+   bho_set_clip(1,(int)g_marq_x0,0,(int)(g_marq_x1-g_marq_x0),h);
+   bh_draw_outlined(&run,w,h,fd);
+   bho_set_clip(0,0,0,0,0);
+  }else bh_draw_outlined(&g_fact_lay,w,h,fd);
+ }
 }
 static void bh_draw_telemetry(State*s,int w,int h,double bt,float cam_rs,const float *scene){
  if(!g_b.telemetry||w<1||h<1)return;
@@ -1551,6 +1640,7 @@ static void bh_draw_caption(int w,int h,double elapsed){
  /* bh_caption_visible checks the object itself, but be explicit: an unknown
   * preset (object NULL) never lays out a caption. */
  if(!g_b.object||!bh_caption_visible(g_b.object,g_b.caption_mode,elapsed)||w<1||h<1)return;
+ if(bh_marquee_text())return;   /* the marquee already names and describes it */
  bho_layout empty={.font=!strcmp(ncz_opts_get(&g_o,"telemetry-font"),"classic") ? BHO_FONT_CLASSIC : BHO_FONT_HUD};
  bho_layout layout;
  bho_caption_layout_above(&layout,g_b.telemetry?&g_bho_lay:&empty,bho_caption_anchor(w,h,g_b.promo,g_b.facts?1:0),g_b.object,w,h);
@@ -1962,8 +2052,8 @@ static void bh_cache_store(GLuint p,const char*path){
  free(d);
 }
 #endif
-#ifdef NCZ_SDL
 #include "blackhole_splash.h"
+#ifdef NCZ_SDL
 int ncz_harness_splash_frame(int*w,int*h);
 void ncz_harness_splash_present(void);
 #define BH_COMPLETION_STATUS 0x91B1
@@ -1995,7 +2085,7 @@ static int bh_has_async_link(void){
 }
 static int bh_splash_frame(const char*fs,double est,double el){
  int lines=1;for(const char*c=fs;*c;c++)if(*c=='\n')lines++;
- bhs_info in={(const char*)glGetString(GL_RENDERER),(const char*)glGetString(GL_VERSION),lines,SDL_GetNumLogicalCPUCores(),est,"COMPILING"};
+ bhs_info in={(const char*)glGetString(GL_RENDERER),(const char*)glGetString(GL_VERSION),lines,SDL_GetNumLogicalCPUCores(),est,"COMPILING",0};
  int w,h;
  if(!ncz_harness_splash_frame(&w,&h))return -1;
  bhs_draw(&in,el,w,h);
@@ -2586,15 +2676,58 @@ static int bh_has_async_link(void){
  * still-compiling program is deleted without blocking) and the generic
  * program kept. Frame intervals are CPU deltas between ticks (no glFinish);
  * the baseline ring only tracks steady states, never TRIAL frames. */
-/* Drivers without parallel shader compile (Mali) can still take the variant:
- * the link then blocks once. Opt-in only (NCZ_BH_SPEC_SYNC=1). */
-static int bh_spec_sync(void){const char*e=getenv("NCZ_BH_SPEC_SYNC");return e&&*e&&strcmp(e,"0");}
+/* Tie the scene to a real catalog object when no preset chose one (picked by
+ * the launch seed, so each launch can show a different object), and take the
+ * object's measured values for whatever the user left automatic. Runs after
+ * the launch seed is drawn and before the mass is resolved. */
+static void bh_tie_object(uint32_t seed){
+ BhOpts*b=&g_b;BhSceneCfg*c=&b->sc;
+ /* Each launch (and each scene of a rotation in one process) picks again: an
+  * object an earlier tie chose, and the jet, flow, disk, spin, inclination
+  * and mass ratio it set, do not carry over. A
+  * preset's object is never replaced. */
+ static const bh_object*tied;
+ static struct{int on;float flow,extent,disk,spin,incl,q;}undo; /* what the last tie overrode */
+ if(undo.on){b->flow=undo.flow;b->flow_extent=undo.extent;b->disk_emission=undo.disk;
+  b->spin=undo.spin;b->incl=undo.incl;c->q=undo.q;undo.on=0;}
+ if(tied&&b->object==tied)b->object=NULL;
+ tied=NULL;g_bh_obj_jet=1.f;
+ if(!b->object&&!*ncz_opts_get(&g_o,"preset")&&strcmp(ncz_opts_get(&g_o,"catalog-object"),"off"))b->object=tied=bh_object_for_scene(g_bh_scene_name,seed);
+ if(!b->object)return;
+ const bh_object*o=b->object;
+ undo.on=1;undo.flow=b->flow;undo.extent=b->flow_extent;undo.disk=b->disk_emission;
+ undo.spin=b->spin;undo.incl=b->incl;undo.q=c->q;
+ if(!ncz_opts_is_set(&g_o,"spin")&&o->spin_max>0)b->spin=(float)fmin(.998,.5*(o->spin_min+o->spin_max));
+ if(!ncz_opts_is_set(&g_o,"inclination")&&o->view_elevation_deg>=0)b->incl=(float)o->view_elevation_deg;
+ if(!ncz_opts_is_set(&g_o,"mass-ratio")&&o->primary_msun>0&&o->secondary_msun>0)
+  c->q=(float)(fmin(o->primary_msun,o->secondary_msun)/fmax(o->primary_msun,o->secondary_msun));
+ /* Accretion state and jets from the record: a quiescent nucleus has a hot,
+  * thick, dim flow and no luminous thin disk; a dormant hole has no flow. */
+ const char*acc=o->accretion?o->accretion:"disk";
+ if(!strcmp(acc,"riaf")&&!ncz_opts_is_set(&g_o,"flow")){
+  b->flow=(float)flow_id("riaf");
+  if(!ncz_opts_is_set(&g_o,"flow-extent"))b->flow_extent=.6f;
+ }
+ if(!strcmp(acc,"none")&&!ncz_opts_is_set(&g_o,"disk-emission"))b->disk_emission=0.f;
+ if(!o->jet&&!ncz_opts_is_set(&g_o,"jet"))g_bh_obj_jet=0.f;
+ fprintf(stderr,"[diag] blackhole object=%s scene=%s mass=%.4g basis=%s accretion=%s jet=%d\n",o->preset,g_bh_scene_name,o->mass_msun,o->confidence?o->confidence:"-",acc,o->jet);
+}
+/* Uniform specialization is on by default (validated on screen on Linux,
+ * Windows and macOS); NCZ_BH_SPEC=0 turns it off. Software renderers are
+ * still excluded by the gate. */
+static int bh_spec_on(void){const char*e=getenv("NCZ_BH_SPEC");return !e||!*e||strcmp(e,"0");}
+/* Drivers without parallel shader compile (Mali) still take the variant:
+ * the link then blocks once, behind the bake splash. Measured on
+ * Mali-G720 (o6n), tidal: one 1.2 s frame, then 1.9x faster frames, and the
+ * render size held at 1040x584 instead of 800x450. On by default;
+ * NCZ_BH_SPEC_SYNC=0 turns it off. */
+static int bh_spec_sync(void){const char*e=getenv("NCZ_BH_SPEC_SYNC");return !e||!*e||strcmp(e,"0");}
 /* Frames watched before the first bake (NCZ_BH_SPEC_OBSERVE_FRAMES, 3..600,
- * default 60): uniforms that move during the window stay dynamic from the
- * start instead of being baked stale. */
+ * default 20): uniforms that move during the window stay dynamic from the
+ * start instead of being baked stale. The drift learner catches the rest. */
 static int bh_spec_observe_frames(void){
  const char*e=getenv("NCZ_BH_SPEC_OBSERVE_FRAMES");
- int n=e&&*e?atoi(e):60;
+ int n=e&&*e?atoi(e):20;
  if(n<3)n=3;if(n>600)n=600;
  return n;
 }
@@ -2608,6 +2741,118 @@ static const char *bh_spec_scene_name(int scene){
   case BH_SC_THREE: return "three-body";
   case BH_SC_QUASAR: return "quasar";
   default: return NULL;
+ }
+}
+/* Per-scene bake record (SDL builds). After a first bake passes the speed
+ * gate, the engine writes spec-<scene>-<hash>.txt next to the program cache:
+ * the generic frame time and the names that must stay dynamic. A later run
+ * of the same scene on the same renderer and driver reads it, skips the
+ * observation window and the generic baseline, and goes straight to the
+ * link and the trial (the speed gate still decides). The key also hashes
+ * the scene's base dynamic set, so an engine change that moves the set
+ * invalidates old records. */
+/* Folder for the bake records: the SDL preference folder (macOS, Windows),
+ * else $XDG_CACHE_HOME/ncz-os/blackhole/ or ~/.cache/ncz-os/blackhole/. */
+static int bh_spec_dir(char*dir,size_t cap){
+#ifdef NCZ_SDL
+ return bh_pref_dir(dir,cap);
+#else
+ const char*x=getenv("XDG_CACHE_HOME"),*home=getenv("HOME");
+ char base[900];
+ if(x&&*x)snprintf(base,sizeof base,"%s",x);
+ else if(home&&*home)snprintf(base,sizeof base,"%s/.cache",home);
+ else return 0;
+ char p1[960],p2[980];
+ snprintf(p1,sizeof p1,"%s/ncz-os",base);snprintf(p2,sizeof p2,"%s/ncz-os/blackhole",base);
+ mkdir(base,0700);mkdir(p1,0700);mkdir(p2,0700);
+ struct stat st;if(stat(p2,&st)!=0||!S_ISDIR(st.st_mode))return 0;
+ int n=snprintf(dir,cap,"%s/",p2);
+ return n>0&&(size_t)n<cap;
+#endif
+}
+/* Whole small file as a NUL-terminated string (bake records are a few hundred bytes). */
+static char*bh_slurp(const char*path){
+ FILE*f=fopen(path,"rb");if(!f)return NULL;
+ char*t=(char*)malloc(65537);size_t n=t?fread(t,1,65536,f):0;
+ fclose(f);
+ if(!t)return NULL;
+ t[n]=0;return t;
+}
+static int bh_spec_rec_path(char*out,size_t cap,const char*scene,const char*const*dyn,int ndyn){
+ const char*off=getenv("NCZ_BLACKHOLE_PROGRAM_CACHE");
+ if(off&&!strcmp(off,"off"))return 0;
+ char dir[1024];if(!bh_spec_dir(dir,sizeof dir))return 0;
+ const char*r=(const char*)glGetString(GL_RENDERER),*v=(const char*)glGetString(GL_VERSION);
+ uint64_t h=1469598103934665603ull;
+ h=bh_fnv64(h,r?r:"",r?strlen(r):0);h=bh_fnv64(h,v?v:"",v?strlen(v):0);
+ for(int i=0;i<ndyn;i++)h=bh_fnv64(h,dyn[i],strlen(dyn[i])+1);
+ int n=snprintf(out,cap,"%sspec-%s-%016llx.txt",dir,scene,(unsigned long long)h);
+ return n>0&&(size_t)n<cap;
+}
+/* Returns a malloc'd merged name list (base set plus recorded extras) and
+ * the recorded generic time, or NULL when there is no usable record. */
+static char**bh_spec_rec_load(const char*scene,const char*const*dyn,int ndyn,int*out_n,double*gen_ms){
+ char path[1100];if(!bh_spec_rec_path(path,sizeof path,scene,dyn,ndyn))return NULL;
+ char*t=bh_slurp(path);
+ if(!t)return NULL;
+ double g=0;
+ char**out=NULL;int n=0,cap=0,ok=0;
+ for(char*line=t,*next;line&&*line;line=next){
+  next=strchr(line,'\n');if(next)*next++=0;
+  {size_t L=strlen(line);if(L&&line[L-1]=='\r')line[L-1]=0;}
+  if(!ok){if(sscanf(line,"gen %lf",&g)==1&&g>0&&g<10000)ok=1;else break;continue;}
+  if(!*line||strlen(line)>64)continue;
+  if(n==cap){cap=cap?cap*2:32;char**nn=(char**)realloc(out,(size_t)cap*sizeof*out);if(!nn)break;out=nn;}
+  if(!(out[n]=strdup(line)))break;
+  n++;
+ }
+ free(t);
+ if(!ok){for(int i=0;i<n;i++)free(out[i]);free(out);return NULL;}
+ /* base names first, then recorded names not already in the base set */
+ char**m=(char**)malloc((size_t)(ndyn+n)*sizeof*m);int mc=0;
+ int oom=!m;
+ if(m){
+  for(int i=0;i<ndyn&&!oom;i++)if(!(m[mc++]=strdup(dyn[i])))oom=1;
+  for(int i=0;i<n&&!oom;i++){int dup=0;for(int k=0;k<mc;k++)if(!strcmp(m[k],out[i])){dup=1;break;}if(!dup&&!(m[mc++]=strdup(out[i])))oom=1;}
+ }
+ for(int i=0;i<n;i++)free(out[i]);free(out);
+ if(oom){bhsp_merged_free(m,mc);return NULL;} /* out of memory: no record */
+ *out_n=mc;*gen_ms=g;
+ return m;
+}
+static void bh_spec_rec_store(const char*scene,const char*const*dyn,int ndyn,const char*const*names,int nn,double gen_ms){
+ char path[1100];if(!bh_spec_rec_path(path,sizeof path,scene,dyn,ndyn))return;
+ size_t cap=64;for(int i=0;i<nn;i++)cap+=strlen(names[i])+1;
+ char*b=(char*)malloc(cap);if(!b)return;
+ size_t k=(size_t)snprintf(b,cap,"gen %.3f\n",gen_ms);
+ for(int i=0;i<nn&&k<cap;i++)k+=(size_t)snprintf(b+k,cap-k,"%s\n",names[i]);
+ if(k>=cap){free(b);return;} /* did not fit: write nothing */
+ char tmp[1110];int m=snprintf(tmp,sizeof tmp,"%s.tmp",path);
+ if(m>0&&(size_t)m<sizeof tmp){FILE*f=fopen(tmp,"wb");
+  if(f){int w=fwrite(b,1,k,f)==k;w&=fclose(f)==0;
+#ifdef _WIN32
+   if(w)remove(path); /* rename() does not replace an existing file on Windows */
+#endif
+   if(!w||rename(tmp,path)!=0)remove(tmp);}}
+ free(b);
+}
+static void bh_spec_rec_drop(const char*scene,const char*const*dyn,int ndyn){
+ char path[1100];if(bh_spec_rec_path(path,sizeof path,scene,dyn,ndyn))remove(path);
+}
+/* Look the scene's bake record up once per process. Called from the first
+ * frame's cover as well as from the tick, so a known scene never shows the
+ * splash, not even for the first few frames. */
+static void bh_spec_rec_check(State*s){
+ if(s->spec_rec_checked)return;
+ s->spec_rec_checked=1;
+ const char*scene=bh_spec_scene_name(g_b.sc.scene);
+ int ndyn=0;const char*const*dyn=scene?bhsp_dynamic_set(scene,&ndyn):NULL;
+ if(!scene||!dyn)return;
+ int kn=0;double kg=0;char**km=bh_spec_rec_load(scene,dyn,ndyn,&kn,&kg);
+ if(km){
+  s->spec_known=1;s->spec_known_gen=kg;
+  s->spec_pre_dyn=km;s->spec_pre_n=kn;
+  fprintf(stderr,"[diag] blackhole spec: known scene, gen %.2f ms, %d dynamic, skipping observation\n",kg,kn);
  }
 }
 /* Trial entry: the pending program linked and the baseline ring is full.
@@ -2648,6 +2893,14 @@ static void bh_spec_trial(State*s){
   GLuint dead=s->spec_generic;s->spec_generic=0;
   bh_cap_map_drop_program(dead);
   glDeleteProgram(dead);
+  if(s->spec_first&&!s->spec_known){
+   const char*rsc=bh_spec_scene_name(g_b.sc.scene);int rn=0;const char*const*rd=rsc?bhsp_dynamic_set(rsc,&rn):NULL;
+   if(rsc&&rd){
+    const char*const*names=s->spec_pre_dyn?(const char*const*)s->spec_pre_dyn:rd;
+    int nn=s->spec_pre_dyn?s->spec_pre_n:rn;
+    bh_spec_rec_store(rsc,rd,rn,names,nn,s->spec_base_ms);
+   }
+  }
   s->spec_state=4;s->spec_first=0;s->spec_ring_n=0;
   /* Snapshot what this variant baked so the drift monitor can watch for
    * engine values that later move. */
@@ -2672,6 +2925,7 @@ static void bh_spec_trial(State*s){
   bh_spec_revert(s);
   if(first){
    bhsp_renderer_fail_mark((const char*)glGetString(GL_RENDERER));
+   if(s->spec_known){const char*rsc=bh_spec_scene_name(g_b.sc.scene);int rn=0;const char*const*rd=rsc?bhsp_dynamic_set(rsc,&rn):NULL;if(rsc&&rd)bh_spec_rec_drop(rsc,rd,rn);}
    s->spec_state=3;
    fprintf(stderr,"[diag] blackhole spec: FAILED speed gate, generic kept (baked=%d kept=%d)\n",s->spec_baked,s->spec_kept);
   }else{
@@ -2773,7 +3027,7 @@ static void bh_spec_ready(State*s){
  bh_spec_kick(s,(const char*const*)merged,mc,0);
 }
 static void bh_spec_tick(State*s){
- {const char*_sp=getenv("NCZ_BH_SPEC");if(!_sp||strcmp(_sp,"1"))return;}
+ if(!bh_spec_on())return;
  if(!s->spec_src)return;
  if(s->spec_state==3)return; /* FAILED: terminal */
  /* Frame-interval sample for the speed gate (CPU deltas, no glFinish). The
@@ -2803,6 +3057,8 @@ static void bh_spec_tick(State*s){
   int ndyn=0;const char*const*dyn=NULL;
   if(scene)dyn=bhsp_dynamic_set(scene,&ndyn);
   if(!scene||!dyn){fprintf(stderr,"[diag] blackhole spec: no dynamic set for scene\n");s->spec_state=3;return;}
+  bh_spec_rec_check(s);
+  if(s->spec_known){bh_spec_kick(s,(const char*const*)s->spec_pre_dyn,s->spec_pre_n,1);return;}
   {
    BhspTable*pt=bh_cap_table();
    if(s->spec_frames<bh_spec_observe_frames()){
@@ -2861,6 +3117,14 @@ static void bh_spec_tick(State*s){
   if(!done)return;
   GLint ok=0;glGetProgramiv(s->spec_program,GL_LINK_STATUS,&ok);
   if(ok){
+   if(s->spec_known&&s->spec_first){
+    /* known scene: the generic frames timed on this run while the variant
+     * linked stay the baseline (at least 10 of them before the trial); the
+     * recorded generic time only fills the slots this run has not measured. */
+    if(s->spec_ring_n<10)return;
+    for(int i=s->spec_ring_n;i<30;i++)s->spec_ring[i]=s->spec_known_gen;
+    s->spec_ring_n=30;
+   }
    if(s->spec_ring_n<30)return; /* link done early: wait for the full baseline */
    bh_spec_enter_trial(s);
   }else{
@@ -2900,6 +3164,7 @@ static void init_blackhole(ModeInfo*m){
  bh_pin_shader_variant();
  uint32_t z=seed();
  s->launch_seed=z;
+ bh_tie_object(z);
  /* The palette state is uninitialised until the first cycle runs: with the
   * zero initial values a frame 0 with configured palette 0 would skip the
   * uniform upload (bound_a==bound_b==0) and leave the shader ramp zeroed,
@@ -2912,9 +3177,36 @@ static void init_blackhole(ModeInfo*m){
  s->palette_bound_a=-1;
  s->palette_bound_b=-1;
  const char *mass=ncz_opts_get(&g_o,"mass"),*preset=ncz_opts_get(&g_o,"preset");
+ s->mass_illustrative=0;
  if(!strcmp(mass,"off"))s->mass=0.;
  else if(!strcmp(mass,"auto")){
-  s->mass=5.*exp(log(2e9)*bhs_u(z,0,992));
+  const bh_object*ob=g_b.object;
+  if(ob&&ob->mass_msun>0)s->mass=fmin(1e11,fmax(5.,ob->mass_msun));
+  else if(ob&&ob->mass_lo_msun>0&&ob->mass_hi_msun>ob->mass_lo_msun)
+   /* Published range without a best value: draw inside it; the HUD keeps the
+    * catalog confidence label. */
+   s->mass=ob->mass_lo_msun*exp(log(ob->mass_hi_msun/ob->mass_lo_msun)*bhs_u(z,0,994));
+  else if(ob||g_b.sc.scene==BH_SC_TDE){
+   /* No measured value: draw from the object's class, inside any one-sided
+    * bound the catalog gives, and label the mass illustrative. A Sun-like star
+    * is torn apart outside the horizon only below about 1e8 solar masses, so a
+    * tidal event draws 1e5..1e7. */
+   double lo=5.,hi=1e10;
+   const char*g=ob&&ob->group?ob->group:"";
+   if(g_b.sc.scene==BH_SC_TDE){lo=1e5;hi=1e7;}
+   else if(!strcmp(g,"stellar")){lo=3.;hi=30.;}
+   else if(!strcmp(g,"gw")){lo=5.;hi=150.;}
+   /* Typical nuclear range only: tens of billions of suns are reserved for
+    * measured objects (TON 618, Phoenix A), so a guess never outweighs them. */
+   else if(!strcmp(g,"supermassive")){lo=1e6;hi=1e9;}
+   else if(!strcmp(g,"exotic")){lo=1e2;hi=1e6;}
+   if(ob&&ob->mass_lo_msun>lo)lo=ob->mass_lo_msun;
+   if(ob&&ob->mass_hi_msun>0&&ob->mass_hi_msun<hi)hi=ob->mass_hi_msun;
+   if(hi<lo)hi=lo;
+   s->mass=lo*exp(log(hi/lo)*bhs_u(z,0,993));
+   s->mass_illustrative=1;
+  }
+  else s->mass=5.*exp(log(2e9)*bhs_u(z,0,992));
   if(strstr(preset,"m87")||!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"m87"))s->mass=6.5e9;
   if(strstr(preset,"sagittarius")||!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"sgra"))s->mass=4e6;
  }else {char *end;s->mass=strtod(mass,&end);if(end==mass||*end||!isfinite(s->mass)||s->mass<5||s->mass>1e11){fprintf(stderr,"mass must be auto, off, or 5..1e11 Msun\n");ncz_harness_die(2);return;}}
@@ -2968,7 +3260,7 @@ static void init_blackhole(ModeInfo*m){
      strcmp(ncz_opts_get(&g_o,"infall"),"off");
  char*x=load(s,0);
  if(!x){ncz_harness_die(1);return;}
- if(getenv("NCZ_BH_SPEC")&&!strcmp(getenv("NCZ_BH_SPEC"),"1")){
+ if(bh_spec_on()){
   size_t _xlen=strlen(x)+1;char*_xc=(char*)malloc(_xlen);
   if(_xc){memcpy(_xc,x,_xlen);s->spec_src=_xc;}
  }
@@ -3353,7 +3645,7 @@ static void init_blackhole(ModeInfo*m){
  // ---------------------------------------------------------------------
  /* ---- option overrides of the per-launch draws (defaults change nothing) */
  s->v[3]*=(float)ncz_opts_get_float(&g_o,"disk-brightness");
- s->v[7]*=(float)ncz_opts_get_float(&g_o,"jet");
+ s->v[7]*=(float)ncz_opts_get_float(&g_o,"jet")*g_bh_obj_jet;
  s->v[8]*=(float)ncz_opts_get_float(&g_o,"star-density")*((!strcmp(ncz_gpu_class_current(),"weak")&&!ncz_opts_is_set(&g_o,"star-density"))?0.5f:1.f);
  s->v[2]*=(float)ncz_opts_get_float(&g_o,"temperature");
  s->v[4]*=(float)ncz_opts_get_float(&g_o,"rotation-speed")*(1.f+1.5f*g_b.spin);
@@ -4416,6 +4708,7 @@ static void draw_blackhole(ModeInfo*m){
   * the drawable size: the overlay waits for ncz_hack_overlay_native_draw so its
   * glyphs land 1:1 on drawable pixels instead of being resampled with the
   * scene. Otherwise it is drawn here, into the scene frame, as always. */
+ g_cover_s=s;
  if(bhn_scene_done(&g_nat,rw,rh)){
   g_nat_frame.s=s;g_nat_frame.bt=bt;g_nat_frame.elapsed=now()-s->started;
  }else bh_overlay_pass(s,rw,rh,rw,rh,bt,now()-s->started,s->cam_rs);
@@ -4442,7 +4735,7 @@ static void draw_blackhole(ModeInfo*m){
  /* Uniform-specialization capture hooks (src/bh_capture_gl.c): no-ops unless
   * NCZ_BH_CAPTURE_FRAMES / NCZ_BH_DUMP_SPEC_TABLE are set. Arm once at the
   * first draw, dump once per process. */
- { static int bhc_armed = 0; if (!bhc_armed) { bhc_armed = 1; const char*_se = getenv("NCZ_BH_SPEC"); if ((_se && !strcmp(_se, "1")) || getenv("NCZ_BH_DUMP_SPEC_TABLE")) bh_cap_arm_first_draw(); } bh_cap_dump_once(); }
+ { static int bhc_armed = 0; if (!bhc_armed) { bhc_armed = 1; if (bh_spec_on() || getenv("NCZ_BH_DUMP_SPEC_TABLE")) bh_cap_arm_first_draw(); } bh_cap_dump_once(); }
  bh_spec_tick(s);
  static int once;
  if(!once&&_ft_enabled){
@@ -4477,6 +4770,48 @@ void ncz_hack_overlay_native_draw(void){
  bh_overlay_pass(s,w,h,sw,sh,g_nat_frame.bt,g_nat_frame.elapsed,s->cam_rs);
  glViewport(vp[0],vp[1],vp[2],vp[3]);
  if(scissor)glEnable(GL_SCISSOR_TEST);
+}
+static int bh_cpu_threads(void){
+#ifdef NCZ_SDL
+ return SDL_GetNumLogicalCPUCores();
+#else
+ long n=sysconf(_SC_NPROCESSORS_ONLN);return n>0?(int)n:1;
+#endif
+}
+/* Bake cover: while uniform specialization is still settling (watching
+ * frames, linking, timing the variant against the generic program), the
+ * generic shader can run several times slower than the baked one. The SDL
+ * harness calls this after the overlay and before the swap; it draws the
+ * splash over the frame until the bake is READY, has FAILED, or
+ * BH_SPEC_COVER_MAX_S passed. The scene keeps rendering underneath, so the
+ * observation window and the speed gate see real frames. */
+#define BH_SPEC_COVER_MAX_S 15.0
+int ncz_hack_cover_native_draw(int w,int h){
+ State*s=g_cover_s;
+ if(!s||!s->program||s->spec_settled)return 0;
+ if(!bh_spec_on()||ncz_opts_get(&g_o,"capture")[0]||!s->spec_src){s->spec_settled=1;return 0;}
+ if(s->spec_state==3||s->spec_state==4){s->spec_settled=1;return 0;}
+ bh_spec_rec_check(s);
+ if(s->spec_known&&s->spec_state==2){s->spec_settled=1;return 0;}
+ double t=now();
+ if(s->spec_cover_t0<=0.)s->spec_cover_t0=t;
+ double el=t-s->spec_cover_t0;
+ if(el>BH_SPEC_COVER_MAX_S){s->spec_settled=1;return 0;}
+ if(s->spec_known){
+  /* known scene: no splash, a short black start while the link finishes */
+  glBindFramebuffer(GL_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);
+  glClearColor(0.f,0.f,0.f,1.f);glClear(GL_COLOR_BUFFER_BIT);
+  return 1;
+ }
+ char st[64];
+ if(s->spec_state==0)snprintf(st,sizeof st,"WATCHING %d OF %d FRAMES",s->spec_frames,bh_spec_observe_frames());
+ else if(s->spec_state==1)snprintf(st,sizeof st,"BUILDING THE BAKED SHADER");
+ else snprintf(st,sizeof st,"TIMING THE BAKED SHADER");
+ bhs_info in={(const char*)glGetString(GL_RENDERER),(const char*)glGetString(GL_VERSION),0,bh_cpu_threads(),0,st,1};
+ GLint vp[4];glGetIntegerv(GL_VIEWPORT,vp);
+ bhs_draw(&in,el,w,h);
+ glViewport(vp[0],vp[1],vp[2],vp[3]);
+ return 1;
 }
 /* ---- long-run capture (test hook, NCZ_BLACKHOLE_LONGCAP=<dir>; not NCZ_BLACKHOLE_CAPTURE, which is the env name of --capture) -----------
  * For the 30-minute acceptance captures: a half-size thumbnail every 2 s

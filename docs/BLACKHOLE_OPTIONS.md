@@ -13,7 +13,7 @@ asserts every option and uniform name in this doc exists in the source.
 
 ## Runtime versus compile-time
 
-- **Runtime** (this doc): all 147 options below. Set via command line,
+- **Runtime** (this doc): all 148 options below. Set via command line,
   `NCZ_BLACKHOLE_*` environment, the saved config file, presets, or the
   chooser plugin (TSV + env column). Parsed once per launch in
   `ncz_hack_preinit` (`src/gles3_blackhole.c`), resolved in `bh_resolve`;
@@ -34,6 +34,7 @@ asserts every option and uniform name in this doc exists in the source.
 | name | type | default | range / choices | unit | env | group | meaning |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `preset` | string | `` |  |  | `NCZ_BLACKHOLE_PRESET` | Look | Named bundle of options (see --list-presets): applied above the saved config file and below environment and command line. |
+| `catalog-object` | enum | `auto` | auto,off |  | `NCZ_BLACKHOLE_CATALOG_OBJECT` | Look | Catalog object a scene depicts when no preset is chosen. Auto picks a real object of the scene's type by the launch seed and uses its measured mass, spin, viewing angle and mass ratio for options left automatic; the telemetry names it. Off keeps the earlier random draws. |
 | `randomize` | enum | `off` | off,look,everything |  | `NCZ_BLACKHOLE_RANDOMIZE` | Look | Re-roll the look on each start. |
 | `palette` | enum | `stylized` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_PALETTE` | Look | stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). thermal: shifted Planck colour mapped to the display at one chosen exposure (faithful is an alias). singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false colour by design (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. cygnus: the NCZ-OS 26.10 magenta and cyan on violet-black. ember: Warm blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. frost: Cool blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. Lilac is a cool violet hybrid. Holiday palettes are available by name. |
 | `seasonal` | enum | `off` | auto,off,stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_SEASONAL` | Look | Auto uses the launch-day holiday palette in half of seeded cycles when palette is unset and a window is active; with no active window it stays in the configured sequence. Off disables automatic selection. A palette name pins it. |

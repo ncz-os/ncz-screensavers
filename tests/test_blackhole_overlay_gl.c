@@ -85,6 +85,40 @@ int main(void) {
         }
         free(px);
     }
+    {
+        /* bho_set_clip limits the text to its box; the caller's scissor is
+         * restored afterwards, and turning the clip off draws everything. */
+        int w=1920,h=1080;
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,tex,0);
+        glViewport(0,0,w,h);glDisable(GL_SCISSOR_TEST);glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT);
+        bho_layout l;memset(&l,0,sizeof l);l.font=BHO_FONT_HUD;l.n=1;
+        bho_block *b=&l.b[0];b->q=0;b->px=bho_font_height(BHO_FONT_HUD)*2;b->line_count=1;
+        strcpy(b->lines[0],"MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM");
+        b->max_chars=(int)strlen(b->lines[0]);b->x=40;b->y=500;
+        int cut=600;
+        glEnable(GL_SCISSOR_TEST);glScissor(0,0,1,1);
+        bho_set_clip(1,0,0,cut,h);
+        bho_draw(&l,w,h);
+        bho_set_clip(0,0,0,0,0);
+        GLint box[4];glGetIntegerv(GL_SCISSOR_BOX,box);
+        CHECK(glIsEnabled(GL_SCISSOR_TEST));CHECK(box[0]==0&&box[1]==0&&box[2]==1&&box[3]==1);
+        unsigned char *px=malloc((size_t)w*h*4);CHECK(px);
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,px);
+        int left=0,right=0;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(px[4*(y*w+x)]>0){if(x<cut)left++;else right++;}
+        printf("clip: lit left %d right %d\n",left,right);
+        CHECK(left>100);CHECK(right==0);
+        glDisable(GL_SCISSOR_TEST);glClear(GL_COLOR_BUFFER_BIT);
+        glEnable(GL_SCISSOR_TEST);
+        bho_draw(&l,w,h);
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,px);
+        right=0;
+        for(int y=0;y<h;y++)for(int x=cut;x<w;x++)if(px[4*(y*w+x)]>0)right++;
+        CHECK(right>100);
+        glDisable(GL_SCISSOR_TEST);
+        free(px);
+    }
     bho_release();glDeleteTextures(1,&tex);glDeleteFramebuffers(1,&fbo);
     eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
     eglDestroySurface(d,surface);eglDestroyContext(d,c);eglTerminate(d);return 0;

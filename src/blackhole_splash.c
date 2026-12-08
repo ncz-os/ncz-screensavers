@@ -16,7 +16,7 @@ static const char *const FEATURES[] = {
     "ACCRETION DISKS WITH DOPPLER BEAMING AND JETS",
     "TIDAL DISRUPTION OF STARS AND PLANETS",
     "BINARY MERGERS WITH GRAVITATIONAL WAVES",
-    "DEBRIS AND INFALL, NAMED OBJECTS, SEASONAL COLOUR",
+    "DEBRIS AND INFALL, NAMED OBJECTS, SEASONAL COLOR",
 };
 static const char *const FACTS[] = {
     "SAGITTARIUS A* WEIGHS ABOUT 4.3 MILLION SUNS. ITS HORIZON IS 25 MILLION KM WIDE.",
@@ -76,9 +76,17 @@ void bhs_draw(const bhs_info *in, double el, int w, int h)
     char b[100];
     int sec = (int)el;
     add(it, &n, "NCZ-OS BLACK HOLE SCREENSAVER", 2, 0, 0);
-    add(it, &n, "FIRST RUN: BUILDING THE RAY TRACER FOR YOUR GPU", 1, 1, 0);
-    add(it, &n, "THIS HAPPENS ONCE. YOUR GRAPHICS DRIVER SAVES THE RESULT, SO LATER STARTS TAKE", 1, 1, 0);
-    add(it, &n, "ABOUT TWO SECONDS. YOU CAN LEAVE THIS RUNNING OR PRESS ESC.", 1, 0, 0);
+    if (in->phase == 1) {
+        add(it, &n, "OPTIMIZING THE RAY TRACER FOR THIS SCENE", 1, 1, 0);
+        add(it, &n, "THE ENGINE WATCHES A FEW FRAMES, THEN BUILDS A SHADER WITH THIS SCENE'S FIXED", 1, 1, 0);
+        add(it, &n, "VALUES BUILT IN. THE SCENE STARTS AS SOON AS IT IS READY.", 1, 0, 0);
+        add(it, &n, "THIS SCREEN SHOWS ONLY THE FIRST TIME A SCENE RUNS ON THIS GPU.", 1, 1, 0);
+        add(it, &n, "LATER RUNS OF THIS SCENE START DIRECTLY.", 1, 0, 0);
+    } else {
+        add(it, &n, "FIRST RUN: BUILDING THE RAY TRACER FOR YOUR GPU", 1, 1, 0);
+        add(it, &n, "THIS HAPPENS ONCE. YOUR GRAPHICS DRIVER SAVES THE RESULT, SO LATER STARTS TAKE", 1, 1, 0);
+        add(it, &n, "ABOUT TWO SECONDS. YOU CAN LEAVE THIS RUNNING OR PRESS ESC.", 1, 0, 0);
+    }
     int bar_at = n;
     add(it, &n, "", 1, 2, 0);
     if (in->est_seconds > 0) {
@@ -99,7 +107,10 @@ void bhs_draw(const bhs_info *in, double el, int w, int h)
     add(it, &n, b, 1, 0, 0);
     snprintf(b, sizeof b, "FRAME    %d X %d = %.2f MILLION RAYS", w, h, (double)w * h / 1e6);
     add(it, &n, b, 1, 0, 0);
-    snprintf(b, sizeof b, "SHADER   %d LINES   CPU THREADS %d   STATE %s", in->shader_lines, in->cpu_threads, in->state);
+    if (in->shader_lines > 0)
+        snprintf(b, sizeof b, "SHADER   %d LINES   CPU THREADS %d   STATE %s", in->shader_lines, in->cpu_threads, in->state);
+    else
+        snprintf(b, sizeof b, "CPU THREADS %d   STATE %s", in->cpu_threads, in->state);
     add(it, &n, b, 1, 0, 0);
     add(it, &n, "WHAT YOU WILL SEE", 1, 2, 1);
     for (size_t i = 0; i < sizeof FEATURES / sizeof *FEATURES; i++) add(it, &n, FEATURES[i], 1, 0, 1);

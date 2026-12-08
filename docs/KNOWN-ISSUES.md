@@ -1,18 +1,22 @@
 # Black Hole screensaver: known performance issues
 
-Measured on an Apple M1 Max (ANGLE over Metal) in a 1920x1080 window, shaders cached, frames per second
-at four render sizes. Frame rates are approximate and will differ on other machines. A heavy scene's cost follows
-the number of pixels drawn, so a smaller render size makes it faster.
+Measured with release 0.1.8, each scene running for 70 seconds with its specialized shader already saved.
+Each cell is the median frame rate over the last half of the run, at the render size the screensaver picked
+for that scene (below the number). On screen the rate is capped by the display's refresh rate. Results differ
+from machine to machine.
 
-| Scene | 1920x1080 | 1280x720 | 960x540 | 660x370 |
+| Scene | Apple M1 Max, macOS, 4K display | NVIDIA RTX 2060 laptop, Linux | AMD Radeon Pro 5500M, Linux | Mali-G720 (CIX Sky1), NCZ-OS |
 |---|---|---|---|---|
-| single (default look) | 51 | 58 | 58 | 58 |
-| binary | 5 | 13 | 23 | 45 |
-| merger | 6 | 10 | 18 | 38 |
-| tidal-disruption | 5 | 12 | 18 | 35 |
-| three-body | 5 | 13 | 18 | 41 |
+| single | 83 (3840x2160) | 284 (1920x1080) | 72 (1536x960) | 141 (1920x1080) |
+| binary | 32 (2400x1350) | 184 (1920x1080) | 71 (1536x960) | 45 (1920x1080) |
+| merger | 35 (3240x1822) | 190 (1920x1080) | 72 (1536x960) | 61 (1920x1080) |
+| tidal-disruption | 34 (2160x1214) | 66 (1920x1080) | 58 (1536x960) | 27 (1040x584) |
+| three-body | 33 (2520x1418) | 133 (1920x1080) | 72 (1536x960) | 35 (1920x1080) |
+| quasar | 31 (3600x2024) | 369 (1920x1080) | 237 (1536x960) | 110 (1920x1080) |
+| galaxy-zoom | 44 (3840x2160) | 355 (1920x1080) | 246 (1536x960) | 115 (1680x944) |
 
-The quasar and galaxy-zoom scenes have not been re-measured at these sizes.
+Machines: Mac Studio (M1 Max) on a 3840x2160 display; ASUS ROG Zephyrus M15 (RTX 2060); MacBook Pro 16-inch
+2019 (Radeon Pro 5500M) running Linux; Radxa Orion O6N (CIX Sky1, Mali-G720 Immortalis) running NCZ-OS.
 
 What this means for you:
 
@@ -28,29 +32,18 @@ What this means for you:
   start at about 0.52 to 0.58 of the window size and settle at roughly 700x400 to 840x470 on a 1080p window, and the default scene runs at native size. On an Intel Iris Xe, UHD or HD,
   or a software renderer, only `single` is offered; newer Intel Arc integrated graphics also get `galaxy-zoom`; the heavy
   scenes need roughly a GeForce RTX 3060 class card or better. Set `NCZ_BLACKHOLE_SCENES=all` to turn this off, or pin a scene in the settings app.
-- Windows compiles shaders on first run through Direct3D, and this depends on the CPU: measured on an Iris Xe
-  about 4 minutes for `single` and `galaxy-zoom`, and over 15 minutes without finishing for `binary`, `merger`
-  and `tidal-disruption`. The splash shows an elapsed time, a typical time, and "still working" if it runs long.
-
-## Linux, default scene, real-time, 1536x960 (headless, median frame time)
-
-| GPU | single |
-|---|---|
-| NVIDIA RTX 2060 Mobile | 9 ms (about 110 fps), GPU fully clocked |
-| AMD RX 5500M | 13 ms (about 77 fps) |
-| Intel UHD 630 / Comet Lake GT2 | 100 to 112 ms (about 9 fps) before the render scale drops |
-
-Only the default scene can be measured headless on Linux; the other scenes need a live
-session on the machine. Intel integrated graphics depends on the adaptive render scale.
-The Mali GPU on the Sky1 board also needs a live session.
+- Shader specialization is on by default: after a few frames the engine bakes the scene's fixed values into
+  its shader and keeps that version only when it is faster. The result is saved per scene and graphics card,
+  so later runs start directly. The first run of a scene on a card shows a short "optimizing" screen.
+- Windows compiles shaders on first run through Direct3D, and this depends on the CPU and driver: on a Surface
+  with Intel Iris Xe the first start of 0.1.8 took about 6 minutes. The driver keeps the result, so later
+  starts take seconds. A "first run" message is shown meanwhile.
 
 ## Fix list
 
-1. Metal performance of merger, binary, three-body, quasar and tidal-disruption (target 20 fps or better at 1080p internal on Apple silicon).
-2. Jets and bloom cost a large share of the merger frame; make both cheaper or adaptive.
-3. Telescope blur (EHT look) cost; verify and reduce.
-4. Galaxy-zoom: do not zoom out as far as it does now; the first frame at 4K takes about 900 ms.
-5. Cut first-run shader compile time on Windows (about 4 minutes for the default scene on Iris Xe).
-6. Windows keeps its first random scene (no rotation) until a restart-free scene switch exists.
-7. HUD text auto-contrast over bright regions.
-8. Realism pass: lens boost, photon ring and disk gains, closer camera, far-side lensed image.
+1. Jets and bloom cost a large share of the merger frame; make both cheaper or adaptive.
+2. Telescope blur (EHT look) cost; verify and reduce.
+3. Galaxy-zoom: do not zoom out as far as it does now; the first frame at 4K takes about 900 ms.
+4. Cut first-run shader compile time on Windows (about 6 minutes on Iris Xe).
+5. Windows keeps its first random scene (no rotation) until a restart-free scene switch exists.
+6. Realism pass: lens boost, photon ring and disk gains, closer camera, far-side lensed image.

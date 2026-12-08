@@ -237,7 +237,10 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
          * half wraps around the hole and circularizes into a new, flaring
          * disk (fallback rate ~ t^(-5/3)), the unbound half escapes. */
         float rp = 5.5f;
-        double tp = 0.12 * T;                      /* pericenter passage (early: no dead time) */
+        /* Pericenter passage 5 s in (12% of a short cycle): the star starts
+         * about 20 r_s out, already in frame, instead of 13 s of approach
+         * across empty sky. */
+        double tp = fmin(5.0, 0.12 * T);
         float om = 6.2831853f * bhs_u(sd, k, 5);
         float sg = bhs_u(sd, k, 6) < 0.5f ? -1.f : 1.f;
         double W = (ts - tp) * 0.6, w = 1.5 * W, s = sqrt(w * w + 1.0);

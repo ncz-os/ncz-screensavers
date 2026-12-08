@@ -826,6 +826,13 @@ static void draw_and_swap(struct app *a, unsigned long frame, unsigned long repo
      * post-increment frame counter in the main loop, which meant frame 4
      * was never passed in — see the comment above the main loop for the
      * off-by-one history. */
+    /* Saver-owned cover (the Black Hole bake splash): drawn over the finished
+     * frame, before the sample and the swap. Weak: other savers leave it out. */
+    {
+        extern int ncz_hack_cover_native_draw(int w, int h) __attribute__((weak));
+        if (ncz_hack_cover_native_draw)
+            ncz_hack_cover_native_draw(a->width, a->height);
+    }
     if (report_wanted(report_idx))
         report_framebuffer(a, report_idx);
     if (!eglSwapBuffers(a->egl_display, a->egl_surface)) {
@@ -1104,8 +1111,36 @@ int ncz_harness_relaunch(void) {
     return 0;
 }
 
+/* Hybrid laptops (Intel or AMD iGPU driving the panel plus an NVIDIA GPU on
+ * the proprietary driver) render on the iGPU by default, which is several
+ * times slower for a ray tracer. When the NVIDIA driver and its EGL vendor
+ * file are present, ask libglvnd for NVIDIA PRIME render offload before any
+ * EGL call. The compositor keeps scanning out on the iGPU. NCZ_GPU=integrated
+ * keeps the default GPU; an offload variable the user already set wins. */
+static void ncz_prefer_discrete_gpu(void) {
+    const char *pref = getenv("NCZ_GPU");
+    if (pref && !strcmp(pref, "integrated")) return;
+    if (getenv("__NV_PRIME_RENDER_OFFLOAD") || getenv("__EGL_VENDOR_LIBRARY_FILENAMES") ||
+        getenv("__EGL_VENDOR_LIBRARY_DIRS") || getenv("DRI_PRIME"))
+        return;
+    if (access("/proc/driver/nvidia/version", R_OK) != 0) return;
+    static const char *const vendor[] = {
+        "/usr/share/glvnd/egl_vendor.d/10_nvidia.json",
+        "/etc/glvnd/egl_vendor.d/10_nvidia.json",
+    };
+    for (size_t i = 0; i < sizeof vendor / sizeof vendor[0]; i++) {
+        if (access(vendor[i], R_OK) != 0) continue;
+        setenv("__NV_PRIME_RENDER_OFFLOAD", "1", 1);
+        setenv("__EGL_VENDOR_LIBRARY_FILENAMES", vendor[i], 1);
+        setenv("__GLX_VENDOR_LIBRARY_NAME", "nvidia", 1);
+        fprintf(stderr, "[diag] gles3_harness: NVIDIA GPU present, rendering on it (NCZ_GPU=integrated to keep the default GPU)\n");
+        return;
+    }
+}
+
 int main(int argc, char **argv, char **envp) {
     g_relaunch_argv = argv;
+    ncz_prefer_discrete_gpu();
     /* Options, --help, --list-options, --version, --dump-schema: all handled
      * before any Wayland or EGL work. Unknown options are an error (exit 2). */
     /* Hack hook (weak): engines that randomize their own scene/preset re-roll

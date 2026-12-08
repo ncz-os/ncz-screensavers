@@ -388,12 +388,12 @@ static void test_phrase_scan_exhaustion(void)
         }
         BH_CHECK(found == expected);
     }
-    /* gw150914 carries three plain phrases (36, 29, 62): the case that the
-     * static-literal bug skipped. */
+    /* gw150914 carries three plain phrases (35.6, 30.6, 63.1, the GWTC-1
+     * values): the case that the static-literal bug skipped. */
     const bh_object *gw = bh_object_find("gw150914");
-    BH_CHECK(gw && strstr(gw->caption, "approx. 36") &&
-           strstr(gw->caption, "approx. 29") &&
-           strstr(gw->caption, "approx. 62"));
+    BH_CHECK(gw && strstr(gw->caption, "approx. 35.6") &&
+           strstr(gw->caption, "approx. 30.6") &&
+           strstr(gw->caption, "approx. 63.1"));
 }
 
 int main(int argc, char **argv)

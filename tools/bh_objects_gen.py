@@ -128,6 +128,11 @@ PALETTE_THERMAL = "thermal"
 
 # ASCII folding for names and captions (the telemetry font covers 0x20..0x7f).
 TRANSLIT = {
+    "\u2264": "<=",
+    "\u2273": ">~",
+    "\u00b5": "u",
+    "\u00e4": "a",
+    "\u00b1": "+/-",
     "\u02bb": "'",  # modifier letter turned comma (okina)
     "\u2019": "'",
     "\u2018": "'",
@@ -214,10 +219,25 @@ def preset_id(tsv_id):
     return pid
 
 
+# Catalog rows whose name cell is context text rather than a name.
+NAME_OVERRIDE = {
+    "tde-first-context": "Tidal disruption",
+    # Long descriptive names, shortened to fit the marquee label.
+    "ms0735": "MS 0735.6+7421",
+    "omega-cen-imbh": "Omega Centauri IMBH",
+    "m104": "Sombrero Galaxy",
+    "ogle-2011-blg-0462": "OGLE-2011-BLG-0462",
+}
+
+
 def display_name(tsv_name, pid):
     """The first name before a comma, without quotes or a parenthesised
     qualifier."""
+    if pid in NAME_OVERRIDE:
+        return NAME_OVERRIDE[pid]
     name = one_line(tsv_name.split(",")[0])
+    # Some name cells continue with notes after the first sentence.
+    name = re.split(r"\. | - ", name)[0]
     name = name.split(" (")[0].strip().strip('"').rstrip(".").strip()
     return name or pid
 
@@ -424,6 +444,134 @@ def fmt_number(value):
     return f"{value:.10g}"
 
 
+# Accretion state from the catalog class and caption: dormant or inactive
+# holes have no luminous flow; quiescent, low-luminosity nuclei have a hot,
+# thick, radiatively inefficient flow (no luminous thin disk); the rest show
+# a thin disk. Jets only where the record mentions one.
+DORMANT_RE = re.compile(r"dormant|inactive", re.I)
+RIAF_RE = re.compile(r"quiescent|low-luminosity|radiatively inefficient|\bLLAGN\b", re.I)
+JET_RE = re.compile(r"\bjets?\b|blazar|radio-loud|radio galaxy|superluminal|microquasar", re.I)
+
+
+def accretion_state(row, scene):
+    if scene == "tidal-disruption":
+        return "disk"
+    text = row["class"] + " " + row["caption"]
+    if DORMANT_RE.search(text):
+        return "none"
+    if RIAF_RE.search(text):
+        return "riaf"
+    return "disk"
+
+
+def compact(value):
+    """3 significant figures with a K, M, B or T suffix."""
+    for div, suf in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if value >= div:
+            return f"{value / div:.3g}{suf}"
+    return f"{value:.3g}"
+
+
+ABOUT_SEP = "   *   "
+# Curator notes on what was checked ("(not re-verified)", "(unverified
+# constellation)") are for authors, not the screen.
+VERIFY_NOTE_RE = re.compile(r"\s*\([^)]*verif[^)]*\)", re.I)
+# Caveats hold editorial notes for authors as well as science; the notes
+# (wording advice, layout, first person) stay out of the on-screen text.
+CAVEAT_SKIP_RE = re.compile(
+    r"caption|\bHUD\b|\bwrap\b|\bI\b|\bwe\b|\bour\b|\bquote\b|label as|call it|\bdo not\b|\bsay\b",
+    re.I,
+)
+
+
+def strip_verify_notes(text):
+    """Drop parenthesised and whole-sentence notes about what the catalog
+    authors did or did not re-check; they are not facts about the object."""
+    text = VERIFY_NOTE_RE.sub("", text)
+    keep = [s for s in re.split(r"(?<=[.;])\s+", text) if not re.search(r"verif", s, re.I)]
+    out = " ".join(keep).strip()
+    if re.fullmatch(r"(Note|Mass|Host|Distance)[^:]*:\s*", out):
+        return ""
+    return out
+
+
+def about_text(row, sources):
+    """Everything the catalog record says about the object, as one line of
+    plain ASCII for the scrolling marquee. Only recorded values; no number is
+    derived beyond unit conversion."""
+    rid = row["id"]
+    name = display_name(row["name"], row["id"])
+    cap = one_line(row["caption"])
+    # The engine shows the object's name as a fixed label in front of the
+    # scrolling text, so a caption that opens with the name drops it.
+    if cap.lower().startswith(name.lower()):
+        rest = cap[len(name):].lstrip()
+        if rest[:1] in (":", ","):
+            cap = rest[1:].strip()
+            cap = cap[:1].upper() + cap[1:]
+    parts = [cap]
+    cls = one_line(row["class"])
+    if cls:
+        parts.append("Type: " + cls)
+    host = one_line(VERIFY_NOTE_RE.sub("", row["host"])).replace(" ,", ",")
+    if host:
+        parts.append("Host: " + host)
+    con = one_line(row["constellation"])
+    if con and con.lower() not in host.lower():
+        parts.append("Constellation: " + con)
+    dist = parse_float(row["distance_pc"], rid, "distance_pc")
+    if dist:
+        method = one_line(row["distance_method"])
+        parts.append(f"Distance: {compact(dist * 3.26156)} light years"
+                     + (f" ({method})" if method else ""))
+    z = parse_float(row["redshift"], rid, "redshift")
+    if z:
+        parts.append(f"Redshift: z = {z:g}")
+    best = parse_float(row["mass_best_msun"], rid, "mass_best_msun")
+    lo = parse_float(row["mass_lo_msun"], rid, "mass_lo_msun")
+    hi = parse_float(row["mass_hi_msun"], rid, "mass_hi_msun")
+    conf = row["confidence"].strip()
+    mass = None
+    if best:
+        mass = f"Mass: {compact(best)} solar masses"
+        if lo and hi:
+            mass += f" (range {compact(lo)} to {compact(hi)})"
+    elif lo and hi:
+        mass = f"Mass: {compact(lo)} to {compact(hi)} solar masses"
+    elif hi:
+        mass = f"Mass: at most {compact(hi)} solar masses"
+    elif lo:
+        mass = f"Mass: at least {compact(lo)} solar masses"
+    else:
+        mass = "Mass: not measured"
+    method = one_line(row["mass_method"])
+    if method:
+        mass += "; " + method
+    if conf:
+        mass += f" [{conf}]"
+    parts.append(mass)
+    spin = parse_float(row["spin_best"], rid, "spin_best")
+    if spin is not None and row["spin_best"].strip():
+        basis = one_line(row["spin_basis"])
+        parts.append(f"Spin: {spin:g}" + (f" ({basis})" if basis else ""))
+    ilo = parse_float(row["inclination_lo_deg"], rid, "inclination_lo_deg")
+    ihi = parse_float(row["inclination_hi_deg"], rid, "inclination_hi_deg")
+    if ilo or ihi:
+        inc = f"{ilo:g}" if ilo == ihi else f"{ilo or 0:g} to {ihi or 0:g}"
+        parts.append(f"Inclination: {inc} degrees")
+    env = one_line(row["environment"])
+    if env and env.lower() not in ("supermassive", "stellar", "intermediate"):
+        parts.append("Environment: " + env)
+    for cav in [c.strip() for c in ascii_fold(row["caveats"]).replace("\n", ";").split(";")]:
+        cav = " ".join(cav.lstrip("- ").split())
+        if cav and not CAVEAT_SKIP_RE.search(cav):
+            parts.append("Note: " + cav)
+    src = resolve_sources(row["sources"], sources)
+    if src:
+        parts.append("Sources: " + src)
+    return ABOUT_SEP.join(p for p in map(strip_verify_notes, parts) if p)
+
+
 def build_object(row, sources, guesses):
     """Everything the conf and the C entry need for one catalog row."""
     pid = preset_id(row["id"])
@@ -458,6 +606,11 @@ def build_object(row, sources, guesses):
         "mass_ratio": ratio,
         "progenitors": progenitors,
         "type": one_line(row["class"]),
+        "confidence": row["confidence"].strip(),
+        "accretion": accretion_state(row, scene),
+        "jet": 1 if JET_RE.search(row["class"] + " " + row["caption"]) else 0,
+        "mass_lo": parse_float(row["mass_lo_msun"], row["id"], "mass_lo_msun") or 0.0,
+        "mass_hi": parse_float(row["mass_hi_msun"], row["id"], "mass_hi_msun") or 0.0,
         "caption": caption,
         "description": caption,
         "sources": resolve_sources(row["sources"], sources),
@@ -547,7 +700,7 @@ def c_short(value):
     return text
 
 
-def header_text(objs):
+def header_text(objs, abouts):
     lines = [
         "/* SPDX-License-Identifier: Apache-2.0 */",
         "/* Generated by tools/bh_objects_gen.py from data/blackhole-objects.tsv and",
@@ -592,13 +745,33 @@ def header_text(objs):
                 f".distance_pc = {c_short(o['distance'])}, "
                 f".redshift = {c_short(o['redshift'])},"
             ),
-            spin + inc + pro + f"        .caption = {c_string(o['caption'], rid)},",
+            spin + inc + pro
+            + f"        .scene = {c_string(o['scene'], rid)}, "
+            + f".confidence = {c_string(o['confidence'], rid)}, "
+            + f".view_elevation_deg = {c_short(o['elevation']) if o['elevation'] is not None else '-1'},\n"
+            + f"        .group = {c_string(o['group'], rid)}, "
+            + f".mass_lo_msun = {c_short(o['mass_lo'])}, .mass_hi_msun = {c_short(o['mass_hi'])},\n"
+            + f"        .accretion = {c_string(o['accretion'], rid)}, .jet = {o['jet']},\n"
+            + f"        .catalog_id = {c_string(o['id'], rid)},\n"
+            + f"        .caption = {c_string(o['caption'], rid)},",
             "    },",
         ]
     lines += [
         "};",
         "",
         "#define BH_OBJECTS_GEN_COUNT (sizeof bh_objects_gen / sizeof bh_objects_gen[0])",
+        "",
+        "/* Everything the catalog record says about each object (all catalog",
+        " * rows, hand presets included), for the scrolling marquee; keyed by the",
+        " * catalog id. */",
+        "static const struct { const char *id, *about; } bh_object_abouts[] = {",
+    ]
+    for rid, about in abouts:
+        lines.append(f"    {{{c_string(rid, rid)}, {c_string(about, rid)}}},")
+    lines += [
+        "};",
+        "",
+        "#define BH_OBJECT_ABOUT_COUNT (sizeof bh_object_abouts / sizeof bh_object_abouts[0])",
         "",
         "#endif",
         "",
@@ -800,7 +973,8 @@ def generated_files(adopt=False):
                     f"hand-authored preset; {hint}"
                 )
         files[path] = text
-    files[HEADER_OUT] = header_text(objs)
+    abouts = [(row["id"], about_text(row, sources)) for row in rows]
+    files[HEADER_OUT] = header_text(objs, abouts)
     files[PRESETS_DOC] = doc_text(objs)
     files[MANIFEST] = manifest_text(p.name for p in files if p.suffix == ".conf")
     for path in (HEADER_OUT, PRESETS_DOC, MANIFEST):

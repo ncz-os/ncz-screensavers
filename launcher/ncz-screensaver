@@ -51,8 +51,11 @@ DEFAULTS = {
     # randomize every 5 minutes so that the view is never the same").
     # randomize=everything is what makes that a NEW view rather than the same
     # one with a different palette.
-    "hack-options": {"blackhole_gles3": {"randomize": "everything",
-                                         "duration": "300"}},
+    "hack-options": {"blackhole_gles3": {"scene": "random",
+                                         "scene-rotate": "300",
+                                         "cycle-palettes": "ember,frost,synthwave,thermal,lilac,eht",
+                                         "cycle-interval": "90",
+                                         "palette-transition": "8"}},
     "render-scale-mode": "auto",
     "render-scale": 1.0,
     "max-render-height": 0,

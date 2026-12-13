@@ -390,6 +390,69 @@ static void test_uninitialised_cache_degrades(void) {
     CHECK(ncz_uniform_cache_hits(NULL) == 0);
 }
 
+/* The slot bookkeeping must keep c->count equal to the number of entries with
+ * used == 1, and it must stay in [0, capacity] even when the counter starts
+ * out wrong. Filling a slot that is already used does not change the count;
+ * filling a free slot bumps it by exactly one. */
+static void test_count_stays_in_sync(void) {
+    fake_reset();
+    static NczUniformEntry table[4];
+    NczUniformCache c;
+    ncz_uniform_init(&c, fake_lookup, NULL, table, 4);
+
+    /* Fill all four slots; each fill lands on a free slot, so count climbs by
+     * exactly one each time. fake_lookup returns prog * 100 + index, so for
+     * program 1 the locations are 100..103. */
+    for (int i = 0; i < 4; i++) CHECK(ncz_uniform(&c, 1, fake_names[i]) == 100 + i);
+    CHECK(ncz_uniform_cache_count(&c) == 4);
+
+    /* The table is full: evict the least recently read (fake_names[0]) and
+     * replace it. The victim was live, so the count stays flat at 4. */
+    int before = fake_queries;
+    CHECK(ncz_uniform(&c, 1, fake_names[4]) == 104);
+    CHECK(ncz_uniform_cache_count(&c) == 4);
+    CHECK(fake_queries == before + 1);
+
+    /* Corrupt the counter: every later fill (free-slot +1, live-replace 0)
+     * must leave it inside [0, capacity] and equal to the used-slot count. */
+    c.count = 9;
+    for (int i = 4; i < 9; i++) CHECK(ncz_uniform(&c, 1, fake_names[i % FAKE_NNAMES]) >= 0);
+    CHECK(ncz_uniform_cache_count(&c) <= 4);
+    CHECK(ncz_uniform_cache_count(&c) >= 0);
+    int used = 0;
+    for (int i = 0; i < 4; i++) if (c.entries[i].used) used++;
+    CHECK(ncz_uniform_cache_count(&c) == used);
+    CHECK(ncz_uniform_cache_count(&c) == 4);
+}
+
+/* ncz_uniform_invalidate must drop exactly the matching program's entries and
+ * leave c->count matching the live slots; calling it twice, or for a program
+ * that is not cached, must not drive the counter negative. */
+static void test_invalidate_keeps_count_exact(void) {
+    fake_reset();
+    static NczUniformEntry table[8];
+    NczUniformCache c;
+    ncz_uniform_init(&c, fake_lookup, NULL, table, 8);
+    CHECK(ncz_uniform(&c, 1, "uP") == 100);
+    CHECK(ncz_uniform(&c, 1, "uMV") == 101);
+    CHECK(ncz_uniform(&c, 2, "uP") == 200);
+    CHECK(ncz_uniform_cache_count(&c) == 3);
+
+    /* Drop program 1: two entries vanish, one (program 2) stays. */
+    CHECK(ncz_uniform_invalidate(&c, 1) == 2);
+    CHECK(ncz_uniform_cache_count(&c) == 1);
+    /* The survivor is untouched and still cached. */
+    int q = fake_queries;
+    CHECK(ncz_uniform(&c, 2, "uP") == 200);
+    CHECK(fake_queries == q);
+    /* Dropping an unknown program changes nothing. */
+    CHECK(ncz_uniform_invalidate(&c, 3) == 0);
+    CHECK(ncz_uniform_cache_count(&c) == 1);
+    /* A second drop of program 1 finds nothing left. */
+    CHECK(ncz_uniform_invalidate(&c, 1) == 0);
+    CHECK(ncz_uniform_cache_count(&c) == 1);
+}
+
 int main(void) {
     test_one_query_per_pair();
     test_keyed_by_program_and_name();
@@ -404,6 +467,8 @@ int main(void) {
     test_init_fallback_and_supplied_tables();
     test_init_fallback_cases();
     test_uninitialised_cache_degrades();
+    test_count_stays_in_sync();
+    test_invalidate_keeps_count_exact();
     if (fails) { fprintf(stderr, "%d check(s) failed\n", fails); return 1; }
     printf("uniform cache: all checks passed\n");
     return 0;

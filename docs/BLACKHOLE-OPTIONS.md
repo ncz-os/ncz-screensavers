@@ -2,7 +2,7 @@
 
 The C option table and chooser schema are checked byte-for-byte by a compiled
 CLI fixture in `tools/tests/test_blackhole_audit.py`. The tables below cover
-all 139 Black Hole options, including capture and Cygnus. Generic rendering and
+all 158 Black Hole options, including capture and Cygnus. Generic rendering and
 audio controls come from `ncz_harness_cfg.c`.
 See [PASS 2 specification](BLACKHOLE-PASS2-SPEC.md) for the Page–Thorne formula,
 new defaults, per-pixel costs, temporal limitations and parity harness.
@@ -105,6 +105,7 @@ GPU frame equivalence; runtime capture parity remains an acceptance gate.
 
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
+| `--folded-disk` | enum | `on` | off,on | on: the thin disks of the single, binary, merger, three-body, quasar and galaxy-zoom scenes wear the folded, flared look of a late tidal-disruption disk (drifting filaments, gas colours that whiten toward the hole and, outside the quasar and galaxy-zoom scenes, keep the palette hue; on weak GPUs the binary, merger and three-body scenes skip the filaments, keep the colours and torn rim, and shade overlapping minidisks only once). off: the plain thin disk the screensaver first shipped with. Ignored by torus, riaf and spherical flows. The earlier name disk-style (tde = on, classic = off) is still accepted and is deprecated. |
 | `--film-grain` | float | `0.001` | 0 to 0.01 | Flight-only deterministic multiplicative grain; 0 disables and black remains black. |
 | `--vignette` | float | `0.12` | 0 to 1 | Flight-only optical edge attenuation; 0 disables. |
 | `--auto-exposure` | enum | `on` | off,on | Flight iris uses distance as a brightness proxy: 1.5 s darkening and 7 s recovery. |
@@ -143,6 +144,11 @@ GPU frame equivalence; runtime capture parity remains an acceptance gate.
 | `--disk-streaks` | float | `0` | 0 to 1 | Artistic orbital texture stretch. 0 keeps the original texture. 1 gives a 6:1 radial-to-azimuthal frequency multiplier. The shader changes frequency constants with no extra per-pixel operations, passes or texture reads. |
 | `--disk-shear` | float | `0` | 0 to 1 | Advect turbulence with the local orbital angular speed. 0 keeps the original texture. |
 | `--disk-swirl` | float | `0` | 0 to 1 | Galactic-swirl disk texture: a logarithmic-spiral phase wind shears the orbital noise into spiral filaments, opens radial dust lanes, and lowers the brightness floor. 0 keeps the original flat-disk texture (bit-identical); 1 is the full swirl. (`swirl` preset) |
+| `--disk-blackbody` | enum | `off` | off,on | on: colour each disk crossing with the Planck spectrum at the observed temperature g*T (orbital Doppler plus gravitational shift) from a 512-entry table baked at startup, so the approaching side is bluer and brighter and the inner edge hotter. off: the palette's own colour (bit-identical). |
+| `--disk-core` | float | `0` | 0 to 2 | Extra emissivity in the innermost region of the flow plus a steeper radial temperature profile near the ISCO (a Page-Thorne-like flux shape raised toward the rim), for a white-hot core fading through yellow and orange to red. 0 keeps the current profile (default). |
+| `--photon-ring-glow` | float | `0` | 0 to 2 | Brightens the n>=2 lensed disk images and narrows their bright band toward the inner edge, so the ring reads as a narrow emissive glow instead of an outline. It multiplies real lensed emission; no overlay is drawn. 0 keeps physical images (default). |
+| `--disk-noise-mode` | enum | `single` | single,dual | single: one sheared noise field (default). dual: a second cross-faded layer on the same restart clock with its own radial band and drift, averaged by variance, so the pattern cannot wind into thin rings over a long run. Composes with disk-swirl and disk-shear. |
+| `--disk-thickness-floor` | float | `0` | 0 to 2 | At grazing view angles gives the thin slab a finite path length and a density floor, so edge-on shots do not show hard-edged holes. 0 keeps the zero-thickness plane (default). |
 | `--hardening` | float | `1` | 1 to 3 | Thermal colour temperature multiplier with inverse fourth-power dilution. 1 disables hardening. |
 | `--doppler-shift` | float | `1` | 0 to 2 | Scales Doppler colour shift. At 1 the thermal spectrum uses the physical shift with Doppler on. Above 1 exaggerates the shift. |
 | `--stars` | enum | `spectral` | off,spectral | Two seeded spectral star tiers sampled along the escaped trajectory; off skips star shading. |
@@ -177,8 +183,13 @@ GPU frame equivalence; runtime capture parity remains an acceptance gate.
 | `--drift` | bool | `false` |  | Slowly drift the composition (about 8 percent of the frame over several minutes) and add occasional dim passages, so no bright region stays on the same pixels (enhanced default: on). |
 | `--photon-ring` | float | `0` | 0 to 2 | Additional gain on integrated disk images after at least two plane crossings: gain = 1 + photon-ring + 0.25*images. Zero keeps physical images; no outline is drawn. Enhanced and thermal defaults remain 1. |
 | `--bright-stars` | float | `1` | 0 to 2 | Brightness of a sparse layer of bright stars that makes the lensing easy to follow (default 1). |
-| `--tonemap` | enum | `classic` | classic, luminance, aces | classic: the original per-channel curve (default). luminance: compresses brightness and keeps the hue, so hot saturated regions stay colored with a pale core (enhanced default). aces: a film-like ACES shoulder, so the photon ring and the beamed approach keep their colour instead of clipping to a flat white cap. |
+| `--tonemap` | enum | `classic` | classic, luminance, aces, agx | classic: the original per-channel curve (default). luminance: compresses brightness and keeps the hue, so hot saturated regions stay colored with a pale core (enhanced default). aces: a film-like ACES shoulder, so the photon ring and the beamed approach keep their colour instead of clipping to a flat white cap. agx: an AgX-style filmic curve that rolls hot highlights off while desaturating them (needs the post chain; off by default). |
 | `--disk-structure` | float | `0` | 0 to 2 | Strength of the orbiting hot spots and the spiral density wave in the disk. 0 = the original disk (default); enhanced uses 1. |
+| `--hdr` | enum | `off` | off, on | on: render the scene into a half-float target and tone map at the end, so disk and ring values above 1.0 survive to the curve. A GPU without a renderable float target falls back to the off path. off: the original single-pass display transform (bit-identical). (`cinematic` preset) |
+| `--bloom-mode` | enum | `legacy` | legacy, karis | legacy: the palette halo inside the scene shader (default). karis: a 6-level screen-space downsample/upsample chain fed by the linear buffer, with a luma-weighted Karis average on the first level so single bright pixels do not sparkle; the bloom option sets its strength. (`cinematic` preset) |
+| `--auto-exposure-mode` | enum | `flight` | flight, histogram | flight: the camera iris that reads distance (default). histogram: read back a small level of the linear buffer one frame late, build a log-luminance histogram, and hold the median at a fixed key while the brightest 0.5 percent stays in range, smoothed over time. No readback happens when off. (`cinematic` preset) |
+| `--grade` | float | `0` | 0 to 1 | Cinematic finish in the final pass only: a slight vignette plus deterministic per-frame film grain that is weaker in the blacks. 0 keeps the frame unchanged (default). (`cinematic` preset) |
+| `--catalog-object` | enum | `auto` | auto, off | Catalog object a scene depicts when no preset is chosen. Auto picks a real object of the scene's type by the launch seed and uses its measured mass, spin, viewing angle and mass ratio for options left automatic; the telemetry names it. Off keeps the earlier random draws. |
 
 ### Seasonal palettes
 
@@ -232,7 +243,7 @@ tides. The sprite cap applies to fragments generated by the tidal model.
 | `--temperature-profile` | enum | `page-thorne` | page-thorne,legacy | Schwarzschild zero-torque thin disk; legacy restores the radial power law. |
 | `--flow` | enum | `disk` | disk, torus, riaf, spherical | disk: original plane emission. torus: vertically thick Gaussian flow. riaf: thicker, dimmer, flatter radial emission. spherical: radial inflow without disk-plane preference. Thick modes are procedural approximations. |
 | `--flow-extent` | float | `0.5` | 0 to 1 | Scale height / radial thickness control for torus, riaf and spherical flows; ignored by disk. |
-| `--spin` | float | `0` | 0 to 0.998 | Dimensionless spin sets the equatorial Kerr ISCO. With Kerr enabled it also changes the shadow and bending. Zero uses the Schwarzschild atlas. |
+| `--spin` | float | `0` | 0 to 0.998 | Dimensionless spin sets the equatorial Kerr ISCO. With Kerr enabled it also changes the shadow and bending. Zero uses the Schwarzschild atlas. Left unset, a generic hole draws a seeded spin from its mass class (shown as drawn on the display); a catalog object uses its record (est). |
 | `--spin-direction` | enum | `auto` | auto, prograde, retrograde | Prograde or retrograde disk rotation relative to the spin axis. Auto picks a seeded direction. This changes the disk Doppler shift, ISCO and camera orbit direction. |
 | `--kerr` | enum | `auto` | off, auto, on | Auto uses Kerr for supported spinning thin-disk views on mid and strong GPU classes. On also allows weak GPUs. Off uses Schwarzschild bending and the spin-dependent disk edge. |
 | `--rotation-speed` | float | `1` | 0 to 3 | Multiplier on the disk rotation rate. |
@@ -252,6 +263,7 @@ tides. The sprite cap applies to fragments generated by the tidal model.
 | `--infall-classes` | string | `all` | all, stars, clouds, debris, comets, streams | Comma-separated classes. All uses the environment mix. |
 | `--infall-time-scale` | float | `1` | 0 to 8 | Scales the compressed orbit clock. Zero stops the bodies. |
 | `--infall-max` | int | `0` | 0 to 64 | Limits the number of orbiting and plunging bodies. Zero uses the tier and environment cap. |
+| `--scale-bodies` | enum | `auto` | auto, off | Auto scales body sizes, brightness and tidal debris with the hole's mass: heavy holes show fine specks and thin long streams, light holes large clumpy bodies. Off keeps the legacy tier sizes exactly. |
 | `--environment` | enum | `auto` | auto, stellar, intermediate, supermassive, off | Auto selects by black hole mass. Stellar adds a feeding companion. Intermediate models a globular cluster. Supermassive models a galactic nucleus. Distances and populations are artistically compressed. Off disables infall. |
 | `--companion` | float | `0` | 0 to 1 | Strength of the blue supergiant companion and feeding stream. Stellar environments enable it by default. The star and stream follow the bent light rays and can be hidden by the disk or shadow. Artistic. |
 | `--lensing` | bool | `true` |  | Disable gravitational ray deflection (debugging). Capture masks and artistic emission remain; this is not a flat-space physical scene. |
@@ -260,12 +272,13 @@ tides. The sprite cap applies to fragments generated by the tidal model.
 
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
-| `--scene` | enum | `single` | single, binary, merger, tidal-disruption, galaxy-zoom, three-body, quasar | single: one black hole (default). binary: two black holes orbiting each other, each with its own disk, inside a circumbinary ring, with gravitational-wave ripples. merger: a binary spirals in and merges; the two shadows become one that rings down, and the shared disk falls in to feed the remnant, with no flash because a vacuum merger emits no light (repeats). tidal-disruption: a star is torn apart on a close pass and its debris wraps into a new, flaring disk (repeats). galaxy-zoom: a dive from a whole spiral galaxy down to the black hole in its nucleus (repeats). three-body: three black holes chasing each other along a figure eight. quasar: a galaxy nucleus with one supermassive black hole, a luminous disk and twin jets seen about 34 degrees off the axis, both lobes visible back-to-back (continuous). All scenes are artistic. |
+| `--scene` | enum | `random` | single, binary, merger, tidal-disruption, galaxy-zoom, three-body, quasar, random | random: pick a scene at launch and move on to another every scene-rotate seconds, skipping scenes this GPU cannot hold at a playable frame rate (default). single: one black hole. binary: two black holes orbiting each other, each with its own disk, inside a circumbinary ring, with gravitational-wave ripples. merger: a binary spirals in and merges; the two shadows become one that rings down, and the shared disk falls in to feed the remnant, with no flash because a vacuum merger emits no light (repeats). tidal-disruption: a star is torn apart on a close pass and its debris wraps into a new, flaring disk (repeats). galaxy-zoom: a dive from a whole spiral galaxy down to the black hole in its nucleus (repeats). three-body: three black holes chasing each other along a figure eight. quasar: a galaxy nucleus with one supermassive black hole, a luminous disk and twin jets seen about 34 degrees off the axis, both lobes visible back-to-back (continuous). All scenes are artistic. |
 | `--scene-quality` | enum | `auto` | auto, light, rich | For binary, merger and three-body: light uses a thin-lens approximation; rich integrates the summed field. auto selects light on weak GPUs. Single, tidal-disruption and galaxy-zoom always use the single-hole integrator. |
 | `--mass-ratio` | float | `0` | 0 to 1 | Mass of the lighter hole divided by the heavier one (binary and merger); 0 = random per launch or per merger. |
 | `--separation` | float | `0` | 0 to 40 | Orbital separation in Schwarzschild radii of the heavier hole (binary, merger start, three-body size); 0 = scene default. |
 | `--scene-cycle` | float | `0` | 0 to 3600 | Seconds per cycle of the repeating scenes (merger, tidal-disruption, galaxy-zoom); 0 = scene default (75, 110, 80). Values below 30 are raised to 30. |
 | `--ripples` | float | `1` | 0 to 2 | Strength of the artistic gravitational-wave ripples (binary and merger). 0 turns them off. |
+| `--scene-rotate` | float | `300` | 0 to 3600 | With scene random: seconds before the saver moves on to another scene; 0 = keep the first pick. A scene that cannot hold the frame rate on this GPU is dropped and remembered. |
 
 ## Camera
 
@@ -432,6 +445,13 @@ Each axis uses normalized weights out to four sigma, capped at a radius of
 variance is within 1% of the requested variance. The cap narrows very wide
 beams at high resolutions. The overlay stays sharp.
 
+The GPU separable pass uploads `BH_BEAM_RADIUS + 1 = 101` weights (26+ uniform
+vectors) to the fragment stage. OpenGL ES 3.0 (Table 6.32) guarantees a minimum
+`GL_MAX_FRAGMENT_UNIFORM_VECTORS` of 224, so every compliant GLES3 driver
+links the program; the only devices that can fall below this floor are
+non-compliant ones, which fail linking once, clear `beam_program`, and
+degrade to the CPU separable pass for the run.
+
 ## Performance notes
 
 `quality=auto` (default) with `adaptive=true` adapts the ray-step budget to the display refresh; see `BLACKHOLE-STUTTER.md`. `NCZ_BLACKHOLE_PERF_LOG=2` prints frame-time statistics. At startup the shader omits thermal code when the palette sequence excludes thermal, ember, frost, and lilac. Palette changes during a run cross-fade over `palette-transition` seconds. Render resolution is a shared, generic option (`--render-scale`, `--max-render-height`, `--render-scale-mode`, see `RENDER-AND-GUARD.md`).
@@ -504,9 +524,10 @@ is an asymptotic half-orbit width ratio, not a universal secondary/primary
 brightness ratio. The thermal palette uses a Planck spectrum.
 
 `spin` sets the disk edge and pattern speed. Spacetime remains Schwarzschild. The
-companion, corona, legacy volume flows and whitehole interior emission
-listed in the original thin-surface tier use separate scene paths where
-supported. `lensing=false` is
+dust torus, companion, corona, legacy volume flows and whitehole interior emission
+are disabled in the single-hole thin-surface tier, even when a legacy preset
+requests them. Their option names still parse and their implementations remain
+available to the approximate scene paths where supported. `lensing=false` is
 an approximate-scene debug control; single-hole Schwarzschild lensing stays on.
 `bloom` no longer draws an impact-space halo. Multi-body, tidal-disruption and
 galaxy-zoom propagation remain artistic approximations and are not covered by
@@ -574,6 +595,9 @@ Thus foreground emission can appear over the shadow while hidden emission
 cannot leak through the disk. `jet=0` or zero duty skips the entire quadrature.
 Narrow structures may still require higher quadrature resolution: these are
 bounded-cost samples, not a convergence or Mali frame-rate guarantee.
+
+The dusty torus stays disabled in the single-hole tier: correct absorption
+would require an additional ordered volume integral and budget measurement.
 In the 384×256 software GLES regression scene, mean display luminance in
 the central 96×96 pixels at 85° from the pole is about 0.41 times the 20°
 value with rich dust. The 85° view retains about 0.52 of its clear luminance.

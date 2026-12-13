@@ -27,7 +27,7 @@ blackhole = executable('blackhole_gles3', [
     src / 'gles3_harness_sdl.c', src / 'gles3_blackhole.c',
     src / 'ncz_platform_portable.c', src / 'ncz_hack_shim.c',
     src / 'ncz_gl.c', src / 'ncz_options.c', src / 'ncz_render.c',
-    src / 'ncz_harness_cfg.c', src / 'ncz_gpu_tier.c', src / 'ncz_feed_render_fps.c',
+    src / 'ncz_harness_cfg.c', src / 'ncz_saver_relay.c', src / 'ncz_gpu_tier.c', src / 'ncz_feed_render_fps.c',
     src / 'ncz_audio_bus.c', src / 'ncz_audio_map.c',
     src / 'ncz_audio_layer.c', src / 'ncz_audio_uniforms.c',
     src / 'bh_infall.c', src / 'bh_noise_bake.c',

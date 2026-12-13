@@ -153,10 +153,11 @@ int ncz_opts_init(ncz_opts *o, const ncz_opt_def *defs, size_t n) {
     o->val = opts_calloc(n ? n : 1, sizeof *o->val);
     o->set = opts_calloc(n ? n : 1, 1);
     o->src = opts_calloc(n ? n : 1, 1);
-    if (!o->val || !o->set || !o->src) {
+    o->named = opts_calloc(n ? n : 1, 1);
+    if (!o->val || !o->set || !o->src || !o->named) {
         /* Never hand back a half-built table: release whatever was allocated. */
-        opts_free(o->val); opts_free(o->set); opts_free(o->src);
-        o->val = NULL; o->set = NULL; o->src = NULL; o->n = 0;
+        opts_free(o->val); opts_free(o->set); opts_free(o->src); opts_free(o->named);
+        o->val = NULL; o->set = NULL; o->src = NULL; o->named = NULL; o->n = 0;
         return -1;
     }
     for (size_t i = 0; i < n; i++) {
@@ -168,26 +169,54 @@ int ncz_opts_init(ncz_opts *o, const ncz_opt_def *defs, size_t n) {
 }
 
 void ncz_opts_free(ncz_opts *o) {
-    opts_free(o->val); opts_free(o->set); opts_free(o->src);
-    o->val = NULL; o->set = NULL; o->src = NULL; o->n = 0;
+    opts_free(o->val); opts_free(o->set); opts_free(o->src); opts_free(o->named);
+    o->val = NULL; o->set = NULL; o->src = NULL; o->named = NULL; o->n = 0;
 }
 
 
+/* Option names match with '-' and '_' interchangeable, case-insensitive. */
+static int name_eq(const char *dn, size_t dl, const char *name, size_t len) {
+    if (dl != len) return 0;
+    for (size_t k = 0; k < len; k++) {
+        char a = (char)tolower((unsigned char)dn[k]), b = (char)tolower((unsigned char)name[k]);
+        if (a == '_') a = '-';
+        if (b == '_') b = '-';
+        if (a != b) return 0;
+    }
+    return 1;
+}
+
 static int find(const ncz_opts *o, const char *name, size_t len) {
+    for (size_t i = 0; i < o->n; i++)
+        if (name_eq(o->defs[i].name, strlen(o->defs[i].name), name, len)) return (int)i;
+    return -1;
+}
+
+/* Deprecated option names. An entry "@old-name" in a row's aliases field makes
+ * old-name an accepted spelling of that option in key files, the environment
+ * and on the command line, so saved configurations keep loading after a
+ * rename. Entries without '=' are ignored by the value-alias lookup. Within
+ * one key file, the environment or one command line the option's own name
+ * wins over a deprecated one, whatever their order; a rejected value under
+ * the option's own name does not let a later deprecated spelling through. */
+static int find_name_alias(const ncz_opts *o, const char *name, size_t len) {
     for (size_t i = 0; i < o->n; i++) {
-        const char *dn = o->defs[i].name;
-        size_t k = 0;
-        /* match with '-' and '_' interchangeable, case-insensitive */
-        while (k < len && dn[k]) {
-            char a = (char)tolower((unsigned char)dn[k]), b = (char)tolower((unsigned char)name[k]);
-            if (a == '_') a = '-';
-            if (b == '_') b = '-';
-            if (a != b) break;
-            k++;
+        const char *p = o->defs[i].aliases;
+        while (p && *p) {
+            const char *e = strchr(p, ',');
+            size_t l = e ? (size_t)(e - p) : strlen(p);
+            if (l > 1 && *p == '@' && name_eq(p + 1, l - 1, name, len)) return (int)i;
+            p = e ? e + 1 : NULL;
         }
-        if (k == len && !dn[k]) return (int)i;
     }
     return -1;
+}
+
+/* A note, not a warning: the value is accepted. */
+static void note_deprecated(const ncz_opts *o, const char *tag, const char *old, size_t len, const char *now) {
+    if (o->quiet) return;
+    fprintf(stderr, "[opts] %s: option '%.*s' is deprecated; use '%s'\n", tag ? tag : "option",
+            (int)(len > 60 ? 60 : len), old, now);
 }
 
 static void set_one(ncz_opts *o, int idx, const char *value, const char *tag, int src) {
@@ -207,6 +236,7 @@ void ncz_opts_apply_keyfile(ncz_opts *o, const char *path, const char *group, co
     FILE *f = path ? ncz_fopen(path, "r") : NULL;
     if (!f) return;
     int src = (tag && strstr(tag, "preset")) ? NCZ_SRC_PRESET : NCZ_SRC_CONFIG;
+    memset(o->named, 0, o->n ? o->n : 1);
     char line[512], cur[64] = "";
     int in_group = 0, lineno = 0;
     while (fgets(line, sizeof line, f)) {
@@ -234,8 +264,14 @@ void ncz_opts_apply_keyfile(ncz_opts *o, const char *path, const char *group, co
         char *key = line, *val = eq + 1;
         trim(key); trim(val);
         int idx = find(o, key, strlen(key));
+        int old = 0;
+        if (idx < 0) {
+            idx = find_name_alias(o, key, strlen(key));
+            if (idx >= 0) { old = 1; note_deprecated(o, tag, key, strlen(key), o->defs[idx].name); }
+        }
         if (idx < 0) { char m[128]; snprintf(m, sizeof m, "unknown option '%.60s'; ignored", key); warn(o, tag, "%s%s%s", m, NULL, NULL); continue; }
-        set_one(o, idx, val, tag, src);
+        if (old) { if (!o->named[idx]) set_one(o, idx, val, tag, src); }
+        else { set_one(o, idx, val, tag, src); o->named[idx] = 1; }
     }
     fclose(f);
 }
@@ -255,7 +291,10 @@ void ncz_opts_apply_env(ncz_opts *o, const char *prefix, const char *(*getenv_fn
         char nm[128];
         envname(prefix, o->defs[i].name, nm, sizeof nm);
         const char *v = getenv_fn(nm);
-        if (v && *v) set_one(o, (int)i, v, nm, NCZ_SRC_ENV);
+        /* The option's own variable was given: a deprecated one is not read,
+         * even when the value here is rejected. */
+        int own = v && *v;
+        if (own) set_one(o, (int)i, v, nm, NCZ_SRC_ENV);
         /* legacy aliases (only used if the canonical name is unset) */
         else if (o->defs[i].env_alias) {
             const char *p = o->defs[i].env_alias;
@@ -270,12 +309,33 @@ void ncz_opts_apply_env(ncz_opts *o, const char *prefix, const char *(*getenv_fn
                 p = e ? e + 1 : NULL;
             }
         }
+        /* deprecated option names ("@old-name"), only if nothing above set it */
+        if (!own && o->src[i] != NCZ_SRC_ENV && o->defs[i].aliases) {
+            const char *p = o->defs[i].aliases;
+            while (p && *p) {
+                const char *e = strchr(p, ',');
+                size_t l = e ? (size_t)(e - p) : strlen(p);
+                if (l > 1 && *p == '@' && l - 1 < 64) {
+                    char old[64], a[128];
+                    memcpy(old, p + 1, l - 1); old[l - 1] = 0;
+                    envname(prefix, old, a, sizeof a);
+                    const char *av = getenv_fn(a);
+                    if (av && *av) {
+                        note_deprecated(o, a, old, l - 1, o->defs[i].name);
+                        set_one(o, (int)i, av, a, NCZ_SRC_ENV);
+                        break;
+                    }
+                }
+                p = e ? e + 1 : NULL;
+            }
+        }
     }
 }
 
 int ncz_opts_apply_argv(ncz_opts *o, int argc, char **argv, const char *prog) {
     int flags = 0;
     (void)prog;
+    memset(o->named, 0, o->n ? o->n : 1);
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (!a) continue;
@@ -286,12 +346,19 @@ int ncz_opts_apply_argv(ncz_opts *o, int argc, char **argv, const char *prog) {
         const char *name = a + 2, *eq = strchr(name, '=');
         size_t nl = eq ? (size_t)(eq - name) : strlen(name);
         int idx = find(o, name, nl);
-        int neg = 0;
+        int neg = 0, old = 0;
+        if (idx < 0) {
+            idx = find_name_alias(o, name, nl);
+            if (idx >= 0) { old = 1; note_deprecated(o, "command line", name, nl, o->defs[idx].name); }
+        }
         if (idx < 0 && !eq && strncmp(name, "no-", 3) == 0) {
             idx = find(o, name + 3, nl - 3);
             if (idx >= 0 && o->defs[idx].type == NCZ_OPT_BOOL) neg = 1; else idx = -1;
         }
         if (idx < 0) { warn(o, "command line", "unknown option '%.60s'%s%s", a, "", ""); flags |= 4; continue; }
+        /* The option's own name was already given on this command line. */
+        if (old && o->named[idx]) continue;
+        if (!old) o->named[idx] = 1;
         if (eq) set_one(o, idx, eq + 1, "command line", NCZ_SRC_ARGV);
         else if (!strcmp(o->defs[idx].name, "caption") &&
                  i + 1 < argc && argv[i + 1] && strncmp(argv[i + 1], "--", 2) != 0)

@@ -105,7 +105,7 @@ int main(void)
         check_object(&bh_objects[i]);
     for (size_t i = 0; i < BH_OBJECTS_GEN_COUNT; i++, n++)
         check_object(&bh_objects_gen[i]);
-    BH_CHECK(n == 94);
+    BH_CHECK(n == 193);
     printf("blackhole caption stack: %d objects, %d layouts checked\n", n, checked);
     return 0;
 }

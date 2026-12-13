@@ -1,3 +1,36 @@
+ncz-screensavers (0.8.28) unstable; urgency=medium
+
+  * Black Hole 0.1.9: one engine and one shader set for Linux, macOS and
+    Windows; the default scene is random and the opening shot lasts 12 to
+    20 seconds.
+  * Black Hole: capture runs no longer read or change the remembered scene
+    list, so a capture depends only on its seed.
+  * Black Hole: the 0.8.27 changes (catalog of 193 objects, companion stars by
+    class, ray-traced Kerr shadows, palette and spin variety, package-only
+    updates, optional flight-plan timer) are part of this release.
+  * Black Hole: the Windows installer comes in machine-wide and per-user
+    flavors; the macOS screen saver draws in-process through a frame relay.
+
+ -- Jason Perlow <jperlow@gmail.com>  Sun, 13 Dec 2026 12:00:00 +0000
+
+ncz-screensavers (0.8.27) unstable; urgency=medium
+
+  * Black Hole: the saver is updated by this package alone. The engine, shader,
+    schema, presets and catalog all come from the deb; images no longer
+    overlay their own copies.
+  * Black Hole: the probe flight-plan script, its plans and the (disabled by
+    default) rotation timer ship in the package.
+  * Black Hole: catalog grows from 94 to 193 objects (Gaia DR4 dormant black
+    holes including BH27, BlackCAT and merged WATCHDOG/XRBCat candidates), with
+    companion star classes, orbital periods and honest confidence labels.
+  * Black Hole: companion stars render by class (red dwarf to supergiant, white
+    dwarf, hot subdwarf) with limb darkening, granulation and a corona.
+  * Black Hole: a seeded share of fast-spinning single holes on mid and strong
+    GPUs is shown ray-traced (Kerr), with the flattened shadow.
+  * Black Hole: spin and colour variety, physical colour mode, honest labels.
+
+ -- Jason Perlow <jperlow@gmail.com>  Thu, 10 Dec 2026 04:00:00 +0000
+
 ncz-screensavers (0.8.26) unstable; urgency=medium
 
   * Black Hole: each launch shows a real object from the catalog, picked at

@@ -59,6 +59,10 @@ def capture(tmp_path_factory):
 
     def render(name, *flags, raw=False, executable=binary, root=ROOT):
         image = work / f"{name}.png"
+        # An empty home per capture: a random scene pick avoids the scenes the
+        # per-user history lists, and no capture may write to the real one.
+        home = work / f"home-{name}"
+        home.mkdir(exist_ok=True)
         result = subprocess.run(
             [str(Path(executable).resolve()), f"--capture={image}",
              "--capture-frames=1", "--capture-at=6", "--capture-supersample=1",
@@ -66,8 +70,9 @@ def capture(tmp_path_factory):
              "--telemetry=false", "--background-detail=off", "--jet=0",
              "--flyby=auto", "--flightcam=off", "--distance-min=60",
              "--distance-max=64", "--disk-outer=13", "--lens=4",
-             "--environment=supermassive", *flags],
-            cwd=root, env=env, capture_output=True, text=True, timeout=90)
+             "--environment=supermassive", "--scene=single",
+             "--catalog-object=off", *flags],
+            cwd=root, env={**env, "HOME": str(home)}, capture_output=True, text=True, timeout=90)
         unavailable = ("surfaceless EGL unavailable", "eglInitialize failed",
                        "no GLES3 EGL configs", "eglCreateContext failed",
                        "eglGetPlatformDisplay failed", "eglBindAPI failed",

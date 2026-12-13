@@ -143,7 +143,7 @@
       <description>Render the screensaver behind the lock at 1/N of the screen resolution and scale it up: 1 full, 2 half. 0 is Auto: full resolution, half on a weak GPU. NCZ_SAVER_RENDER_DIV in /etc/ncz/lock-renderer.env overrides it.</description>
     </key>
     <key name="hack-options" type="a{sa{ss}}">
-      <default>{'blackhole_gles3': {'randomize': 'everything'}}</default>
+      <default>{'blackhole_gles3': {'scene': 'random', 'scene-rotate': '300', 'cycle-palettes': 'ember,frost,synthwave,thermal,lilac,eht', 'cycle-interval': '90', 'palette-transition': '8'}}</default>
       <summary>Per-screensaver options</summary>
       <description>Option values by screensaver id, validated against the schema in /usr/share/ncz-screensavers/options/ and passed to the screensaver process as environment variables. Absent means the screensaver's own defaults. The shipped default runs Black Hole with randomize=everything; a value here is pinned and is never overwritten by the randomize roll. The palette is pinned separately through blackhole-color-mode when that is not stylized.</description>
     </key>

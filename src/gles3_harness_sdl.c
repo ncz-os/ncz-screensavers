@@ -32,6 +32,8 @@ extern char **environ;
 #include "ncz_harness_cfg.h"
 #include "gles3_harness_hooks.h"
 #include "ncz_audio_layer.h"
+#define NCZ_RELAY_ENGINE 1
+#include "ncz_saver_relay.h"
 
 #ifdef _WIN32
 /* Hybrid laptops: these exported symbols ask the NVIDIA (Optimus) and AMD
@@ -115,6 +117,7 @@ static void app_fini(void)
         SDL_GL_DestroyContext(app.context);
     }
     if (app.window) SDL_DestroyWindow(app.window);
+    if (ncz_relay_active()) ncz_relay_close(1);
     ncz_audio_layer_shutdown();
     SDL_Quit();
 }
@@ -266,6 +269,11 @@ static void report_framebuffer(unsigned long frame)
 }
 
 static bool saver_mode;
+/* Frame relay (macOS saver): render at relay_w x relay_h in a hidden window and
+ * hand every finished frame to the saver view through shared memory, instead
+ * of showing a window. See ncz_saver_relay.h. */
+static const char *relay_path;
+static int relay_w = 1920, relay_h = 1080, relay_fps = 60;
 static ncz_sdl_window_args window_args = { .fullscreen = true, .mode = NCZ_DISP_ALL };
 static bool watch_parent;
 #ifdef _WIN32
@@ -454,6 +462,13 @@ int ncz_harness_splash_frame(int *w, int *h)
 
 void ncz_harness_splash_present(void)
 {
+    if (relay_path) {
+        /* Bake progress frames go to the saver view (it has no window of ours to look at). */
+        glFinish();
+        ncz_relay_set_state(NCZ_RELAY_STATE_COMPILING);
+        ncz_relay_capture_now();
+        return;
+    }
     glFinish();
     SDL_GL_SwapWindow(app.window);
 }
@@ -480,6 +495,13 @@ static void draw_and_swap(unsigned long frame)
     if (ncz_diag_sample_frame(frame, 60) ||
         (app.dump_dir && frame > 0 && frame % app.dump_every == 0))
         report_framebuffer(frame);
+    if (relay_path) {
+        /* NCZ_RELAY_NOCAPTURE=1 renders without publishing (cost comparison). */
+        if (getenv("NCZ_RELAY_NOCAPTURE")) { glFinish(); ncz_relay_count_only(); }
+        else ncz_relay_capture();
+        ncz_relay_set_state(NCZ_RELAY_STATE_RUNNING);
+        return;
+    }
     glFinish();
     if (!SDL_GL_SwapWindow(app.window)) sdl_failed("swap window");
 }
@@ -530,6 +552,14 @@ int main(int argc, char **argv)
         }
         if (consumed) continue;
         if (!strcmp(argv[i], "--watch-parent")) watch_parent = true;
+        else if (!strncmp(argv[i], "--saver-relay=", 14)) relay_path = argv[i] + 14;
+        else if (!strncmp(argv[i], "--relay-size=", 13)) {
+            int rw = 0, rh = 0;
+            if (sscanf(argv[i] + 13, "%dx%d", &rw, &rh) == 2 && rw >= 64 && rh >= 64 && rw <= 8192 && rh <= 8192) { relay_w = rw; relay_h = rh; }
+        } else if (!strncmp(argv[i], "--relay-fps=", 12)) {
+            int f = atoi(argv[i] + 12);
+            if (f >= 1 && f <= 120) relay_fps = f;
+        }
         else if (!strcmp(argv[i], "--warm-cache")) SDL_setenv_unsafe("NCZ_BLACKHOLE_WARM", "1", 1);
         else if (!strncmp(argv[i], "/p", 2) || !strncmp(argv[i], "/P", 2)) { free(engine); return 0; }
         else if (!strncmp(argv[i], "/c", 2) || !strncmp(argv[i], "/C", 2) || !strcmp(argv[i], "--configure")) { free(engine); return launch_settings(); }
@@ -538,6 +568,7 @@ int main(int argc, char **argv)
     engine[n] = NULL;
     bool fullscreen = window_args.fullscreen;
     saver_mode = window_args.saver;
+    if (relay_path) { fullscreen = false; saver_mode = false; watch_parent = true; }
     if (saver_mode && window_args.have_rect) watch_parent = true;
     if (watch_parent) {
 #ifdef _WIN32
@@ -587,6 +618,9 @@ int main(int argc, char **argv)
         }
     }
 #endif
+    /* A saver must not keep the display awake: SDL otherwise holds a
+     * PreventUserIdleDisplaySleep assertion for as long as it runs. */
+    if (relay_path || saver_mode) SDL_SetHintWithPriority(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1", SDL_HINT_OVERRIDE);
     if (!SDL_Init(SDL_INIT_VIDEO)) sdl_failed("initialize video");
     fprintf(stderr, "[diag] SDL video driver=%s\n", SDL_GetCurrentVideoDriver());
     if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES) ||
@@ -607,16 +641,20 @@ int main(int argc, char **argv)
     SDL_DisplayID want_display = pick_display();
     SDL_PropertiesID wp = SDL_CreateProperties();
     SDL_SetStringProperty(wp, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "Black Hole");
-    SDL_SetNumberProperty(wp, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, 960);
-    SDL_SetNumberProperty(wp, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, 540);
+    SDL_SetNumberProperty(wp, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, relay_path ? relay_w : 960);
+    SDL_SetNumberProperty(wp, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, relay_path ? relay_h : 540);
     SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, true);
     SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
-    SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+    SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, !relay_path);
+    if (relay_path) {
+        SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+        SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, false);
+    }
     SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, fullscreen);
 #ifdef __APPLE__
     if (saver_mode) SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_FOCUSABLE_BOOLEAN, false);
 #endif
-    if (want_display) {
+    if (want_display && !relay_path) {
         SDL_SetNumberProperty(wp, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(want_display));
         SDL_SetNumberProperty(wp, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(want_display));
     }
@@ -640,7 +678,8 @@ int main(int argc, char **argv)
     fprintf(stderr, "[diag] GL_VERSION=%s\nRENDERER=%s\n", (const char *)glGetString(GL_VERSION),
             app.renderer ? app.renderer : "unknown");
     if (SDL_GL_ExtensionSupported("GL_EXT_sRGB_write_control")) glDisable(GL_FRAMEBUFFER_SRGB_EXT);
-    bool vsync = SDL_GL_SetSwapInterval(1);
+    if (relay_path && ncz_relay_open(relay_path, relay_w, relay_h) != 0) sdl_failed("open frame relay");
+    bool vsync = !relay_path && SDL_GL_SetSwapInterval(1);
     if (!vsync) fprintf(stderr, "[diag] vsync unavailable, pacing at 60 Hz: %s\n", SDL_GetError());
 
     app.scale = ncz_cfg_render_scale();
@@ -679,6 +718,18 @@ int main(int argc, char **argv)
                 running = false;
         }
         if (!running) break;
+        if (relay_path) {
+            /* The viewer writes a heartbeat while it is live and visible. Without one the
+             * engine pauses after 1 s and exits after 3 s, so a leaked or dead viewer can
+             * never keep a helper running (first heartbeat is allowed 30 s: shader bake). */
+            double age = ncz_relay_heartbeat_age_ms(30000.0);
+            if (age > 3000.0) {
+                fprintf(stderr, "[diag] relay heartbeat stale exit age_ms=%.0f frames=%lu\n", age, frame);
+                app_fini();
+                return NCZ_RELAY_EXIT_STALE;
+            }
+            if (age > 1000.0) { previous = 0; SDL_Delay(50); continue; }
+        }
         if (saver_hid_exit()) break;
         if (parent_gone()) break;
         if (n_children && !children_alive_all()) break;
@@ -704,8 +755,9 @@ int main(int argc, char **argv)
         Uint64 start = SDL_GetTicksNS();
         draw_and_swap(frame++);
         Uint64 presented = SDL_GetTicksNS();
-        if (!vsync && presented - start < SDL_NS_PER_SECOND / 60) {
-            SDL_DelayNS(SDL_NS_PER_SECOND / 60 - (presented - start));
+        const Uint64 frame_ns = SDL_NS_PER_SECOND / (relay_path ? (Uint64)relay_fps : 60);
+        if (!vsync && presented - start < frame_ns) {
+            SDL_DelayNS(frame_ns - (presented - start));
             presented = SDL_GetTicksNS();
         }
         /* GPU duty cap: a frame whose work runs past NCZ_GPU_DUTY_FRAME_NS
@@ -726,6 +778,11 @@ int main(int argc, char **argv)
         previous = presented + rest;
     }
     fprintf(stderr, "[diag] presented %lu frames\n", frame);
+    if (relay_path) {
+        unsigned long rf; double rd, cp;
+        ncz_relay_stats(&rf, &rd, &cp);
+        fprintf(stderr, "[diag] relay frames=%lu read_ms=%.2f copy_ms=%.2f size=%dx%d\n", rf, rd, cp, relay_w, relay_h);
+    }
     app_fini();
     return 0;
 }

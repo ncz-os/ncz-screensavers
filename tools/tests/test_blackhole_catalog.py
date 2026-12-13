@@ -32,7 +32,7 @@ def main(build):
         rows = list(csv.DictReader(f, delimiter="\t"))
     with sources.open(encoding="utf-8", newline="") as f:
         source_rows = {r["key"]: r for r in csv.DictReader(f, delimiter="\t")}
-    assert len(rows) == len({r["id"] for r in rows}) == 94
+    assert len(rows) == len({r["id"] for r in rows}) == 193
     assert all(r["sources"] and all(k in source_rows for k in r["sources"].split(";")) for r in rows)
     assert all(r["doi"] or r["arxiv"] or r["key"] in {"citation-only-gs-2000", "citation-only-1e-1740"} for r in source_rows.values())
     allowed = {"measured", "estimated", "model-dependent", "disputed", "candidate"}
@@ -182,3 +182,20 @@ if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit("usage: test_blackhole_catalog.py <build-dir>")
     main(pathlib.Path(sys.argv[1]).resolve())
+
+def test_companion_star_columns():
+    root = pathlib.Path(__file__).resolve().parents[2]
+    with (root / "data/blackhole-objects.tsv").open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    classes = {
+        "red dwarf", "orange dwarf", "sun-like star", "A-type star", "blue giant",
+        "blue supergiant", "Wolf-Rayet star", "red giant", "red supergiant", "hot subdwarf",
+        "white dwarf", "none",
+    }
+    bases = {"catalog-text", "unverified", "unknown", "verified", "probable"}
+    for r in rows:
+        if r["companion_class"]:
+            assert r["companion_class"] in classes, r["id"]
+            assert r["companion_basis"] in bases, r["id"]
+            # only a stellar-group record, a supernova or an isolated hole may carry a companion value
+            assert r["group"] == "stellar", r["id"]

@@ -559,6 +559,13 @@ def about_text(row, sources):
     if ilo or ihi:
         inc = f"{ilo:g}" if ilo == ihi else f"{ilo or 0:g} to {ihi or 0:g}"
         parts.append(f"Inclination: {inc} degrees")
+    per = parse_float(row.get("orbital_period_h") or "", rid, "orbital_period_h")
+    if per:
+        parts.append(f"Orbital period: {per / 24:.3g} days" if per >= 48 else f"Orbital period: {per:g} hours")
+    comp = one_line(row.get("companion_type") or "")
+    if comp and row.get("companion_class", "") not in ("", "none"):
+        basis = (row.get("companion_basis") or "").strip()
+        parts.append(f"Companion star: {comp}" + (" (type not yet checked against a source)" if basis == "unverified" else ""))
     env = one_line(row["environment"])
     if env and env.lower() not in ("supermassive", "stellar", "intermediate"):
         parts.append("Environment: " + env)
@@ -618,6 +625,7 @@ def build_object(row, sources, guesses):
         "palette": PALETTE_THERMAL
         if row["group"].strip() in ("stellar", "gw") or scene in ("quasar", "binary")
         else None,
+        "companion": (row.get("companion_class") or "").strip() or None,
         "distance": parse_float(row["distance_pc"], row["id"], "distance_pc") or None,
         "redshift": parse_float(row["redshift"], row["id"], "redshift") or None,
     }
@@ -753,6 +761,7 @@ def header_text(objs, abouts):
             + f".mass_lo_msun = {c_short(o['mass_lo'])}, .mass_hi_msun = {c_short(o['mass_hi'])},\n"
             + f"        .accretion = {c_string(o['accretion'], rid)}, .jet = {o['jet']},\n"
             + f"        .catalog_id = {c_string(o['id'], rid)},\n"
+            + (f"        .companion = {c_string(o['companion'], rid)},\n" if o["companion"] else "")
             + f"        .caption = {c_string(o['caption'], rid)},",
             "    },",
         ]

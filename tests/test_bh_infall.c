@@ -350,6 +350,9 @@ static void scale_tests(void)
     CHECK(debris_count_scaled(BHI_STELLAR, 1., 1., 48, 0.) == debris_count(BHI_STELLAR, 1., 1., 48));
     CHECK(debris_count_scaled(BHI_STELLAR, 1., 1., 48, 1.6) == debris_count(BHI_STELLAR, 1., 1., 48));
     CHECK(debris_count_scaled(BHI_STELLAR, 1., 1., 48, .28) <= 48);
+    /* A very small positive scale clamps to the cap; it never overflows the count. */
+    CHECK(debris_count_scaled(BHI_STELLAR, 1., 1., 48, 1e-300) == 48);
+    CHECK(debris_count_scaled(BHI_STELLAR, 1., 1., 48, 1e-12) == 48);
 
     /* scale-bodies=off (mass -1) reproduces the frozen pre-change code bit for bit:
      * every packed body, every tidal row and every debris sprite. */

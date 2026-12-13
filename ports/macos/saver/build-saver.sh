@@ -8,7 +8,7 @@ saver="$dist/NCZ Black Hole.saver"
 rm -rf "$saver"
 mkdir -p "$saver/Contents/MacOS" "$saver/Contents/Resources"
 clang -arch arm64 -bundle -fobjc-arc -mmacosx-version-min=12.0 -o "$saver/Contents/MacOS/NCZBlackHoleSaver" \
-    "$here/NCZBlackHoleSaverView.m" -framework ScreenSaver -framework Cocoa
+    "$here/NCZBlackHoleSaverView.m" -framework ScreenSaver -framework Cocoa -framework IOSurface -framework QuartzCore
 cp -R "$dist/NCZ Black Hole.app" "$saver/Contents/Resources/"
 cat > "$saver/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>

@@ -81,9 +81,11 @@ static inline int debris_count_scaled(int regime, double beta, double strength,
     if (!(body_scale > 0.) || cap <= 0) return debris_count(regime, beta, strength, cap);
     int base = debris_count(regime, beta, strength, cap);
     if (base <= 0) return 0;
-    int scaled = (int)floor(base * (1.6 / body_scale) + .5);
-    if (scaled > cap) scaled = cap;
-    return scaled;
+    /* Compare in double before the int cast: a very small positive body_scale
+     * must clamp to cap, not overflow the conversion. */
+    double want = floor(base * (1.6 / body_scale) + .5);
+    if (!(want < (double)cap)) return cap;
+    return want > 0. ? (int)want : 0;
 }
 
 /* Display radius of the u-th (0..1) debris sprite of the tidal-disruption scene.

@@ -75,6 +75,8 @@
 #include "blackhole_randomize.h"
 #include "blackhole_axis.h"
 #include "blackhole_director.h"
+#include "bh_framing.h"
+#include "blackhole_mass.h"
 #include "blackhole_flight.h"
 #include "bh_noise_bake.h"
 #include "bh_fragment_maps.h"
@@ -83,6 +85,7 @@
 #include "bh_kerr.h"
 #include <stdatomic.h>
 #include "bh_beam.h"
+#include "bh_seed_log.h"
 #include "bh_infall.h"
 #include "blackhole_palette.h"
 #include "blackhole_delay.h"
@@ -94,6 +97,7 @@
 #include "blackhole_mass.h"
 #include "blackhole_galaxy.h"
 #include "bh_flight_film.h"
+#include "bh_cinematic_post.h"
 #include "ncz_harness_cfg.h"
 /* Quality class and frame budget (defined with bh_taa_enabled). */
 #include "bh_tde_quality.h"
@@ -102,6 +106,9 @@ static int bh_degraded(void);
 static void bh_budget_frame(double dt_ms);
 static void bh_scene_watch(double dt_ms);
 static const char*bh_pick_random_scene(uint32_t seed,char*out,size_t n);
+static float g_bh_star_T=22000.f,g_bh_star_sz=1.f;
+static const char *g_bh_star_name="blue giant";
+static int g_bh_star_none=0;           /* the catalog record says this system has no companion star */
 static float g_bh_obj_jet=1.f;          /* 0 when the catalog object has no jet */
 static int g_bh_scene_random;            /* scene=random: rotate, and drop scenes this GPU cannot hold */
 static double g_bh_scene_rotate_s;       /* seconds per scene when random; 0 = never */
@@ -153,6 +160,7 @@ static char g_bh_roll_note[420]="mode=off";
 #define BH_STEP_FLOOR 120
 #include "ncz_render.h"
 #include "gles3_harness_hooks.h"
+#include "gles3_harness.h"
 #include "ncz_hack_shim.h"
 #include "ncz_feed_render.h"
 #include "ncz_time_offset.h"
@@ -173,6 +181,20 @@ static float bh_doppler_mode(const char *mode){
 #ifdef NCZ_GLES3_BUILD
 extern void ncz_harness_die(int code);
 #endif
+/* The opt-in cinematic post chain (see bh_cinematic_post.h). One composite
+ * program, one 13-tap downsample and one tent upsample program, a half-float
+ * scene target, the 6 bloom levels and the exposure-histogram readback ring.
+ * Nothing here is allocated until a post option is set. */
+typedef struct {
+ int ready,refused,w,h,bloom_on,luma_valid,pbo_i;
+ GLuint program,down,up,luma_program;
+ GLuint hdr_tex,hdr_fbo;
+ GLuint level_tex[BH_POST_LEVELS],level_fbo[BH_POST_LEVELS];
+ int level_w[BH_POST_LEVELS],level_h[BH_POST_LEVELS];
+ GLuint luma_tex,luma_fbo,pbo[2];
+ float exposure; double exposure_at; unsigned long frames;
+} BhPost;
+
 typedef struct {
  GLuint program,vbo;
  char *spec_src;
@@ -207,12 +229,16 @@ typedef struct {
  char**spec_pre_dyn;       /* merged dynamic set the first bake used (owned, lives with the run) */
  int spec_pre_n;
  double mass; float lens_gain; int mass_illustrative;
- GLuint galaxy_tx,galaxy_near_tx; GLint galaxy_tex,galaxy_near_tex,galaxy_kind,galaxy_nucleus; long galaxy_cycle;
+ GLuint galaxy_tx,galaxy_near_tx,galaxy_stars_tx; GLint galaxy_tex,galaxy_near_tex,galaxy_stars_tex,galaxy_kind,galaxy_nucleus; long galaxy_cycle;
  GLuint sky_tx; GLint sky_tex,sky_ready,lens_boost,ejecta,ejecta_rate,ejecta_burst; int sky_attempted;
  BhTaa taa;
  double meter_time; float meter_gain; int meter_started; GLuint meter_fbo,meter_rb;
  GLuint delay_tx; GLint delay_loc,delay_on,shear,shear_phase,radio;
  GLuint thermal_tx; GLint thermal_loc,hardening,thermal_exposure,ember_exposure,frost_exposure,kerr_ray; float observer_inc;
+ /* Runtime palette gates: the shader treats ember/frost and the new-palette
+  * rows (u_palette_data) as uniforms, so one program serves every palette. */
+ GLint pal_ember,pal_frost,ember_transport,frost_transport,palette_data;
+ int palette_bound_a,palette_bound_b;
  float thermal[BH_THERMAL_SIZE][3];
  float thermal_ref,thermal_gain;
  GLuint observer_vao,observer_fbo,observer_tx;GLint observer_probe;double observer_at;float observer_R,observer_lens;
@@ -242,6 +268,11 @@ typedef struct {
  GLint time,resolution,seed,radius,temperature,density,rotation,inclination,orbit_rate,jet,star_density,camera_mode,palette,approach,periapsis,nebula,nebula_axis;
  GLint pal_a,pal_b,pal_mix,spin,isco,exposure,beaming,doppler,doppler_shift,jet_axis,jet_opening,jet_asymmetry,bloom,fringe,lensing,nebula_amt,hot_sector,fade,disk_out,jet_len,torus,torus_r,comp,flow,flow_extent,disk_emission,turbulence,corona,corona_extent,corona_temp,flyby,fly_t,fly_var,dmin,dmax,incl,sweep_range,sweep_phase;
  GLint palette_phase,palette_rate,palette_contrast,nebula_scheme,tonemap,structure,disk_swirl;
+ /* Cinematic disk (FB1640): five option uniforms and the lazily baked
+  * Planck x CIE table the blackbody option samples. */
+ GLint disk_blackbody,disk_core,pr_glow,noise_dual,thickness_floor,bb_lut;
+ GLuint bb_lut_tx;
+ int bb_lut_ready;
  // Handoff viewing geometry: observer inclination and sky position angle are
  // applied in the shader so the disk and its lensed images turn together;
  // spin_axis is the disk-orientation quaternion (xyz axis, w angle).
@@ -267,9 +298,20 @@ typedef struct {
  // so the floor tier can hold 30fps on Intel iGPU.
  GLint max_steps,lite_u,victim_u,victim2_u;
  /* scene uniforms (blackhole_scenes.h) */
- GLint sc_holes,sc_scn,sc_gw,sc_gw2,sc_fx,sc_tde,sc_tde2,sc_tde3,sc_tidal,sc_gal,sc_gal2,sc_zoom;
+ GLint sc_holes,sc_scn,sc_gw,sc_gw2,sc_fx,sc_tde,sc_tde2,sc_tde3,sc_tidal,sc_gal,sc_gal2,sc_zoom,sc_fold,sc_star;
  BhSceneFrame sf;
  BhDirector dir;int dir_ready;float frame[2];
+ /* The opening camera (bh_framing.h): the close framing the director's first
+  * shot starts at, so frame 1 shows a shadow at least a quarter of the frame
+  * height instead of a speck from a far-out zoom. 0 = not resolved yet. */
+ double open_rs;
+ /* Mass drawn from the launch seed alone; frames the opening shot (Bh.open_dmin). */
+ double open_mass;
+ /* The legacy pass's own eye distance and lens for this frame, published
+  * per frame for the harness's opening-camera readout (bh_shadow_reading).
+  * The legacy/shader-side camera has no CPU-resolved eye, so scene_rs stays
+  * negative (unresolved) there and the readout reports no single eye. */
+ float scene_rs, scene_lens;
  GLuint film_program,film_fbo,film_tex;int film_w,film_h,film_ready;
  BhFlight flight; int flight_ready;
  GLint flight_view,flight_beta,flight_velocity,flight_dust,flight_film;
@@ -285,8 +327,7 @@ typedef struct {
   * viewing geometry while a palette change does not. -1 = not drawn yet. */
  long cycle_k;
  long palette_cycle;
- int palette_now, palette_prev, palette_bound_a, palette_bound_b;
- GLint palette_data;
+ int palette_now, palette_prev;
  float last_fade;
  double started;
  /* frame pacing + adaptive quality (see bh_pace) */
@@ -347,6 +388,7 @@ typedef struct {
  int beam_w,beam_h,beam_observed;
  GLenum beam_format;
  double beam_fwhm,beam_uas,beam_probe_at;
+ BhPost post;
 } State;
 #ifdef NCZ_SDL
 static double now(void){return ncz_now();}
@@ -385,11 +427,19 @@ typedef struct {
  int flightcam,flight_shot,flight_plan;
  int flyby;                    /* 0 auto, 1..8 types, 9 random */
  double interval,ptrans,speed,dmin,dmax,duration;
+ /* Bit 0: dmin comes from the mass distance law, bit 1: dmax does (neither was set by an option or preset). */
+ int dist_mass;
+ /* The distances the director's opening shot is framed with. Equal to dmin and
+  * dmax unless the mass law supplied them: then they follow the mass drawn from
+  * the launch seed alone (no catalog object), so a very massive named object
+  * does not open with the shadow overfilling the frame. */
+ double open_dmin,open_dmax;
  float incl,spin,exposure,beaming,doppler,doppler_shift,jet_axis,jet_opening,jet_asymmetry,bloom,fringe,nebula,hot,lensing,disk_out,jet_len,torus,comp,flow,flow_extent,disk_emission,turbulence,corona,corona_extent,corona_temp;
  int adaptive,enh;
  uint32_t seed;
  BhSceneCfg sc;
  float tonemap,structure,disk_swirl,jet_duty,photon_ring,bright_stars,images;int drift;
+ float disk_blackbody,disk_core,pr_glow,noise_dual,thickness_floor;
  float sweep_range,sweep_phase;                        /* flyby=sweep */
  float disk_incl,disk_pa,disk_tilt,spin_incl,spin_pa;   /* -1 = auto (per-launch) */
  float spin_sign;        /* 0 = auto (per-launch draw), +1 prograde, -1 retrograde */
@@ -400,6 +450,10 @@ typedef struct {
  int promo;              /* bottom-centre project URL line (default on) */
  int facts;              /* rotating fact line under the promo (default on) */
  float jet_beaming,jet_precess,jet_width;int jet_color;
+ /* Cinematic post (FB1639). All default off; post is the single gate that
+  * decides whether the HDR/bloom/composite chain runs at all. */
+ int hdr_mode,bloom_mode,ae_mode,tm_mode,post;
+ float grade;
 } BhOpts;
 /* The harness parses the merged (generic + Black Hole) option set before any
  * Wayland or EGL work and owns it; this hack only reads the resolved values. */
@@ -480,6 +534,11 @@ void ncz_hack_preinit(int argc, char **argv){
  for(int i=1;i<argc;i++){if(!argv[i])continue;
   if(!strncmp(argv[i],"--randomize=",12))arg_mode=argv[i]+12;
   else if(!strncmp(argv[i],"--seed=",7))arg_seed=argv[i]+7;
+  /* --dump-shaders writes the assembled shader sources to the directory in
+   * NCZ_BH_DUMP_SHADERS (off by default; see bh_dump_shader). */
+  else if(!strcmp(argv[i],"--dump-shaders")){
+   if(!getenv("NCZ_BH_DUMP_SHADERS"))setenv("NCZ_BH_DUMP_SHADERS","shaders-dump",1);
+  }
   else if(!strcmp(argv[i],"--dump-schema")||!strcmp(argv[i],"--dump-schema-json")||
           !strcmp(argv[i],"--dump-schema-common")||!strcmp(argv[i],"--help")||
           !strcmp(argv[i],"--list-options")||!strcmp(argv[i],"--list-presets")||
@@ -630,7 +689,7 @@ static void bh_resolve(void){
  if(strcmp(fp,"auto")&&strcmp(fp,"off")&&b->flight_plan<0){fprintf(stderr,"unknown flightplan: %s\n",fp);exit(2);}
 
  b->interval=ncz_opts_get_float(&g_o,"cycle-interval");b->ptrans=ncz_opts_get_float(&g_o,"palette-transition");
- b->speed=ncz_opts_get_float(&g_o,"speed");b->dmin=ncz_opts_get_float(&g_o,"distance-min");b->dmax=ncz_opts_get_float(&g_o,"distance-max");
+ b->speed=ncz_opts_get_float(&g_o,"speed");b->dmin=ncz_opts_get_float(&g_o,"distance-min");b->dmax=ncz_opts_get_float(&g_o,"distance-max");b->dist_mass=0;b->open_dmin=b->open_dmax=0.;
  b->duration=ncz_opts_get_float(&g_o,"duration");b->incl=(float)ncz_opts_get_float(&g_o,"inclination");
  b->sweep_range=(float)ncz_opts_get_float(&g_o,"sweep-range");
  b->sweep_phase=(float)ncz_opts_get_float(&g_o,"sweep-phase");
@@ -660,6 +719,11 @@ static void bh_resolve(void){
  b->disk_out=(float)ncz_opts_get_float(&g_o,"disk-outer");b->jet_len=(float)ncz_opts_get_float(&g_o,"jet-length");
  b->flow=(float)flow_id(ncz_opts_get(&g_o,"flow"));b->flow_extent=(float)ncz_opts_get_float(&g_o,"flow-extent");
  b->disk_emission=(float)ncz_opts_get_float(&g_o,"disk-emission");b->turbulence=(float)ncz_opts_get_float(&g_o,"turbulence");b->disk_swirl=(float)ncz_opts_get_float(&g_o,"disk-swirl");
+ b->disk_blackbody=!strcmp(ncz_opts_get(&g_o,"disk-blackbody"),"on")?1.f:0.f;
+ b->disk_core=(float)ncz_opts_get_float(&g_o,"disk-core");
+ b->pr_glow=(float)ncz_opts_get_float(&g_o,"photon-ring-glow");
+ b->noise_dual=!strcmp(ncz_opts_get(&g_o,"disk-noise-mode"),"dual")?1.f:0.f;
+ b->thickness_floor=(float)ncz_opts_get_float(&g_o,"disk-thickness-floor");
  b->corona=(float)ncz_opts_get_float(&g_o,"corona");b->corona_extent=(float)ncz_opts_get_float(&g_o,"corona-extent");b->corona_temp=(float)ncz_opts_get_float(&g_o,"corona-temperature");
  /* Retain the old quasar preset plate when its environment is disabled. */
  if(!strcmp(ncz_opts_get(&g_o,"environment"),"off") &&
@@ -728,6 +792,17 @@ static void bh_resolve(void){
   b->jet_precess=ENH("jet-precession",1.f)(float)ncz_opts_get_float(&g_o,"jet-precession"));
   b->jet_width=ENH("jet-width",1.f)(float)ncz_opts_get_float(&g_o,"jet-width"));
   b->jet_color=jet_color_id(ncz_opts_get(&g_o,"jet-color"));
+ /* Cinematic post (FB1639): each effect is its own option and every one of
+  * them defaults off. post stays 0 unless one is set, so the default launch
+  * compiles no post program and renders the existing path unchanged. */
+ b->hdr_mode=!strcmp(ncz_opts_get(&g_o,"hdr"),"on");
+ b->bloom_mode=!strcmp(ncz_opts_get(&g_o,"bloom-mode"),"karis");
+ b->ae_mode=!strcmp(ncz_opts_get(&g_o,"auto-exposure-mode"),"histogram");
+ b->grade=(float)ncz_opts_get_float(&g_o,"grade");
+ {const char *tm=ncz_opts_get(&g_o,"tonemap");
+  b->tm_mode=!strcmp(tm,"aces")?2:!strcmp(tm,"agx")?3:!strcmp(tm,"luminance")?1:0;
+  if(b->enh&&!ncz_opts_is_set(&g_o,"tonemap"))b->tm_mode=1;}
+ b->post=b->hdr_mode||b->bloom_mode||b->ae_mode||b->grade>0.f||b->tm_mode==3;
 #undef ENH   /* never exactly edge-on (aliased 1-pixel disk) */
   /* Higher-order disk images ride the integrated path only: the thin-lens
    * light mode has no ray march whose plane crossings to count, so it is
@@ -867,11 +942,26 @@ static void bh_view_geom(State*s,double t,float*incl,float*pa){
 /* Option overrides, applied after any draw. Called from init and from a
  * re-draw, so it must stay idempotent per draw (it multiplies into the values
  * the draw just produced, never into values it already scaled). */
+/* Disk temperature follows the hole's mass class (thin-disk T ~ M^-1/4 at a fixed Eddington ratio, compressed so the
+ * three classes stay on screen): stellar disks run hot, supermassive ones cooler and redder. 1 = no mass known or the
+ * user set a temperature. Set once the mass is resolved. */
+static float g_bh_mass_temp=1.f,g_bh_mass_jet=1.f;
+static const char *g_bh_spin_basis="";  /* "set" (user), "est" (catalog), "drawn" (seeded by mass class), "" (none) */
+/* True when the user fixed this option (the launcher lists those in NCZ_HACK_PINNED; a direct run has no list, so any
+ * value that was set counts). A randomize roll or the engine default is not pinned, so the mass class may adjust it. */
+static int bh_user_pinned(const char *name){
+ const char *list=getenv("NCZ_HACK_PINNED");
+ if(!list)return ncz_opts_is_set(&g_o,name)!=0;
+ size_t n=strlen(name);
+ for(const char *q=list;(q=strstr(q,name));q+=n)
+  if((q==list||q[-1]==',')&&(q[n]==','||q[n]==0))return 1;
+ return 0;
+}
 static void bh_apply_overrides(State*s){
  s->v[3]*=(float)ncz_opts_get_float(&g_o,"disk-brightness");
- s->v[7]*=(float)ncz_opts_get_float(&g_o,"jet")*g_bh_obj_jet;
+ s->v[7]*=(float)ncz_opts_get_float(&g_o,"jet")*g_bh_obj_jet*g_bh_mass_jet;
  s->v[8]*=(float)ncz_opts_get_float(&g_o,"star-density")*((!strcmp(ncz_gpu_class_current(),"weak")&&!ncz_opts_is_set(&g_o,"star-density"))?0.5f:1.f);
- s->v[2]*=(float)ncz_opts_get_float(&g_o,"temperature");
+ s->v[2]*=(float)ncz_opts_get_float(&g_o,"temperature")*(ncz_opts_is_set(&g_o,"temperature")?1.f:g_bh_mass_temp);
  s->v[4]*=(float)ncz_opts_get_float(&g_o,"rotation-speed")*(1.f+1.5f*g_b.spin);
  s->v[42]*=(float)ncz_opts_get_float(&g_o,"precession");
  if(g_b.incl>=0)s->v[5]=g_b.incl*0.01745329f;
@@ -941,7 +1031,9 @@ static void bh_redraw_geometry(State*s,uint32_t z){
   if(deg<1.f)deg=1.f; if(deg>88.f)deg=88.f;
   s->v[5]=deg*0.01745329f;
  }
- bh_flyby_axis(s->v,g_b.flyby,s->axis_override);
+ /* The quasar's jets lie along the disk axis; a randomly drawn axis often points at the camera and hides them.
+  * Keep the axis on the orbit pole (as a fixed flyby does) so the camera sits above the disk plane and both lobes show. */
+ bh_flyby_axis(s->v,(g_b.sc.scene==BH_SC_QUASAR&&g_b.flyby==0)?1:g_b.flyby,s->axis_override);
  fprintf(stderr,"[diag] blackhole launch seed=%u cycle=%ld re-roll=1 inclination=%.2f "
                 "palette=%d flyby=%d periapsis=%.3f disk_axis=(%.3f,%.3f,%.3f,wobble=%.3f) "
                 "orbit_e=%.3f orbit_omega=%.3f path_e_swing=%.3f\n",
@@ -1104,6 +1196,7 @@ static void bh_telemetry_fields(State*s,double bt,double anim_t,int rw,int rh,fl
  if(s->v[12]>0.f){f->has_periapsis=1;f->periapsis_rs=bh_flight_active()&&s->flight_ready?s->flight.conic.rp:bh_periapsis(s);}
  if(cam_rs>1){f->has_inclination=1;f->inclination_deg=s->observer_inc;}
  f->has_spin=1;f->spin=g_b.spin==0?0:copysignf(g_b.spin,s->v[4]);
+ snprintf(f->spin_basis,sizeof f->spin_basis,"%s",g_bh_spin_basis);
  f->isco_rs=bh_disk_edge(g_b.spin,s->v[4]);
  if(s->kerr.active){
   f->spin=g_b.spin;
@@ -1422,22 +1515,10 @@ static void bh_draw_outlined(const bho_layout*l,int w,int h,const int dark[BHO_Q
  int fh=bho_font_height(l->font),r=1;
  for(int i=0;i<l->n;i++){int sc=fh>0?l->b[i].px/fh:1;if(sc>r)r=sc;}
  static const int o[8][2]={{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{1,-1},{-1,1},{1,1}};
- /* Outline only the blocks in amber ink. A block switched to dark ink sits on
-  * a bright background where the dark text already has the contrast; an
-  * amber outline as wide as the strokes there buried the text in a halo of
-  * about the background's own brightness. */
  bho_layout t=*l;
  for(int k=0;k<8;k++){
-  int m=0;
-  for(int i=0;i<l->n;i++){
-   int q=l->b[i].q;
-   if(dark&&q>=0&&q<BHO_QINKS&&dark[q])continue;
-   t.b[m]=l->b[i];
-   t.b[m].x=l->b[i].x+(float)(o[k][0]*r);t.b[m].y=l->b[i].y+(float)(o[k][1]*r);
-   m++;
-  }
-  t.n=m;
-  if(m)bho_draw_ink(&t,w,h,inv);
+  for(int i=0;i<l->n;i++){t.b[i].x=l->b[i].x+(float)(o[k][0]*r);t.b[i].y=l->b[i].y+(float)(o[k][1]*r);}
+  bho_draw_ink(&t,w,h,inv);
  }
  bho_draw_ink(l,w,h,dark);
 }
@@ -1579,9 +1660,12 @@ static void bh_draw_promo(int w,int h,double bt,const float *scene){
    bho_layout name=g_fact_lay,run=g_fact_lay;
    name.n=1;run.b[0]=g_fact_lay.b[g_fact_lay.n-1];run.n=1;
    if(g_fact_lay.n==2)bh_draw_outlined(&name,w,h,fd);
-   bho_set_clip(1,(int)g_marq_x0,0,(int)(g_marq_x1-g_marq_x0),h);
+   GLboolean sc=glIsEnabled(GL_SCISSOR_TEST);GLint box[4];glGetIntegerv(GL_SCISSOR_BOX,box);
+   glEnable(GL_SCISSOR_TEST);
+   glScissor((GLint)g_marq_x0,0,(GLsizei)(g_marq_x1-g_marq_x0),h);
    bh_draw_outlined(&run,w,h,fd);
-   bho_set_clip(0,0,0,0,0);
+   glScissor(box[0],box[1],box[2],box[3]);
+   if(!sc)glDisable(GL_SCISSOR_TEST);
   }else bh_draw_outlined(&g_fact_lay,w,h,fd);
  }
 }
@@ -1664,6 +1748,63 @@ static int bh_flight_active(void){
  return g_b.flightcam && g_b.sc.scene==BH_SC_SINGLE &&
  (g_b.flyby==0 || g_b.flyby==BH_FLY_DIRECTOR || g_b.flight_plan>=0 || g_b.flight_shot>=0);
 }
+/* 512-entry Planck x CIE 1931 table for the disk-blackbody option. The scene
+ * shader samples it by log temperature, so an observed temperature g*T selects
+ * the blackbody chromaticity directly. Entries are normalised to unit
+ * luminance: the table supplies hue only and the shader's transport keeps the
+ * brightness law (beaming and gravitational redshift). Baked on first use, so
+ * the default path never pays for the table or the texture. */
+static double bh_cie_g(double x,double mu,double s1,double s2){
+ double t=(x-mu)/(x<mu?s1:s2);
+ return exp(-.5*t*t);
+}
+static int bh_bb_bake(State *s){
+ /* 1 baked, -1 failed (not tried again: one bake per run). */
+ if(s->bb_lut_ready)return s->bb_lut_ready>0;
+ float *tex=(float*)calloc(512*4,sizeof *tex);
+ if(!tex){s->bb_lut_ready=-1;return 0;}
+ const double lo=900.,hi=32000.,hc=6.62607015e-34*2.99792458e8,kl=1.380649e-23;
+ for(int i=0;i<512;i++){
+  double kelvin=lo*pow(hi/lo,(double)i/511.),X=0.,Y=0.,Z=0.;
+  for(int nm=380;nm<=780;nm+=5){
+   double lam=nm*1e-9;
+   double planck=2.*hc*2.99792458e8/pow(lam,5.)/(exp(hc/(lam*kl*kelvin))-1.);
+   double xb=1.056*bh_cie_g(nm,599.8,37.9,31.0)+0.362*bh_cie_g(nm,442.0,16.0,26.7)-0.065*bh_cie_g(nm,501.1,20.4,26.2);
+   double yb=0.821*bh_cie_g(nm,568.8,46.9,40.5)+0.286*bh_cie_g(nm,530.9,16.3,31.1);
+   double zb=1.217*bh_cie_g(nm,437.0,11.8,36.0)+0.681*bh_cie_g(nm,459.0,26.0,13.8);
+   X+=planck*xb;Y+=planck*yb;Z+=planck*zb;
+  }
+  double r=fmax(3.2406*X-1.5372*Y-0.4986*Z,0.);
+  double g=fmax(-0.9689*X+1.8758*Y+0.0415*Z,0.);
+  double b=fmax(0.0557*X-0.2040*Y+1.0570*Z,0.);
+  double lum=0.2126*r+0.7152*g+0.0722*b;
+  if(lum<1e-12)lum=1.;
+  tex[4*i+0]=(float)(r/lum);tex[4*i+1]=(float)(g/lum);tex[4*i+2]=(float)(b/lum);tex[4*i+3]=1.f;
+ }
+ /* An error left by an earlier call must not count against the upload. */
+ for(int k=0;k<16&&glGetError()!=GL_NO_ERROR;k++){}
+ glGenTextures(1,&s->bb_lut_tx);
+ glBindTexture(GL_TEXTURE_2D,s->bb_lut_tx);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,512,1,0,GL_RGBA,GL_FLOAT,tex);
+ free(tex);
+ s->bb_lut_ready=glGetError()==GL_NO_ERROR?1:-1;
+ if(s->bb_lut_ready<0){
+  glDeleteTextures(1,&s->bb_lut_tx);s->bb_lut_tx=0;
+  fprintf(stderr,"[diag] blackhole disk-blackbody: color table upload failed; the disk keeps its own ramp\n");
+ }
+ return s->bb_lut_ready>0;
+}
+static int bh_bb_bind(State *s){
+ if(!bh_bb_bake(s))return 0;
+ glActiveTexture(GL_TEXTURE15);glBindTexture(GL_TEXTURE_2D,s->bb_lut_tx);
+ glUniform1i(s->bb_lut,15);
+ glActiveTexture(GL_TEXTURE0);
+ return 1;
+}
 /* The launch-day season is resolved once in init_blackhole and cached, so
  * both the shader-variant selection and the per-cycle seasonal selection use
  * the same value without re-reading the clock or the date override. */
@@ -1698,17 +1839,27 @@ static void bh_frame_uniforms(State*s,double t,double treal){
   pa=s->palette_prev;
   pm=sstep(0,(float)tr,(float)tb);
  }
+ /* Rows 0-8 carry u_pal_a's new-palette block and rows 9-17 u_pal_b's. An
+  * endpoint that is not a new palette uploads a zeroed block, so the shader
+  * never reads a stale or uninitialised row. */
  if(s->palette_data>=0&&(pa!=s->palette_bound_a||pb!=s->palette_bound_b)){
-  if(bh_new_palette(pa)||bh_new_palette(pb)){
-   float data[2][BH_PALETTE_PARAMS][4];
-   bh_palette_uniforms(bh_new_palette(pa),data[0]);
-   bh_palette_uniforms(bh_new_palette(pb),data[1]);
-   glUniform4fv(s->palette_data,2*BH_PALETTE_PARAMS,&data[0][0][0]);
-  }
+  float data[2][BH_PALETTE_PARAMS][4];
+  bh_palette_uniforms(bh_new_palette(pa),data[0]);
+  bh_palette_uniforms(bh_new_palette(pb),data[1]);
+  glUniform4fv(s->palette_data,2*BH_PALETTE_PARAMS,&data[0][0][0]);
   s->palette_bound_a=pa;
   s->palette_bound_b=pb;
  }
  glUniform1f(s->pal_a,(float)pa);glUniform1f(s->pal_b,(float)pb);glUniform1f(s->pal_mix,pm);
+ /* Runtime palette gates: ember and frost are flagged per palette pair. */
+ if(s->pal_ember>=0){
+  int ember=(pa==BH_PALETTE_EMBER||pb==BH_PALETTE_EMBER);
+  int frost=(pa==BH_PALETTE_FROST||pb==BH_PALETTE_FROST);
+  glUniform1f(s->pal_ember,ember?1.f:0.f);
+  glUniform1f(s->pal_frost,frost?1.f:0.f);
+  glUniform1f(s->ember_transport,(float)BH_EMBER_TRANSPORT);
+  glUniform1f(s->frost_transport,(float)BH_FROST_TRANSPORT);
+ }
  float edge=bh_disk_edge(b->spin,s->v[4]);
  glUniform1f(s->spin,b->spin);glUniform1f(s->isco,edge);
  if(s->thermal_tx&&(pa==BH_PALETTE_THERMAL||pb==BH_PALETTE_THERMAL)){
@@ -1725,6 +1876,9 @@ static void bh_frame_uniforms(State*s,double t,double treal){
  glUniform1f(s->bloom,b->bloom);glUniform1f(s->fringe,b->fringe);
  glUniform1f(s->disk_out,b->disk_out);glUniform1f(s->jet_len,b->jet_len);glUniform1f(s->torus,b->torus);glUniform1f(s->torus_r,b->disk_out*2.6f);glUniform1f(s->comp,b->comp);glUniform1f(s->flow,b->flow);glUniform1f(s->flow_extent,b->flow_extent);glUniform1f(s->disk_emission,b->disk_emission);glUniform1f(s->turbulence,b->turbulence);glUniform1f(s->corona,b->corona);glUniform1f(s->corona_extent,b->corona_extent);glUniform1f(s->corona_temp,b->corona_temp);
  glUniform1f(s->tonemap,b->tonemap);glUniform1f(s->structure,b->structure);glUniform1f(s->disk_swirl,bh_lite()?0.f:b->disk_swirl);
+ glUniform1f(s->disk_blackbody,b->disk_blackbody);glUniform1f(s->disk_core,b->disk_core);glUniform1f(s->pr_glow,b->pr_glow);glUniform1f(s->noise_dual,b->noise_dual);glUniform1f(s->thickness_floor,b->thickness_floor);
+ /* Without the table the disk keeps its own color ramp. */
+ if(b->disk_blackbody>0.f&&!bh_bb_bind(s))glUniform1f(s->disk_blackbody,0.f);
 glUniform1f(s->photon_ring,b->photon_ring);glUniform1f(s->bright_stars,b->bright_stars);glUniform1f(s->images,b->images);glUniform1f(s->enh,(float)b->enh);
 {/* Quasar jet precession. Observed precessing jets (OJ 287, 3C 84, M87) sweep a cone of a few to about ten degrees
   * over periods of roughly 10 to 25 years, and the brightness follows the viewing angle through Doppler beaming.
@@ -1799,13 +1953,52 @@ glUniform1f(s->jet_beaming,b->jet_beaming);glUniform1f(s->jet_precess,b->jet_pre
  }else if(b->flyby==BH_FLY_DIRECTOR){
   if(!s->dir_ready){
    int sc=b->sc.scene;
+   /* The opening shot is framed with the opening distances; when the mass
+    * law supplied the distances, the shown object's own mass takes over
+    * from the second shot on (below). */
+   double umin=b->dist_mass?b->open_dmin:b->dmin,umax=b->dist_mass?b->open_dmax:b->dmax;
    double nr=sc?BH_SC_DMIN[sc]:fmax(b->disk_out*0.95,6.),fr=sc?BH_SC_DMAX[sc]*1.2:fmin(b->disk_out*1.9,48.);
-   if(b->dmin>0)nr=fmax(b->dmin,3.4);
-   if(b->dmax>0)fr=b->dmax;
+   if(umin>0)nr=fmax(umin,3.4);
+   if(umax>0)fr=umax;
    if(fr<nr*1.3)fr=nr*1.3;
-   if(b->enh&&sc==BH_SC_SINGLE&&b->dmin<=0&&b->dmax<=0)
+   if(b->enh&&sc==BH_SC_SINGLE&&umin<=0&&umax<=0)
     bhd_enhanced_init(&s->dir,s->launch_seed^0x5bd1e995u);
    else bhd_init(&s->dir,s->launch_seed^0x5bd1e995u,nr,fr);
+   /* Opening camera: start the first shot at the closest framing that still
+    * shows a shadow of at least BFW_MIN_SHADOW_FRAC of the frame height
+    * (src/bh_framing.h), never wider than the shot's own near distance. A
+    * preset's declared open_rs is a CLOSER option only: it wins when it sits
+    * inside the scene's near distance and is ignored when it would open the
+    * shot wider than the scene allows. */
+   {double lens=ncz_opts_get_float(&g_o,"lens");
+    if(!(lens>0))lens=(b->enh&&sc==BH_SC_SINGLE&&b->flyby==BH_FLY_DIRECTOR)?(double)BH_ENH_LENS:1.0;
+    /* An exempt shot (a deliberate dolly, e.g. galaxy-zoom) opens at the
+     * open_rs its table entry declares -- the dive's far start, 26000 r_s
+     * for galaxy-zoom -- NOT at the scene's near distance: the 25%
+     * first-frame floor and the furthest-ok boundary deliberately do not
+     * apply to it (docs/BLACKHOLE-FRAMING.md), so the shadow cap is not
+     * clamped onto it. Only the director's own floor (BFW_MIN_OPEN_RS
+     * inside bhd_open) still applies. bfw_opening_for_cam() is the one
+     * place this decision lives, so the engine and the tests cannot drift
+     * apart. */
+    const BhOpenCam*cam=bh_open_cam_find(ncz_opts_get(&g_o,"preset"));
+    s->open_rs=bfw_opening_for_cam(cam,nr,BFW_DEFAULT_FOV,lens);
+    bhd_open(&s->dir,s->open_rs);
+    const char *pname=ncz_opts_get(&g_o,"preset");
+    fprintf(stderr,"[diag] opening camera: %s opens at %.2f r_s (near %.1f, lens %.2f), "
+                   "shadow %.0f%% of frame height (floor %.0f%%)\n",
+            pname&&pname[0]?pname:"(no preset)",
+            s->open_rs,nr,lens,
+            100.0*bfw_shadow_height_frac(s->open_rs,BFW_DEFAULT_FOV,lens),
+            100.0*BFW_MIN_SHADOW_FRAC);
+   }
+   /* The first shot is planned; every later shot reads the director's
+    * near and far distances, which follow the mass law when it set them. */
+   if(b->dist_mass){
+    double mn=fmax(b->dmin,3.4),mf=b->dmax>0?b->dmax:s->dir.far_;
+    if(mf<mn*1.3)mf=mn*1.3;
+    s->dir.near_=mn;s->dir.far_=mf;
+   }
    s->dir_ready=1;
   }
   float cp[3];
@@ -1849,6 +2042,17 @@ glUniform1f(s->jet_beaming,b->jet_beaming);glUniform1f(s->jet_precess,b->jet_pre
  }else{
   glUniform4f(s->camo,0,0,0,0);
   s->geom_cam[3]=0.f;
+  s->scene_rs=bh_cam_rs(s);
+  s->scene_lens=s->v[1]>0.f?s->v[1]:1.f;
+  /* The runtime clamp (src/gles3_harness.h): hold the legacy pass's published
+   * eye at or inside the furthest distance the shadow allows, for its actual
+   * lens, so the harness readout and any holder of this camera cannot drift
+   * past the boundary into a sub-floor shadow. The clamp itself refuses any
+   * non-positive distance (ncz_harness_clamp_camera returns it unchanged for
+   * r_rs <= 1), so a negative scene_rs (the shader-side camera, unresolved on
+   * the CPU) is left alone here by the > 1.f guard below -- there is no
+   * distance to clamp, and bh_shadow_reading() reports no single eye for it. */
+  if(s->scene_rs>1.f)s->scene_rs=(float)ncz_harness_clamp_camera(s->scene_rs,BFW_DEFAULT_FOV,s->scene_lens);
  }
  /* Explicit framing (--frame-x/--frame-y) adds to the director's framing. */
  float fox=(float)ncz_opts_get_float(&g_o,"frame-x"),foy=(float)ncz_opts_get_float(&g_o,"frame-y");
@@ -1891,11 +2095,69 @@ glUniform1f(s->jet_beaming,b->jet_beaming);glUniform1f(s->jet_precess,b->jet_pre
   glUniform1f(s->nebula_amt,b->nebula*f->zoom[2]);
   fade=fminf(fade,f->fade);
  }else{s->sf.zoom[1]=1.f;}
+ if(s->sc_star>=0)glUniform2f(s->sc_star,g_bh_star_T,g_bh_star_sz);
+ /* Folded disk (single scene): strength, pericenter radius of the frozen debris stream, flow phase, seed. */
+ if(s->sc_fold>=0){
+  float fr=b->disk_out*.35f;if(fr<4.f)fr=4.f;if(fr>12.f)fr=12.f;
+  glUniform4f(s->sc_fold,((b->sc.scene==0||b->sc.scene==1||b->sc.scene==2||b->sc.scene==5||b->sc.scene==BH_SC_QUASAR||b->sc.scene==BH_SC_GALAXY)&&!strcmp(ncz_opts_get(&g_o,"folded-disk"),"on"))?1.f:0.f,
+              fr,40.f+(float)t,(float)(b->seed%977u));
+ }
  /* Captures represent scene radiance, not the presentation fade at a cycle cut. */
  if(ncz_opts_get(&g_o,"capture")[0])fade=1.f;
  glUniform1f(s->fade,fade);
  s->last_fade=fade;
 }
+
+/* The shared harness's opening-camera hook (src/gles3_harness.h): the shadow
+ * height as a fraction of the frame height for the frame about to be drawn,
+ * with the telemetry angle in degrees written to *deg_out (the HUD's "shadow
+ * N deg", the shadow's angular diameter), or a negative value when this frame
+ * has no single resolved eye (the legacy analytic and flight paths, and every
+ * frame before the first draw). The harness logs it on frame 1; the engine
+ * itself prints the same readout once per launch. */
+static State *g_bh_state;   /* the live engine, for the harness hook */
+static double bh_shadow_reading(State *s, double *deg_out) {
+    int sc = g_b.sc.scene;
+    /* The shader's projection is a fixed BFW_DEFAULT_FOV; the zoom lives in
+     * u_radius (the `lens` below), which is exactly the geometry the framing
+     * rule in src/bh_framing.h uses. Reading the same two numbers here keeps
+     * the HUD's "shadow N deg" and the opening rule from disagreeing. */
+    const double fov = BFW_DEFAULT_FOV;
+    double rs, lens;
+    int single = 1;                       /* resolve a single-hole shadow angle? */
+    if (s->geom_cam[3] > 0.5f) {          /* director, probe, flight: a single eye in r_s */
+        rs = sqrt((double)s->geom_cam[0] * s->geom_cam[0] +
+                  (double)s->geom_cam[1] * s->geom_cam[1] +
+                  (double)s->geom_cam[2] * s->geom_cam[2]);
+        lens = s->v[1] > 0.f ? s->v[1] : 1.0;
+    } else if (g_b.flyby == 0) {
+        /* The legacy analytic pass: the eye is solved inside the shader, so
+         * the only eye this frame has is the one the legacy pass published
+         * per frame into scene_rs/scene_lens. The publication is guarded:
+         * a non-positive scene_rs (the pass left the eye unresolved, a
+         * shader-side camera) or a non-positive scene_lens is refused HERE,
+         * before any use, so neither stale nor uninitialised state can reach
+         * the fraction below. */
+        if (!(s->scene_rs > 0.f) || !(s->scene_lens > 0.f)) return -1.0;
+        rs = s->scene_rs;
+        lens = s->scene_lens;
+        /* The scenes draw several holes, so a single-hole "shadow deg"
+         * would be a lie: the angle is resolved for the single hole only. */
+        single = (sc == BH_SC_SINGLE);
+    } else {
+        return -1.0;                      /* no single resolved eye */
+    }
+    if (!(rs > 1.0) || !(lens > 0.0)) return -1.0;
+    if (deg_out && single) *deg_out = bh_mass_shadow(rs);
+    return bfw_shadow_height_frac(rs, fov, lens);
+}
+
+double ncz_hack_shadow_height_frac(double *deg_out) {
+    if (deg_out) *deg_out = 0.0;
+    if (!g_bh_state) return -1.0;
+    return bh_shadow_reading(g_bh_state, deg_out);
+}
+
 static int bh_uses_palette(int palette){
  if(g_b.seasonal>=0)return g_b.seasonal==palette;
  for(int i=0;i<g_b.npal;i++)if(g_b.pal_seq[i]==palette)return 1;
@@ -1911,9 +2173,19 @@ static int bh_uses_new_palettes(void){
  for(int i=0;i<g_b.npal;i++)if(bh_new_palette(g_b.pal_seq[i]))return 1;
  return 0;
 }
+/* The spiral-arm galaxy also renders as a host galaxy behind a quasar or a
+ * supermassive single-hole scene, not only in the dedicated BH_SC_GALAXY zoom. */
+static int bh_galaxy_host(void){
+ return g_b.sc.scene==BH_SC_QUASAR||
+        (g_b.sc.scene==BH_SC_SINGLE&&!strcmp(ncz_opts_get(&g_o,"environment"),"supermassive"));
+}
+/* BH_THERMAL compiles the thermal transport in. Which endpoint uses it is a
+ * run-time decision in the shader (u_pal_a/u_pal_b, u_pal_ember, u_pal_frost);
+ * the new palettes read their transport from u_palette_data, so they need the
+ * same code compiled. */
 static int bh_uses_thermal(void){
  return bh_uses_palette(BH_PALETTE_THERMAL)||bh_uses_palette(BH_PALETTE_EMBER)||bh_uses_palette(BH_PALETTE_FROST)
-        ||bh_uses_palette(BH_PALETTE_LILAC);
+        ||bh_uses_palette(BH_PALETTE_LILAC)||bh_uses_new_palettes();
 }
 #ifdef NCZ_SDL
 #define bh_free_shader_source SDL_free
@@ -1965,12 +2237,11 @@ static char *load(const State *s,int sprite){
  const char*tde_quality=ncz_opts_get(&g_o,"quality");
  int tde_solid=!sprite&&g_b.sc.scene==BH_SC_TDE&&bh_tde_solid_allowed((const char*)glGetString(GL_RENDERER),tde_quality,bh_lite());
  if(!sprite&&g_b.sc.scene==BH_SC_TDE)fprintf(stderr,"[diag] blackhole tidal bodies=%s\n",tde_solid?"solid":"ellipsoid");
- /* Leave room for all palette, disk, Kerr, camera, sprite and tidal defines. */
+ /* Leave room for all palette, disk, Kerr, camera, sprite, tidal and host-galaxy defines. */
  char def[640];
  int dl=snprintf(def,sizeof def,"#define BH_SCENE %d\n#define BH_LIGHT %d\n#define BH_THERMAL %d\n"
-                 "#define BH_INFALL_CAMERA %d\n%s%s%s%s%s%s%s%s%s%s",
-                 g_b.sc.scene,g_b.sc.light,bh_uses_thermal(),body_camera,
-                 bh_uses_new_palettes()?"#define BH_NEW_PALETTES 1\n":"",
+                 "#define BH_INFALL_CAMERA %d\n#define BH_HOST_GALAXY %d\n%s%s%s%s%s%s%s%s%s",
+                 g_b.sc.scene,g_b.sc.light,bh_uses_thermal(),body_camera,!sprite&&bh_galaxy_host(),
                  s->nucleus?"#define BH_AMBIENT_VOLUMES 1\n":"",
                  sprite?"#define BH_INFALL_SPRITE 1\n":"",
                  ember,frost,disk,s->kerr.enabled?"#define BH_KERR 1\n":"",
@@ -1994,7 +2265,45 @@ static char *load(const State *s,int sprite){
  bh_free_shader_source(source);
  return result;
 }
-static GLuint comp(GLenum t,const char*x){GLuint s=glCreateShader(t);glShaderSource(s,1,&x,0);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){char l[8192];glGetShaderInfoLog(s,sizeof l,0,l);fprintf(stderr,"blackhole compile: %s\n",l);glDeleteShader(s);return 0;}return s;}
+/* --dump-shaders: write every assembled source exactly as it is handed to
+ * glShaderSource, one file per stage and scene specialization, into the
+ * directory named by NCZ_BH_DUMP_SHADERS (or the default directory
+ * "shaders-dump"). Off by default: nothing is written unless the option or
+ * the environment variable asks for it. The dump is diagnostics only;
+ * engine behaviour does not change. The directory - and every missing level
+ * above it, so a nested path such as build/shaders-dump works - is created
+ * when it does not exist, the file name carries the stage (vert/frag), and
+ * a per-stage counter keeps repeated dumps of the same stage and scene
+ * (sprite vs main shader in load()) from overwriting each other. */
+static void bh_mkdirs(const char *path){
+ char tmp[4096];
+ size_t n=strlen(path);
+ if(n==0||n>=sizeof tmp)return;
+ memcpy(tmp,path,n+1);
+ for(char *p=tmp+1;*p;p++){
+  if(*p!='/')continue;
+  *p=0;
+  mkdir(tmp,0755); /* EEXIST is fine: the level is already there */
+  *p='/';
+ }
+ mkdir(tmp,0755);
+}
+static void bh_dump_shader(const char *stage,const char *src){
+ const char *dir=getenv("NCZ_BH_DUMP_SHADERS");
+ if(!dir||!*dir)return;
+ static int n_vert=0,n_frag=0;
+ int *n=strcmp(stage,"vert")==0?&n_vert:&n_frag;
+ char path[4096];
+ snprintf(path,sizeof path,"%s/%s-%d-%d.glsl",dir,stage,g_b.sc.scene,(*n)++);
+ char *slash=strrchr(path,'/');
+ if(slash){*slash=0;bh_mkdirs(path);*slash='/';}
+ FILE *f=fopen(path,"wb");
+ if(!f){fprintf(stderr,"blackhole: cannot write shader dump %s\n",path);return;}
+ fwrite(src,1,strlen(src),f);
+ fclose(f);
+ fprintf(stderr,"[diag] blackhole dumped %s\n",path);
+}
+static GLuint comp(GLenum t,const char*x){GLuint s=glCreateShader(t);glShaderSource(s,1,&x,0);if(getenv("NCZ_BH_DUMP_SHADERS"))bh_dump_shader(t==GL_VERTEX_SHADER?"vert":"frag",x);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){char l[8192];glGetShaderInfoLog(s,sizeof l,0,l);fprintf(stderr,"blackhole compile: %s\n",l);glDeleteShader(s);return 0;}return s;}
 
 static uint64_t bh_fnv64(uint64_t h,const void*d,size_t n){const unsigned char*b=d;for(size_t i=0;i<n;i++){h^=b[i];h*=1099511628211ull;}return h;}
 #ifdef NCZ_SDL
@@ -2376,7 +2685,7 @@ static void bh_infall_setup(State*s){
          g_b.sc.scene==BH_SC_SINGLE?cap:0,BHI_SCENE_TIME_SCALE*ncz_opts_get_float(&g_o,"infall-time-scale"),ncz_opts_get_float(&g_o,"infall-rate"));
  bhi_init(&s->infall,s->launch_seed^0xa5f39591u,profile,g_b.sc.scene==BH_SC_SINGLE?cap:0,mask,
           ncz_opts_get_float(&g_o,"infall-rate"),weights,scale_bodies?s->mass:-1.);
- s->infall_companion=tde_sprites?0.f:ncz_opts_is_set(&g_o,"companion")?g_b.comp:(profile==BHI_STELLAR?1.f:0.f);
+ s->infall_companion=tde_sprites?0.f:ncz_opts_is_set(&g_o,"companion")?g_b.comp:(profile==BHI_STELLAR&&!g_bh_star_none?1.f:0.f);
  if(s->infall_companion>0.f)
   s->infall_companion_parts=10+(bhs_u(s->launch_seed,0,999)<.06f);
  if(!tde_sprites&&!s->nucleus&&!s->infall.cap&&s->infall_companion<=0.f)return;
@@ -2395,6 +2704,25 @@ static void bh_infall_setup(State*s){
   "profile*=.32+.95*texture(u_nucleus_noise,uv).g;}"
   "if(v_kind>2.5&&v_kind<4.5)profile*=mix(.38,1.,smoothstep(-.85,.4,v_shape.x));"
   "vec3 light=max(v_light*profile,vec3(0.));"
+  /* Companion star (kind 0): a self-lit disc, not a shaded ball. Linear limb darkening, a cooler and redder
+   * limb, convection granulation, and a hot centre that clips toward white. Hue comes from the sprite tint. */
+  "if(v_kind<.5){"
+  "float rs=sqrt(r)*1.9;"
+  "float mx=max(max(v_light.r,v_light.g),max(v_light.b,1e-4));vec3 hue=v_light/mx;hue=max(mix(vec3(dot(hue,vec3(.3333))),hue,1.7),vec3(0.));hue/=max(max(hue.r,hue.g),max(hue.b,1e-4));"
+  "vec3 halo=hue*(.50*exp(-(max(rs,1.)-1.)*3.6)+.12*exp(-(max(rs,1.)-1.)*1.3))*(1.-smoothstep(1.1,1.9,rs));"
+  "if(rs>=1.){light=halo;}"
+  "else{"
+  "float mu=sqrt(1.-rs*rs);float limb=1.-.60*(1.-mu);"
+  "vec2 g=shape*17.+vec2(v_cloud_seed*.37,v_cloud_seed*.19);"
+  "vec2 gi=floor(g),gf=fract(g);gf=gf*gf*(3.-2.*gf);"
+  "float n0=fract(sin(dot(gi,vec2(127.1,311.7)))*43758.5453),n1=fract(sin(dot(gi+vec2(1.,0.),vec2(127.1,311.7)))*43758.5453);"
+  "float n2=fract(sin(dot(gi+vec2(0.,1.),vec2(127.1,311.7)))*43758.5453),n3=fract(sin(dot(gi+vec2(1.,1.),vec2(127.1,311.7)))*43758.5453);"
+  "float gran=mix(mix(n0,n1,gf.x),mix(n2,n3,gf.x),gf.y)-.5;"
+  "float cool=1.-smoothstep(.45,.9,hue.b);"
+  "vec3 rim=hue*vec3(1.15,.80,.55);vec3 cen=mix(hue,vec3(1.),.30);"
+  "vec3 body=mix(rim,cen,mu)*limb*(1.+.35*cool*gran);"
+  "float edge=1.-smoothstep(.985,1.,rs);"
+  "light=mix(halo,body*2.3,edge);}}\n"
   "if(u_linear>.5)color=vec4(min(light,vec3(128.)),0.);else color=vec4(1.-exp(-light),0.);}";
  char *vertex=load(s,1);
  if(!vertex){
@@ -2553,6 +2881,7 @@ static void bh_infall_draw(State*s,int w,int h,float jx,float jy,int linear){
   glUniform1f(bh_infall_uniform(s,"u_cloud_light"),g_b.disk_emission*s->cloud_light);
  }
  glUniform1f(bh_infall_uniform(s,"u_companion"),s->infall_companion);
+ glUniform2f(bh_infall_uniform(s,"u_companion_star"),g_bh_star_T,g_bh_star_sz);
  glUniform1f(bh_infall_uniform(s,"u_clock"),s->infall_clock);
  glUniform1f(bh_infall_uniform(s,"u_linear"),linear);
  glUniform1f(bh_infall_uniform(s,"u_fade"),s->last_fade);
@@ -2612,20 +2941,22 @@ static void bh_program_bind(State*s){
   s->kerr.direction=glGetUniformLocation(s->program,"u_kerr_direction");
  }
 #define L(n) s->n=glGetUniformLocation(s->program,"u_"#n)
- L(galaxy_tex);L(galaxy_near_tex);L(galaxy_kind);L(galaxy_nucleus);L(ejecta);L(ejecta_rate);L(ejecta_burst);L(lens_boost);L(sky_tex);L(sky_ready);L(flight_view);L(flight_beta);L(flight_velocity);L(flight_dust);L(flight_film);
+ L(galaxy_tex);L(galaxy_near_tex);L(galaxy_stars_tex);L(galaxy_kind);L(galaxy_nucleus);L(ejecta);L(ejecta_rate);L(ejecta_burst);L(lens_boost);L(sky_tex);L(sky_ready);L(flight_view);L(flight_beta);L(flight_velocity);L(flight_dust);L(flight_film);
  L(close_distance);L(observer_probe);L(stars);L(temperature_profile);L(disk_detail);L(framing);L(time);L(resolution);L(seed);L(radius);L(temperature);L(density);L(rotation);L(inclination);L(orbit_rate);L(jet);L(star_density);L(camera_mode);L(palette);L(approach);L(periapsis);L(nebula);L(nebula_axis);L(pal_a);L(pal_b);L(pal_mix);L(spin);L(isco);L(exposure);L(beaming);L(doppler);L(doppler_shift);L(jet_axis);L(jet_opening);L(jet_asymmetry);L(bloom);L(fringe);L(lensing);L(nebula_amt);L(hot_sector);L(disk_out);L(jet_len);L(torus);L(torus_r);L(comp);L(flow);L(flow_extent);L(disk_emission);L(turbulence);L(corona);L(corona_extent);L(corona_temp);L(fade);L(flyby);L(fly_t);L(fly_var);L(dmin);L(dmax);L(incl);L(sweep_range);L(sweep_phase);
  L(palette_phase);L(palette_rate);L(palette_contrast);L(nebula_scheme);L(tonemap);L(structure);L(disk_swirl);
+ L(disk_blackbody);L(disk_core);L(pr_glow);L(noise_dual);L(thickness_floor);L(bb_lut);
  L(path_d_base);L(path_d_swing);L(path_d_harm_amp);L(path_d_harm_freq);
  L(path_o_rate);L(path_o_harm_amp);L(path_o_harm_freq);L(path_o_count);L(path_sign);
  L(path_e_swing);L(path_e_freq);L(path_phase_jitter);
  L(disk_axis);L(disk_precess);L(camera_family);
  L(orbit_q);L(orbit_e);L(orbit_omega);
  L(max_steps);s->lite_u=glGetUniformLocation(s->program,"u_lite");s->victim_u=glGetUniformLocation(s->program,"u_victim");s->victim2_u=glGetUniformLocation(s->program,"u_victim2");L(hardening);L(thermal_exposure);L(ember_exposure);L(frost_exposure);L(kerr_ray);
+ L(pal_ember);L(pal_frost);L(ember_transport);L(frost_transport);
  L(palette_data);
 #undef L
 #define LS(n,u) s->n=glGetUniformLocation(s->program,u)
  LS(sc_holes,"u_holes");LS(sc_scn,"u_scn");LS(sc_gw,"u_gw");LS(sc_gw2,"u_gw2");LS(sc_fx,"u_fx");
- LS(sc_tde,"u_tde");LS(sc_tde2,"u_tde2");LS(sc_tde3,"u_tde3");LS(sc_tidal,"u_tidal");LS(sc_gal,"u_gal");LS(sc_gal2,"u_gal2");LS(sc_zoom,"u_zoom");
+ LS(sc_star,"u_star");LS(sc_tde,"u_tde");LS(sc_tde2,"u_tde2");LS(sc_tde3,"u_tde3");LS(sc_tidal,"u_tidal");LS(sc_gal,"u_gal");LS(sc_gal2,"u_gal2");LS(sc_zoom,"u_zoom");LS(sc_fold,"u_fold");
  LS(jitter,"u_jitter");LS(dither,"u_dither");LS(camo,"u_camo");LS(drift,"u_drift");LS(jet_duty,"u_jet_duty");LS(photon_ring,"u_photon_ring");LS(bright_stars,"u_bright_stars");LS(images,"u_images");LS(enh,"u_enh");LS(view_geom,"u_view_geom");LS(spin_axis,"u_spin_axis");LS(noise_tex_loc,"u_noise_tex");LS(frag_maps_loc,"u_frag_maps");LS(body_vol_loc,"u_body_vol");LS(noise_size_loc,"u_noise_size");LS(noise_on_loc,"u_noise_on");
  LS(delay_loc,"u_delay");LS(delay_on,"u_delay_on");LS(radio,"u_radio");LS(shear,"u_shear");LS(thermal_loc,"u_thermal");
  LS(jet_sweep_rate,"u_jet_sweep_rate");LS(jet_sweep_amp,"u_jet_sweep_amp");LS(jet_beaming,"u_jet_beaming");LS(jet_precess,"u_jet_precess");LS(jet_width,"u_jet_width");LS(jet_color,"u_jet_color");
@@ -2680,6 +3011,42 @@ static int bh_has_async_link(void){
  * the launch seed, so each launch can show a different object), and take the
  * object's measured values for whatever the user left automatic. Runs after
  * the launch seed is drawn and before the mass is resolved. */
+/* Companion star class: colour temperature (K) and radius relative to the default sprite. A catalog X-ray
+ * binary names its donor in the record (Wolf-Rayet, blue or red supergiant, red giant, A-type star); every
+ * other hole draws a class from a population weighted toward small cool stars. Both the sprite companion
+ * and the lensed companion read these values. */
+static void bh_pick_star(const bh_object*o,uint32_t seed){
+ static const struct{const char*name;float T,sz;}C[]={
+  {"red dwarf",3300.f,.45f},{"orange dwarf",4800.f,.6f},{"sun-like star",5800.f,.75f},{"A-type star",9500.f,.95f},
+  {"blue giant",20000.f,1.25f},{"blue supergiant",26000.f,1.8f},{"Wolf-Rayet star",42000.f,.7f},
+  {"red giant",3900.f,2.0f},{"red supergiant",3500.f,2.6f},
+  {"hot subdwarf",30000.f,.3f},{"white dwarf",8500.f,.18f}};
+ int k=-1;
+ g_bh_star_none=0;
+ if(o&&o->companion){
+  if(!strcmp(o->companion,"none"))g_bh_star_none=1;
+  else for(int i=0;i<11;i++)if(!strcmp(o->companion,C[i].name)){k=i;break;}
+ }
+ if(k<0&&o&&o->group&&!strcmp(o->group,"stellar")){
+  char buf[640];snprintf(buf,sizeof buf,"%s %s",o->type?o->type:"",o->caption);
+  for(char*p=buf;*p;p++)if(*p>='A'&&*p<='Z')*p+=32;
+  if(strstr(buf,"wolf-rayet"))k=6;
+  else if(strstr(buf,"red supergiant"))k=8;
+  else if(strstr(buf,"blue supergiant")||strstr(buf,"supergiant"))k=5;
+  else if(strstr(buf,"red giant"))k=7;
+  else if(strstr(buf,"blue giant")||strstr(buf,"giant star"))k=4;
+  else if(strstr(buf,"a-type"))k=3;
+  else if(strstr(buf,"small companion"))k=1;
+ }
+ if(k<0){
+  static const float cum[]={.30f,.50f,.60f,.70f,.80f,.86f,.89f,.97f,1.f};
+  float u=bhs_u(seed,0,972);k=8;
+  for(int i=0;i<9;i++)if(u<cum[i]){k=i;break;}
+ }
+ float j=.85f+.3f*bhs_u(seed,0,973);   /* individual stars of one class differ a little */
+ g_bh_star_T=C[k].T*(.93f+.14f*bhs_u(seed,0,974));g_bh_star_sz=C[k].sz*j;g_bh_star_name=C[k].name;
+ fprintf(stderr,"[diag] blackhole companion star=%s T=%.0fK size=%.2f\n",C[k].name,g_bh_star_T,g_bh_star_sz);
+}
 static void bh_tie_object(uint32_t seed){
  BhOpts*b=&g_b;BhSceneCfg*c=&b->sc;
  /* Each launch (and each scene of a rotation in one process) picks again: an
@@ -3165,6 +3532,7 @@ static void init_blackhole(ModeInfo*m){
  uint32_t z=seed();
  s->launch_seed=z;
  bh_tie_object(z);
+ bh_pick_star(g_b.object,z);
  /* The palette state is uninitialised until the first cycle runs: with the
   * zero initial values a frame 0 with configured palette 0 would skip the
   * uniform upload (bound_a==bound_b==0) and leave the shader ramp zeroed,
@@ -3178,6 +3546,7 @@ static void init_blackhole(ModeInfo*m){
  s->palette_bound_b=-1;
  const char *mass=ncz_opts_get(&g_o,"mass"),*preset=ncz_opts_get(&g_o,"preset");
  s->mass_illustrative=0;
+ s->open_mass=0.;
  if(!strcmp(mass,"off"))s->mass=0.;
  else if(!strcmp(mass,"auto")){
   const bh_object*ob=g_b.object;
@@ -3209,8 +3578,43 @@ static void init_blackhole(ModeInfo*m){
   else s->mass=5.*exp(log(2e9)*bhs_u(z,0,992));
   if(strstr(preset,"m87")||!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"m87"))s->mass=6.5e9;
   if(strstr(preset,"sagittarius")||!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"sgra"))s->mass=4e6;
+  /* The opening shot's mass: the seed's own draw, whatever object is shown. */
+  s->open_mass=5.*exp(log(2e9)*bhs_u(z,0,992));
+  if(strstr(preset,"m87")||!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"m87"))s->open_mass=6.5e9;
+  if(strstr(preset,"sagittarius")||!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"sgra"))s->open_mass=4e6;
  }else {char *end;s->mass=strtod(mass,&end);if(end==mass||*end||!isfinite(s->mass)||s->mass<5||s->mass>1e11){fprintf(stderr,"mass must be auto, off, or 5..1e11 Msun\n");ncz_harness_die(2);return;}}
  s->profile=bhi_profile(s->mass,ncz_opts_get(&g_o,"environment"));
+ /* Disk size, jet and temperature follow the mass smoothly: stellar holes carry compact, hot disks, supermassive ones
+  * wide, flared, cooler disks. A small seeded spread keeps equal masses from looking identical. Only values the user
+  * did not fix are adjusted. */
+ {
+  float lm=(float)log10(fmax(s->mass,5.));
+  float k=lm<=.7f?0.f:lm>=9.5f?1.f:(lm-.7f)/8.8f;
+  k=k*k*(3.f-2.f*k);
+  g_bh_mass_temp=1.3f-.55f*k;
+  /* Physical colour (palette=thermal): the disk's inner temperature falls as M^-1/4, so stellar holes are blue-white
+   * and supermassive ones orange to white. Widen the spread only for that palette; art palettes keep the narrow one. */
+  if(!strcmp(ncz_opts_get(&g_o,"palette"),"thermal"))g_bh_mass_temp=1.7f-1.15f*k;
+  /* Spin: real holes rotate. A generic hole (no user value, no catalog record) draws a seeded spin by mass class:
+   * supermassive holes spin fast, stellar ones across a wide range. The Kerr path and the disk edge follow it. */
+  g_bh_spin_basis=ncz_opts_is_set(&g_o,"spin")?"set":"";
+  if(!ncz_opts_is_set(&g_o,"spin")&&!g_b.object&&s->profile!=BHI_OFF){
+   float u=(float)bhs_u(z,0,977);
+   float lo=s->profile==BHI_SUPERMASSIVE?.55f:s->profile==BHI_INTERMEDIATE?.3f:.1f;
+   float hi=s->profile==BHI_SUPERMASSIVE?.97f:s->profile==BHI_INTERMEDIATE?.9f:.95f;
+   g_b.spin=lo+(hi-lo)*u;g_bh_spin_basis="drawn";
+  }
+  if(g_b.object&&g_b.spin>0.f&&!ncz_opts_is_set(&g_o,"spin"))g_bh_spin_basis="est";
+  if(s->profile!=BHI_OFF){
+   float spread=.92f+.16f*(float)bhs_u(z,0,971);
+   float outer=(.7f+.9f*k)*spread;
+   /* g_b persists across launches: scale from the option value each time, never from the last launch's result. */
+   static float base_disk=-1.f;
+   if(base_disk<0.f)base_disk=g_b.disk_out;
+   if(!bh_user_pinned("disk-outer")){g_b.disk_out=base_disk*outer;if(g_b.disk_out>80.f)g_b.disk_out=80.f;}
+   g_bh_mass_jet=(s->profile==BHI_INTERMEDIATE&&!bh_user_pinned("jet"))?.5f:1.f;
+  }
+ }
  g_b.sc.tidal_ratio=0.;
  g_b.sc.tidal_strength=0.;
  const char *tidal=ncz_opts_get(&g_o,"tidal");
@@ -3230,6 +3634,26 @@ static void init_blackhole(ModeInfo*m){
  }
  const char *kerr=ncz_opts_get(&g_o,"kerr");
  const char *gpu=ncz_gpu_class_current();
+ /* Kerr showcase: a spinning hole is not round (its shadow is flattened on the side the hole drags light toward),
+  * and only the ray-traced path shows that. On a mid or strong GPU, a seeded share of the launches of a fast-spinning
+  * single hole that the user did not steer is shown that way: no infalling bodies (the path draws a thin disk only)
+  * and a stable orbit camera at a tilted view. g_b outlives the launch, so the camera fields are restored first. */
+ static struct{int on,flyby;float disk_incl;}kundo;
+ if(kundo.on){g_b.flyby=kundo.flyby;g_b.disk_incl=kundo.disk_incl;kundo.on=0;}
+ int showcase=0;
+ if(!strcmp(kerr,"auto")&&gpu&&(!strcmp(gpu,"mid")||!strcmp(gpu,"strong"))&&g_b.spin>=.5f&&
+    g_b.sc.scene==BH_SC_SINGLE&&g_b.flow<.5f&&!ncz_opts_is_set(&g_o,"flyby")&&!ncz_opts_is_set(&g_o,"infall")&&
+    !ncz_opts_is_set(&g_o,"disk-inclination")&&!ncz_opts_is_set(&g_o,"flightcam")&&
+    /* the same scene conditions the Kerr path itself requires (kerr.enabled below), so a showcase is never
+     * applied to a scene that would then not render ray-traced */
+    g_b.flight_plan<0&&g_b.flight_shot<0&&g_b.disk_tilt<=0.f&&g_b.comp<=0.f&&g_b.corona<=0.f&&
+    !ncz_opts_get_bool(&g_o,"synchrotron")&&bhs_u(z,0,975)<.4f){
+  showcase=1;
+  kundo.on=1;kundo.flyby=g_b.flyby;kundo.disk_incl=g_b.disk_incl;
+  g_b.flyby=1;g_b.disk_incl=62.f+22.f*bhs_u(z,0,976);
+  s->profile=BHI_OFF;
+  fprintf(stderr,"[diag] blackhole Kerr showcase: spin=%.3f disk-inclination=%.1f\n",g_b.spin,g_b.disk_incl);
+ }
  int stable_orbit=(g_b.flyby==1||g_b.flyby==2)&&g_b.duration<=0. &&
     (g_b.disk_incl>=0.f||(g_b.incl>=0.f&&g_b.spin_incl<0.f));
  int populated=s->profile!=BHI_OFF&&strcmp(ncz_opts_get(&g_o,"infall"),"off");
@@ -3366,12 +3790,30 @@ static void init_blackhole(ModeInfo*m){
    if(!ncz_opts_is_set(&g_o,"palette"))g_b.pal_seq[0]=6;
    if(!ncz_opts_is_set(&g_o,"jet-length"))g_b.jet_len=!strcmp(object,"m87")?80.f:1.f;
   }
+  /* Only the Sgr A* galaxy centre is a quiet, starved nucleus: a hot, thick, dim radiatively
+   * inefficient flow. Every other galaxy dive ends on the folded thin disk of the single scene:
+   * the RIAF flow drew a flat saturated dome with no structure (reviewed 2026-12-12).
+   * M87 keeps its disk and jet. The quasar scene is the luminous, jet-forward one. */
+  if(!strcmp(object,"sgra")&&!ncz_opts_is_set(&g_o,"flow")){
+   g_b.flow=2.f;
+   if(!ncz_opts_is_set(&g_o,"flow-extent"))g_b.flow_extent=.6f;
+  }
  }
+ /* The quasar is the jet-forward scene: keep the lobes long enough to read as a jet, whatever the roll drew. */
+ if(g_b.sc.scene==BH_SC_QUASAR&&g_b.jet_len<30.f)g_b.jet_len=30.f;
  s->lens_gain=(float)ncz_opts_get_float(&g_o,"lens-boost");
  if(!strcmp(mass,"auto")&&!ncz_opts_is_set(&g_o,"lens-boost"))s->lens_gain=1.25f;
  if(s->mass>0.){
-  if(g_b.dmin<=0)g_b.dmin=bh_mass_distance(s->mass);
-  if(g_b.dmax<=0)g_b.dmax=2.*g_b.dmin;
+  /* Distances an earlier pass derived from a mass are derived again. */
+  if(g_b.dist_mass&1)g_b.dmin=0.;
+  if(g_b.dist_mass&2)g_b.dmax=0.;
+  g_b.dist_mass=0;
+  g_b.open_dmin=g_b.dmin;g_b.open_dmax=g_b.dmax;
+  if(g_b.dmin<=0){
+   g_b.dmin=bh_mass_distance(s->mass);g_b.dist_mass|=1;
+   g_b.open_dmin=s->open_mass>0.?bh_mass_distance(s->open_mass):g_b.dmin;
+  }
+  if(g_b.dmax<=0){g_b.dmax=2.*g_b.dmin;g_b.dist_mass|=2;g_b.open_dmax=2.*g_b.open_dmin;}
   g_b.speed*=bh_mass_speed(s->mass);
   g_b.sc.gal_near=bh_mass_distance(s->mass);
   fprintf(stderr,"[diag] mass=%.9g Msun rs_km=%.9g tg_s=%.9g schwarzschild_isco_s=%.9g light_crossing_s=%.9g distance_rs=%.6g lens_boost=%.3f\n",s->mass,bh_mass_rs(s->mass),bh_mass_tg(s->mass),2.*M_PI*sqrt(216.)*bh_mass_tg(s->mass),2.*bh_mass_tg(s->mass),g_b.dmin,s->lens_gain);
@@ -3645,9 +4087,9 @@ static void init_blackhole(ModeInfo*m){
  // ---------------------------------------------------------------------
  /* ---- option overrides of the per-launch draws (defaults change nothing) */
  s->v[3]*=(float)ncz_opts_get_float(&g_o,"disk-brightness");
- s->v[7]*=(float)ncz_opts_get_float(&g_o,"jet")*g_bh_obj_jet;
+ s->v[7]*=(float)ncz_opts_get_float(&g_o,"jet")*g_bh_obj_jet*g_bh_mass_jet;
  s->v[8]*=(float)ncz_opts_get_float(&g_o,"star-density")*((!strcmp(ncz_gpu_class_current(),"weak")&&!ncz_opts_is_set(&g_o,"star-density"))?0.5f:1.f);
- s->v[2]*=(float)ncz_opts_get_float(&g_o,"temperature");
+ s->v[2]*=(float)ncz_opts_get_float(&g_o,"temperature")*(ncz_opts_is_set(&g_o,"temperature")?1.f:g_bh_mass_temp);
  s->v[4]*=(float)ncz_opts_get_float(&g_o,"rotation-speed")*(1.f+1.5f*g_b.spin);
  s->v[42]*=(float)ncz_opts_get_float(&g_o,"precession");
  if(g_b.incl>=0)s->v[5]=g_b.incl*0.01745329f;
@@ -3667,7 +4109,9 @@ static void init_blackhole(ModeInfo*m){
  s->di=g_b.disk_incl;s->dpang=g_b.disk_pa;s->dtilt=g_b.disk_tilt;
  s->si=g_b.spin_incl;s->spang=g_b.spin_pa;
  s->axis_override=g_b.spin_incl>=0.f||g_b.spin_pa>=0.f||g_b.disk_tilt>=0.f?1:0;
- bh_flyby_axis(s->v,g_b.flyby,s->axis_override);
+ /* The quasar's jets lie along the disk axis; a randomly drawn axis often points at the camera and hides them.
+  * Keep the axis on the orbit pole (as a fixed flyby does) so the camera sits above the disk plane and both lobes show. */
+ bh_flyby_axis(s->v,(g_b.sc.scene==BH_SC_QUASAR&&g_b.flyby==0)?1:g_b.flyby,s->axis_override);
  fprintf(stderr,"[diag] blackhole nebula_hue=%.9g nebula_scale=%.9g nebula_coverage=%.9g nebula_yaw=%.9g nebula_tilt=%.9g nebula_offset=%.9g nebula_scheme=%d\n",
   s->v[13],s->v[14],s->v[15],s->v[16],s->v[17],s->v[18],(int)s->v[22]);
  s->started=now();
@@ -3857,44 +4301,81 @@ static int bh_galaxy_choice(State *s,long cycle){
  return bh_galaxy_type(s->launch_seed,cycle,pin);
 }
 static void bh_galaxy_upload(State *s,double t){
- if(g_b.sc.scene!=BH_SC_GALAXY)return;
- double period=g_b.sc.cycle>0?g_b.sc.cycle:80.;long cycle=(long)floor(t/period);
+ int zoom=g_b.sc.scene==BH_SC_GALAXY;
+ if(!zoom&&!bh_galaxy_host())return;
+ const char *object=ncz_opts_get(&g_o,"galaxy-object");
+ glUniform1i(s->galaxy_tex,6);
+ glUniform1i(s->galaxy_near_tex,7);
+ glUniform1i(s->galaxy_stars_tex,12);
+ if(!strcmp(object,"off")){
+  glUniform4f(s->sc_zoom,s->sf.zoom[0],s->sf.zoom[1],s->sf.zoom[2],0);
+  return;
+ }
+ double period=g_b.sc.cycle>0?g_b.sc.cycle:80.;
+ long cycle=zoom?(long)floor(t/period):0;
  int kind=bh_galaxy_choice(s,cycle);
- if(!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"off")){glUniform1i(s->galaxy_tex,6);glUniform4f(s->sc_zoom,s->sf.zoom[0],s->sf.zoom[1],s->sf.zoom[2],0);return;}
+ int nucleus=!strcmp(object,"sgra")?1:!strcmp(object,"m87")?-1:0;
  glUniform1f(s->galaxy_kind,(float)kind);
- int nucleus=!strcmp(ncz_opts_get(&g_o,"galaxy-object"),"sgra")?1:
-              !strcmp(ncz_opts_get(&g_o,"galaxy-object"),"m87")?-1:0;
  glUniform1f(s->galaxy_nucleus,(float)nucleus);
- glUniform1i(s->galaxy_tex,6);glUniform1i(s->galaxy_near_tex,7);
- glActiveTexture(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D,s->galaxy_near_tx);
- if(s->galaxy_tx&&s->galaxy_cycle==cycle){glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,s->galaxy_tx);return;}
+ float bake_seed=(float)(bhs_hash(s->launch_seed,(uint32_t)cycle)%8191u);
+ float winding=bhg_winding(bake_seed);
+ if(zoom)glUniform4f(s->sc_gal,winding,0,s->sf.gal[2],s->sf.gal[3]);
+ else{
+  glUniform4f(s->sc_gal,winding,0,2800,0);
+  glUniform4f(s->sc_gal2,0,.75f,700,.5f);
+ }
+ float brightness=zoom?s->sf.zoom[3]:.35f;
+ if(s->galaxy_tx&&s->galaxy_cycle==cycle){
+  glActiveTexture(GL_TEXTURE6);glBindTexture(GL_TEXTURE_2D,s->galaxy_tx);
+  glActiveTexture(GL_TEXTURE7);glBindTexture(GL_TEXTURE_2D,s->galaxy_near_tx);
+  glActiveTexture(GL_TEXTURE12);glBindTexture(GL_TEXTURE_2D,s->galaxy_stars_tx);
+  glUniform4f(s->sc_zoom,s->sf.zoom[0],s->sf.zoom[1],s->sf.zoom[2],brightness);
+  return;
+ }
+ glUniform4f(s->sc_zoom,s->sf.zoom[0],s->sf.zoom[1],s->sf.zoom[2],0);
  GLint fb0,vp[4];glGetIntegerv(GL_FRAMEBUFFER_BINDING,&fb0);glGetIntegerv(GL_VIEWPORT,vp);
  GLuint vs=comp(GL_VERTEX_SHADER,"#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(2.*p-1.,0,1);}"),fs=comp(GL_FRAGMENT_SHADER,bh_galaxy_fs);
  if(!vs||!fs){if(vs)glDeleteShader(vs);if(fs)glDeleteShader(fs);return;}
  GLuint prog=glCreateProgram();glAttachShader(prog,vs);glAttachShader(prog,fs);glLinkProgram(prog);glDeleteShader(vs);glDeleteShader(fs);
  GLint linked;glGetProgramiv(prog,GL_LINK_STATUS,&linked);if(!linked){glDeleteProgram(prog);return;}
- glUseProgram(prog);glUniform1f(glGetUniformLocation(prog,"seed"),(float)bhs_hash(s->launch_seed,(uint32_t)cycle));glUniform1i(glGetUniformLocation(prog,"kind"),kind);glUniform1f(glGetUniformLocation(prog,"nucleus"),(float)nucleus);
- if(!s->galaxy_tx)glGenTextures(1,&s->galaxy_tx);
+ glUseProgram(prog);glUniform1f(glGetUniformLocation(prog,"seed"),bake_seed);glUniform1i(glGetUniformLocation(prog,"kind"),kind);glUniform1f(glGetUniformLocation(prog,"nucleus"),(float)nucleus);
+ if(!s->galaxy_tx){glGenTextures(1,&s->galaxy_tx);s->galaxy_cycle=-1;}
  if(!s->galaxy_near_tx)glGenTextures(1,&s->galaxy_near_tx);
+ if(!s->galaxy_stars_tx)glGenTextures(1,&s->galaxy_stars_tx);
  GLuint fb;glGenFramebuffers(1,&fb);glBindFramebuffer(GL_FRAMEBUFFER,fb);
  GLboolean blend=glIsEnabled(GL_BLEND),scissor=glIsEnabled(GL_SCISSOR_TEST),depth=glIsEnabled(GL_DEPTH_TEST),dither=glIsEnabled(GL_DITHER);
- glDisable(GL_BLEND);glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDisable(GL_DITHER);glViewport(0,0,2048,2048);
+ glDisable(GL_BLEND);glDisable(GL_SCISSOR_TEST);glDisable(GL_DEPTH_TEST);glDisable(GL_DITHER);
  double bake_start=now();
- for(int layer=0;layer<2;layer++){
-  glActiveTexture(GL_TEXTURE6+layer);glBindTexture(GL_TEXTURE_2D,layer?s->galaxy_near_tx:s->galaxy_tx);
-  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,2048,2048,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+ const GLuint textures[]={s->galaxy_tx,s->galaxy_near_tx,s->galaxy_stars_tx};
+ const GLenum units[]={GL_TEXTURE6,GL_TEXTURE7,GL_TEXTURE12};
+ int baked=1;
+ for(int layer=0;layer<3;layer++){
+  int stars=layer==2,size=stars?1024:2048;
+  glViewport(0,0,size,size);
+  glActiveTexture(units[layer]);glBindTexture(GL_TEXTURE_2D,textures[layer]);
+  glTexImage2D(GL_TEXTURE_2D,0,stars?GL_R8:GL_RGBA8,size,size,0,stars?GL_RED:GL_RGBA,GL_UNSIGNED_BYTE,NULL);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
-  glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,layer?s->galaxy_near_tx:s->galaxy_tx,0);
-  glUniform1f(glGetUniformLocation(prog,"refinement"),(float)layer);
-  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE){glDrawArrays(GL_TRIANGLES,0,3);glGenerateMipmap(GL_TEXTURE_2D);s->galaxy_cycle=cycle;}
+  glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,textures[layer],0);
+  glUniform1f(glGetUniformLocation(prog,"refinement"),stars?-1.f:(float)layer);
+  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){baked=0;break;}
+  glDrawArrays(GL_TRIANGLES,0,3);
+  glGenerateMipmap(GL_TEXTURE_2D);
  }
- if(getenv("NCZ_BH_FRAME_TIMING")){glFinish();fprintf(stderr,"[diag] galaxy bake_ms=%.3f layers=2\n",(now()-bake_start)*1000.);}
- if(blend)glEnable(GL_BLEND);if(scissor)glEnable(GL_SCISSOR_TEST);if(depth)glEnable(GL_DEPTH_TEST);if(dither)glEnable(GL_DITHER);
+ s->galaxy_cycle=baked?cycle:-1;
+ if(getenv("NCZ_BH_FRAME_TIMING")){glFinish();fprintf(stderr,"[diag] galaxy bake_ms=%.3f layers=3\n",(now()-bake_start)*1000.);}
+ if(blend)glEnable(GL_BLEND);
+ if(scissor)glEnable(GL_SCISSOR_TEST);
+ if(depth)glEnable(GL_DEPTH_TEST);
+ if(dither)glEnable(GL_DITHER);
  glBindFramebuffer(GL_FRAMEBUFFER,fb0);glViewport(vp[0],vp[1],vp[2],vp[3]);glDeleteFramebuffers(1,&fb);glDeleteProgram(prog);glUseProgram(s->program);
- fprintf(stderr,"[diag] galaxy cycle=%ld type=%d seed=%u bake_texels=8388608\n",cycle,kind,s->launch_seed);
+ if(baked){
+  glUniform4f(s->sc_zoom,s->sf.zoom[0],s->sf.zoom[1],s->sf.zoom[2],brightness);
+  fprintf(stderr,"[diag] galaxy cycle=%ld type=%d seed=%u bake_texels=9437184\n",cycle,kind,s->launch_seed);
+ }
 }
 static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,float jx,float jy,float dither){
+ g_bh_state=s;
  bh_sky_upload(s);
  /* Opt-in diagnostic: synchronized draw time excludes capture readback/PNG.
   * Normal rendering never waits for the GPU here. */
@@ -3951,6 +4432,7 @@ static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,
   const char *object=ncz_opts_get(&g_o,"galaxy-object");
   if(!strcmp(object,"sgra"))jet=0.;
   else if(!strcmp(object,"m87")&&!ncz_opts_is_set(&g_o,"jet"))jet*=2.f-1.98f*s->sf.zoom[2];
+  else if(strcmp(object,"m87")&&!ncz_opts_is_set(&g_o,"jet"))jet*=.25f;
  }
  /* The jet march is close to half the frame on an integrated GPU. The lite class draws jets only
   * where a preset or the user asked for them. */
@@ -4251,7 +4733,15 @@ static FILE*bh_cache_file(const char*name,const char*mode){
 static FILE*bh_heavy_file(const char*mode){return bh_cache_file("blackhole-heavy-scenes.txt",mode);}
 /* The last scenes this machine showed, newest last. A random pick avoids them so no scene repeats or dominates. */
 #define BH_HIST_N 4
+/* Captures and runs with NCZ_BH_SCENE_MEMORY=off neither read nor write the per-user scene files (the recent
+ * scene list and the heavy scene list), so a random pick depends on the seed and the renderer alone. */
+static int bh_scene_memory_off(void){
+ const char*e=getenv("NCZ_BH_SCENE_MEMORY");
+ if(e&&(!strcmp(e,"off")||!strcmp(e,"0")))return 1;
+ return ncz_opts_get(&g_o,"capture")[0]!=0;
+}
 static int bh_scene_history(char h[BH_HIST_N][32]){
+ if(bh_scene_memory_off())return 0;
  FILE*f=bh_cache_file("blackhole-scene-history.txt","r");if(!f)return 0;
  int n=0;char line[64];
  while(fgets(line,sizeof line,f)){
@@ -4262,6 +4752,7 @@ static int bh_scene_history(char h[BH_HIST_N][32]){
  fclose(f);return n;
 }
 static void bh_scene_history_add(const char*scene){
+ if(bh_scene_memory_off())return;
  char h[BH_HIST_N][32];int n=bh_scene_history(h);
  if(n==BH_HIST_N){memmove(h[0],h[1],(BH_HIST_N-1)*32);n--;}
  snprintf(h[n++],32,"%s",scene);
@@ -4270,6 +4761,7 @@ static void bh_scene_history_add(const char*scene){
  fclose(f);
 }
 static int bh_scene_is_heavy(const char*renderer,const char*scene){
+ if(bh_scene_memory_off())return 0;
  FILE*f=bh_heavy_file("r");if(!f)return 0;
  char line[512];int hit=0;
  size_t rl=strlen(renderer);
@@ -4280,6 +4772,7 @@ static int bh_scene_is_heavy(const char*renderer,const char*scene){
  fclose(f);return hit;
 }
 static void bh_scene_mark_heavy(const char*renderer,const char*scene){
+ if(bh_scene_memory_off())return;
  FILE*f=bh_heavy_file("a");if(!f)return;
  fprintf(f,"%s\t%s\n",renderer,scene);fclose(f);
 }
@@ -4432,7 +4925,7 @@ static int bh_taa_enabled(void){
  return !strcmp(v,"on")||(!strcmp(v,"auto")&&tier&&(!strcmp(tier,"mid")||!strcmp(tier,"weak")));
 }
 double ncz_hack_scale_floor(void){return bh_taa_enabled()?.25:NCZ_RENDER_SCALE_MIN;}
-static int bh_taa_begin(State*s,int w,int h){
+static int bh_taa_begin(State*s,int w,int h,int fp){
  BhTaa*t=&s->taa;
  if(!bh_taa_enabled())return 0;
  if(!t->program){
@@ -4450,15 +4943,17 @@ static int bh_taa_begin(State*s,int w,int h){
   glGenFramebuffers(1,&t->fbo);glGenTextures(1,&t->current);glGenTextures(1,&t->history);glGenTextures(1,&t->next);
  }
  glBindFramebuffer(GL_FRAMEBUFFER,t->fbo);
- if(t->w!=w||t->h!=h){
+ if(t->w!=w||t->h!=h||t->fp!=fp){
   GLuint tex[]={t->current,t->history,t->next};
   t->ready=1;glActiveTexture(GL_TEXTURE0);
-  for(int i=0;i<3;i++){glBindTexture(GL_TEXTURE_2D,tex[i]);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+  for(int i=0;i<3;i++){glBindTexture(GL_TEXTURE_2D,tex[i]);
+   if(fp)glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,w,h,0,GL_RGBA,GL_HALF_FLOAT,NULL);
+   else glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,tex[i],0);
    if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)t->ready=0;}
-  t->w=w;t->h=h;t->valid=0;
+  t->w=w;t->h=h;t->valid=0;t->fp=fp;
  }
  if(t->ready)glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,t->current,0);
  return t->ready;
@@ -4665,6 +5160,296 @@ static int bh_beam_capture_cpu(State*s,float *rgb,int w,int h){
  return 1;
 }
 
+/* ---- cinematic post (FB1639) -------------------------------------------
+ * Opt-in HDR path. The scene writes linear radiance through the shader's
+ * existing capture branch (dither < 0), a 6-level Karis-weighted bloom chain
+ * is built from that buffer, and one composite program applies exposure,
+ * bloom, the selected tone map, the grade and the presentation fade. No post
+ * program is compiled, no target allocated and no pixel read back unless a
+ * post option is set, so the default render, the program-binary cache and the
+ * first-run compile time are what they were. A float target that the driver
+ * cannot render to (no EXT_color_buffer_float / _half_float, or an incomplete
+ * framebuffer) falls back to the legacy path for the whole launch. */
+#define BH_POST_AW 64
+#define BH_POST_AH 36
+static int bh_post_floats(void){
+ const char *e=(const char*)glGetString(GL_EXTENSIONS);
+ if(!e)return 0;
+ return strstr(e,"EXT_color_buffer_float")!=NULL||strstr(e,"EXT_color_buffer_half_float")!=NULL;
+}
+static GLuint bh_post_program(const char*fs){
+ const char *vs="#version 300 es\nlayout(location=0) in vec2 p;void main(){gl_Position=vec4(p,0,1);}";
+ GLuint v=comp(GL_VERTEX_SHADER,vs),f=comp(GL_FRAGMENT_SHADER,fs);
+ if(!v||!f){if(v)glDeleteShader(v);if(f)glDeleteShader(f);return 0;}
+ GLuint p=glCreateProgram();glAttachShader(p,v);glAttachShader(p,f);glLinkProgram(p);
+ glDeleteShader(v);glDeleteShader(f);GLint ok;glGetProgramiv(p,GL_LINK_STATUS,&ok);
+ if(!ok){glDeleteProgram(p);return 0;}
+ return p;
+}
+static void bh_post_draw(State*s){
+ glBindBuffer(GL_ARRAY_BUFFER,s->vbo);glEnableVertexAttribArray(0);
+ glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,0,0);glDrawArrays(GL_TRIANGLES,0,6);
+ glDisableVertexAttribArray(0);glBindBuffer(GL_ARRAY_BUFFER,0);
+}
+static void bh_post_target(GLuint*tex,GLuint*fbo,int w,int h){
+ if(*tex)glDeleteTextures(1,tex);
+ glGenTextures(1,tex);glBindTexture(GL_TEXTURE_2D,*tex);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,w,h,0,GL_RGBA,GL_HALF_FLOAT,NULL);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ if(!*fbo)glGenFramebuffers(1,fbo);
+ glBindFramebuffer(GL_FRAMEBUFFER,*fbo);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,*tex,0);
+}
+static int bh_post_ready(State*s,int w,int h){
+ BhPost*p=&s->post;
+ if(!g_b.post)return 0;
+ if(p->refused)return 0;
+ if(!bh_post_floats()){
+  p->refused=1;
+  fprintf(stderr,"blackhole: cinematic post needs EXT_color_buffer_float or EXT_color_buffer_half_float; keeping the legacy path\n");
+  return 0;
+ }
+ if(!p->program){
+  p->program=bh_post_program(bh_post_composite_fs);
+  p->down=bh_post_program(bh_post_down_fs);
+  p->up=bh_post_program(bh_post_up_fs);
+  p->luma_program=bh_post_program(bh_post_luma_fs);
+  if(!p->program||!p->down||!p->up||!p->luma_program){
+   fprintf(stderr,"blackhole: cinematic post shader failed to build; keeping the legacy path\n");
+   p->refused=1;return 0;
+  }
+ }
+ if(w<1)w=1;if(h<1)h=1;
+ if(p->ready&&p->w==w&&p->h==h)return 1;
+ p->ready=0;
+ int fw=w,fh=h;
+ for(int i=0;i<BH_POST_LEVELS;i++){
+  fw=fw>1?fw/2:1;fh=fh>1?fh/2:1;
+  p->level_w[i]=fw;p->level_h[i]=fh;
+ }
+ /* Half float first (rgba16f is colour-renderable on every GLES3.1 desktop
+  * and on the Mali class); fp32 only where 16F is not renderable. */
+ if(!p->hdr_tex)glGenTextures(1,&p->hdr_tex);
+ if(!p->hdr_fbo)glGenFramebuffers(1,&p->hdr_fbo);
+ glBindTexture(GL_TEXTURE_2D,p->hdr_tex);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,w,h,0,GL_RGBA,GL_HALF_FLOAT,NULL);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ glBindFramebuffer(GL_FRAMEBUFFER,p->hdr_fbo);
+ glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,p->hdr_tex,0);
+ int ok=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+ if(!ok){
+  glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,w,h,0,GL_RGBA,GL_FLOAT,NULL);
+  ok=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+ }
+ if(!ok){
+  fprintf(stderr,"blackhole: cinematic post float target incomplete; keeping the legacy path\n");
+  p->refused=1;glBindFramebuffer(GL_FRAMEBUFFER,0);return 0;
+ }
+ for(int i=0;i<BH_POST_LEVELS;i++){
+  bh_post_target(&p->level_tex[i],&p->level_fbo[i],p->level_w[i],p->level_h[i]);
+  if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
+   fprintf(stderr,"blackhole: cinematic post bloom level %d incomplete; keeping the legacy path\n",i);
+   p->refused=1;glBindFramebuffer(GL_FRAMEBUFFER,0);return 0;
+  }
+ }
+ if(!p->luma_tex)glGenTextures(1,&p->luma_tex);
+ glBindTexture(GL_TEXTURE_2D,p->luma_tex);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,BH_POST_AW,BH_POST_AH,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ if(!p->luma_fbo)glGenFramebuffers(1,&p->luma_fbo);
+ glBindFramebuffer(GL_FRAMEBUFFER,p->luma_fbo);
+ glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,p->luma_tex,0);
+ if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
+  fprintf(stderr,"blackhole: cinematic post exposure target incomplete; keeping the legacy path\n");
+  p->refused=1;glBindFramebuffer(GL_FRAMEBUFFER,0);return 0;
+ }
+ if(!p->pbo[0]){
+  glGenBuffers(2,p->pbo);
+  for(int i=0;i<2;i++){glBindBuffer(GL_PIXEL_PACK_BUFFER,p->pbo[i]);
+   glBufferData(GL_PIXEL_PACK_BUFFER,(GLsizeiptr)BH_POST_AW*BH_POST_AH*4,NULL,GL_STREAM_READ);}
+  glBindBuffer(GL_PIXEL_PACK_BUFFER,0);p->luma_valid=0;p->pbo_i=0;
+ }
+ glBindFramebuffer(GL_FRAMEBUFFER,0);
+ if(p->exposure<=0.f)p->exposure=1.f;
+ p->exposure_at=now();
+ p->w=w;p->h=h;p->ready=1;
+ return 1;
+}
+static void bh_post_bloom(State*s){
+ BhPost*p=&s->post;
+ glUseProgram(p->down);
+ glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,p->hdr_tex);
+ glUniform1i(glGetUniformLocation(p->down,"source"),0);
+ glUniform2f(glGetUniformLocation(p->down,"size"),(float)p->w,(float)p->h);
+ glUniform2f(glGetUniformLocation(p->down,"dst_size"),(float)p->level_w[0],(float)p->level_h[0]);
+ glUniform1i(glGetUniformLocation(p->down,"karis"),1);
+ glBindFramebuffer(GL_FRAMEBUFFER,p->level_fbo[0]);glViewport(0,0,p->level_w[0],p->level_h[0]);
+ bh_post_draw(s);
+ for(int i=1;i<BH_POST_LEVELS;i++){
+  glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,p->level_tex[i-1]);
+  glUniform2f(glGetUniformLocation(p->down,"size"),(float)p->level_w[i-1],(float)p->level_h[i-1]);
+  glUniform2f(glGetUniformLocation(p->down,"dst_size"),(float)p->level_w[i],(float)p->level_h[i]);
+  glUniform1i(glGetUniformLocation(p->down,"karis"),0);
+  glBindFramebuffer(GL_FRAMEBUFFER,p->level_fbo[i]);glViewport(0,0,p->level_w[i],p->level_h[i]);
+  bh_post_draw(s);
+ }
+ /* Add the coarse levels back into the finer ones with a 9-tap tent. */
+ glUseProgram(p->up);
+ glEnable(GL_BLEND);glBlendFunc(GL_ONE,GL_ONE);
+ for(int i=BH_POST_LEVELS-1;i>0;i--){
+  glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,p->level_tex[i]);
+  glUniform1i(glGetUniformLocation(p->up,"source"),0);
+  glUniform2f(glGetUniformLocation(p->up,"size"),(float)p->level_w[i-1],(float)p->level_h[i-1]);
+  glUniform2f(glGetUniformLocation(p->up,"dst_size"),(float)p->level_w[i-1],(float)p->level_h[i-1]);
+  glUniform1f(glGetUniformLocation(p->up,"weight"),1.f);
+  glBindFramebuffer(GL_FRAMEBUFFER,p->level_fbo[i-1]);glViewport(0,0,p->level_w[i-1],p->level_h[i-1]);
+  bh_post_draw(s);
+ }
+ glDisable(GL_BLEND);
+}
+/* Exposure from a 256-bin log-luminance histogram: the median sits at the
+ * 0.18 key and the brightest 0.5 percent is held under 4.0, which is what the
+ * tone map can still roll off. Smoothed over time unless dt is huge (capture). */
+static float bh_post_exposure_from(const int*hist,int n,float prev,double dt){
+ long total=0;
+ for(int i=0;i<256;i++)total+=hist[i];
+ if(n<=0||total<=0)return prev>0.f?prev:1.f;
+ long want50=(long)((double)total*.5),want995=(long)((double)total*.995);
+ long acc=0;int b50=255,b995=255;
+ for(int i=0;i<256;i++){
+  acc+=hist[i];
+  if(b50==255&&acc>=want50)b50=i;
+  if(acc>=want995){b995=i;break;}
+ }
+ float l50=exp2f(-14.f+20.f*(float)b50/255.f);
+ float l995=exp2f(-14.f+20.f*(float)b995/255.f);
+ float target=.18f/fmaxf(l50,1e-5f);
+ target=fminf(target,4.f/fmaxf(l995,1e-6f));
+ target=fmaxf(fminf(target,8.f),.05f);
+ if(prev<=0.f||dt<=0.||dt>10.)return target;
+ float a=1.f-expf(-(float)dt/.45f);
+ if(a>1.f)a=1.f;if(a<.02f)a=.02f;
+ return exp2f(log2f(prev)*(1.f-a)+log2f(target)*a);
+}
+static float bh_post_exposure_cpu(const float*acc,int w,int h,float prev,double dt){
+ int hist[256]={0};
+ long n=(long)w*h;
+ if(!n)return prev>0.f?prev:1.f;
+ for(long i=0;i<n;i++){
+  float L=.2126f*acc[3*i]+.7152f*acc[3*i+1]+.0722f*acc[3*i+2];
+  if(!isfinite(L)||L<0.f)L=0.f;
+  float t=(log2f(fmaxf(L,1e-6f))+14.f)/20.f;
+  int b=(int)(t*255.f+.5f);
+  if(b<0)b=0;if(b>255)b=255;
+  hist[b]++;
+ }
+ return bh_post_exposure_from(hist,(int)n,prev,dt);
+}
+static void bh_post_ae(State*s,double t){
+ BhPost*p=&s->post;
+ glBindFramebuffer(GL_FRAMEBUFFER,p->luma_fbo);glViewport(0,0,BH_POST_AW,BH_POST_AH);
+ glUseProgram(p->luma_program);
+ glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,p->hdr_tex);
+ glUniform1i(glGetUniformLocation(p->luma_program,"source"),0);
+ glUniform2f(glGetUniformLocation(p->luma_program,"dst_size"),(float)BH_POST_AW,(float)BH_POST_AH);
+ bh_post_draw(s);
+ int cur=p->pbo_i&1,prev=(p->pbo_i+1)&1;
+ glBindBuffer(GL_PIXEL_PACK_BUFFER,p->pbo[cur]);
+ glReadPixels(0,0,BH_POST_AW,BH_POST_AH,GL_RGBA,GL_UNSIGNED_BYTE,0);
+ glBindBuffer(GL_PIXEL_PACK_BUFFER,0);
+ /* The previous frame's bytes: the delay keeps the GPU from stalling on a
+  * readback in the frame that wrote them. */
+ if(p->luma_valid){
+  glBindBuffer(GL_PIXEL_PACK_BUFFER,p->pbo[prev]);
+  const unsigned char*px=(const unsigned char*)glMapBufferRange(GL_PIXEL_PACK_BUFFER,0,(GLsizeiptr)BH_POST_AW*BH_POST_AH*4,GL_MAP_READ_BIT);
+  if(px){
+   int hist[256]={0};
+   for(int i=0;i<BH_POST_AW*BH_POST_AH;i++)hist[px[4*i]]++;
+   double dt=t-p->exposure_at;
+   /* On a resize, exposure_at may be from the wrong clock domain (now() vs
+    * simulation time). Reset it to the current t so dt is always sane. */
+   if(dt<0.f||dt>10.f)p->exposure_at=t;
+   p->exposure=bh_post_exposure_from(hist,BH_POST_AW*BH_POST_AH,p->exposure,t-p->exposure_at);
+   glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+  }
+  glBindBuffer(GL_PIXEL_PACK_BUFFER,0);
+ }
+ p->exposure_at=t;p->luma_valid=1;p->pbo_i++;
+}
+static void bh_post_composite(State*s,GLuint target,int w,int h,float exposure,float fade,unsigned long frame,int dither){
+ BhPost*p=&s->post;
+ int bloom=p->bloom_on;
+ glBindFramebuffer(GL_FRAMEBUFFER,target);glViewport(0,0,w,h);
+ glUseProgram(p->program);
+ glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,p->hdr_tex);
+ glUniform1i(glGetUniformLocation(p->program,"hdr"),0);
+ glActiveTexture(GL_TEXTURE1);glBindTexture(GL_TEXTURE_2D,bloom?p->level_tex[0]:p->hdr_tex);
+ glUniform1i(glGetUniformLocation(p->program,"bloomTex"),1);
+ glUniform2f(glGetUniformLocation(p->program,"size"),(float)w,(float)h);
+ glUniform1i(glGetUniformLocation(p->program,"tonemap"),g_b.tm_mode);
+ glUniform1f(glGetUniformLocation(p->program,"exposure"),exposure);
+ glUniform1f(glGetUniformLocation(p->program,"contrast"),s->v[21]);
+ glUniform1f(glGetUniformLocation(p->program,"fade"),fade);
+ glUniform1f(glGetUniformLocation(p->program,"grade"),g_b.grade);
+ /* The chain already sums six blurred octaves, so the option's 0..3 gain is
+  * scaled down to a fraction of the scene radiance: bloom=1 is a soft halo,
+  * not a white-out. */
+ glUniform1f(glGetUniformLocation(p->program,"bloomAmount"),bloom?g_b.bloom*.09f:0.f);
+ glUniform1f(glGetUniformLocation(p->program,"frame"),(float)frame);
+ glUniform1f(glGetUniformLocation(p->program,"dither"),dither?1.f:0.f);
+ bh_post_draw(s);
+ glActiveTexture(GL_TEXTURE0);
+}
+static void bh_post_frame(State*s,int w,int h,GLuint target,double t){
+ BhPost*p=&s->post;
+ p->bloom_on=g_b.bloom_mode;
+ if(p->bloom_on)bh_post_bloom(s);
+ if(g_b.ae_mode)bh_post_ae(s,t);else p->exposure=1.f;
+ bh_post_composite(s,target,w,h,p->exposure,s->last_fade,p->frames++,1);
+}
+/* Capture-quality path: the accumulated linear radiance goes through the same
+ * bloom and composite programs, so a capture shows the options as they render
+ * live. Returns 0 (caller keeps the C display transform) if the chain cannot
+ * run, so capture never breaks on a GPU without float targets. */
+static int bh_post_capture(State*s,float*acc,int w,int h,GLuint target,int floats,unsigned long frame){
+ if(!bh_post_ready(s,w,h))return 0;
+ BhPost*p=&s->post;
+ /* 64-row strips, the same bound the capture accumulator uses. */
+ float*strip=malloc((size_t)w*64*4*sizeof(float));
+ if(!strip)return 0;
+ glBindTexture(GL_TEXTURE_2D,p->hdr_tex);
+ for(int y=0;y<h;y+=64){
+  int rows=h-y<64?h-y:64;
+  for(int j=0;j<rows*w;j++){
+   size_t k=(size_t)y*w+j;
+   strip[4*j]=acc[3*k];strip[4*j+1]=acc[3*k+1];strip[4*j+2]=acc[3*k+2];strip[4*j+3]=1.f;
+  }
+  glTexSubImage2D(GL_TEXTURE_2D,0,0,y,w,rows,GL_RGBA,GL_FLOAT,strip);
+ }
+ p->bloom_on=g_b.bloom_mode;
+ if(p->bloom_on)bh_post_bloom(s);
+ float exposure=g_b.ae_mode?bh_post_exposure_cpu(acc,w,h,1.f,0.):1.f;
+ glGetError();                                  /* clear any pre-existing error */
+ bh_post_composite(s,target,w,h,exposure,1.f,frame,0);
+ glBindFramebuffer(GL_READ_FRAMEBUFFER,target);
+ if(glGetError()!=GL_NO_ERROR){free(strip);return 0;}
+ for(int y=0;y<h;y+=64){
+  int rows=h-y<64?h-y:64;
+  if(floats){
+   glReadPixels(0,y,w,rows,GL_RGBA,GL_FLOAT,strip);
+   for(int j=0;j<rows*w;j++){size_t k=(size_t)y*w+j;for(int c=0;c<3;c++)acc[3*k+c]=strip[4*j+c];}
+  }else{
+   unsigned char*px=(unsigned char*)strip;
+   glReadPixels(0,y,w,rows,GL_RGBA,GL_UNSIGNED_BYTE,px);
+   for(int j=0;j<rows*w;j++){size_t k=(size_t)y*w+j;for(int c=0;c<3;c++)acc[3*k+c]=px[4*j+c]/255.f;}
+  }
+ }
+ free(strip);
+ return 1;
+}
+
 static void draw_blackhole(ModeInfo*m){
  State*s=m->data;
  if(!s||!s->program)return;
@@ -4690,14 +5475,22 @@ static void draw_blackhole(ModeInfo*m){
   GLint target;glGetIntegerv(GL_FRAMEBUFFER_BINDING,&target);
   int beam=bh_beam_begin(s,rw,rh,s->beam_format?s->beam_format:GL_RGBA16F);
   GLuint finished=beam?s->beam_fbo[0]:(GLuint)target;
-  int film=bh_film_begin(s,rw,rh);GLuint scene_target=film?s->film_fbo:finished;
-  int taa=bh_taa_begin(s,rw,rh);
+  int film=bh_film_begin(s,rw,rh);GLuint display_target=film?s->film_fbo:finished;
+  /* The post chain owns the scene, not the finish: when it is active the
+   * scene lands in the float target as linear radiance and the composite
+   * writes display space (still before the flight optics, which are a
+   * display-space pass). bh_post_ready returns 0 at the defaults, on a GPU
+   * without a renderable float target, and when the options were refused. */
+  int post=bh_post_ready(s,rw,rh);
+  int taa=bh_taa_begin(s,rw,rh,post);
+  GLuint scene_target=post?s->post.hdr_fbo:display_target;
   if(!taa)glBindFramebuffer(GL_FRAMEBUFFER,scene_target);
   /* Four stratified subpixel positions, deterministic and zero mean. */
   float jx=taa?((s->taa.frame&1)?.25f:-.25f):0.f;
   float jy=taa?((s->taa.frame&2)?.25f:-.25f):0.f;
-  bh_draw_pass(s,rw,rh,bt,now()-s->started,steps,jx,jy,1.f);
+  bh_draw_pass(s,rw,rh,bt,now()-s->started,steps,jx,jy,post?-1.f:1.f);
   if(taa)bh_taa_end(s,scene_target,bt,jx,jy);
+  if(post)bh_post_frame(s,rw,rh,display_target,bt);
   if(film)bh_film_end(s,finished);
   if(beam)bh_beam_end(s,(GLuint)target,rh,bt,0);
  }
@@ -4982,7 +5775,10 @@ static int bh_capture_still(State*s){
   fprintf(stderr,"[perf] blackhole capture frame=%d render_read_ms=%.3f gpu_ms=%.3f\n",
           g_cap.i,(now()-frame_started)*1000.,gpu_ms);
  for(size_t i=0;i<np*3;i++)g_cap.acc[i]/=(float)ns;
- if(lin){
+ if(lin&&g_b.post&&bh_post_capture(s,g_cap.acc,g_cap.W,g_cap.H,g_cap.fbo,g_cap.fl,(unsigned long)g_cap.i)){
+  /* The post chain applied the display transform (and bloom, exposure and
+   * grade) in the same programs the live path uses. */
+ }else if(lin){
   /* The shader's display transform, applied after averaging in linear radiance. */
   float kc=s->v[21]<.85f?.85f:s->v[21]>1.35f?1.35f:s->v[21];
   int classic=g_b.tonemap>.5f;
@@ -5161,6 +5957,8 @@ static void free_blackhole(ModeInfo*m){
  if(s->body_vol_tx)glDeleteTextures(1,&s->body_vol_tx);
  if(s->galaxy_tx)glDeleteTextures(1,&s->galaxy_tx);
  if(s->galaxy_near_tx)glDeleteTextures(1,&s->galaxy_near_tx);
+ if(s->galaxy_stars_tx)glDeleteTextures(1,&s->galaxy_stars_tx);
+ if(s->bb_lut_tx)glDeleteTextures(1,&s->bb_lut_tx);
  if(s->sky_tx)glDeleteTextures(1,&s->sky_tx);
  if(s->vbo)glDeleteBuffers(1,&s->vbo);
  bhsp_learner_free(&s->spec_learn);

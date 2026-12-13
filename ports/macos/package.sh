@@ -3,8 +3,10 @@
 # Builds NCZ Black Hole.app (SDL3 + ANGLE bundled, ad-hoc signed) and a .dmg.
 # If "NCZ Black Hole Settings.app" (ports/settings/build-macos.sh) is already in <out-dir>, the .dmg carries it too.
 set -eu
-build="$1"; out="$2"; angle="$3"; ver="${4:-0.1.0}"; icon="${5:-}"
+build="$1"; out="$2"; angle="$3"; icon="${5:-}"
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/../.."
+# Default version: the Black Hole release version (ports/bh-version.sh).
+ver="${4:-$("$here/../bh-version.sh")}"
 app="$out/NCZ Black Hole.app"
 sdl="$build/ports/sdl"
 rm -rf "$app" "$out/dmg-stage"

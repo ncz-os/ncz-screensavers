@@ -188,6 +188,7 @@ typedef struct {
     char obj_class[16];        /* "single", "binary", ... (empty = unknown) */
     char obj_name[48];         /* catalog object shown (empty = none) */
     char mass_basis[16];       /* catalog confidence of the mass, or "illustrative" */
+    char spin_basis[8];        /* "set", "est" (catalog) or "drawn" (seeded); empty = none */
     double obj_distance_pc;    /* 0 = unknown */
     double obj_redshift;       /* used when the distance is unknown; 0 = unknown */
     double sim_s;              /* physical time the disk motion has covered; < 0 = not shown */
@@ -317,12 +318,6 @@ void bho_draw(const bho_layout *l, int w, int h);
  * ink, zero draws it in amber. NULL is the same as all-amber (bho_draw).
  * The alpha and the blend-state save/restore are unchanged. */
 void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]);
-
-/* Clip the following draws to a rectangle in GL window coordinates (origin
- * bottom-left), or turn the clip off with on=0. Without a clip the text
- * ignores the caller's scissor, so a stale scene scissor cannot hide it.
- * Either way the caller's scissor state and box are restored after the draw. */
-void bho_set_clip(int on, int x, int y, int w, int h);
 
 /* Release the GL objects bho_draw created (safe to call at any time). */
 void bho_release(void);

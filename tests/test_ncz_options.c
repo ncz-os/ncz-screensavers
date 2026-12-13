@@ -130,6 +130,116 @@ int main(void) {
     CHECK(o.warnings == 1);
     ncz_opts_free(&o);
 
+    /* deprecated option name: disk-style is a second spelling of folded-disk
+     * (tde = on, classic = off) on the command line, in the environment and in
+     * a key file; it is not a warning, and the canonical name wins. */
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    g_nenv = 0;
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "on"));
+    char *argv7[] = {"bh", "--disk-style=classic", NULL};
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent", 2, argv7, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "off"));
+    CHECK(ncz_opts_is_set(&o, "folded-disk"));
+    CHECK(o.warnings == 0);
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    g_nenv = 0;
+    char *argv8[] = {"bh", "--disk-style=tde", NULL};
+    setenv_fake("NCZ_BLACKHOLE_DISK_STYLE", "classic");
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent", 2, argv8, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "on"));     /* CLI beats env, value alias tde = on */
+    CHECK(o.warnings == 0);
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    g_nenv = 0;
+    setenv_fake("NCZ_BLACKHOLE_DISK_STYLE", "classic");
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent", 1, argv7, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "off"));    /* deprecated env name alone */
+    setenv_fake("NCZ_BLACKHOLE_FOLDED_DISK", "on");
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent", 1, argv7, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "on"));     /* canonical env name beats the deprecated one */
+    CHECK(o.warnings == 0);
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    g_nenv = 0;
+    conf = write_conf("[blackhole]\ndisk-style=classic\n");
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", conf, 1, argv7, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "off"));    /* key file */
+    CHECK(o.warnings == 0);
+    /* the option's own name wins over the deprecated one, whatever the order */
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    g_nenv = 0;
+    conf = write_conf("[blackhole]\nfolded-disk=off\ndisk-style=tde\n");
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", conf, 1, argv7, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "off"));
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    conf = write_conf("[blackhole]\ndisk-style=tde\nfolded-disk=off\n");
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", conf, 1, argv7, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "off"));
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    char *argv10[] = {"bh", "--folded-disk=off", "--disk-style=tde", NULL};
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent", 3, argv10, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "off"));
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    char *argv11[] = {"bh", "--disk-style=tde", "--folded-disk=off", NULL};
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent", 3, argv11, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "off"));
+    /* a later, higher source still wins: deprecated name on the command line over the file */
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    conf = write_conf("[blackhole]\nfolded-disk=on\n");
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", conf, 2, argv7, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "off"));
+    CHECK(o.warnings == 0);
+    /* a rejected value under the option's own name does not let the deprecated one through */
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    o.quiet = 1;
+    g_nenv = 0;
+    setenv_fake("NCZ_BLACKHOLE_FOLDED_DISK", "bogus");
+    setenv_fake("NCZ_BLACKHOLE_DISK_STYLE", "classic");
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent", 1, argv7, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "on"));
+    CHECK(o.warnings == 1);
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    o.quiet = 1;
+    g_nenv = 0;
+    char *argv12[] = {"bh", "--folded-disk=bogus", "--disk-style=classic", NULL};
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent", 3, argv12, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "on"));
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    o.quiet = 1;
+    conf = write_conf("[blackhole]\nfolded-disk=bogus\ndisk-style=classic\n");
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", conf, 1, argv7, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "on"));
+    /* own variable rejected, deprecated variable present, key file set: the file value stays */
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    o.quiet = 1;
+    g_nenv = 0;
+    setenv_fake("NCZ_BLACKHOLE_FOLDED_DISK", "bogus");
+    setenv_fake("NCZ_BLACKHOLE_DISK_STYLE", "tde");
+    conf = write_conf("[blackhole]\nfolded-disk=off\n");
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", conf, 1, argv7, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "off"));
+    g_nenv = 0;
+    char *argv9[] = {"bh", "--disk-style=bogus", NULL};
+    ncz_opts_free(&o);
+    ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+    g_nenv = 0;
+    ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent", 2, argv9, "bh", fake_getenv);
+    CHECK(!strcmp(ncz_opts_get(&o, "folded-disk"), "on"));     /* bad value: warn, keep the default */
+    CHECK(o.warnings == 1);
+    ncz_opts_free(&o);
+
     unlink(conf);
     stderr = keep;
     if (fails) { fprintf(stderr, "%d check(s) failed\n", fails); return 1; }

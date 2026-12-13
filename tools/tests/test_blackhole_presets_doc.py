@@ -26,10 +26,15 @@ Run: python3 -m pytest tools/tests/test_blackhole_presets_doc.py
 
 import pathlib
 import re
+import sys
 
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from blackhole_pp_select import select_non_sdl_branches  # noqa: E402
+
 DOC = ROOT / "docs" / "BLACKHOLE-PRESETS.md"
 OPTS_H = ROOT / "src" / "blackhole_opts.h"
 SCENES_H = ROOT / "src" / "blackhole_scenes.h"
@@ -39,7 +44,12 @@ PRESET_DIR = (
 )
 
 #: The [preset] section keys a `.conf` may carry, per the doc's "Files" section
-#: and `preset_min_class` in `src/blackhole_randomize.c`.
+#: and `preset_min_class`/`preset_randomize_off` in `src/blackhole_randomize.c`
+#: plus the `alias` marker `tools/generate-catalog.py` reads. Keys the
+#: catalogue consumer ignores but the engine understands stay here too:
+#: `randomize` opts a preset out of the randomize roll
+#: (`preset_randomize_off`), `alias` marks a legacy id of a canonical scene
+#: (`generate-catalog.py` skips alias rows).
 PRESET_KEYS = {
     "name",
     "description",
@@ -48,6 +58,8 @@ PRESET_KEYS = {
     "min-gpu-class",
     "randomize",
     "measured",
+    "randomize",
+    "alias",
 }
 ACCURACY_LABELS = {"faithful", "artistic"}
 
@@ -172,7 +184,12 @@ def opt_table():
     """`BH_OPTS` as {name: {type, min, max, choices}}."""
     header = OPTS_H.read_text()
     defines = _defines(header, SCENES_H.read_text())
-    body = header.split("BH_OPTS[] = {", 1)[1].rsplit("};", 1)[0]
+    # Read the table as the non-SDL compiler sees it (keep the `#else`
+    # branch of every `#ifdef NCZ_SDL` row variant); the selection lives in
+    # `blackhole_pp_select`, shared with the options-doc gate.
+    body = select_non_sdl_branches(
+        header.split("BH_OPTS[] = {", 1)[1].rsplit("};", 1)[0]
+    )
     entries, depth, current, quoted, escaped = [], 0, "", False, False
     for char in body:
         if quoted:
@@ -379,6 +396,25 @@ def test_a_preset_with_an_unknown_option_is_reported(tmp_path):
     )
     assert conf_findings(read_catalogue(directory), opt_table()) == [
         "broken: no-such-option is not an option"
+    ]
+
+
+def test_a_preset_with_an_unknown_preset_key_is_reported(tmp_path):
+    """Widening PRESET_KEYS for `randomize`/`alias` must not open the gate.
+
+    Both keys are read by real code (`preset_randomize_off` in
+    `src/blackhole_randomize.c` and the generator's alias branch), so they belong
+    on the allow list; a key nothing reads is still a typo and must fire.
+    """
+    directory = tmp_path / "presets"
+    directory.mkdir()
+    (directory / "broken.conf").write_text(
+        "[preset]\nname=Broken\naccuracy=artistic\nmin-gpu-class=weak\n"
+        "randomize=off\nalias=kerr\nnonsense=1\n"
+        "[blackhole]\nexposure=1\n"
+    )
+    assert conf_findings(read_catalogue(directory), opt_table()) == [
+        "broken: unknown [preset] key nonsense"
     ]
 
 

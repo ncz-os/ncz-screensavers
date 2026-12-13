@@ -2,11 +2,19 @@
 #ifndef BH_INFALL_H
 #define BH_INFALL_H
 #include <stdint.h>
+#include <math.h>
 
 enum { BHI_STELLAR, BHI_INTERMEDIATE, BHI_SUPERMASSIVE, BHI_OFF };
 enum { BHI_STAR, BHI_CLOUD, BHI_DEBRIS, BHI_COMET, BHI_STREAM, BHI_CLASSES };
 enum { BHI_LINE_CLOUD = BHI_CLASSES, BHI_CLUSTER_STAR };
 enum { BHI_MAX = 64, BHI_TEXELS = 4, BHI_NUCLEUS_MAX = 1500, BHI_LINE_MAX = 48 };
+
+/* Smoothstep helper used by bhi_body_scale and bhi_body_cap. */
+static inline double bhi_smooth(double x)
+{
+    x = fmax(0, fmin(1, x));
+    return x*x*(3-2*x);
+}
 
 typedef struct {
     const char *name;

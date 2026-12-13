@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Resources for NCZ-BlackHole.scr (machine-wide and per-user flavours alike).
+ * Windows shows the display name of a screen saver from string resource ID 1
+ * in the .scr file itself, not from the .scr file name; without it the Screen
+ * Saver Settings dialog lists the saver as "Ncz-blackhole" (derived from
+ * NCZ-BlackHole.scr). Both installers ship this same .scr. */
+#include <winver.h>
+
+/* 1 is the ID Windows reads for the Screen Saver Settings list name. */
+#define IDS_SAVER_NAME 1
+
+STRINGTABLE
+BEGIN
+    IDS_SAVER_NAME "NCZ Black Hole"
+END
+
+/* package.sh passes the installer version as -DVER=x,y,z,0; a standalone
+ * resource compile without it still yields the display name above. */
+#ifndef VER
+#define VER 0,1,0,0
+#endif
+
+/* The version block repeats the display name; Windows reads the string table
+ * for the list, but a matching description avoids the raw file name showing
+ * in the .scr properties page. */
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    VER
+ PRODUCTVERSION VER
+ FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+ FILEFLAGS      0
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_APP
+ FILESUBTYPE    VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "NCZ Black Hole"
+            VALUE "InternalName", "NCZ-BlackHole"
+            VALUE "OriginalFilename", "NCZ-BlackHole.scr"
+            VALUE "ProductName", "NCZ-OS Black Hole Screensaver"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

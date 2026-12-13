@@ -218,13 +218,13 @@ def test_c_table_spin_range_must_contain_the_catalog_spin(tmp_path):
 
 
 def test_committed_tree_is_reconciled():
-    """The real tree: 133 presets, 94 catalog rows, 54 with a mass, no drift."""
+    """The real tree: 234 presets, 193 catalog rows, 81 with a mass, no drift."""
     result = audit.audit()
     assert result["drift"] == [], result["drift"]
     counts = result["counts"]
-    assert counts["presets"] == 133
-    assert counts["catalog_rows"] == 94
-    assert counts["presets_with_mass"] == 54
+    assert counts["presets"] == 234
+    assert counts["catalog_rows"] == 193
+    assert counts["presets_with_mass"] == 81
 
 
 def test_check_exits_zero_on_the_committed_tree():

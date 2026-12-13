@@ -19,6 +19,12 @@ def gpu():
     yield g
     g.ctx.close()
 def shader(path):
+    if path.name == "blackhole_galaxy.h":
+        source = ROOT / 'tools/bh-parity/galaxy_shader.py'
+        spec = importlib.util.spec_from_file_location('galaxy_shader', source)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.galaxy_shader(ROOT)
     return ''.join(ast.literal_eval(s) for s in re.findall(r'"(?:[^"\\]|\\.)*"',path.read_text()))
 def bake_faces(g,p,seed,amount=1,extras=1):
     for name,value in {'seed':seed,'amount':amount,'extras':extras,'palette':0}.items():
@@ -74,7 +80,6 @@ def test_bakes_es_compile(gpu):
     # Compile the exact production ES bake shaders.
     for name in ['bh_sky_bake.h','blackhole_galaxy.h']:
         src=shader(ROOT/'src'/name)
-        # The galaxy header has no other C string literals.
         gpu.program(src)
 
 def test_main_has_no_cloud_noise():
@@ -88,7 +93,10 @@ def test_desktop_compile(tmp_path):
     import subprocess
     import sys
     script = ROOT/'tools/bh-parity/desktop_compile.py'
-    subprocess.run([sys.executable,str(script)],check=True,cwd=ROOT)
+    result = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, cwd=ROOT)
+    if result.returncode == 77:
+        pytest.skip(result.stdout.strip())
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_galaxy_bake_determinism(gpu):
@@ -119,25 +127,44 @@ def test_galaxy_parameters_span_32_seeds(gpu,tmp_path):
     # Read back parameters calculated by the production bake, before its
     # colour evaluation; do not substitute a second RNG implementation.
     src=shader(ROOT/'src/blackhole_galaxy.h')
-    marker=' float grain='
-    assert src.count(marker)==1
-    src=src.replace(marker,' color=vec4(pitch,arms,winding,rnd(10.));return;\n'+marker,1)
+    # Inject before the edge early-return. Placing it after `modelSeed`
+    # removes `seed` from every remaining branch and the driver optimizes
+    # the uniform away (location -1), so the parameters must be computed
+    # directly from `seed` in this live path.
+    marker = ' if(edge<=0.){color=vec4(0.);return;}'
+    assert src.count(marker) == 1
+    src = src.replace(marker, """
+    color=vec4(degrees(bhg_pitch(kind,mod(seed,8191.),2.)),
+               float(bhg_arms(kind)),bhg_winding(mod(seed,8191.)),rnd(10.));return;
+    """ + marker, 1)
     p=gpu.program(src)
     values=[]
     # The host hashes each launch seed with the cycle before sending it to
     # the bake. Exercise that production mapping, not raw tiny GPU seeds.
     import subprocess
     c=tmp_path/'seeds.c';exe=tmp_path/'seeds'
-    c.write_text('#include <stdio.h>\n#include "blackhole_scenes.h"\nint main(void){for(unsigned s=1;s<=32;s++)printf("%u\\n",bhs_hash(s,0));}\n')
-    subprocess.run(['cc','-O2','-I',str(ROOT/'src'),str(c),'-lm','-o',str(exe)],check=True)
+    c.write_text('#include <stdio.h>\n#include "blackhole_scenes.h"\nint main(void){for(unsigned s=1;s<=32;s++)printf("%u\\n",bhs_hash(s,0)%8191u);}\n')
+    try:
+        subprocess.run(['cc','-O2','-I',str(ROOT/'src'),str(c),'-lm','-o',str(exe)],check=True)
+    except FileNotFoundError:
+        pytest.skip("no C compiler available")
     seeds=[int(s) for s in subprocess.check_output([str(exe)],text=True).split()]
+    # Sample the centre of the 256-pixel readback: the harness surface is
+    # 512x512 (viewport 512) and draw() reads the bottom-left quadrant, so
+    # [64, 64] has gl_FragCoord.xy = (64.5, 64.5). At refinement = 0 that
+    # divides by size 2048 to p ~ (-0.0187, -0.0187), r ~ 0.026, and
+    # bhg_edge(r) = 1. The corner pixel [0, 0] sits at r ~ 5.997, outside
+    # the edge cutoff added with the spiral arms, and is blackened by the
+    # early return; the centre is inside the galaxy where the injected
+    # parameters are live. The parameters depend only on the seed, so this
+    # is stable.
     for seed in seeds:
         gpu.g.glUniform1f(gpu.loc(p,'seed'),seed)
-        values.append(gpu.draw()[0,0].copy())
+        values.append(gpu.draw()[64, 64].copy())
     a=np.array(values)
-    assert a[:,0].min()>=.19 and a[:,0].max()<=.48
-    assert a[:,0].min()<.23 and a[:,0].max()>.44
-    assert set(a[:,1])=={2,3,4,5,6}
-    assert set(a[:,2])=={-1,1}
-    assert a[:,3].min()<.2 and a[:,3].max()>.8
-    print('galaxy production parameter minima',a.min(axis=0),'maxima',a.max(axis=0))
+    assert 10 <= a[:, 0].min() < a[:, 0].max() <= 25
+    assert np.ptp(a[:, 0]) > 3
+    assert set(a[:, 1]) == {2}
+    assert set(a[:, 2]) == {-1, 1}
+    assert a[:, 3].min() < .2 and a[:, 3].max() > .8
+    print('galaxy production parameter minima', a.min(axis=0), 'maxima', a.max(axis=0))

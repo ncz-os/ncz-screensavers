@@ -18,5 +18,5 @@ static const char *bh_taa_fs =
 "float accept=float(length(motion)<2. && all(greaterThan(prev,vec2(0))) && all(lessThan(prev,vec2(1))) && error<max(.025,2.*sigma.x));\n"
 "history=clamp(history,mean-1.25*sigma,mean+1.25*sigma);\n"
 "float weight=accept*mix(.85,.5,clamp(length(motion),0.,1.));vec3 resolved=max(rgb(mix(c[4],history,weight)),vec3(0));if(shutter>0. && accept>0.){vec2 offset=.25*shutter*motion/size;resolved=.5*resolved+.25*(texture(currentFrame,uv-offset).rgb+texture(currentFrame,uv+offset).rgb);}color=vec4(resolved,1);}\n";
-typedef struct {GLuint program, fbo, current, history, next;GLint size,delta,valid_loc,shutter;int w,h,valid,ready;unsigned frame;double time;long cycle;float jitter[2];} BhTaa;
+typedef struct {GLuint program, fbo, current, history, next;GLint size,delta,valid_loc,shutter;int w,h,valid,ready,fp;unsigned frame;double time;long cycle;float jitter[2];} BhTaa;
 #endif

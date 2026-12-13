@@ -89,8 +89,8 @@ static int caption_fits(const bh_object *o, int font, int w, int h)
 int main(int argc, char **argv)
 {
     BH_CHECK(argc == 2);
-    BH_CHECK(NGEN == 88);
-    BH_CHECK(NGEN + NHAND == 94);
+    BH_CHECK(NGEN == 187);
+    BH_CHECK(NGEN + NHAND == 193);
     test_unique_ids();
     static const int sizes[][2] = {{1920, 1080}, {1280, 720}};
     int misfit[2] = {0, 0};

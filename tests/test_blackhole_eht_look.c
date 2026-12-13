@@ -113,6 +113,12 @@ static void test_four_case_parsing(void) {
     ok(fd >= 0, "temp key file");
     if (fd < 0) return;
     FILE *f = fdopen(fd, "w");
+    ok(f != NULL, "fdopen succeeded");
+    if (!f) {
+        close(fd);
+        unlink(kf);
+        return;
+    }
     fputs("[blackhole]\neht-look=true\n", f);
     fclose(f);
 

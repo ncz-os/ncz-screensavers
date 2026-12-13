@@ -28,8 +28,13 @@ Run: python3 -m pytest tools/tests/test_blackhole_options_doc.py
 
 import pathlib
 import re
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from blackhole_pp_select import select_non_sdl_branches  # noqa: E402
+
 DOC = ROOT / "docs" / "BLACKHOLE_OPTIONS.md"
 OPTS_H = ROOT / "src" / "blackhole_opts.h"
 RENDERER = ROOT / "src" / "gles3_blackhole.c"
@@ -218,22 +223,14 @@ def opt_table():
     """`BH_OPTS` as {name: {type, default, choices}} — the single source of truth."""
     header = OPTS_H.read_text()
     scenes = (ROOT / "src" / "blackhole_scenes.h").read_text()
-    body = header.split("BH_OPTS[] = {", 1)[1].rsplit("};", 1)[0]
-    # Rows that differ per build sit in #ifdef NCZ_SDL/#else pairs. The doc
-    # and the chooser describe the native (non-SDL) build, so keep the #else
-    # branch only and each option is parsed once.
-    kept, skipping = [], False
-    for line in body.splitlines():
-        directive = line.strip()
-        if directive.startswith("#"):
-            if directive.startswith("#if"):
-                skipping = True
-            elif directive.startswith(("#else", "#endif")):
-                skipping = False
-            continue
-        if not skipping:
-            kept.append(line)
-    body = "\n".join(kept)
+    # The doc pins the non-SDL defaults (`taa` auto, `seasonal` off), so
+    # read the table as the non-SDL compiler sees it: keep the `#else`
+    # branch of every `#ifdef NCZ_SDL` row variant. The selection lives in
+    # `blackhole_pp_select` (shared with the presets-doc gate) and tracks
+    # nesting, so a row split across the directive boundary still parses.
+    body = select_non_sdl_branches(
+        header.split("BH_OPTS[] = {", 1)[1].rsplit("};", 1)[0]
+    )
     defines = c_defines(header, scenes)
     entries, depth, current, quoted, escaped = [], 0, "", False, False
     for char in body:

@@ -8,6 +8,8 @@
 #ifndef NCZ_RENDER_H
 #define NCZ_RENDER_H
 
+#include <stdint.h>
+
 /* Effective render size: native size times scale (clamped 0.25..1), then
  * height clamped to max_h (0 = unlimited) preserving aspect ratio, rounded to
  * even sizes, never larger than native. Returns 1 when the result is smaller
@@ -18,6 +20,25 @@ int ncz_render_size(int nw, int nh, double scale, int max_h, int *rw, int *rh);
  * height: Mali (Sky1) always caps at 1080; integrated Intel caps at 1080 when
  * the native height exceeds 1440; everything else is unlimited (0). */
 int ncz_render_platform_cap(const char *gl_renderer, int native_h);
+
+/* Effective surface scale from the three Wayland scale sources, in priority
+ * order: wp_fractional_scale_v1 preferred_scale (120ths, 120 = 1.0) >
+ * wl_surface preferred_buffer_scale (integer) > wl_output scale (integer).
+ * Never returns less than 1.0. Pass scale_120 = 0 when the compositor offers
+ * no fractional scale. */
+double ncz_wayland_effective_scale(uint32_t scale_120, int preferred_buffer_scale,
+                                   int output_scale);
+
+/* Render size for a logical_w x logical_h surface on an output of out_scale
+ * (>= 1.0). The render-height cap (max_h) and the render-scale ladder (`scale`)
+ * are applied in LOGICAL space, then the result is multiplied by out_scale to
+ * get the physical buffer, so a scaled output keeps its extra pixels instead of
+ * being collapsed back by the cap. max_h is the same logical-height budget
+ * ncz_render_size() takes (0 = unlimited). Returns 1 when the buffer is smaller
+ * than the physical size (wp_viewport upscales), else 0. rw/rh are even and
+ * >= 2. */
+int ncz_wayland_render_size(int logical_w, int logical_h, double scale, int max_h,
+                            double out_scale, int *rw, int *rh);
 
 /* GPU class for default quality: "weak", "mid" or "strong". NCZ_GPU_CLASS
  * (set by the launcher from its calibration) wins when valid; otherwise it is
@@ -42,9 +63,11 @@ const char *ncz_gpu_class_current(void);
  *   - the controller only acts outside a dead band around the target
  *     (ratio > 1.10 to shrink, ratio < 0.85 to grow), which is the
  *     hysteresis that keeps it from oscillating;
- *   - a shrink step is at most 1/8 of the scale, a grow step at most 1/32,
- *     and the result is quantised to the 1/32 grid, so the render target is
- *     only reallocated on a coarse grid;
+ *   - a step is at most 1/8 of the scale in either direction, and the result
+ *     is quantised to the 1/32 grid, so the render target is only
+ *     reallocated on a coarse grid. The grow shares the shrink's 1/8 cap
+ *     rather than one 1/32 grid step: capping the grow lower made recovery
+ *     four times slower than the drop that caused it;
  *   - the applied scale changes at most once every NCZ_RENDER_REALLOC_FRAMES
  *     frames, because every change reallocates the render target.
  *
@@ -74,6 +97,18 @@ const char *ncz_gpu_class_current(void);
 /* Frames ignored before the controller starts reacting (shader compile,
  * pipeline warm-up, first frames after a resize). */
 #define NCZ_RENDER_WARMUP_FRAMES 120
+/* Largest single controller step, up or down. The sqrt rule is proportional
+ * but never moves more than this in one realloc window, so recovery is no
+ * slower than the drop that caused it and a grow never overshoots. Public so
+ * the unit test can pin the cap. */
+#define NCZ_SCALE_MAX_DOWN (1.0 / 8.0)
+/* Severe overload gate: a frame at least this many times the target skips the
+ * warm-up and the step limit and goes straight to the scale that fits. Public
+ * so the unit test can pin the gate and its truncation tolerance. */
+#define NCZ_SCALE_SEVERE 4.5
+/* Relative slack on the gate so a coarse clock truncating just below the exact
+ * multiple still counts. Applied to the threshold, never to the sample. */
+#define NCZ_SCALE_SEVERE_TOL (1.0 - 1e-4)
 
 typedef struct {
     double scale;        /* applied scale (what the render target uses)     */
@@ -90,6 +125,7 @@ typedef struct {
     unsigned long realloc_frames;     /* frames between two reallocations */
     unsigned long warmup_frames;      /* frames ignored at the start      */
     int overload_streak; /* consecutive frames over twice the target        */
+    double scale_before; /* scale left by the last shrink; 0 if none       */
 } NczRenderScale;
 
 /* Initialise the controller. `scale` is the configured scale (the starting

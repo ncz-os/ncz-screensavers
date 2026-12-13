@@ -39,6 +39,7 @@
 #
 #   {"branch":"bh/x","merged":true,"merged_sha":"...","base":"release/...",
 #    "head":"...","runs":[0,0,0,0],"compile_rc":[0,0,0,0],
+#    "setup_rc":[0,0,0,0],"setup_rcs":[0,0,0,0],
 #    "regressions":[],"results":[{"ok":..,"fail":0,"skip":8,...},...],
 #    "summary":{...},"skipped_no_display":["..."],
 #    "skipped_no_loader":[],"skipped_no_asset":[],"conflicts":[],
@@ -185,6 +186,12 @@ if [ -z "$SCRATCH" ]; then
 fi
 # filesystem_type <path>: the filesystem type holding <path>, or empty when it
 # cannot be determined (no findmnt, no /proc, ...).
+#
+# Detection order: findmnt (a name), stat -f %T (a name on most systems), a
+# numeric magic from stat (mapped here, because "0x1021994" is tmpfs on a
+# system whose stat prints the magic rather than the name), then /proc/mounts.
+# A numeric id the table does not know is returned as-is so the tmpfs guard
+# can still see it is not a known disk-backed type.
 filesystem_type() {
     local path=$1 probe type
     if command -v findmnt >/dev/null 2>&1; then
@@ -197,22 +204,101 @@ filesystem_type() {
     if command -v stat >/dev/null 2>&1; then
         probe=$(stat -f -c %T -- "$path" 2>/dev/null)
         if [ -n "$probe" ]; then
+            case $probe in
+                # Linux magic numbers stat may print instead of a name.
+                0x01021994|01021994) probe=tmpfs ;;
+                0x858458f6|858458f6) probe=ramfs ;;
+                0x1021994) probe=tmpfs ;;
+                0x1373|1373) probe=devtmpfs ;;
+                0xef53) probe=ext2/ext3/ext4 ;;
+                0x58465342) probe=xfs ;;
+                0x9123683e) probe=btrfs ;;
+                0x2fc12fc1) probe=zfs ;;
+                0x794c7630) probe=overlay ;;
+            esac
             printf '%s\n' "$probe"
             return 0
         fi
     fi
-    printf '\n'
+    # Last resort: the mount table. Match the longest mount point that is the
+    # path itself or a prefix of it ("/" is a prefix of everything, so it is
+    # handled explicitly rather than as `"//"`).
+    if [ -r /proc/mounts ]; then
+        awk -v p="$path" '
+            BEGIN { best = -1; fstype = "" }
+            { mp = $2 }
+            mp == p && length(mp) > best { fstype = $3; best = length(mp) }
+            mp == "/" && best < 1 { fstype = $3; best = 0 }
+            mp != "/" && mp != p && index(p, mp "/") == 1 && length(mp) > best {
+                fstype = $3; best = length(mp)
+            }
+            END { print fstype }
+        ' /proc/mounts 2>/dev/null | tail -n1
+    else
+        printf '\n'
+    fi
 }
 
 # Normalise the path textually: the scratch root is validated before anything
 # is created, so a rejected root leaves no directory behind.
 # normalize_path <path>: collapse `.` and `..` components textually (the path
-# may not exist yet, so readlink -f cannot be used).
+# may not exist yet, so readlink -f cannot be used). Pure shell: same result
+# as os.path.normpath for absolute paths (the scratch root is made absolute
+# before this is called), with no python3 dependency on this hot, pre-flight
+# path. `..` at the root stays at the root; empty and "." become ".".
 normalize_path() {
-    python3 -c '
-import os, sys
-print(os.path.normpath(sys.argv[1]))
-' "$1"
+    local p=$1 absolute=0 part out=""
+    case $p in
+        /*) absolute=1 ;;
+    esac
+    # Disable globbing locally within a subshell to prevent pathname expansion
+    # if $p contains * or ? characters. Using a subshell avoids modifying
+    # global shell state and eliminates the need to restore options.
+    local -a parts
+    IFS=/ read -r -a parts <<< "$(set -f; echo "$p")" || true
+    local -a stack=()
+    local stack_len=0
+    for part in "${parts[@]}"; do
+        case $part in
+            ''|.) continue ;;
+            ..)
+                # For absolute paths: ".." at root stays at root.
+                # For relative paths: always append ".." if stack is empty
+                # or top is "..", otherwise pop the last component.
+                if [ "$absolute" -eq 1 ]; then
+                    # Absolute path: pop if stack non-empty and top is not ".."
+                    if [ "$stack_len" -gt 0 ]; then
+                        local last_idx=$((stack_len - 1))
+                        if [ "${stack[$last_idx]}" != ".." ]; then
+                            unset "stack[$last_idx]"
+                            stack_len=$last_idx
+                        fi
+                    fi
+                    # At root (stack empty): ".." stays at root, do nothing
+                else
+                    # Relative path: append ".." if stack empty or top is "..",
+                    # otherwise pop the last component
+                    if [ "$stack_len" -eq 0 ] || [ "${stack[$((stack_len - 1))]}" = ".." ]; then
+                        stack+=("..")
+                        stack_len=$((stack_len + 1))
+                    else
+                        local last_idx=$((stack_len - 1))
+                        unset "stack[$last_idx]"
+                        stack_len=$last_idx
+                    fi
+                fi
+                ;;
+            *) stack+=("$part")
+               stack_len=$((stack_len + 1)) ;;
+        esac
+    done
+    if [ "$absolute" -eq 1 ]; then
+        printf '/%s\n' "$(IFS=/; echo "${stack[*]}")"
+    elif [ "$stack_len" -eq 0 ]; then
+        printf '.\n'
+    else
+        printf '%s\n' "$(IFS=/; echo "${stack[*]}")"
+    fi
 }
 
 # nearest_existing <path>: <path> when it exists, else its nearest existing
@@ -294,7 +380,17 @@ git_merge() {
         git -C "$clone" merge -q --no-ff --no-edit "$branch_ref" >/dev/null 2>&1
     rc=$?
     if [ "$rc" -eq 128 ]; then
-        log "git cannot derive an identity for the merge commit; set GIT_AUTHOR_NAME/EMAIL"
+        # The identity the merge commit is authored with comes from the
+        # command environment (GIT_AUTHOR_NAME/EMAIL), falling back to the
+        # source repository's configured identity (SRC_AUTHOR_*). Git exits
+        # 128 when it cannot derive one, which in practice means both the
+        # environment and the fallback are empty -- so name both chains in
+        # the hint instead of blaming only the environment variables.
+        # Packed into one variable first: log() joins its arguments with
+        # spaces, so a two-word call would print the halves with a stray
+        # space between them.
+        hint="git cannot derive an identity for the merge commit; set GIT_AUTHOR_NAME/GIT_AUTHOR_EMAIL or user.name/user.email in $REPO"
+        log "$hint"
     fi
     return "$rc"
 }
@@ -593,12 +689,22 @@ PY
 analyze_round() {
     local bdir=$1 run=$2
     # Only the definition is appended here: `BH_ANALYZE` ends with a blank
-    # line, and an import after it would start a new top-level block. main()
-    # main() is handed two placeholder words before the mode because
-    # `python3 -c PROG ARG` leaves argv[0] empty and turns the first ARG into
-    # argv[1], so 'round' lands in argv[2] and DIR in argv[3] -- which is what
-    # main() reads (it rejects any argv shorter than four).
-    python3 -c "$BH_ANALYZE
+    # line, and an import after it would start a new top-level block.
+    #
+    # Invocation shape (checked against the running interpreter): pass the
+    # operands as plain words, with NO '--' and no trailing placeholder.
+    #   python3 -c PROG DIR RUN  ->  sys.argv == ['-c', DIR, RUN]
+    # argv[0] is the literal '-c' and the operands start at argv[1], so the
+    # build dir is sys.argv[1] and the run index sys.argv[2].
+    #
+    # A '--' is NOT harmless here: `python3 -c PROG -- DIR RUN` keeps it in
+    # argv[1] (shifting DIR to argv[2]), and a bare trailing `--` with no
+    # operand right after it collapses sys.argv to just ['-c', '--'] -- no
+    # operands at all, which made the round record fail to read the build dir
+    # (the round-2 finding "3/round.json": DIR resolved to the run number).
+    # main() takes the mode at argv[2] and the operand at argv[3], so its
+    # argument list is padded with one placeholder before 'round'.
+    BH_ROUND_RUN=$run python3 -c "$BH_ANALYZE
 import json
 
 # main() returns the exit status and prints the record on stdout; the record
@@ -606,6 +712,7 @@ import json
 # sys is re-imported here on purpose: this driver code is appended to
 # BH_ANALYZE's text and must not depend on what that text happens to import.
 import io
+import os
 import sys
 _buf = io.StringIO()
 _stdout = sys.stdout
@@ -618,7 +725,7 @@ sys.stdout = _stdout
 with open(sys.argv[1] + '/round.json', 'w', encoding='utf-8') as _fh:
     _fh.write(_buf.getvalue())
 record = json.loads(_buf.getvalue())
-record['run'] = int(sys.argv[2])
+record['run'] = int(os.environ['BH_ROUND_RUN'])
 print(json.dumps(record))" "$bdir" "$run"
 }
 
@@ -853,28 +960,51 @@ emit() {
 # exit status or a missing output file), in which case the regressions file
 # holds a fallback `[]` that must NOT be read as "no regressions": the record
 # carries the error and is never verified. Thirteen fields are unpacked
-# below; the call may pass twelve, thirteen, or fourteen arguments and the
+# below; the call may pass eleven, twelve, or thirteen arguments and the
 # padding inside the heredoc makes every shape land in the same positions.
+# <setup_rc> is a comma-separated per-round list (like <runs_rc> and
+# <compile_rc>): the record carries it as the per-round "setup_rc" array, and
+# "setup_rcs" is kept as a compatibility alias for the same array, so a round
+# that set up fine and a later one that did not are both recorded rather than
+# only the last.
 branch_record() {
-    python3 - "$@" <<'PY'
+    python3 - -- "$@" <<'PY'
 import json
 import os
 import sys
 
-# error is optional and always last, compare_error after it: 12, 13 or 14
+# error is optional and always last, compare_error after it: 11, 12 or 13
 # arguments arrive. `error` is set only when the branch never got as far as
 # being merged (its ref is missing); `compare_error` is set when the merged
 # branch's regression comparison could not run (see the call site).
 #
-# The call is `python3 - "$@" <<heredoc`. Under this invocation
-# `sys.argv` is `["-"] + $@` (verified: with N words of $@, len(sys.argv)
-# is N+1), so drop the interpreter's slot and pad to 14: every call shape
-# yields exactly 14 fields, the two optional trailing fields empty when
-# the call did not pass them. A change to the call pattern (a different
-# way of handing $@ to the interpreter) must update this drop -- the
-# positions of the 13 fields below are the contract the caller relies on.
-argv_tail = list(sys.argv[1:])
-argv_tail += [""] * (13 - len(argv_tail))
+# The call is `python3 - -- "$@" <<heredoc`. The `--` is required:
+#   - it stops the interpreter scanning the branch name as an option, so a
+#     branch that happens to start with '-' is still one positional word;
+#   - under `python3 -`/`-c` the `--` is KEPT in argv (unlike the trailing
+#     `--` form analyze_round() must avoid), so sys.argv is exactly
+#     ['-', '--'] + $@ and the operands are sys.argv[2:].
+# With an explicit slice and pad to 13 every call shape (11, 12 or 13 words)
+# lands in the same positions; the last field (compare_error) is never
+# dropped, which is the round-2 "off by one" finding. A call LONGER than
+# thirteen words is not truncated either: the words beyond the thirteenth are
+# collected in `extra` and reported in the record's "extra_args" field, so a
+# caller that grows the argument list gets its words back instead of a silent
+# drop the way the old `+= [""] * (13 - len)` + `[:13]` combination vanished
+# them mid-slice. A change to the call pattern must update this slice -- the
+# field positions below are the contract the caller relies on.
+argv_tail = list(sys.argv[2:]) if sys.argv[1:2] == ["--"] else list(sys.argv[1:])
+# Pad to 13 ONLY when short. The old `+= [""] * (13 - len(argv_tail))` was a
+# no-op for longer calls (a negative repeat is empty) and the `[:13]` slice
+# below then silently DROPPED the trailing words -- a caller that grew past
+# thirteen would lose its last argument with no error. Pad to 13 when short.
+# Words beyond the thirteenth are NOT truncated: they are collected in
+# `extra` and reported in the record, so a caller that grew the argument list
+# gets its extra words back instead of a silent drop (the old `+= [""] *
+# (13 - len)` + `[:13]` combination vanished them mid-slice).
+extra = argv_tail[13:] if len(argv_tail) > 13 else []
+if len(argv_tail) < 13:
+    argv_tail += [""] * (13 - len(argv_tail))
 (branch, merged, head, merged_sha, runs_rc, compile_rc, setup_rc,
  rounds_path, reg_path, duration, scratch, error, compare_error) = (
     argv_tail[:13])
@@ -917,12 +1047,20 @@ for record in rounds:
             skipped[kind].add(name)
 
 runs = ints(runs_rc)
+setups = ints(setup_rc)
+# setup_rc may be a single value (older callers) or one value per round. Only
+# enforce the per-round count when a full list was supplied, and always require
+# every supplied setup status to be zero so a failed setup cannot be verified.
+setups_all_zero = all(rc == 0 for rc in setups)
+setups_count_ok = len(setups) in (0, 1) or len(setups) == len(per_run)
 verified = (
     str(merged) == "true"
     and not error
     and not compare_error
     and len(runs) == len(per_run)
     and all(rc == 0 for rc in runs)
+    and setups_count_ok
+    and setups_all_zero
     and not regressions
 )
 record = {
@@ -933,7 +1071,14 @@ record = {
     "merged_sha": merged_sha or None,
     "runs": runs,
     "compile_rc": ints(compile_rc),
+    # setup_rc mirrors runs/compile_rc: one entry per round, in round order.
+    # It used to be the last round's scalar (a later green round hid an
+    # earlier failed setup); setup_rcs is kept as a compatibility alias for
+    # readers that learned that name. Both are the explicit ints(setup_rc)
+    # conversion -- the same value the `setups`/verified block above uses --
+    # so the per-round mapping is stated right here in the record.
     "setup_rc": ints(setup_rc),
+    "setup_rcs": ints(setup_rc),
     "regressions": regressions,
     "results": per_run,
     "summary": summary,
@@ -945,6 +1090,11 @@ record = {
     "scratch": scratch,
     "duration_s": int(duration or 0),
 }
+if extra:
+    # Words the caller passed beyond the thirteenth positional field. Kept
+    # here so nothing the caller sent is silently dropped; the record's
+    # thirteen documented fields are unaffected.
+    record["extra_args"] = extra
 if error:
     record["error"] = error
 if compare_error:
@@ -956,25 +1106,55 @@ PY
 OVERALL=0
 export BH_BASE=$BASE
 
-# compare_regressions <merged-rounds-file> <base-rounds-file> <branch>
-# Runs the analyzer's `compare` mode and writes the result to
-# <merged-rounds-file>..../regressions.json (the caller's redirection).
-# Returns the analyzer's exit status: 2 when there were no readable
-# merged-round records at all (a truncated or interrupted write), any other
-# non-zero status when the comparison itself failed. The caller must NOT
-# treat such a failure as "no regressions": a comparison that did not run
-# cannot certify the branch, so the branch record is marked with an error
-# and never verified.
+# compare_regressions <merged-rounds-file> <base-rounds-file> <out-dir>
+# Runs the analyzer's `compare` mode and writes the result to stdout (the
+# caller redirects it to <out-dir>/regressions.json). Exits 2 when the merged
+# rounds file is missing, unreadable or empty (checked here, before the
+# analyzer runs, so the caller gets a specific message instead of an empty
+# result), when there are no readable merged-round records at all (a
+# truncated or interrupted write), any other non-zero status when the
+# comparison itself failed. The caller must NOT treat such a failure as
+# "no regressions": a comparison that did not run cannot certify the branch,
+# so the branch record is marked with an error and never verified.
 compare_regressions() {
-    # Validate merged rounds file exists and is readable before invoking analyzer
-    if [ ! -r "$1" ]; then
-        printf 'merged rounds file %s not readable\n' "$1" >&2
+    local merged=$1 base=$2 out=$3
+    local err="$out/regressions.err"
+    # Validate the inputs BEFORE invoking the analyzer: load_rounds() returns
+    # [] for a missing or unreadable file, so without this check the analyzer
+    # runs, exits 2 with "no merged-round records" and writes nothing to
+    # <out>/regressions.json. The caller then has to guess from an empty file
+    # (the round-2 "doesn't validate merged rounds file existence" finding).
+    # Each message is written TWICE: to the inherited stderr (so a direct
+    # caller sees the reason) and into regressions.err (where the analyzer's
+    # own stderr is redirected, and where the harness caller reads it -- see
+    # the `[ -s "$BR_SCRATCH/regressions.err" ]` check). Writing only to one
+    # of them left either the direct caller or the branch record without the
+    # message. The analyzer's phrase "no merged-round records" is kept so the
+    # documented message contract holds.
+    if [ ! -e "$merged" ]; then
+        printf 'no merged-round records: merged-rounds file is missing: %s\n' \
+            "$merged" | tee "$err" >&2
         return 2
     fi
+    if [ ! -r "$merged" ]; then
+        printf 'no merged-round records: merged-rounds file is unreadable: %s\n' \
+            "$merged" | tee "$err" >&2
+        return 2
+    fi
+    if [ ! -s "$merged" ]; then
+        printf 'no merged-round records: merged-rounds file is empty: %s\n' \
+            "$merged" | tee "$err" >&2
+        return 2
+    fi
+    # `python3 -c PROG ARG1 ARG2` yields sys.argv == ['-c', ARG1, ARG2]; the
+    # analyzer reads the merged and base file names from argv[1] and argv[2].
+    # No '--' here: a trailing `--` before the operands with nothing after it
+    # collapses sys.argv (see analyze_round), so the plain form is used and a
+    # leading-dash file name is not a case this harness produces.
     python3 -c "$BH_ANALYZE
 import sys
 sys.exit(main(['bh-verify', 'bh-verify', 'compare', sys.argv[1], sys.argv[2]]))" \
-        "$1" "$2" 2>"$3/regressions.err"
+        "$merged" "$base" 2>"$err"
 }
 
 # ensure_branch_ref <branch>: make the clone resolve <branch> and print the
@@ -1091,6 +1271,7 @@ except OSError:
 print(json.dumps({
     "branch": branch, "merged": False, "base": base, "head": head,
     "merged_sha": None, "runs": [], "compile_rc": [], "setup_rc": None,
+    "setup_rcs": [],
     "regressions": [], "results": [], "summary": {},
     "skipped_no_display": [], "skipped_no_loader": [], "skipped_no_asset": [],
     "conflicts": [{"path": p,
@@ -1109,7 +1290,7 @@ print(json.dumps({
     ROUNDS=()
     RUNS_RC=()
     COMPILE_RC=()
-    SETUP_RC_ARR=()
+    SETUP_RC=()
     for i in $(seq 1 "$RUNS"); do
         # Inside the clone, for the same find_src() reason as the base rounds.
         bdir=$CLONE/.bh-verify-build$i
@@ -1124,7 +1305,7 @@ print(json.dumps({
         ROUNDS+=("$round")
         RUNS_RC+=("$rc")
         COMPILE_RC+=("$compile_rc")
-        SETUP_RC_ARR+=("$setup_rc")
+        SETUP_RC+=("$setup_rc")
         log "$branch: run $i setup=$setup_rc compile=$compile_rc test=$rc"
     done
 
@@ -1168,7 +1349,8 @@ print(json.dumps({
     record=$(branch_record "$branch" true "$head_sha" "$merged_sha" \
         "$(IFS=,; echo "${RUNS_RC[*]}")" \
         "$(IFS=,; echo "${COMPILE_RC[*]}")" \
-        "$(IFS=,; echo "${SETUP_RC_ARR[*]}")" "$BR_SCRATCH/rounds.json" "$BR_SCRATCH/regressions.json" \
+        "$(IFS=,; echo "${SETUP_RC[*]}")" \
+        "$BR_SCRATCH/rounds.json" "$BR_SCRATCH/regressions.json" \
         "$duration" "$SCRATCH" '' "$COMPARE_ERROR")
     emit "$record"
 

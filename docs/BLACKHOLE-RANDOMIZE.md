@@ -92,7 +92,14 @@ of a live run can be compared against `--capture` at the same scene time).
 The ncz-screensavers schema (`config/dev.ncz.screensaver.gschema.xml`) ships
 Black Hole as the default screensaver: `mode='one'`,
 `hack-id='blackhole_gles3'`, `blackhole-color-mode='cygnus'` and
-`hack-options={'blackhole_gles3': {'randomize': 'everything'}}`. The Cygnus
+`hack-options={'blackhole_gles3': {'scene': 'random', 'scene-rotate': '300', 'cycle-palettes': 'ember,frost,synthwave,thermal,lilac,eht', 'cycle-interval': '90', 'palette-transition': '8'}}`.
+`scene=random` with `scene-rotate=300` moves to a different scene type (single,
+binary, merger, tidal-disruption, galaxy-zoom, three-body, quasar) every five
+minutes, skipping recently shown ones. The first palette comes from the colour mode (Cygnus by default, so a colour
+chosen in settings wins) and the display
+cross-fades through the cycle list every 90 s. `duration` is not used: it does
+not re-roll the single-hole scene while the flight camera is active.
+The Cygnus
 palette is therefore pinned (the colour mode is not `stylized`) while the
 scene type and the remaining look options roll. This default lives in its own
 commit so it can be dropped or adjusted without touching the feature. The

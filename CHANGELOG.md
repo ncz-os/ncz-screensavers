@@ -4,7 +4,41 @@ Release history of `ncz-screensavers` (engine, launcher and lock-hosted feed).
 The Debian changelog in `debian/changelog` carries the same entries in package
 form, plus every release before 0.8.10.
 
-## Black Hole 0.1.8 (macOS, Windows and Linux) / ncz-screensavers 0.8.26 (2026-12-08)
+## Black Hole 0.1.9 (macOS and Windows installers, Linux package) / ncz-screensavers 0.8.28 (2026-12-13)
+
+- macOS: the screen saver now draws inside the saver itself, through a frame
+  relay, so it no longer renders black on the lock and idle screens. It stops
+  its helper processes when it is dismissed.
+- One engine for Linux, macOS and Windows: the same shader, options, presets
+  and catalog build every platform's package, so a scene looks the same
+  everywhere. The default scene is random, picked from the catalog, and the
+  opening shot lasts 12 to 20 seconds.
+- Windows: the installer comes in two flavors, `NCZ-BlackHole-Setup` (machine
+  wide, needs admin) and `NCZ-BlackHole-UserSetup` (current user only, no
+  admin). The screen saver starts one engine per monitor and shows up in
+  Screen Saver Settings as "NCZ Black Hole". Uninstall removes only the files
+  the installer wrote.
+- Capture runs (`--capture`) no longer read or change the remembered scene
+  list, so a capture depends only on its seed.
+- The catalog grows to 193 objects (Gaia DR4 dormant black holes including
+  BH27, BlackCAT and merged WATCHDOG and XRBCat candidates), with companion
+  star classes, orbital periods and confidence labels. Companion stars render
+  by class with limb darkening, granulation and a corona.
+- Seeded fast-spinning single holes on mid and strong GPUs are shown ray-traced
+  (Kerr) with the flattened shadow. Spin and color variety, a physical color
+  mode and new palettes.
+- Linux: the screen saver is updated by this package alone; engine, shader,
+  schema, presets and catalog all come from the deb. The optional probe
+  flight-plan script and its (disabled by default) rotation timer ship in the
+  package.
+- Known limits: the macOS and Windows installers are not code-signed or
+  notarized (the macOS package is ad-hoc signed, so Gatekeeper asks once). The
+  macOS saver shows the same picture on every display and does not rotate
+  scenes while it runs; Windows keeps its first scene until restart. On Intel
+  Iris Xe and similar GPUs the first start on Windows can take several minutes
+  while the driver compiles the shader.
+
+## Black Hole 0.1.8 (macOS and Windows installers) / ncz-screensavers 0.8.26 (2026-12-08)
 
 - Black Hole: each launch shows a real object from the catalog, picked at
   random. Its measured mass, spin, viewing angle, accretion state and jets set
@@ -38,18 +72,6 @@ form, plus every release before 0.8.10.
   first.
 - Black Hole: macOS: a very heavy frame no longer keeps the GPU busy back to
   back, which could make the whole display look frozen.
-- Black Hole: the marquee alternates with the science facts: after one full
-  pass, two facts are shown before the marquee returns.
-- Black Hole: catalog objects without a measured mass get a supermassive mass
-  between 1 million and 1 billion suns; tens of billions are left to measured
-  objects such as TON 618 and Phoenix A.
-- Black Hole: macOS: the installer sets Black Hole as the screen saver and
-  restarts the wallpaper agent so the choice sticks. On some Macs it still has
-  to be chosen once in System Settings, Screen Saver.
-- Black Hole: the marquee is clipped to its band and stays two characters
-  clear of the telemetry blocks; text that switches to dark ink over a bright
-  background no longer gets an amber outline, so it stays readable on pale
-  palettes.
 - Known issue: on Intel Iris Xe and similar mobile GPUs, mainly on Windows, the
   first start can take several minutes while the driver compiles the ray tracer
   (about 6 minutes measured on a Surface with Iris Xe). The screen shows a

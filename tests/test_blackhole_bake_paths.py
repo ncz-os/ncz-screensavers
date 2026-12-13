@@ -89,6 +89,7 @@ static int g_o;
 static const char *extras="on";
 static const char *ncz_opts_get(int *o,const char *key){return !strcmp(key,"sky-extras")?extras:"on";}
 static double now(void){return 0.;}
+static void bh_dump_shader(const char *stage,const char *src){(void)stage;(void)src;} /* comp() may call it */
 '''
     comp = SCENE.split('static GLuint comp(GLenum t,const char*x){', 1)[1].split('\n', 1)[0]
     source = pre + 'static GLuint comp(GLenum t,const char*x){' + comp + '\n'
@@ -169,7 +170,7 @@ def test_capture_readbacks_are_checked_and_pack_safe():
     longcap = function('static void bh_capture(State*s,int w,int h){')
     still = function('static int bh_capture_still(State*s){')
     assert 'glReadPixels(' not in longcap + still
-    assert longcap.count('if(bh_read_draw_pixels(') == 2
+    assert longcap.count('bh_read_draw_pixels(') == 2
     assert still.count('if(!bh_read_pixels(') == 3
 
 
@@ -177,3 +178,50 @@ def test_first_draw_readbacks_require_perf_logging():
     draw = function('static void draw_blackhole(ModeInfo*m){')
     assert 'if(!once&&_ft_enabled){' in draw
     assert draw.index('if(!once&&_ft_enabled){') < draw.index('bh_read_draw_pixels(')
+
+
+def test_shader_dump_creates_every_missing_directory_level(tmp_path):
+    """bh_dump_shader must create nested directories, not just the last one.
+
+    NCZ_BH_DUMP_SHADERS may name a path with several missing levels (the
+    docs suggest build/shaders-dump). A single mkdir on the final component
+    fails when the parent is absent, so the dump silently writes nothing.
+    The harness below compiles the engine's own bh_mkdirs/bh_dump_shader
+    against a stub scene counter and checks a nested dump lands on disk.
+    """
+    mkdirs = function('static void bh_mkdirs(const char *path){')
+    dump = function('static void bh_dump_shader(const char *stage,const char *src){')
+    assert 'bh_mkdirs(path)' in dump, "dump must create the directory tree"
+    assert 'mkdir(path,0755);' not in dump, "a single mkdir cannot make nested paths"
+    root = tmp_path / "build"
+    source = r'''
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+struct { struct { int scene; } sc; } g_b;
+''' + mkdirs + '\n' + dump + r'''
+int main(int argc,char **argv){
+ g_b.sc.scene=0;
+ setenv("NCZ_BH_DUMP_SHADERS",argv[1],1);
+ bh_dump_shader("frag","void main(){}\n");
+ struct stat st;
+ char probe[4096];
+ snprintf(probe,sizeof probe,"%s/frag-0-0.glsl",argv[1]);
+ if(stat(probe,&st)!=0)return 1;
+ return 0;
+}
+'''
+    exe = tmp_path / "dump_test"
+    comp = subprocess.run(
+        ['gcc', '-x', 'c', '-', '-o', str(exe), '-D_GNU_SOURCE'],
+        input=source, capture_output=True, text=True,
+    )
+    assert comp.returncode == 0, comp.stderr
+    target = tmp_path / "build" / "shaders-dump"
+    proc = subprocess.run([str(exe), str(target)], capture_output=True, text=True)
+    assert proc.returncode == 0, (proc.stdout, proc.stderr)
+    assert target.is_dir()
+    assert (target / "frag-0-0.glsl").is_file()

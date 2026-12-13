@@ -63,7 +63,4 @@ with open(store, "wb") as f:
     plistlib.dump(d, f, fmt=plistlib.FMT_BINARY)
 print("updated %d idle entries -> %s" % (n, url))
 PY
-# WallpaperAgent relaunches at once and keeps its own copy of the store, which
-# it writes back later; restart it after the write so it loads the new choice.
-pkill -x WallpaperAgent 2>/dev/null || true
 echo "done; WallpaperAgent restarts on its own. Verify in System Settings > Screen Saver."

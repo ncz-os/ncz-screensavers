@@ -39,7 +39,8 @@ typedef struct {
     const char  *def;      /* default, canonical string */
     double       min, max; /* INT / FLOAT range, inclusive */
     const char  *choices;  /* ENUM / LIST: comma separated */
-    const char  *aliases;  /* ENUM: "alias=canonical,alias=canonical" (optional) */
+    const char  *aliases;  /* ENUM: "alias=canonical,alias=canonical" (optional); an entry
+                            * "@old-name" is a deprecated NAME of this option, still accepted */
     const char  *env_alias;/* extra legacy environment names, comma separated (optional) */
     const char  *label;
     const char  *desc;
@@ -64,6 +65,7 @@ typedef struct {
     char             (*val)[NCZ_OPT_VALMAX];
     unsigned char     *set;      /* 1 when the value came from a source, not the default */
     unsigned char     *src;      /* NCZ_SRC_* of the winning source */
+    unsigned char     *named;    /* 1 when the option's own name appeared in the file or argv being read */
     int                warnings; /* number of warnings issued */
     int                quiet;    /* when set, warnings are counted but not printed */
 } ncz_opts;

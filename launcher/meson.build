@@ -88,3 +88,17 @@ test('idled-dryrun',
   find_program('tests/test-idled-dryrun.sh'),
   args: [ncz_screensaver_idled],
   timeout: 30)
+
+# Black Hole probe-encounter tooling: the rotation script, the plans it reads
+# (/usr/share/ncz-screensavers/flight-plans.json is on its search path) and the
+# user units that run it. The timer is shipped but NOT enabled: enabled, it
+# rewrites the saver options with one fixed probe camera every five minutes,
+# which pins them. Opt in with
+# `systemctl --user enable --now ncz-bh-flightplan.timer`.
+install_data('../tools/bh-templates/ncz-bh-flightplan-rotate',
+  install_dir : get_option('prefix') / 'bin',
+  install_mode : 'rwxr-xr-x')
+install_data('../tools/bh-templates/flight-plans.json',
+  install_dir : get_option('prefix') / 'share' / 'ncz-screensavers')
+install_data('ncz-bh-flightplan.service', 'ncz-bh-flightplan.timer',
+  install_dir : get_option('prefix') / 'lib' / 'systemd' / 'user')

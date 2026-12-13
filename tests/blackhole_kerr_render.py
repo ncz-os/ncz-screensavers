@@ -143,8 +143,15 @@ def test(executable, work):
     # sign mutations stayed green. Prograde and retrograde must brighten
     # opposite halves, and Kerr-on must differ from Kerr-off in the disk
     # region (spin 0.9, inclination 75, orbit flyby, thermal palette).
-    disk_flags = ("--disk-emission=1", "--palette=thermal", "--disk-inclination=75",
-                  "--exposure=1")
+    # --folded-disk=off pins the plain thin disk: the default TDE disc
+    # adds an azimuthally asymmetric folded emission whose brightness
+    # swamps the Doppler beaming asymmetry this check measures (the fold is
+    # allowed on weak GPUs, so a software-GL run would otherwise render it
+    # and the prograde/retrograde halves come out near equal).
+    disk_flags = (
+        "--disk-emission=1", "--palette=thermal", "--disk-inclination=75",
+        "--exposure=1", "--folded-disk=off"
+    )
     pro, pro_log = render("disk-pro", .9, "on",
                           extra=disk_flags + ("--spin-direction=prograde",))
     retro, retro_log = render("disk-retro", .9, "on",
@@ -167,9 +174,16 @@ def test(executable, work):
     assert difference > 0.05, difference
 
     # Use the preset spin and palette with fixed geometry to exercise the
-    # combined shader variant and isolate the circular highlight.
+    # combined shader variant and isolate the circular highlight. The
+    # highlight is the drawn critical-curve ring, which the TDE disc's fold
+    # suppresses (the ring is then the lensed higher-order disk image), so
+    # pin the classic disc to keep the highlight in the frame the ring
+    # override is meant to toggle.
     for preset in ("ember", "frost"):
-        flags = (f"--preset={preset}", f"--palette={preset}", "--disk-emission=1")
+        flags = (
+            f"--preset={preset}", f"--palette={preset}",
+            "--disk-emission=1", "--folded-disk=off"
+        )
         hybrid, log = render(f"{preset}-kerr", None, "on", extra=flags)
         assert "blackhole Kerr bake " in log, log
         with_ring, _ = render(f"{preset}-kerr-ring", None, "on", extra=flags,

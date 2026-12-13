@@ -32,6 +32,10 @@ typedef struct {
     const char *accretion;
     int jet;
     const char *catalog_id;   /* data/blackhole-objects.tsv id; facts use o-<id> */
+    /* Companion star class from the record (red dwarf, orange dwarf, sun-like star, A-type star, blue giant,
+     * blue supergiant, Wolf-Rayet star, red giant, red supergiant), "none" when the system has no companion
+     * star, NULL when the record does not say (the engine then draws one from the seed). */
+    const char *companion;
     char caption[BH_CAPTION_MAX + 1];
 } bh_object;
 
@@ -82,7 +86,7 @@ static const bh_object bh_objects[] = {
         .scene = "single", .confidence = "model-dependent", .view_elevation_deg = 62.5,
         .group = "stellar",
         .accretion = "disk", .jet = 1,
-        .catalog_id = "cyg-x1",
+        .catalog_id = "cyg-x1", .companion = "blue supergiant",
         .caption = "An X-ray binary with a black hole of approx. 21.2 solar masses.",
     },
     {

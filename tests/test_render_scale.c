@@ -272,8 +272,8 @@ int main(void) {
                ncz_render_scale_value(&c));
     }
 
-    /* (c) a grow step never exceeds 1/32, and still moves by at least 1/32
-     * (the quantiser drops sub-step moves). */
+    /* (c) a grow is proportional and capped at 1/8, and still moves by at
+     * least 1/32 (the quantiser drops sub-step moves). */
     {
         ncz_render_scale_init(&c, 0.5, NCZ_RENDER_SCALE_MIN, 1.0,
                                NCZ_RENDER_TARGET_MS, NCZ_RENDER_REALLOC_FRAMES,
@@ -281,7 +281,8 @@ int main(void) {
         double prev = ncz_render_scale_value(&c);
         int steps = 0, g;
         for (g = 1; g <= 20000; g++) {
-            /* 5 ms is 1/8 of the target: sqrt(8) would ask for ~2.8x. */
+            /* 5 ms is 1/8 of the target: sqrt(8) would ask for ~2.8x, so the
+             * 1/8 cap applies and the grow is a full 1/8 -- never more. */
             if (ncz_render_scale_update(&c, 5.0, g)) {
                 double now = ncz_render_scale_value(&c);
                 double grow = now - prev;
@@ -289,9 +290,9 @@ int main(void) {
                 CHECKF(grow >= NCZ_RENDER_SCALE_STEP - 1e-9,
                        "grow: step %d moved %.5f (%.4f -> %.4f), less than "
                        "one grid step\n", steps, grow, prev, now);
-                CHECKF(grow <= NCZ_RENDER_SCALE_STEP + 1e-9,
+                CHECKF(grow <= NCZ_SCALE_MAX_DOWN + 1e-9,
                        "grow: step %d moved %.5f (%.4f -> %.4f), more than "
-                       "the 1/32 cap\n", steps, grow, prev, now);
+                       "the 1/8 cap\n", steps, grow, prev, now);
                 prev = now;
             }
         }
@@ -299,6 +300,129 @@ int main(void) {
         CHECKF(fabs(ncz_render_scale_value(&c) - 1.0) < 1e-9,
                "grow: scale %.4f did not reach the configured maximum\n",
                ncz_render_scale_value(&c));
+    }
+
+    /* ---- 9. a dropped scale climbs back to where it left (scale_before) -- */
+    /* The EMA grow rule waits for the smoothed frame time to fall below
+     * 0.85 x target, which a GPU near its equilibrium never reaches. Without
+     * the remembered scale_before the scale would stay dropped forever. With
+     * it, recovery climbs straight back to the remembered value, then stops.
+     * The climb is capped at the same 1/8 the shrink uses, not at one 1/32
+     * grid step: capping it made recovery four times slower than the drop
+     * that caused it. */
+    {
+        ncz_render_scale_init(&c, 1.0, NCZ_RENDER_SCALE_MIN, 1.0,
+                               NCZ_RENDER_TARGET_MS, NCZ_RENDER_REALLOC_FRAMES,
+                               NCZ_RENDER_WARMUP_FRAMES);
+        /* Force a big shrink: the severe path (three frames over 4.5 x target)
+         * jumps straight to the scale that fits. */
+        int dropped = 0;
+        unsigned long g;
+        for (g = 1; g <= 40 && dropped < 3; g++)
+            dropped += ncz_render_scale_update(&c, 500.0, g);
+        double dropped_scale = ncz_render_scale_value(&c);
+        CHECKF(dropped_scale < 0.5,
+               "severe path did not drop the scale (%.4f)\n", dropped_scale);
+
+        /* Feed frame times comfortably inside the grow band (< 0.85 x target
+         * = 34 ms) but well above the model equilibrium (~36 ms at the floor
+         * scale): the EMA sits near 30 ms, ratio ~0.75, so the up-streak runs
+         * but the sqrt grow rule would barely move. The recovery path must
+         * carry the scale back to ~1.0 one grid step at a time. */
+        double prev = dropped_scale;
+        int steps = 0, reached = 0;
+        for (g = 50; g < 20000 && ncz_render_scale_value(&c) < 1.0 - 1e-9; g++) {
+            if (ncz_render_scale_update(&c, 30.0, g)) {
+                double now = ncz_render_scale_value(&c);
+                double grow = now - prev;
+                steps++;
+                CHECKF(grow >= NCZ_RENDER_SCALE_STEP - 1e-9,
+                       "recovery: step %d moved %.5f (%.4f -> %.4f), less than "
+                       "one grid step\n", steps, grow, prev, now);
+                CHECKF(grow <= NCZ_SCALE_MAX_DOWN + 1e-9,
+                       "recovery: step %d moved %.5f (%.4f -> %.4f), more than "
+                       "the 1/8 cap\n", steps, grow, prev, now);
+                prev = now;
+                reached = 1;
+            }
+        }
+        CHECKF(reached == 1,
+               "scale %.4f never climbed back after dropping (scale_before "
+               "lost)\n", ncz_render_scale_value(&c));
+        CHECKF(ncz_render_scale_value(&c) >= 1.0 - 1e-9,
+               "recovery stopped at %.4f instead of returning to the "
+               "configured scale\n", ncz_render_scale_value(&c));
+    }
+
+    /* ---- 9b. recovery from a deep drop is not one grid step per second -- */
+    /* The review finding: capping every grow at one 1/32 step made recovery
+     * four times slower than the 1/8 shrink. A far-below-band frame time must
+     * now move more than one grid step in a single realloc window. */
+    {
+        ncz_render_scale_init(&c, 0.5, NCZ_RENDER_SCALE_MIN, 1.0,
+                              NCZ_RENDER_TARGET_MS, NCZ_RENDER_REALLOC_FRAMES,
+                              NCZ_RENDER_WARMUP_FRAMES);
+        double prev = ncz_render_scale_value(&c);
+        int saw_big_step = 0;
+        unsigned long g;
+        for (g = 1; g <= 20000; g++) {
+            if (ncz_render_scale_update(&c, 5.0, g)) {
+                double now = ncz_render_scale_value(&c);
+                if (now - prev > NCZ_RENDER_SCALE_STEP + 1e-9) saw_big_step = 1;
+                prev = now;
+            }
+        }
+        CHECKF(saw_big_step,
+               "recovery: a far-below-band grow never moved more than one "
+               "1/32 grid step\n");
+    }
+
+    /* ---- 9c. the severe gate tolerates truncation at any target -------- */
+    /* The gate is NCZ_SCALE_SEVERE x target; a frame time quantised onto a
+     * coarse clock (for example to whole microseconds) can land just under it.
+     * The tolerance is relative to the gate so it scales with a non-40 ms
+     * target, and it is applied to the THRESHOLD, not by inflating the sample.
+     * Feed a frame a microsecond-truncating clock leaves 0.5 us below the gate
+     * and require the severe path to fire. */
+    {
+        double tgt = 100.0 / 3.0;                     /* 33.333... */
+        double gate = NCZ_SCALE_SEVERE * tgt;
+        double frame_ms = gate - 0.0005;              /* 0.5 us under the gate */
+        NczRenderScale t;
+        ncz_render_scale_init(&t, 1.0, NCZ_RENDER_SCALE_MIN, 1.0, tgt,
+                              NCZ_RENDER_REALLOC_FRAMES,
+                              NCZ_RENDER_WARMUP_FRAMES);
+        int fired = 0;
+        unsigned long g;
+        for (g = 1; g <= 60; g++)
+            if (ncz_render_scale_update(&t, frame_ms, g)) fired = 1;
+        CHECKF(fired && ncz_render_scale_value(&t) < 1.0 - 1e-9,
+               "severe gate missed a frame that truncates just below "
+               "%.4f x %.4f (scale %.4f)\n", NCZ_SCALE_SEVERE, tgt,
+               ncz_render_scale_value(&t));
+    }
+
+    /* ---- 9d. the severe gate is not widened past the truncation -------- */
+    /* The tolerance must only absorb sub-microsecond truncation, not let the
+     * severe path fire on a frame that is genuinely faster than the gate. A
+     * frame 1 ms under the gate is more than truncation noise and must NOT
+     * take the severe fast path: the scale stays put through the warm-up. */
+    {
+        double tgt = 40.0;                            /* default gate 180 ms */
+        double gate = NCZ_SCALE_SEVERE * tgt;
+        double frame_ms = gate - 1.0;                 /* genuinely faster */
+        NczRenderScale t;
+        ncz_render_scale_init(&t, 1.0, NCZ_RENDER_SCALE_MIN, 1.0, tgt,
+                              NCZ_RENDER_REALLOC_FRAMES,
+                              NCZ_RENDER_WARMUP_FRAMES);
+        int fired = 0;
+        unsigned long g;
+        for (g = 1; g <= 60; g++)
+            if (ncz_render_scale_update(&t, frame_ms, g)) fired = 1;
+        CHECKF(!fired && fabs(ncz_render_scale_value(&t) - 1.0) < 1e-9,
+               "severe gate fired on a frame faster than %.4f x %.1f "
+               "(scale %.4f)\n", NCZ_SCALE_SEVERE, tgt,
+               ncz_render_scale_value(&t));
     }
 
     if (fails) { fprintf(stderr, "%d check(s) failed\n", fails); return 1; }

@@ -13,7 +13,7 @@ project(
         'warning_level=2',
         # Default -O0/-g; downstream packagers usually override.
     ],
-    version: '0.8.26',
+    version: '0.8.28',
     license: 'Apache-2.0',
 )
 
@@ -139,6 +139,10 @@ dep_glesv2         = dependency('glesv2',         required: true)
 cc = meson.get_compiler('c')
 dep_m = cc.find_library('m', required: false)
 add_project_arguments('-DNCZ_VERSION="@0@"'.format(meson.project_version()), language: 'c')
+# wp_fractional_scale_v1 is vendored (protocols/fractional-scale-v1.xml) and its
+# client header is generated below, so the harness can use it unconditionally.
+# The define lets gles3_harness.c build in trees that omit the protocol.
+add_project_arguments('-DHAVE_WP_FRACTIONAL_SCALE', language: 'c')
 
 # libpng — used by the harness frame dump and the smoke testers.
 dep_png = dependency('libpng', required: false)
@@ -160,6 +164,7 @@ protocols = {
     'xdg-shell':         'protocols/xdg-shell.xml',
     'wlr-layer-shell-unstable-v1': 'protocols/wlr-layer-shell-unstable-v1.xml',
     'viewporter':        'protocols/viewporter.xml',
+    'wp-fractional-scale-v1': 'protocols/fractional-scale-v1.xml',
 }
 
 gen_sources = []
@@ -747,6 +752,21 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_blackhole_options_doc.py')],
          timeout: 120,
          is_parallel: false)
+    # The cinematic post path: options, chooser surface, both docs, the
+    # preset and the opt-in wiring (pure source reads; no GPU).
+    test('blackhole-cinematic-post',
+         pytest,
+         args: ['-q', files('tools/tests/test_blackhole_cinematic_post.py')],
+         timeout: 120,
+         is_parallel: false)
+    # The FB1640 disk options: chooser TSV, both option docs, the bundled
+    # cinematic-disk preset and the regenerated catalog, plus the shader's
+    # guarded wiring; one optional render metric per option.
+    test('blackhole-cinematic-disk',
+         pytest,
+         args: ['-q', files('tools/tests/test_blackhole_cinematic_disk.py')],
+         timeout: 600,
+         is_parallel: false)
     test('building-doc',
          pytest,
          args: ['-q', files('tools/tests/test_building_doc.py')],
@@ -787,6 +807,7 @@ blackhole_exe = executable(
         'src/bh_infall.c',
         'src/blackhole_randomize.c',
         'src/bh_noise_bake.c',
+        'src/bh_warm_variants.c',
         'src/bh_specialize.c',
         'src/bh_capture.c',
         'src/bh_capture_gl.c',
@@ -1266,6 +1287,19 @@ test_render_scale = executable(
     install: false,
 )
 test('render_scale_controller', test_render_scale)
+# Wayland scale maths (src/ncz_render.c): the effective-scale precedence chain
+# (fractional > preferred_buffer_scale > output_scale) and the logical->physical
+# render sizing whose cap/ladder act in logical space so a scaled output keeps
+# its extra pixels. Links the real functions the harness calls.
+test_wayland_scale = executable(
+    'test_wayland_scale',
+    files(['tests/test_wayland_scale.c', 'src/ncz_render.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('wayland_scale', test_wayland_scale)
 # Start scale on a weak GPU class: a hack whose ncz_hack_native_scale() hook
 # returns 1 (Black Hole) starts at 1.0; a hack without the hook keeps the 0.5
 # start. A copy of tests/test_native_scale_hook.c.in defines the hook for the
@@ -1344,6 +1378,33 @@ test_bh_noise_bake = executable(
     dependencies: [dep_m],
     install: false,
 )
+test('bh-noise-bake', test_bh_noise_bake)
+
+# Warm shader variant enumeration: the table of distinct fragment-source
+# specializations and the define block generator that must match load().
+test_bh_warm_variants = executable(
+    'test_bh_warm_variants',
+    files(['tests/test_bh_warm_variants.c', 'src/bh_warm_variants.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('bh-warm-variants', test_bh_warm_variants)
+
+# Async program state machine: the pending / ready / swap transitions the
+# draw loop uses while a program compiles asynchronously, including the
+# handle tracking and the failed-start / failed-link paths.
+test_bh_async_program = executable(
+    'test_bh_async_program',
+    files(['tests/test_bh_async_program.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('bh-async-program', test_bh_async_program)
+
 # blackhole bipolar jets: the four new jet options and the two new rolled
 # fields (jet-beaming, jet-width) inside their envelope, over 5000 seeds.
 test_blackhole_bipolar = executable(
@@ -1426,6 +1487,33 @@ test_blackhole_probe = executable(
 )
 test('blackhole-probe', test_blackhole_probe)
 
+# The opening camera (src/bh_framing.h, src/blackhole_director.h,
+# src/gles3_harness.h): the shipped preset table, the shadow geometry against
+# the telemetry formula, the furthest-ok solver, the live director camera over
+# the approach window, and the harness floor. Pure C over the headers (no GL),
+# so it runs as a host gate.
+test_bh_framing = executable(
+    'test_bh_framing',
+    files(['tests/test_bh_framing.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-framing', test_bh_framing)
+# The harness opening judge with the saver hook DEFINED (the companion to
+# test_bh_framing.c, which runs with no hook): frame 1 is judged against the
+# floor, a negative readout is neutral, and only frame 1 is judged.
+test_bh_framing_hook = executable(
+    'test_bh_framing_hook',
+    files(['tests/test_bh_framing_hook.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-framing-hook', test_bh_framing_hook)
+
 # Black Hole telemetry overlay: the layout and the text composition are pure C
 # over floats and strings (no GL), so the corner anchors, the minimum glyph
 # size at 720p/1080p/4K/render-scale 0.5, the omitted fields, the truncation
@@ -1470,6 +1558,45 @@ test_blackhole_telemetry_opt = executable(
 test('blackhole-telemetry-option', test_blackhole_telemetry_opt,
      args: [meson.project_source_root()])
 
+# The .scr display name ("NCZ Black Hole") that Screen Saver Settings shows
+# comes from string resource 1; checks the .rc, package.sh and the PE reader
+# without Windows or the cross toolchain.
+test('windows-saver-name', find_program('python3'),
+     args: [files('tests/test_windows_saver_name.py')])
+
+# The seed log header must compile with mingw (open() flags it lacks).
+test('seed-log-portable', find_program('python3'),
+     args: [files('tests/test_seed_log_portable.py')])
+
+# The cinematic post options (hdr, bloom-mode, auto-exposure-mode, grade) and
+# the agx tone-map value: all default to the pre-option path, four channels,
+# and the `cinematic` preset that turns the chain on together.
+test_blackhole_cinematic_post_opt = executable(
+    'test_blackhole_cinematic_post_opt',
+    files(['tests/test_blackhole_cinematic_post_opt.c', 'src/ncz_options.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-cinematic-post-option', test_blackhole_cinematic_post_opt,
+     args: [meson.project_source_root()])
+
+# The FB1640 cinematic-disk options: disk-blackbody, disk-core,
+# photon-ring-glow, disk-noise-mode and disk-thickness-floor. All five default
+# to the pre-option disk; the test drives the REAL table through the shared
+# parser (default, key file, environment, command line) and the preset.
+test_blackhole_disk_cine_opt = executable(
+    'test_blackhole_disk_cine_opt',
+    files(['tests/test_blackhole_disk_cine_opt.c', 'src/ncz_options.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-disk-cine-option', test_blackhole_disk_cine_opt,
+     args: [meson.project_source_root()])
+
 # The `eht-look` option: off by default, the effective-beam precedence
 # (explicit eht-beam > eht-look > sharp), the CSV/env/CLI channels, and the
 # two named-hole presets shipping eht-beam=0. Drives the REAL option table
@@ -1506,6 +1633,19 @@ test_blackhole_caption_stack = executable(
     install: false,
 )
 test('blackhole-caption-stack', test_blackhole_caption_stack)
+
+test_windows_saver_plan = executable(
+    'test_windows_saver_plan',
+    files(['tests/test_windows_saver_plan.c']),
+    install: false,
+)
+test('windows-saver-plan', test_windows_saver_plan)
+
+# The two Windows installers (machine-wide and per-user) come from one NSIS
+# script; checks the flavors, the staged files, the launcher lookup order and
+# the shared version, and compiles both when makensis is installed.
+test('windows-installer', find_program('python3'),
+     args: [files('tests/test_windows_installer.py')])
 
 test_blackhole_objects_gen = executable(
     'test_blackhole_objects_gen',
@@ -2175,6 +2315,8 @@ test('blackhole-pass6-laws', test_blackhole_pass6)
 if pytest.found()
   test('blackhole-pass6-glsl', pytest,
     args: ['-q', '-s', files('tools/tests/test_blackhole_pass6.py')], timeout: 120)
+  test('blackhole-galaxy-slab', pytest,
+    args: ['-q', files('tools/tests/test_blackhole_galaxy_slab.py')])
 endif
 
 if pytest.found()

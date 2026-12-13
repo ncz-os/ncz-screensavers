@@ -28,7 +28,7 @@ int main(int argc,char **argv){
   return 0;
  }
  for(int i=0;i<3;i++){
-  int size=i==2?4:8;glViewport(0,0,size,size);assert(bh_taa_begin(&s,size,size));
+  int size=i==2?4:8;glViewport(0,0,size,size);assert(bh_taa_begin(&s,size,size,0));
   glClearColor(.125f,.5f,.875f,1);glClear(GL_COLOR_BUFFER_BIT);
   bh_taa_end(&s,out,i*.016,0,0);GLenum err=glGetError();if(err){fprintf(stderr,"TAA GL error %#x\n",err);return 1;}
   GLint bound;glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&bound);assert((GLuint)bound==out);

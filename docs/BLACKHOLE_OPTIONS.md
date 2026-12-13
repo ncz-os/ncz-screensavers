@@ -13,7 +13,7 @@ asserts every option and uniform name in this doc exists in the source.
 
 ## Runtime versus compile-time
 
-- **Runtime** (this doc): all 148 options below. Set via command line,
+- **Runtime** (this doc): all 158 options below. Set via command line,
   `NCZ_BLACKHOLE_*` environment, the saved config file, presets, or the
   chooser plugin (TSV + env column). Parsed once per launch in
   `ncz_hack_preinit` (`src/gles3_blackhole.c`), resolved in `bh_resolve`;
@@ -50,6 +50,7 @@ asserts every option and uniform name in this doc exists in the source.
 | `turbulence` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_TURBULENCE` | Look | Procedural, time-varying structure in accretion-flow emission; 0 disables its shader work. |
 | `baked-noise` | enum | `on` | on,off |  | `NCZ_BLACKHOLE_BAKED_NOISE` | Look | on: the disk's noise field is sampled from a tileable texture baked once at startup instead of being computed per pixel; the look is the same. off: keep the per-pixel procedural noise. If the texture cannot be baked the per-pixel path is used either way. |
 | `flow` | enum | `disk` | disk,torus,riaf,spherical |  | `NCZ_BLACKHOLE_FLOW` | Physics | disk: original plane emission. |
+| `folded-disk` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_FOLDED_DISK` | Look | on: the thin disks of the single, binary, merger, three-body, quasar and galaxy-zoom scenes wear the folded, flared look of a late tidal-disruption disk (drifting filaments, gas colours that whiten toward the hole; on weak GPUs the binary, merger and three-body scenes skip the filaments, keep the colours and torn rim, and shade overlapping minidisks only once). off: the plain thin disk. Ignored by torus, riaf and spherical flows. Deprecated spelling: `disk-style` (`tde` = `on`, `classic` = `off`). |
 | `flow-extent` | float | `0.5` | 0..1 |  | `NCZ_BLACKHOLE_FLOW_EXTENT` | Physics | Scale height / radial thickness control for torus, riaf and spherical flows; ignored by disk. |
 | `bloom` | float | `1` | 0..3 |  | `NCZ_BLACKHOLE_BLOOM` | Look | Strength of the halo around the shadow, as a multiple of the palette's own halo (stylized, kipthorne and thermal have none). |
 | `fringe` | float | `0.15` | 0..1 |  | `NCZ_BLACKHOLE_FRINGE` | Look | Cyan and magenta color fringing at the bright disk edges (whitehole palette). |
@@ -60,6 +61,11 @@ asserts every option and uniform name in this doc exists in the source.
 | `disk-streaks` | float | `0` | 0..1 | | `NCZ_BLACKHOLE_DISK_STREAKS` | Look | Artistic orbital texture stretch. 0 keeps the original texture. 1 gives a 6:1 radial-to-azimuthal frequency multiplier. |
 | `disk-shear` | float | `0` | 0..1 | | `NCZ_BLACKHOLE_DISK_SHEAR` | Look | Advect turbulence with the local orbital angular speed. 0 keeps the original texture. |
 | `disk-swirl` | float | `0` | 0..1 | | `NCZ_BLACKHOLE_DISK_SWIRL` | Look | Galactic-swirl disk texture: a logarithmic-spiral phase wind shears the orbital noise into spiral filaments, opens radial dust lanes, and lowers the brightness floor. 0 keeps the original flat-disk texture bit-identical; 1 is the full swirl (`swirl` preset). |
+| `disk-blackbody` | enum | `off` | off,on |  | `NCZ_BLACKHOLE_DISK_BLACKBODY` | Look | on: colour each disk crossing with the Planck spectrum at the observed temperature g*T (orbital Doppler plus gravitational shift) from a 512-entry table baked at startup, so the approaching side is bluer and brighter and the inner edge hotter. off: the palette's own colour (bit-identical). |
+| `disk-core` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_DISK_CORE` | Look | Extra emissivity in the innermost region of the flow plus a steeper radial temperature profile near the ISCO (a Page-Thorne-like flux shape raised toward the rim), for a white-hot core fading through yellow and orange to red. 0 keeps the current profile (default). |
+| `photon-ring-glow` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_PHOTON_RING_GLOW` | Look | Brightens the n>=2 lensed disk images and narrows their bright band toward the inner edge, so the ring reads as a narrow emissive glow instead of an outline. It multiplies real lensed emission; no overlay is drawn. 0 keeps physical images (default). |
+| `disk-noise-mode` | enum | `single` | single,dual |  | `NCZ_BLACKHOLE_DISK_NOISE_MODE` | Look | single: one sheared noise field (default). dual: a second cross-faded layer on the same restart clock with its own radial band and drift, averaged by variance, so the pattern cannot wind into thin rings over a long run. Composes with disk-swirl and disk-shear. |
+| `disk-thickness-floor` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_DISK_THICKNESS_FLOOR` | Look | At grazing view angles gives the thin slab a finite path length and a density floor, so edge-on shots do not show hard-edged holes. 0 keeps the zero-thickness plane (default). |
 | `light-travel-time` | bool | `false` |  | | `NCZ_BLACKHOLE_LIGHT_TRAVEL_TIME` | Physics | Delay disk patterns along single-hole table rays in Schwarzschild coordinate time. |
 | `synchrotron` | bool | `false` |  | | `NCZ_BLACKHOLE_SYNCHROTRON` | Physics | Single-hole optically thin radio flow with approximate absorption and EHT false colour. |
 | `hardening` | float | `1` | 1..3 | | `NCZ_BLACKHOLE_HARDENING` | Look | Thermal colour temperature multiplier with inverse fourth-power dilution. 1 disables hardening. |
@@ -129,7 +135,7 @@ asserts every option and uniform name in this doc exists in the source.
 | `spin-axis-inclination` | float | `-1` | -1..180 | deg | `NCZ_BLACKHOLE_SPIN_AXIS_INCLINATION` | Geometry | Inclination of the spin axis to the line of sight, in degrees: 0 points the axis (and so the jets) at the viewer, 90 puts it in the plane... |
 | `spin-axis-position-angle` | float | `-1` | -1..360 | deg | `NCZ_BLACKHOLE_SPIN_AXIS_POSITION_ANGLE` | Geometry | Position angle of the spin axis on the sky, measured east from north (up on the screen). It sets which way the projected spin axis points where the axis is visible. It orients the jets and, with Kerr enabled, the frame-dragged shadow. Negative = automatic: the per-launch value follows the drawn spin axis. |
 | `duration` | float | `0` | 0..3600 | s | `NCZ_BLACKHOLE_DURATION` | Camera | Seconds per flyby before it restarts with a new variation (with a short fade); 0 = the path's natural length. |
-| `spin` | float | `0` | 0..0.998 |  | `NCZ_BLACKHOLE_SPIN` | Physics | Dimensionless spin sets the equatorial Kerr ISCO. With Kerr enabled it also changes the shadow and bending. Zero uses the Schwarzschild atlas. |
+| `spin` | float | `0` | 0..0.998 |  | `NCZ_BLACKHOLE_SPIN` | Physics | Dimensionless spin sets the equatorial Kerr ISCO. With Kerr enabled it also changes the shadow and bending. Zero uses the Schwarzschild atlas. Left unset, a generic hole draws a seeded spin from its mass class (shown as drawn on the display); a catalog object uses its record (est). |
 | `spin-direction` | enum | `auto` | auto,prograde,retrograde |  | `NCZ_BLACKHOLE_SPIN_DIRECTION` | Physics | Prograde or retrograde disk rotation relative to the spin axis. Auto picks a seeded direction. This changes the disk Doppler shift, ISCO and camera orbit direction. |
 | `kerr` | enum | `auto` | off,auto,on |  | `NCZ_BLACKHOLE_KERR` | Physics | Auto uses Kerr for supported spinning thin-disk views on mid and strong GPU classes. On also allows weak GPUs. Off uses Schwarzschild bending and the spin-dependent disk edge. |
 | `rotation-speed` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_ROTATION_SPEED` | Physics | Multiplier on the disk rotation rate. |
@@ -156,7 +162,7 @@ asserts every option and uniform name in this doc exists in the source.
 | `drift` | bool | `false` |  | px | `NCZ_BLACKHOLE_DRIFT` | Look | Slowly drift the composition (about 8 percent of the frame over several minutes) and add occasional dim passages, so no bright region sta... |
 | `photon-ring` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_PHOTON_RING` | Look | Additional gain on integrated disk images after at least two plane crossings: gain = 1 + photon-ring + 0.25*images. Zero keeps physical images; no outline is drawn. Enhanced and thermal defaults remain 1. |
 | `bright-stars` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_BRIGHT_STARS` | Look | Brightness of a sparse layer of bright stars that makes the lensing easy to follow (enhanced default: 1). |
-| `tonemap` | enum | `classic` | classic,luminance,aces |  | `NCZ_BLACKHOLE_TONEMAP` | Look | classic: the original per-channel curve (default). |
+| `tonemap` | enum | `classic` | classic,luminance,aces,agx |  | `NCZ_BLACKHOLE_TONEMAP` | Look | classic: the original per-channel curve (default). luminance: compresses brightness and keeps the hue, so hot saturated regions stay colored with a pale core (enhanced default). aces: a film-like ACES shoulder, so the photon ring and the beamed approach keep their colour instead of clipping to a flat white cap. agx: an AgX-style filmic curve that rolls hot highlights off while desaturating them (needs the post chain; off by default). |
 | `disk-structure` | float | `0` | 0..2 | x | `NCZ_BLACKHOLE_DISK_STRUCTURE` | Look | Strength of the orbiting hot spots and the spiral density wave in the disk. |
 | `lensing` | bool | `true` |  |  | `NCZ_BLACKHOLE_LENSING` | Physics | Turn off to draw straight rays (debugging). |
 | `caption` | enum | `auto` | auto,off,always |  | `NCZ_BLACKHOLE_CAPTION` | Look | Named object caption. Auto shows it for the first 12 seconds. Off hides it. Always keeps it visible. |
@@ -181,6 +187,59 @@ asserts every option and uniform name in this doc exists in the source.
 | `sweep-range` | float | `60` | 0..90 |  | `NCZ_BLACKHOLE_SWEEP_RANGE` | Camera | Half-amplitude of the inclination sweep (flyby=sweep): the camera moves between the base inclination minus this and plus this. 0 holds the camera at the base inclination. |
 | `sweep-phase` | float | `0` | 0..360 |  | `NCZ_BLACKHOLE_SWEEP_PHASE` | Camera | Starting phase of the inclination sweep (flyby=sweep): 0 starts at the base inclination moving toward face-on. Only the sweep direction still comes from the seed. |
 | `seed` | int | `0` | 0..4.29497e+09 |  | `NCZ_BLACKHOLE_SEED` | System | Fixes the per-launch randomness so a run can be reproduced; 0 = random. |
+| `hdr` | enum | `off` | off,on |  | `NCZ_BLACKHOLE_HDR` | Look | on: render the scene into a half-float target and tone map at the end, so disk and ring values above 1.0 survive to the curve. A GPU without a renderable float target falls back to the off path. off: the original single-pass display transform (bit-identical). |
+| `bloom-mode` | enum | `legacy` | legacy,karis |  | `NCZ_BLACKHOLE_BLOOM_MODE` | Look | legacy: the palette halo inside the scene shader (default). karis: a 6-level screen-space downsample/upsample chain fed by the linear buffer, with a luma-weighted Karis average on the first level so single bright pixels do not sparkle; the bloom option sets its strength. |
+| `auto-exposure-mode` | enum | `flight` | flight,histogram |  | `NCZ_BLACKHOLE_AUTO_EXPOSURE_MODE` | Look | flight: the camera iris that reads distance (default). histogram: read back a small level of the linear buffer one frame late, build a log-luminance histogram, and hold the median at a fixed key while the brightest 0.5 percent stays in range, smoothed over time. No readback happens when off. |
+| `grade` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_GRADE` | Look | Cinematic finish in the final pass only: a slight vignette plus deterministic per-frame film grain that is weaker in the blacks. 0 keeps the frame unchanged (default). |
+
+### Disk swirl (galactic swirl preset)
+
+`disk-swirl` (float, `0`..`1`, default `0`, env `NCZ_BLACKHOLE_DISK_SWIRL`,
+preset `swirl`) applies a logarithmic-spiral phase wind
+`phi' = phi + k*ln(r) - omega(r)*t` to the disk's orbital noise lookup:
+the noise is azimuthally stretched (filaments wind like galactic arms),
+radial dust-lane gaps are opened, and the brightness modulation floor is
+lowered. At `0` the shader path is bit-identical to the original flat disk;
+at `1` (the `swirl` preset) the full swirl is active. The Keplerian term is
+bounded by the existing 80 s shear window, so large scene times do not lose
+fp32 precision. The swirl-contrast metric (`tools/bh-swirl-metric.py`) gates
+the azimuthal variance of disk luminance at fixed annulus radius: the
+baseline (`disk-swirl=0`) must stay below `0.08` CV and the swirl case must
+exceed `1.4` times that baseline at normalized radius `0.5`.
+
+## Cinematic post
+
+The post chain is opt-in and dormant at the defaults: no program is compiled,
+no render target allocated and nothing is read back unless one of `hdr`,
+`bloom-mode=karis`, `auto-exposure-mode=histogram`, `tonemap=agx` or
+`grade>0` is set. With all five at their defaults the scene pass, the sampler
+state and every rendered frame are the ones the pre-post engine produced
+(the golden suite is pixel-identical).
+
+When active, `src/bh_cinematic_post.h` supplies the programs and the engine
+runs: scene into an RGBA16F target as linear radiance (the shader's existing
+`dither < 0` branch, which capture-quality mode uses too) -> six downsample
+levels with a luma-weighted Karis average on the first -> six additive tent
+upsamples -> one composite pass (exposure, bloom, tone map by mode, gamma,
+contrast toe, varnish grade, dither, fade). Capability: the internal format is
+half float, or fp32 where 16F is not colour-renderable; a driver without
+`EXT_color_buffer_float`/`EXT_color_buffer_half_float`, or an incomplete
+framebuffer, leaves the whole launch on the legacy path and logs once.
+Temporal anti-aliasing runs on the float target when the post chain is active
+and still resolves before the composite. Capture-quality mode runs the same
+bloom and composite programs on the accumulated radiance, so a capture shows
+the options as they render live; the exposure histogram in capture is built
+from the accumulator on the CPU (no readback, no one-frame delay).
+
+`bloom-mode=karis` takes its strength from the existing `bloom` option; the
+chain sums six octaves, so the engine scales that gain to a fraction of the
+scene radiance (a soft halo rather than a white-out). `auto-exposure-mode=
+histogram` reads a 64x36 log-luminance encode through a double-buffered pixel
+pack buffer one frame late, builds a 256-bin histogram, holds the median at
+the 0.18 key and keeps the brightest 0.5 percent under the tone map's range,
+smoothed with a 0.45 s time constant. `grade` is the only option that adds
+grain, and it is hashed from pixel position and frame index, so a capture is
+reproducible frame for frame.
 
 ### Disk swirl (galactic swirl preset)
 

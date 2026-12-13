@@ -10,3 +10,11 @@ artifacts/
 scratch/
 # Black Hole build/frames out dir: Mesa shader cache, rendered frames, thermal PNG
 build-frames-build-branch/
+
+# Local meson/ninja build directory (machine-specific logs, binaries, .o files)
+build-check/
+# Out-of-tree meson build directories hold absolute paths from the machine
+# that configured them; never commit them.
+build-*/
+# Per-run scratch (debug probes, ad-hoc binaries, draft copies). Never commit.
+.scratch-work/

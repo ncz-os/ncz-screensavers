@@ -17,6 +17,7 @@
 #include <math.h>
 #include <stdint.h>
 #include "blackhole_scenes.h"
+#include "bh_framing.h"
 
 #define BH_ENH_LENS 1.3f
 
@@ -64,6 +65,26 @@ static void bhd_init(BhDirector *d, uint32_t seed, double near_, double far_) {
     d->seed = seed; d->near_ = near_; d->far_ = far_;
     d->shot = 0; d->t_shot = 0; d->f1x = d->f1y = 0;
     bhd_plan(d, 0, far_ * 1.1, 50 * M_PI / 180, 6.2831853 * bhs_u(seed, 0, 26));
+}
+
+/* Start the first shot at `r` r_s instead of far_ * 1.1 (the opening camera).
+ * The operator finding is that a preset must not open from a super far out
+ * zoom; the 25% shadow floor is the rule (src/bh_framing.h, which the engine
+ * applies before calling this, with bfw_opening_distance()). Only the first
+ * shot's start distance changes: the shot plan, its height and its azimuth
+ * are untouched, and the rest of the sequence still withdraws to far_ when
+ * its chapter says so. */
+static void bhd_open(BhDirector *d, double r) {
+    double e = d->e0, a = d->a0;
+    /* Never inside the opening floor: the photon sphere is at 1.5 r_s and a
+     * static observer cannot sit at or inside the horizon, so a distance
+     * under BFW_MIN_OPEN_RS (3.4 r_s) is pinned to it, not to the horizon.
+     * The comparison is written `!(r >= floor)` so a NaN also pins to the
+     * floor (NaN fails every comparison), matching bfw_opening_distance(). */
+    r = !(r >= BFW_MIN_OPEN_RS) ? BFW_MIN_OPEN_RS : r;
+    bhd_plan(d, 0, r, e, a);
+    d->r0 = r;
+    d->f0x = 0.0; d->f0y = 0.0;   /* frame 1 is centred: no additive offset */
 }
 
 /* Enhanced single-hole art direction. Scene directors keep their own ranges

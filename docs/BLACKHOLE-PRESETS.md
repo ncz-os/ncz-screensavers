@@ -8,6 +8,7 @@ Precedence, lowest to highest: built-in defaults, `blackhole.conf`, **the preset
 
 * Sources of truth: `assets/screensaver-chooser/options/presets/blackhole/<id>.conf`, installed to `/usr/share/ncz-screensavers/presets/blackhole/`. Also searched: `$NCZ_PRESET_DIR`, `~/.local/share/ncz-screensavers/presets/blackhole/`, so users can add their own.
 * Format (key file): a `[preset]` section with `name`, `description`, `accuracy` (`faithful` or `artistic`) and `sources`; then a `[blackhole]` section of option values. The generator validates every value against `options/blackhole.tsv` (type, range, choices).
+* `[preset]` section keys: the required `name`, `description`, `accuracy`, `sources`, `min-gpu-class` (`weak`, `mid` or `strong`) and `measured`; plus the optional `randomize=off`, which opts the preset out of the `randomize` catalogue roll (`preset_randomize_off` in `src/blackhole_randomize.c`; the explicit palette presets ember and frost declare it), and the optional `alias=<id>`, which marks a legacy id of the canonical preset `<id>` (saved settings keep resolving, the chooser lists the scene once, `tools/generate-catalog.py` skips alias rows). `tools/tests/test_blackhole_presets_doc.py` pins this key set.
 * Catalog rows: `tools/generate-catalog.py` writes `assets/screensaver-chooser/presets.tsv` (installed to `/usr/share/ncz-screensavers/` and `/usr/share/ncz-screensaver-chooser/`), 9 tab-separated columns: `id` (row id, `blackhole_gles3--<preset>`), `title` ("Black Hole: M87*"), `group`, `hack` (binary id), `args` (`--preset=<id>`), `accuracy`, `description`, `min_gpu_class` (`weak`, `mid` or `strong`), `measured` (fps on the reference GPUs). `hacks.tsv` has five columns (including audio); a launcher or chooser lists these rows next to the hack rows and starts `hack args`, so each preset can be picked individually, put in the random pool or a playlist. A build test regenerates the file and fails on drift.
 
 ## Current validation limits
@@ -40,6 +41,7 @@ Preset accuracy covers the whole scene. Radio false colour, procedural structure
 | merger | artistic | inspiral, coalescence of the shadows, ringdown, the disk refilling; no flash (vacuum mergers emit no light) | Peters 1964 inspiral, GW150914 energy budget |
 | tidal-disruption | artistic | a star with a boiling surface is drawn out toward the hole, a tongue of gas running ahead of it, and is torn apart at pericenter into a turbulent stream of hot gas and grains; the big fragments are solid tumbling bodies of rock, ice and half-molten metal, lit from the hole and crumbling as they near it, the small ones glowing knots, each on its own orbit with a trail along its path; the stream winds into a new spiral disk | Barker's equation, fallback ~ t^(-5/3); debris colour by temperature; the turbulence, the fragment orbits and their materials are art direction |
 | swirl | artistic | a large disk that reads as gas spiralling in: two bright log-spiral arms of fine wound strands with dark lanes between them, dust mottling toward the rim and a hot core, in the hue of the selected palette (ember burns orange) | logarithmic-spiral arm geometry (pitch angle), art direction; not a resolved disk simulation |
+| cinematic-disk | artistic | a disk that reads like a rendered still: a blackbody spectrum at the observed temperature, a white-hot inner core, a narrow emissive photon ring, two independent noise layers and a finite slab thickness so grazing views hold together | Planck spectrum and the CIE 1931 observer for the colour table; Page-Thorne thin-disk flux for the radial temperature profile; a thin-slab path-length approximation at grazing angles. Not a radiative-transfer solution |
 | galaxy-zoom | artistic | a dive from a whole spiral galaxy to the hole in its nucleus | exponential disk, logarithmic arms, Gaussian bulge |
 | three-body | artistic | three equal holes on the figure-eight choreography | Moore 1993, Chenciner and Montgomery 2000 |
 | psychedelic | artistic | the psychedelic palette cross-fading to synthwave | art direction |
@@ -135,9 +137,9 @@ preset with no catalog mass leaves the mass off.
 | ic10-x1 | artistic | IC 10 X-1: a black hole orbiting a Wolf-Rayet star; its once-famous 30-solar-mass estimate is no longer trusted. | no catalog mass; mass off |
 | ss-433 | artistic | SS 433: a probable black hole firing twin jets at about a quarter of light speed, wobbling in a 162-day corkscrew. | no catalog mass; mass off |
 | maxi-j1820 | artistic | MAXI J1820+070: a black hole of about 6 to 9 Suns that flared brightly in 2018, roughly 9,700 light-years away. | no catalog mass; mass off |
-| gaia-bh1 | artistic | Gaia BH1: a quiet black hole of about 9.6 Suns, 1,560 light-years away, betrayed only by the Sun-like star circling it. | 9.62 solar masses in the preset |
+| gaia-bh1 | artistic | Gaia BH1: a quiet black hole of about 8.7 Suns, 1,560 light-years away, betrayed only by the Sun-like star circling it. | 8.69 solar masses in the preset |
 | gaia-bh2 | artistic | Gaia BH2: an unseen black hole of about 9 Suns tugging a red giant around a 3.5-year orbit. | 8.9 solar masses in the preset |
-| gaia-bh3 | artistic | Gaia BH3: a dormant black hole of about 33 Suns, 1,900 light-years away, with an ancient star on an 11.6-year orbit. | 32.7 solar masses in the preset |
+| gaia-bh3 | artistic | Gaia BH3: a dormant black hole of about 31 Suns, 1,900 light-years away, with an ancient star on an 11.6-year orbit. | 31.11 solar masses in the preset |
 | xte-j1550 | artistic | XTE J1550-564: a black hole of about 9 Suns with a small companion on a 37-hour orbit. | 9.1 solar masses in the preset |
 | grs-1124 | artistic | Nova Muscae 1991: a black hole of about 11 Suns whose 1991 outburst lasted eight months. | 11 solar masses in the preset |
 | cyg-x3 | artistic | Cygnus X-3: a compact object, black hole or neutron star, buried in the wind of a Wolf-Rayet star. | 5 solar masses in the preset |
@@ -178,6 +180,105 @@ preset with no catalog mass leaves the mass off.
 | sdss-j1201-30 | artistic | A star shredded in a quiet galaxy produced a flare with odd dips, possibly a second black hole interrupting the feast. | no catalog mass; mass off |
 | pg1302-102 | artistic | A quasar that seemed to brighten every five years, possibly two giant black holes in a tight orbit; newer data cast doubt. | no catalog mass; mass off |
 | sdss-j1502-1115 | artistic | Two merging galaxies each host an active black hole; a claimed third, very close companion may be just jet hotspots. | no catalog mass; mass off |
+| gaia-bh4 | artistic | Gaia BH4: a dormant black hole of about 8.9 Suns, 2,460 light-years away, orbited by a Sun-like star every 1.9 days. | 8.89 solar masses in the preset |
+| gaia-bh5 | artistic | Gaia BH5: a dormant black hole of about 12.8 Suns, 4,630 light-years away, orbited by a red dwarf every 3.2 years. | 12.84 solar masses in the preset |
+| gaia-bh6 | artistic | Gaia BH6: a dormant black hole of about 9.8 Suns, 2,610 light-years away, orbited by a hot subdwarf every 8.1 years. | 9.8 solar masses in the preset |
+| gaia-bh7 | artistic | Gaia BH7: a dormant black hole of about 14.3 Suns, 6,910 light-years away, orbited by a Sun-like star every 5.0 years. | 14.3 solar masses in the preset |
+| gaia-bh8 | artistic | Gaia BH8: a dormant black hole of about 11.0 Suns, 4,970 light-years away, orbited by a Sun-like star every 5.0 years. | 11.01 solar masses in the preset |
+| gaia-bh9 | artistic | Gaia BH9: a dormant black hole of about 10.2 Suns, 8,580 light-years away, orbited by a orange dwarf every 3.7 years. | 10.23 solar masses in the preset |
+| gaia-bh10 | artistic | Gaia BH10: a dormant black hole of about 8.9 Suns, 7,430 light-years away, orbited by a hot subdwarf every 5.0 years. | 8.88 solar masses in the preset |
+| gaia-bh11 | artistic | Gaia BH11: a dormant black hole of about 7.9 Suns, 3,720 light-years away, orbited by a orange dwarf every 164.1 days. | 7.87 solar masses in the preset |
+| gaia-bh12 | artistic | Gaia BH12: a dormant black hole of about 9.4 Suns, 1,790 light-years away, orbited by a Sun-like star every 4.9 years. | 9.4 solar masses in the preset |
+| gaia-bh13 | artistic | Gaia BH13: a dormant black hole of about 6.0 Suns, 7,030 light-years away, orbited by a orange dwarf every 3.1 years. | 6.03 solar masses in the preset |
+| gaia-bh14 | artistic | Gaia BH14: a dormant black hole of about 9.7 Suns, 5,880 light-years away, orbited by a Sun-like star every 3.4 years. | 9.74 solar masses in the preset |
+| gaia-bh15 | artistic | Gaia BH15: a dormant black hole of about 37.4 Suns, 8,840 light-years away, orbited by a red giant every 7.2 years. | 37.4 solar masses in the preset |
+| gaia-bh16 | artistic | Gaia BH16: a dormant black hole of about 7.6 Suns, 2,640 light-years away, orbited by a orange dwarf every 2.5 years. | 7.59 solar masses in the preset |
+| gaia-bh17 | artistic | Gaia BH17: a dormant black hole of about 7.8 Suns, 2,550 light-years away, orbited by a Sun-like star every 21.6 days. | 7.82 solar masses in the preset |
+| gaia-bh18 | artistic | Gaia BH18: a dormant black hole of about 17.2 Suns, 3,620 light-years away, orbited by a Sun-like star every 5.2 years. | 17.23 solar masses in the preset |
+| gaia-bh19 | artistic | Gaia BH19: a dormant black hole of about 7.0 Suns, 3,970 light-years away, orbited by a orange dwarf every 622.0 days. | 7.05 solar masses in the preset |
+| gaia-bh20 | artistic | Gaia BH20: a dormant black hole of about 7.8 Suns, 3,920 light-years away, orbited by a orange dwarf every 586.0 days. | 7.82 solar masses in the preset |
+| gaia-bh21 | artistic | Gaia BH21: a dormant black hole of about 10.2 Suns, 650 light-years away, orbited by a white dwarf every 172.8 days. | 10.24 solar masses in the preset |
+| gaia-bh22 | artistic | Gaia BH22: a dormant black hole of about 12.1 Suns, 3,120 light-years away, orbited by a orange dwarf every 104.2 days. | 12.14 solar masses in the preset |
+| gaia-bh23 | artistic | Gaia BH23: a dormant black hole of about 7.5 Suns, 4,470 light-years away, orbited by a orange dwarf every 5.9 years. | 7.49 solar masses in the preset |
+| gaia-bh24 | artistic | Gaia BH24: a dormant black hole of about 9.2 Suns, 4,910 light-years away, orbited by a Sun-like star every 5.8 years. | 9.16 solar masses in the preset |
+| gaia-bh25 | artistic | Gaia BH25: a dormant black hole of about 7.4 Suns, 4,730 light-years away, orbited by a orange dwarf every 3.8 years. | 7.37 solar masses in the preset |
+| gaia-bh26 | artistic | Gaia BH26: a dormant black hole of about 8.1 Suns, 960 light-years away, orbited by a orange dwarf every 5.4 years. | 8.13 solar masses in the preset |
+| maxi-j1305 | artistic | MAXI J1305-704: a black hole of about 9 Suns, 24,000 light-years away, circled by an early K star every 9.5 hours. | 8.9 solar masses in the preset |
+| xte-j1859 | artistic | XTE J1859+226: a black hole of about 8 Suns, 41,000 light-years away, circled by a K dwarf every 6.6 hours. | 7.8 solar masses in the preset |
+| grs-1009 | artistic | GRS 1009-45: a black hole of at least 4 Suns, 12,000 light-years away, circled by a K dwarf every 6.8 hours. | no catalog mass; mass off |
+| h1705-250 | artistic | H 1705-250: a black hole of roughly 5 to 8 Suns, 28,000 light-years away, circled by a K dwarf every 12.5 hours. | no catalog mass; mass off |
+| gaia-bh27 | artistic | Gaia BH27: the nearest known black hole, 421 light-years away, orbited by a white dwarf. | 8.9 solar masses in the preset |
+| maxi-j1744-294 | artistic | MAXI J1744-294: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j151857-0-572147 | artistic | Swift J151857.0-572147: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1727-8-1613 | artistic | Swift J1727.8-1613: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1803-298 | artistic | MAXI J1803-298: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| at-2019wey | artistic | AT 2019wey: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j0637-430 | artistic | MAXI J0637-430: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1348-630 | artistic | MAXI J1348-630: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1728-9-3613 | artistic | Swift J1728.9-3613: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1810-222 | artistic | MAXI J1810-222: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1631-479 | artistic | MAXI J1631-479: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1813-095 | artistic | MAXI J1813-095: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1658-2-4242 | artistic | Swift J1658.2-4242: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1535-571 | artistic | MAXI J1535-571: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| igr-j17454-2919 | artistic | IGR J17454-2919: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| igr-j17451-3022 | artistic | IGR J17451-3022: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1828-249 | artistic | MAXI J1828-249: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1753-7-2544 | artistic | Swift J1753.7-2544: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j174510-8-262411 | artistic | Swift J174510.8-262411: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1910-2-0546 | artistic | Swift J1910.2-0546: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1836-194 | artistic | MAXI J1836-194: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1543-564 | artistic | MAXI J1543-564: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1357-2-0933 | artistic | Swift J1357.2-0933: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1752-223 | artistic | XTE J1752-223: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1652-453 | artistic | XTE J1652-453: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1539-2-6227 | artistic | Swift J1539.2-6227: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1842-5-1124 | artistic | Swift J1842.5-1124: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j174540-2-290005 | artistic | Swift J174540.2-290005: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| igr-j17497-2821 | artistic | IGR J17497-2821: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1817-330 | artistic | XTE J1817-330: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1726-476 | artistic | XTE J1726-476: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1818-245 | artistic | XTE J1818-245: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1753-5-0127 | artistic | Swift J1753.5-0127: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| igr-j17098-3628 | artistic | IGR J17098-3628: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1720-318 | artistic | XTE J1720-318: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1908 | artistic | XTE J1908+094: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| sax-j1711-6-3808 | artistic | SAX J1711.6-3808: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j2012 | artistic | XTE J2012+381: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1748-288 | artistic | XTE J1748-288: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1755-324 | artistic | XTE J1755-324: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| grs-1737-31 | artistic | GRS 1737-31: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| grs-1739-278 | artistic | GRS 1739-278: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1856 | artistic | XTE J1856+053: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| grs-1730-312 | artistic | GRS 1730-312: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| gs-1734-275 | artistic | GS 1734-275: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| exo-1846-031 | artistic | EXO 1846-031: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| slx-1746-331 | artistic | SLX 1746-331: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| h-1743-322 | artistic | H 1743-322: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| 3a-1524-617 | artistic | 3A 1524-617: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| 4u-1755-338 | artistic | 4U 1755-338: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| 4u-1630-472 | artistic | 4U 1630-472: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| cen-x-2 | artistic | Cen X-2: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| grs-1758-258 | artistic | GRS 1758-258: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1727-203 | artistic | MAXI J1727-203: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1812-182 | artistic | XTE J1812-182: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| igr-j18175-1530 | artistic | IGR J18175-1530: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1901 | artistic | XTE J1901+014: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| maxi-j1848-015 | artistic | MAXI J1848-015: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| igr-j18539-0727 | artistic | IGR J18539+0727: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| 4u-1957-115 | artistic | 4U 1957+115: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| mwc-656 | artistic | MWC 656: a likely black hole of about 5 Suns on a 60-day orbit with a hot Be star. | 5.35 solar masses in the preset |
+| cl-cam | artistic | Cl Cam: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| igr-j11321-5311 | artistic | IGR J11321-5311: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1637-498 | artistic | XTE J1637-498: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1713-4-4219 | artistic | Swift J1713.4-4219: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| igr-j17177-3656 | artistic | IGR J17177-3656: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1729-5-3223 | artistic | Swift J1729.5-3223: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| xte-j1719-291 | artistic | XTE J1719-291: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| igr-j17285-2922 | artistic | IGR J17285-2922: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| ks-1739-304 | artistic | KS 1739-304: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| 1a-1742-289 | artistic | 1A 1742-289: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| cxou-j174805-0-244643 | artistic | CXOU J174805.0-244643: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 <!-- bh_objects_gen:end -->
 
 ## Screenshots
@@ -263,3 +364,4 @@ The shader computes a clamped Schwarzschild circular-orbit speed, and projects i
 | hanukkah | Deep blue and silver-white. Inclination 70 and spin 0.6. |
 | christmas | Deep green, red and gold. Inclination 70 and spin 0.6. |
 | cygnus | The `cygnus` palette (NCZ-OS 26.10 magenta #E0309E and cyan #22D3EE on violet-black #0B0714) with the enhanced bundle above it and the director camera. Same cost as `enhanced`: the palette only changes colours. |
+| cinematic | The opt-in post chain as one bundle: `hdr=on` (a half-float linear scene target, so disk and ring values above 1.0 survive to the curve), `bloom-mode=karis` (a six-level luma-weighted bloom chain, strength from `bloom`), `auto-exposure-mode=histogram` (a log-luminance histogram held at a fixed key), `tonemap=agx` (a filmic shoulder that rolls hot highlights off while desaturating them) and `grade=0.35` (a light vignette and deterministic per-frame grain). Every one of those options defaults to the pre-post path, so this preset is the only way to reach the chain by name; a GPU without a renderable float target keeps the legacy path. Artistic: a post pipeline, not a measured camera or display response. See [Cinematic post](BLACKHOLE_OPTIONS.md#cinematic-post). |

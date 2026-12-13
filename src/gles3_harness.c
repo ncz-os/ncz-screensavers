@@ -89,6 +89,7 @@ static int srgb_control_available(void) {
 #include "ncz_hack_shim.h"
 #include "ncz_platform.h"
 #include "gles3_harness_hooks.h"
+#include "gles3_harness.h"
 #include <unistd.h>
 #include "ncz_linux_relaunch.h"
 #include "gles3_harness_png.h"
@@ -103,6 +104,9 @@ static int srgb_control_available(void) {
 #include "xdg-shell-client-protocol.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "viewporter-client-protocol.h"
+#ifdef HAVE_WP_FRACTIONAL_SCALE
+#include "wp-fractional-scale-v1-client-protocol.h"
+#endif
 
 /* The vendored hack emits this via its own registration macro
  * (XSCREENSAVER_MODULE_2 or similar). For our pilots we point at
@@ -145,6 +149,7 @@ struct app {
     struct wl_seat                 *seat;
     struct wl_keyboard             *keyboard;
     struct wl_pointer              *pointer;
+    struct wl_output               *output;
     struct zwlr_layer_shell_v1     *layer_shell;
     struct xdg_wm_base             *wm_base;
     struct xdg_surface             *xdg_surface;
@@ -161,7 +166,18 @@ struct app {
 
     int width, height;            /* render (buffer) size */
     int nat_w, nat_h;             /* surface (native) size */
+    int logical_w, logical_h;     /* surface logical size from configure */
     double rscale;
+    /* Wayland scale handling */
+    int output_scale;             /* wl_output scale, default 1 */
+    int preferred_buffer_scale;   /* wl_surface preferred_buffer_scale, default 1 */
+    uint32_t scale_120;           /* wp_fractional_scale preferred scale, 120 = 1.0 */
+#ifdef HAVE_WP_FRACTIONAL_SCALE
+    struct wp_fractional_scale_manager_v1 *fractional_manager;
+    struct wp_fractional_scale_v1 *fractional_scale;
+    uint32_t fractional_manager_name;
+#endif
+    uint32_t output_name;
     /* Continuous render-scale controller (replaces the old 1.0/0.75/0.5/0.35
      * ladder). See ncz_render.h. */
     NczRenderScale rctrl;
@@ -171,6 +187,11 @@ struct app {
     struct wl_callback *frame_cb;
     bool frame_in_flight;
     bool configured;
+    /* True once the EGL window + surface exist and the first configure has
+     * completed, so a scale change can safely resize the live window. This
+     * is distinct from `configured`, which is set inside hack_init_once()
+     * before the surface is necessarily bindable. */
+    bool live;
 
     volatile sig_atomic_t running;
 
@@ -179,6 +200,11 @@ struct app {
 };
 
 static struct app *g_app = NULL;
+
+/* Forward declarations: the render-size helpers are called by listeners lower
+ * in the file but defined further down (after ncz_render.h helpers). */
+static void apply_render_size(struct app *a, int nw, int nh);
+static void commit_render_size(struct app *a);
 
 static void on_signal(int sig) {
     (void)sig;
@@ -197,6 +223,73 @@ static const struct xdg_wm_base_listener wm_base_listener = {
     .ping = wm_base_ping,
 };
 
+/* Re-derive the render size after a scale preference changed. Only safe once
+ * the EGL window and surface exist (`live`); before that the pending scale is
+ * simply recorded and the first configure picks it up. Commits only when the
+ * buffer size actually changed, so repeated identical events are free. */
+static void scale_changed(struct app *a) {
+    if (!a->live || a->logical_w <= 0 || a->logical_h <= 0) return;
+    int old_w = a->width, old_h = a->height;
+    apply_render_size(a, a->logical_w, a->logical_h);
+    if (a->width != old_w || a->height != old_h) commit_render_size(a);
+}
+
+/* wl_output listener for scale changes.
+ *
+ * Note: an output that carries a fractional scale also reports integer
+ * scale == 1 and preferred_buffer_scale == 1, so this only ever matters on a
+ * plain integer-scaled output; the fractional/scale precedence lives in
+ * ncz_wayland_effective_scale(). */
+static void output_scale(void *d, struct wl_output *o, int32_t scale) {
+    struct app *a = d;
+    (void)o;
+    a->output_scale = scale > 0 ? scale : 1;
+    scale_changed(a);
+}
+static void output_done(void *d, struct wl_output *o) { (void)d; (void)o; }
+static void output_geometry(void *d, struct wl_output *o, int32_t x, int32_t y, int32_t phys_w, int32_t phys_h, int32_t subpixel, const char *make, const char *model, int32_t transform) {
+    (void)d; (void)o; (void)x; (void)y; (void)phys_w; (void)phys_h; (void)subpixel; (void)make; (void)model; (void)transform;
+}
+static void output_mode(void *d, struct wl_output *o, uint32_t flags, int32_t w, int32_t h, int32_t refresh) {
+    (void)d; (void)o; (void)flags; (void)w; (void)h; (void)refresh;
+}
+static void output_name(void *d, struct wl_output *o, const char *name) { (void)d; (void)o; (void)name; }
+static void output_description(void *d, struct wl_output *o, const char *desc) { (void)d; (void)o; (void)desc; }
+static const struct wl_output_listener output_listener = {
+    .geometry = output_geometry,
+    .mode = output_mode,
+    .done = output_done,
+    .scale = output_scale,
+    .name = output_name,
+    .description = output_description,
+};
+
+#ifdef HAVE_WP_FRACTIONAL_SCALE
+/* wp_fractional_scale listener: preferred_scale is in 120ths. */
+static void fractional_scale_preferred_scale(void *d, struct wp_fractional_scale_v1 *fs, uint32_t scale) {
+    struct app *a = d;
+    (void)fs;
+    a->scale_120 = scale;
+    scale_changed(a);
+}
+static const struct wp_fractional_scale_v1_listener fractional_scale_listener = {
+    .preferred_scale = fractional_scale_preferred_scale,
+};
+#endif
+
+/* wl_surface listener for preferred_buffer_scale (integer fallback). */
+static void surface_preferred_buffer_scale(void *d, struct wl_surface *s, int32_t scale) {
+    struct app *a = d;
+    (void)s;
+    a->preferred_buffer_scale = scale > 0 ? scale : 1;
+    scale_changed(a);
+}
+static const struct wl_surface_listener surface_listener = {
+    .enter = NULL,
+    .leave = NULL,
+    .preferred_buffer_scale = surface_preferred_buffer_scale,
+};
+
 static void reg_global(void *d, struct wl_registry *r, uint32_t n,
                        const char *iface, uint32_t v) {
     struct app *a = d;
@@ -204,6 +297,22 @@ static void reg_global(void *d, struct wl_registry *r, uint32_t n,
         a->compositor = wl_registry_bind(r, n, &wl_compositor_interface, v < 4 ? v : 4);
     else if (strcmp(iface, wl_seat_interface.name) == 0 && !a->seat)
         a->seat = wl_registry_bind(r, n, &wl_seat_interface, v < 7 ? v : 7);
+    else if (strcmp(iface, wl_output_interface.name) == 0) {
+        /* Bind only the FIRST output. Binding every output and adding a
+         * listener to each leaks every proxy after the first (only one is
+         * stored, so reg_global_remove and app_fini can never release the
+         * rest) and lets the last-announced output's scale overwrite the
+         * one that matters. The surface's own wl_surface.enter event tells
+         * us the output it is actually on; until then the first is used. */
+        if (!a->output) {
+            struct wl_output *out = wl_registry_bind(r, n, &wl_output_interface, v < 4 ? v : 4);
+            if (out) {
+                a->output = out;
+                a->output_name = n;
+                wl_output_add_listener(out, &output_listener, a);
+            }
+        }
+    }
     else if (strcmp(iface, zwlr_layer_shell_v1_interface.name) == 0) {
         if (!getenv("NCZ_NO_LAYER_SHELL"))
             a->layer_shell = wl_registry_bind(r, n,
@@ -211,6 +320,12 @@ static void reg_global(void *d, struct wl_registry *r, uint32_t n,
     }
     else if (strcmp(iface, wp_viewporter_interface.name) == 0)
         a->viewporter = wl_registry_bind(r, n, &wp_viewporter_interface, 1);
+#ifdef HAVE_WP_FRACTIONAL_SCALE
+    else if (strcmp(iface, wp_fractional_scale_manager_v1_interface.name) == 0) {
+        a->fractional_manager = wl_registry_bind(r, n, &wp_fractional_scale_manager_v1_interface, 1);
+        a->fractional_manager_name = n;
+    }
+#endif
     else if (strcmp(iface, xdg_wm_base_interface.name) == 0) {
         a->wm_base = wl_registry_bind(r, n, &xdg_wm_base_interface, 1);
         xdg_wm_base_add_listener(a->wm_base, &wm_base_listener, a);
@@ -218,7 +333,28 @@ static void reg_global(void *d, struct wl_registry *r, uint32_t n,
 }
 
 static void reg_global_remove(void *d, struct wl_registry *r, uint32_t n) {
-    (void)d; (void)r; (void)n;
+    (void)r;
+    struct app *a = d;
+#ifdef HAVE_WP_FRACTIONAL_SCALE
+    if (n == a->fractional_manager_name) {
+        if (a->fractional_scale) {
+            wp_fractional_scale_v1_destroy(a->fractional_scale);
+            a->fractional_scale = NULL;
+        }
+        if (a->fractional_manager) {
+            wp_fractional_scale_manager_v1_destroy(a->fractional_manager);
+            a->fractional_manager = NULL;
+        }
+        a->fractional_manager_name = 0;
+    }
+#endif
+    if (n == a->output_name) {
+        if (a->output) {
+            wl_output_release(a->output);
+            a->output = NULL;
+        }
+        a->output_name = 0;
+    }
 }
 
 static const struct wl_registry_listener reg_listener = {
@@ -364,30 +500,49 @@ static void set_opaque_region(struct app *a) {
     wl_region_destroy(opaque);
 }
 
-/* Decide the buffer size for a surface of nw x nh (see ncz_render.h). The
- * buffer is smaller than the surface when scaled; wp_viewport upscales it in
- * the compositor (no extra GPU pass). Without wp_viewporter, or when nothing
- * needs reducing, the buffer stays at native size. */
+/* Decide the buffer size for a logical surface of nw x nh (see ncz_render.h).
+ * The buffer is smaller than the physical surface when scaled; wp_viewport
+ * upscales it in the compositor (no extra GPU pass). The render-height cap and
+ * the render-scale ladder act in LOGICAL space and the result is multiplied by
+ * the output scale, so a scaled output keeps its extra pixels -- see
+ * ncz_wayland_render_size(). Without wp_viewporter, or when nothing needs
+ * reducing, the buffer stays at the full physical size. */
 static void apply_render_size(struct app *a, int nw, int nh) {
+    if (nw < 2 || nh < 2) return;
     int expl = 0;
     int cap = ncz_cfg_max_render_height(&expl);
     const char *rend = g_renderer[0] ? g_renderer : (const char *)glGetString(GL_RENDERER);
-    /* Test only: NCZ_TEST_SURFACE_SIZE=WxH makes the size/cap/scale logic act as if the surface
-     * were WxH (to measure a 4K operating point on a smaller panel). The viewport destination
-     * stays the real surface size. */
-    int vw = nw, vh = nh, virt = 0;
+    /* Logical size the compositor configured; the viewport destination. */
+    a->logical_w = nw;
+    a->logical_h = nh;
+    /* Test override: NCZ_TEST_SURFACE_SIZE=WxH makes the size/cap/scale logic
+     * act as if the LOGICAL surface were WxH (to measure a 4K operating point
+     * on a smaller panel); the viewport destination and the buffer geometry
+     * still use the real logical size for the destination. */
+    int test_logical_w = nw, test_logical_h = nh;
+    int virt = 0;
     const char *tss = getenv("NCZ_TEST_SURFACE_SIZE");
-    if (tss && sscanf(tss, "%dx%d", &vw, &vh) == 2 && vw >= 2 && vh >= 2) virt = 1;
-    else { vw = nw; vh = nh; }
-    if (!expl) cap = ncz_render_platform_cap(rend, vh);
-    int rw = vw, rh = vh;
-    int scaled = ncz_render_size(vw, vh, a->rscale, cap, &rw, &rh);
-    if (ncz_hack_fixed_render_size && ncz_hack_fixed_render_size(vw, vh, &rw, &rh))
-        scaled = rw != vw || rh != vh;
-    if (virt && (rw != nw || rh != nh)) scaled = 1;
+    if (tss && sscanf(tss, "%dx%d", &test_logical_w, &test_logical_h) == 2 && test_logical_w >= 2 && test_logical_h >= 2) {
+        virt = 1;
+    }
+    double out_scale = ncz_wayland_effective_scale(a->scale_120, a->preferred_buffer_scale, a->output_scale);
+    /* Physical buffer the compositor would want before any reducing. */
+    int phys_w = (int)lround(test_logical_w * out_scale);
+    int phys_h = (int)lround(test_logical_h * out_scale);
+    if (phys_w < 2) phys_w = 2;
+    if (phys_h < 2) phys_h = 2;
+    if (!expl) cap = ncz_render_platform_cap(rend, phys_h);
+    int rw, rh;
+    int scaled = ncz_wayland_render_size(test_logical_w, test_logical_h, a->rscale, cap, out_scale, &rw, &rh);
+    if (ncz_hack_fixed_render_size && ncz_hack_fixed_render_size(phys_w, phys_h, &rw, &rh))
+        scaled = rw != phys_w || rh != phys_h;
+    /* Like-for-like: the render size was computed from the TEST logical size,
+     * so compare against that, never against the real configure size. */
+    if (virt && (rw != phys_w || rh != phys_h)) scaled = 1;
     if (scaled && !a->viewporter) {
-        fprintf(stderr, "[diag] gles3_harness: wp_viewporter unavailable; rendering at native %dx%d\n", nw, nh);
-        scaled = 0; rw = nw; rh = nh;
+        fprintf(stderr, "[diag] gles3_harness: wp_viewporter unavailable; rendering at physical %dx%d (logical %dx%d)\n",
+                phys_w, phys_h, nw, nh);
+        scaled = 0; rw = phys_w; rh = phys_h;
     }
     if (scaled) {
         if (!a->viewport)
@@ -396,12 +551,13 @@ static void apply_render_size(struct app *a, int nw, int nh) {
     } else if (a->viewport) {
         wp_viewport_set_destination(a->viewport, nw, nh);
     }
-    if (rw != a->width || rh != a->height || a->nat_w != nw || a->nat_h != nh)
-        fprintf(stderr, "[diag] gles3_harness: render size %dx%d (surface %dx%d, scale %.2f, cap %d, %s)\n",
-                rw, rh, nw, nh, a->rscale, cap, scaled ? "wp_viewport upscale" : "native");
+    if (rw != a->width || rh != a->height || a->nat_w != nw || a->nat_h != nh) {
+        fprintf(stderr, "[diag] gles3_harness: render size %dx%d physical, logical %dx%d, effective scale %.3f, cap %d, %s\n",
+                rw, rh, nw, nh, out_scale, cap, scaled ? "wp_viewport upscale" : "native");
+    }
     a->nat_w = nw; a->nat_h = nh;
     a->width = rw; a->height = rh;
-    if (a->configured) set_opaque_region(a);
+    if (a->live) set_opaque_region(a);
 }
 
 /* After apply_render_size on a live window: resize the buffer, publish the
@@ -559,6 +715,12 @@ static void surface_configured(struct app *a, uint32_t w, uint32_t h) {
          * mi->xgwa.width/height. Without this, the hack's reshape_*()
          * runs with width=height=0 and computes NaN aspect ratios. */
         hack_init_once(a);
+        /* The window and surface now exist: a later scale change may safely
+         * resize. If a scale preference arrived during init (before `live`),
+         * re-derive the size now that a resize is legal. */
+        a->live = true;
+        apply_render_size(a, (int)w, (int)h);
+        commit_render_size(a);
     } else if (w != (uint32_t)a->nat_w || h != (uint32_t)a->nat_h) {
         apply_render_size(a, (int)w, (int)h);
         commit_render_size(a);
@@ -815,6 +977,17 @@ static void draw_and_swap(struct app *a, unsigned long frame, unsigned long repo
      * itself, so the frame is unchanged and the bus never advances twice. */
     ncz_audio_layer_tick();
     hack->draw_cb(&a->mi);
+    /* The opening camera: ask the saver how much of frame 1 the hole's shadow
+     * covers (src/gles3_harness.h). Frame 1 is the judged frame: a saver that
+     * reports a shadow under the floor fails the rule, so the failure is
+     * raised as an error in the [diag] stream instead of passing silently.
+     * Every other frame, and every saver without the hook (or with no single
+     * resolved eye), is a no-op. */
+    if (!ncz_harness_opening_ok(frame))
+        fprintf(stderr, "[diag] opening camera: frame %lu is under the %.0f%% "
+                        "shadow floor -- the opening shot violates the framing "
+                        "rule (src/bh_framing.h)\n",
+                frame, BFW_MIN_SHADOW_FRAC * 100.0);
     /* Sample the back buffer AFTER draw_cb wrote to it but BEFORE eglSwapBuffers
      * hands it to the compositor — that's the only moment we can read what
      * this frame actually rendered. We check `report_idx` (0-based frame
@@ -1035,6 +1208,15 @@ static void app_fini(struct app *a) {
         else wl_seat_destroy(a->seat);
         a->seat = NULL;
     }
+    if (a->output) {
+        if (wl_output_get_version(a->output) >= WL_OUTPUT_RELEASE_SINCE_VERSION) wl_output_release(a->output);
+        else wl_output_destroy(a->output);
+        a->output = NULL;
+    }
+#ifdef HAVE_WP_FRACTIONAL_SCALE
+    if (a->fractional_scale) { wp_fractional_scale_v1_destroy(a->fractional_scale); a->fractional_scale = NULL; }
+    if (a->fractional_manager) { wp_fractional_scale_manager_v1_destroy(a->fractional_manager); a->fractional_manager = NULL; }
+#endif
     if (a->compositor) { wl_compositor_destroy(a->compositor); a->compositor = NULL; }
     if (a->registry) { wl_registry_destroy(a->registry); a->registry = NULL; }
     if (a->display) { wl_display_disconnect(a->display); a->display = NULL; }
@@ -1191,6 +1373,9 @@ int main(int argc, char **argv, char **envp) {
     app.egl_surface = EGL_NO_SURFACE;
     app.egl_context = EGL_NO_CONTEXT;
     app.running = 1;
+    app.output_scale = 1;
+    app.preferred_buffer_scale = 1;
+    app.scale_120 = 0;
 
     g_app = &app;
     atexit(ncz_stats_print);
@@ -1351,6 +1536,19 @@ int main(int argc, char **argv, char **envp) {
         fprintf(stderr, "gles3_harness: create_surface failed\n");
         ncz_harness_die(1);
     }
+    /* Add surface listener before creating fractional scale to avoid missing events */
+    wl_surface_add_listener(app.surface, &surface_listener, &app);
+#ifdef HAVE_WP_FRACTIONAL_SCALE
+    if (app.fractional_manager) {
+        app.fractional_scale = wp_fractional_scale_manager_v1_get_fractional_scale(app.fractional_manager, app.surface);
+        if (app.fractional_scale) {
+            wp_fractional_scale_v1_add_listener(app.fractional_scale, &fractional_scale_listener, &app);
+        } else {
+            fprintf(stderr, "gles3_harness: wp_fractional_scale_manager_v1_get_fractional_scale failed, falling back to integer scale\n");
+            app.fractional_scale = NULL;
+        }
+    }
+#endif
     if (!app.layer_shell) {
         fprintf(stderr, "[diag] no zwlr_layer_shell_v1; "
                         "falling back to a fullscreen xdg_toplevel\n");

@@ -55,7 +55,12 @@ def capture(tmp_path_factory):
         env_extra=None,
     ):
         pattern = work / f"{name}-%d.png"
-        run_env = env if not env_extra else {**env, **env_extra}
+        # A capture neither reads nor writes the per-user list of recently
+        # shown scenes, so a random pick depends on the seed alone. Each capture
+        # still gets its own empty home so nothing else reaches the real one.
+        home = work / f"home-{name}"
+        home.mkdir(exist_ok=True)
+        run_env = {**env, "HOME": str(home), **(env_extra or {})}
         result = subprocess.run(
             [
                 str(Path(executable).resolve()),
@@ -485,10 +490,43 @@ def test_capture_adaptation_uses_scene_time(capture):
 
 def test_turbulence_shear_moves_the_texture(capture):
     for time in (8, 36000):
-        options = (f"--capture-at={time}", "--turbulence=1", "--palette=faithful")
+        # A fixed scene and camera distance keep the disk large in frame at both
+        # times, so the measured difference is the texture and not how much of
+        # the frame the disk happens to cover.
+        options = (
+            f"--capture-at={time}",
+            "--turbulence=1",
+            "--palette=faithful",
+            "--scene=single",
+            "--catalog-object=off",
+            "--distance-min=6",
+            "--distance-max=6",
+        )
         still = capture(f"shear-off-{time}", *options, "--disk-shear=0")[0]
         advected = capture(f"shear-on-{time}", *options, "--disk-shear=1")[0]
         assert statistics.mean(abs(a - b) for a, b in zip(still, advected)) > 0.001
+
+
+def test_capture_ignores_scene_memory(capture, tmp_path):
+    options = ("--capture-at=4", "--capture-steps=80")
+    shared = {"HOME": str(tmp_path)}
+    first = capture("memory-first", *options, raw=True, env_extra=shared)
+    second = capture("memory-second", *options, raw=True, env_extra=shared)
+    seeded = tmp_path / ".cache/ncz-screensavers"
+    assert first == second
+    assert not seeded.exists()
+    seeded.mkdir(parents=True)
+    names = "single\nbinary\nmerger\nquasar\nthree-body\ntidal-disruption\n"
+    (seeded / "blackhole-scene-history.txt").write_text(names)
+    (seeded / "blackhole-heavy-scenes.txt").write_text("another renderer\tsingle\n")
+    assert capture("memory-seeded", *options, raw=True, env_extra=shared) == first
+    assert (seeded / "blackhole-scene-history.txt").read_text() == names
+    assert sorted(entry.name for entry in seeded.iterdir()) == [
+        "blackhole-heavy-scenes.txt",
+        "blackhole-scene-history.txt",
+    ]
+    heavy = (seeded / "blackhole-heavy-scenes.txt").read_text()
+    assert heavy == "another renderer\tsingle\n"
 
 
 def test_thermal_palette_alias(capture):

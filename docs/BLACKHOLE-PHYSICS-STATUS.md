@@ -36,6 +36,7 @@ Radii use Schwarzschild radii (rs = 2GM/c²). Status describes the effect in iso
 
 The disk model omits limb darkening, line emission, a Compton corona spectrum, full radiative transfer and polarization. The separate galactic nucleus is an artistic display model with no dust microphysics, gas dynamics or radiative transfer. Exposure and tone mapping target human vision. The effective disk temperature and emitting material are prescribed. EHT radio colours have no blackbody interpretation.
 
+- Galaxy backdrops model stationary logarithmic arms, stellar populations, and a near-flat rotation curve for disk stars. Dust is a separate lane population carried in the baked alpha channel; its column is applied to the composited galaxy light, not resolved per star, and the inclination path length lengthens it. Morphology, clump placement, scale, and timing are artistic.
 - Ember and Frost use artistic Planck temperature ramps and reduced relativistic shifts. The neutral highlight sits outside the critical curve. Captured rays have a black background and retain foreground disk emission.
 - The CPU transport test compares local, pre-tone-map luminance at equal disk radii, with the line of sight 70° from the disk normal. Its target is 2:1 to 4:1 for Ember, with a 4:1 ceiling from the velocity projection clamp, and 3:1 to 6:1 for Frost.
 - The production capture test measures the median approaching-to-receding luma ratio after tone mapping and gamma, using mirrored disk pixels outside the photon ring in a fixed sweep frame. Its target is 1.2:1 to 1.5:1 in the sampled annulus.
@@ -166,7 +167,13 @@ flow integrals.
 Captures accumulate sprites in linear radiance. Live sprites use bounded
 display compositing before temporal AA and the optional telescope beam.
 The telescope beam uses two passes after scene compositing. Captures share
-those passes when a float framebuffer is available.
+those passes when a float framebuffer is available. The GPU beam shader stores
+`BH_BEAM_RADIUS + 1 = 101` weight floats (26+ uniform vectors) in the fragment
+stage; OpenGL ES 3.0 (Table 6.32) guarantees a minimum of 224
+`GL_MAX_FRAGMENT_UNIFORM_VECTORS`, so the program links on every compliant
+GLES3 driver. The only devices below that floor are non-compliant ones, which
+fall back to the CPU separable pass (link failure clears `beam_program`, so no
+retry loop is issued).
 
 
 At 640×360 on llvmpipe with seed 12345 and low quality, 23 warmed captures

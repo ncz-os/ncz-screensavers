@@ -88,6 +88,8 @@ static const ncz_opt_def BH_OPTS[] = {
   "Baked noise", "on: the disk's noise field is sampled from a tileable texture baked once at startup instead of being computed per pixel; the look is the same. off: keep the per-pixel procedural noise. If the texture cannot be baked the per-pixel path is used either way.", "Look"},
  {"flow", NCZ_OPT_ENUM, "disk", 0, 0, BH_FLOWS, "", NULL,
   "Accretion flow", "disk: original plane emission. torus: vertically thick Gaussian flow. riaf: thicker, dimmer, flatter radial emission. spherical: radial inflow without disk-plane preference. Thick modes are procedural approximations.", "Physics"},
+ {"folded-disk", NCZ_OPT_ENUM, "on", 0, 0, "off,on", "tde=on,classic=off,@disk-style", NULL,
+  "Folded disk", "on: the thin disks of the single, binary, merger, three-body, quasar and galaxy-zoom scenes wear the folded, flared look of a late tidal-disruption disk (drifting filaments, gas colours that whiten toward the hole and, outside the quasar and galaxy-zoom scenes, keep the palette hue; on weak GPUs the binary, merger and three-body scenes skip the filaments, keep the colours and torn rim, and shade overlapping minidisks only once). off: the plain thin disk the screensaver first shipped with. Ignored by torus, riaf and spherical flows. The earlier name disk-style (tde = on, classic = off) is still accepted and is deprecated.", "Look"},
  {"flow-extent", NCZ_OPT_FLOAT, "0.5", 0, 1, "", "", NULL,
   "Flow thickness", "Scale height / radial thickness control for torus, riaf and spherical flows; ignored by disk.", "Physics"},
  {"bloom", NCZ_OPT_FLOAT, "1", 0, 3, "", "", NULL,
@@ -229,7 +231,7 @@ static const ncz_opt_def BH_OPTS[] = {
  {"duration", NCZ_OPT_FLOAT, "0", 0, 3600, "", "", NULL,
   "Cycle length (s)", "Seconds per flyby before it restarts with a new variation (with a short fade); 0 = the path's natural length.", "Camera"},
  {"spin", NCZ_OPT_FLOAT, "0", 0, 0.998, "", "", NULL,
-  "Spin", "Dimensionless spin sets the equatorial Kerr ISCO. With Kerr enabled it also changes the shadow and bending. Zero uses the Schwarzschild atlas.", "Physics"},
+  "Spin", "Dimensionless spin sets the equatorial Kerr ISCO. With Kerr enabled it also changes the shadow and bending. Zero uses the Schwarzschild atlas. Left unset, a generic hole draws a seeded spin from its mass class (shown as drawn on the display); a catalog object uses its record (est).", "Physics"},
  {"spin-direction", NCZ_OPT_ENUM, "auto", 0, 0, BH_SPINS, "", "NCZ_BLACKHOLE_SPIN_DIRECTION",
   "Spin direction", "Prograde or retrograde disk rotation relative to the spin axis. Auto picks a seeded direction. This changes the disk Doppler shift, ISCO and camera orbit direction.", "Physics"},
  {"kerr", NCZ_OPT_ENUM, "auto", 0, 0, "off,auto,on", "", NULL,
@@ -284,8 +286,8 @@ static const ncz_opt_def BH_OPTS[] = {
    "Higher-order disk images", "Schwarzschild higher-order image gain, 0 to 3: adds 0.25*images to the same integrated radiance after two plane crossings. Zero preserves all images. Single-hole light quality uses the same tables; approximate multi-hole light scenes cap this control at zero.", "Physics"},
  {"bright-stars", NCZ_OPT_FLOAT, "1", 0, 2, "", "", NULL,
   "Bright stars", "Brightness of a sparse layer of bright stars that makes the lensing easy to follow (default 1).", "Look"},
- {"tonemap", NCZ_OPT_ENUM, "classic", 0, 0, "classic,luminance,aces", "", NULL,
-  "Tone mapping", "classic: the original per-channel curve (default). luminance: compresses brightness and keeps the hue, so hot saturated regions stay colored with a pale core (enhanced default). aces: a film-like ACES shoulder, so the photon ring and the beamed approach keep their colour instead of clipping to a flat white cap.", "Look"},
+ {"tonemap", NCZ_OPT_ENUM, "classic", 0, 0, "classic,luminance,aces,agx", "", NULL,
+  "Tone mapping", "classic: the original per-channel curve (default). luminance: compresses brightness and keeps the hue, so hot saturated regions stay colored with a pale core (enhanced default). aces: a film-like ACES shoulder, so the photon ring and the beamed approach keep their colour instead of clipping to a flat white cap. agx: an AgX-style filmic curve that rolls hot highlights off while desaturating them (needs the post chain; off by default).", "Look"},
  {"disk-structure", NCZ_OPT_FLOAT, "0", 0, 2, "", "", NULL,
   "Disk structure", "Strength of the orbiting hot spots and the spiral density wave in the disk. 0 = the original disk (default); enhanced uses 1.", "Look"},
  {"lensing", NCZ_OPT_BOOL, "true", 0, 0, "", "", NULL,
@@ -322,8 +324,32 @@ static const ncz_opt_def BH_OPTS[] = {
   "Adaptive quality", "Measure frame times and lower the ray-step budget when frames miss the display refresh, with hysteresis (only when quality is auto). Resolution is controlled by the shared render-scale options.", "System"},
  {"quality", NCZ_OPT_ENUM, "auto", 0, 0, "auto,low,medium,high,ultra", "", NULL,
   "Quality", "Ray-march step budget tier. auto picks by GPU and adapts to frame time.", "System"},
+ /* Cinematic disk (FB1640). Each of these is its own option and each default
+  * (off, single, 0) reproduces the pre-option disk shading exactly. */
+ {"disk-blackbody", NCZ_OPT_ENUM, "off", 0, 0, "off,on", "", NULL,
+  "Disk blackbody", "on: colour each disk crossing with the Planck spectrum at the observed temperature g*T (orbital Doppler plus gravitational shift) from a 512-entry table baked at startup, so the approaching side is bluer and brighter and the inner edge hotter. off: the palette's own colour (bit-identical).", "Look"},
+ {"disk-core", NCZ_OPT_FLOAT, "0", 0, 2, "", "", NULL,
+  "Disk core", "Extra emissivity in the innermost region of the flow plus a steeper radial temperature profile near the ISCO (a Page-Thorne-like flux shape raised toward the rim), for a white-hot core fading through yellow and orange to red. 0 keeps the current profile (default).", "Look"},
+ {"photon-ring-glow", NCZ_OPT_FLOAT, "0", 0, 2, "", "", NULL,
+  "Photon ring glow", "Brightens the n>=2 lensed disk images and narrows their bright band toward the inner edge, so the ring reads as a narrow emissive glow instead of an outline. It multiplies real lensed emission; no overlay is drawn. 0 keeps physical images (default).", "Look"},
+ {"disk-noise-mode", NCZ_OPT_ENUM, "single", 0, 0, "single,dual", "", NULL,
+  "Disk noise mode", "single: one sheared noise field (default). dual: a second cross-faded layer on the same restart clock with its own radial band and drift, averaged by variance, so the pattern cannot wind into thin rings over a long run. Composes with disk-swirl and disk-shear.", "Look"},
+ {"disk-thickness-floor", NCZ_OPT_FLOAT, "0", 0, 2, "", "", NULL,
+  "Disk thickness floor", "At grazing view angles gives the thin slab a finite path length and a density floor, so edge-on shots do not show hard-edged holes. 0 keeps the zero-thickness plane (default).", "Look"},
  {"seed", NCZ_OPT_INT, "0", 0, 4294967295.0, "", "", "NCZ_BLACKHOLE_FIXED_SEED",
   "Random seed", "Fixes the per-launch randomness so a run can be reproduced; 0 = random.", "System"},
+ /* Cinematic post (FB1639). Every option here defaults to the pre-option
+  * path; with all of them at their defaults no post program is compiled and
+  * the rendered frames are the frames this build produced before. */
+ {"hdr", NCZ_OPT_ENUM, "off", 0, 0, "off,on", "", NULL,
+  "HDR pipeline", "on: render the scene into a half-float target and tone map at the end, so disk and ring values above 1.0 survive to the curve. A GPU without a renderable float target falls back to the off path. off: the original single-pass display transform (bit-identical).", "Look"},
+ {"bloom-mode", NCZ_OPT_ENUM, "legacy", 0, 0, "legacy,karis", "", NULL,
+  "Bloom mode", "legacy: the palette halo inside the scene shader (default). karis: a 6-level screen-space downsample/upsample chain fed by the linear buffer, with a luma-weighted Karis average on the first level so single bright pixels do not sparkle; the bloom option sets its strength.", "Look"},
+ {"auto-exposure-mode", NCZ_OPT_ENUM, "flight", 0, 0, "flight,histogram", "", NULL,
+  "Auto exposure mode", "flight: the camera iris that reads distance (default). histogram: read back a small level of the linear buffer one frame late, build a log-luminance histogram, and hold the median at a fixed key while the brightest 0.5 percent stays in range, smoothed over time. No readback happens when off.", "Look"},
+ {"grade", NCZ_OPT_FLOAT, "0", 0, 1, "", "", NULL,
+  "Grade", "Cinematic finish in the final pass only: a slight vignette plus deterministic per-frame film grain that is weaker in the blacks. 0 keeps the frame unchanged (default).", "Look"},
 };
+
 #define BH_NOPTS (sizeof BH_OPTS / sizeof BH_OPTS[0])
 #endif

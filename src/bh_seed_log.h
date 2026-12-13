@@ -20,6 +20,14 @@
 
 #define BH_SEED_LOG_MAX (2 * 1024 * 1024)
 
+/* Windows (mingw) headers lack these open() flags; 0 leaves the call valid there. */
+#ifndef O_CLOEXEC
+#define O_CLOEXEC 0
+#endif
+#ifndef O_NOFOLLOW
+#define O_NOFOLLOW 0
+#endif
+
 /* Resolve the log file. Returns 0 and fills path, or -1 when the file log is off or has no home. */
 static inline int bh_seed_log_path(char *path, size_t size)
 {

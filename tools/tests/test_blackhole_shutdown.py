@@ -31,7 +31,7 @@ def test_shutdown_dispatch(tmp_path):
     # Drive the actual success branch; a plain exit invokes vendor loss first.
     completion = re.search(r'if\(\+\+g_cap.i>=g_cap.n\)\{([^}]+)\}', scene)[1]
     fields = sorted(set(re.findall(r'a->(\w+)', fini)) - {'mi', 'configured'})
-    wl = sorted(set(re.findall(r'\b(wl_\w+|zwlr_\w+|xdg_\w+)\(', fini)))
+    wl = sorted(set(re.findall(r'\b(wl_\w+|wp_\w+|zwlr_\w+|xdg_\w+)\(', fini)))
     pre = '''#include <assert.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -42,11 +42,23 @@ def test_shutdown_dispatch(tmp_path):
 #include <time.h>
 typedef unsigned GLuint;
 typedef struct {void *data;} ModeInfo;
-typedef struct {GLuint program,fbo,current,history;} Taa;
+typedef struct {GLuint program,fbo,current,history,next;} Taa;
+typedef struct {void *v;size_t n,cap;} BhspTable;
+typedef struct {BhspTable *vals;char **owned_dyn;int owned_count;} BhspLearner;
+static void bhsp_table_free(BhspTable *t){(void)t;}
+static void bhsp_learner_free(BhspLearner *l){(void)l;}
+static void bhsp_merged_free(char **names,int count){(void)names;(void)count;}
 typedef struct {
  void *cluster;Taa taa;
  struct {atomic_int running,cancel;pthread_t worker;GLuint texture;float *data;} kerr;
- GLuint observer_vao,observer_fbo,observer_tx,meter_fbo,meter_rb,delay_tx,thermal_tx,trajectory_tx[3],noise_tx,frag_maps_tx,body_vol_tx,sky_tx,galaxy_tx,galaxy_near_tx,vbo,program;
+ BhspLearner spec_learn;BhspTable spec_snap,spec_kick_tab,spec_pre;int spec_pre_live;char **spec_pre_dyn;int spec_pre_n;GLuint spec_program,spec_generic;char *spec_src;
+ /* Mirror the production State members that free_blackhole touches (the
+ * infall/beam/film groups). The mock only needs the touched members, but it
+ * must declare all of them or the extracted production function stops
+ * compiling whenever State grows. */
+ GLuint infall_program,infall_fbo,infall_bodies,infall_camera;
+ GLuint beam_program,film_program,film_fbo,film_tex;GLuint beam_fbo[2],beam_tex[2];
+ GLuint observer_vao,observer_fbo,observer_tx,meter_fbo,meter_rb,delay_tx,thermal_tx,trajectory_tx[3],noise_tx,frag_maps_tx,body_vol_tx,sky_tx,galaxy_tx,galaxy_near_tx,galaxy_stars_tx,bb_lut_tx,vbo,program;
 } State;
 static struct {int i,n;GLuint fbo,tex;float *acc,*row;} g_cap;
 static int current=1, calls=0, terminated=0, joined=0;
@@ -76,6 +88,10 @@ static int join_bake(pthread_t worker,void **result){
 #define glDeleteTextures(n,x) dispatch()
 #define glDeleteBuffers(n,x) dispatch()
 #define bho_release() dispatch()
+#define WL_SEAT_RELEASE_SINCE_VERSION 0
+#define WL_KEYBOARD_RELEASE_SINCE_VERSION 0
+#define WL_POINTER_RELEASE_SINCE_VERSION 0
+#define ZWLR_LAYER_SHELL_V1_DESTROY_SINCE_VERSION 0
 #define EGL_NO_CONTEXT 0
 #define EGL_NO_SURFACE 0
 #define EGL_NO_DISPLAY 0
@@ -84,8 +100,11 @@ static int join_bake(pthread_t worker,void **result){
 #define eglDestroySurface(d,s) assert(!current)
 #define eglTerminate(d) (terminated=1)
 '''
-    pre += '\n'.join('#define '+name+'(x) ((void)0)' for name in wl)
+    # Version queries return a number; every other protocol call is a no-op.
+    pre += '\n'.join('#define '+name+('(x) (0)' if name.endswith('_get_version') else '(x) ((void)0)') for name in wl)
+    pre += '\n' + '\n'.join('#define '+n+' 1' for n in sorted(set(re.findall(r'\b([A-Z][A-Z0-9_]*_SINCE_VERSION)\b', fini))))
     pre += '\nstruct app {bool configured;ModeInfo mi;'+''.join('void *'+f+';' for f in fields)+'};\n'
+    pre += 'static void drop_pointer(struct app *a){a->pointer=NULL;}\nstatic void drop_keyboard(struct app *a){a->keyboard=NULL;}\n'
     pre += release + '\nstatic struct {void (*free_cb)(ModeInfo*);} table={free_blackhole}, *hack=&table;\n'
     pre += fini
     pre += '''

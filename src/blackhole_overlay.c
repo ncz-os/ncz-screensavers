@@ -138,15 +138,21 @@ void bho_short_renderer(char *out, size_t n, const char *renderer, int max_chars
     if (!bho_angle_device(renderer, tmp, sizeof tmp)) snprintf(tmp, sizeof tmp, "%s", renderer);
     char words[24][40];
     int nw = 0;
-    char *saveptr;
-    for (char *t = strtok_r(tmp, " ", &saveptr); t && nw < 24; t = strtok_r(NULL, " ", &saveptr)) {
-        if (bho_word_skip(t)) continue;
-        size_t len = strlen(t);
-        if (len >= sizeof words[0]) {
-            /* Token too long for words buffer, skip it to avoid truncation ambiguity */
-            continue;
-        }
-        snprintf(words[nw++], sizeof words[0], "%s", t);
+    /* Split on spaces without strtok(): strtok keeps hidden global state and
+     * is not thread-safe, and a renderer string is exactly the kind of input
+     * two threads could format at once. Walk the buffer with an explicit
+     * cursor; runs of spaces collapse to one separator, as strtok did. */
+    char *cursor = tmp;
+    while (*cursor && nw < 24) {
+        while (*cursor == ' ') cursor++;      /* skip separators */
+        if (!*cursor) break;
+        char *word = cursor;
+        while (*cursor && *cursor != ' ') cursor++;
+        size_t len = (size_t)(cursor - word);
+        if (len >= sizeof words[0]) len = sizeof words[0] - 1;
+        memcpy(words[nw], word, len);
+        words[nw][len] = 0;
+        if (!bho_word_skip(words[nw])) nw++;
     }
     if (!nw) {
         /* Everything was decoration: fall back to the raw string. */
@@ -266,6 +272,8 @@ static void bho_block_tr(bho_block *b, const bho_fields *f) {
          snprintf(line,sizeof line,"horizon %s",d);bho_line(b,line);}
         if(f->shadow_deg>0){snprintf(line,sizeof line,"shadow %.1f deg",f->shadow_deg);bho_line(b,line);}
         snprintf(line,sizeof line,"lens %.2f art",(double)f->lens_boost);bho_line(b,line);
+        /* Colour is physical only for the thermal palette (shifted Planck colour); every other palette is art. */
+        bho_line(b,!strncmp(f->palette,"thermal",7)?"colour physical":"colour art");
         return;
     }
     if (f->has_observer) {
@@ -332,7 +340,9 @@ static void bho_block_br(bho_block *b, const bho_fields *f) {
          }else{
           bho_fmt_secs(v,sizeof v,f->tg);snprintf(line,sizeof line,"1 tg = %s",v);bho_line(b,line);
          }
-         snprintf(line,sizeof line,"spin %.3f edge %.3g Rs",(double)f->spin,(double)f->isco_rs);bho_line(b,line);
+         if(f->spin_basis[0])snprintf(line,sizeof line,"spin %.3f %s edge %.3g Rs",(double)f->spin,f->spin_basis,(double)f->isco_rs);
+         else snprintf(line,sizeof line,"spin %.3f edge %.3g Rs",(double)f->spin,(double)f->isco_rs);
+         bho_line(b,line);
          if(f->sim_s<0){bho_fmt_secs(v,sizeof v,2.*f->tg);snprintf(line,sizeof line,"light across rs %s",v);bho_line(b,line);}}
         return;
     }
@@ -582,11 +592,8 @@ int bho_marquee_layout(bho_layout *l, const char *label, const char *text, int w
     float room = avail_w > 0.f && avail_w < (float)w - 2.f * margin ? avail_w : (float)w - 2.f * margin;
     int maxc = (int)(room / (float)adv);
     if (maxc > BH_CAPTION_MAX - 2) maxc = BH_CAPTION_MAX - 2;
-    if (maxc < 14) return -1;
-    /* Two blank cells on each side: the corner blocks may carry a contrast
-     * plate that reaches half a cell past their text, and one cell left the
-     * scrolling text visibly touching the bottom-right block at 4K. */
-    maxc -= 4;
+    if (maxc < 12) return -1;
+    maxc -= 2;  /* one blank cell on each side, clear of the corner blocks */
     room = (float)(maxc * adv);
     float left = roundf(((float)w - room) * 0.5f);
     float pitch = bho_fact_pitch(scale);
@@ -934,8 +941,7 @@ static const char *BHO_VS =
     "uniform vec2 size;\n"
     "uniform vec2 cell_size;\n"
     "uniform float glyph_scale;\n"
-    "uniform vec3 cell_pitch;\n"
-    "uniform float glyph_count;\n"
+    "uniform vec4 cell_pitch;\n" /* atlas cell pitch, atlas columns, atlas row pitch, glyph count */
     "out vec2 uv;\n"
     "void main(){\n"
     "  vec2 px = cell + corner * cell_size * glyph_scale;\n"
@@ -943,8 +949,11 @@ static const char *BHO_VS =
     "  float col = mod(glyph, cell_pitch.y);\n"
     "  float row = floor(glyph / cell_pitch.y);\n"
     "  vec2 origin = vec2(col * cell_pitch.x, row * cell_pitch.z);\n"
+    /* ceil(glyph_count / columns): the atlas row count, taken from the
+     * uniform (BHO_NGLYPHS) instead of a hardcoded 96 so a font with a
+     * different glyph count cannot sample past the atlas. */
     "  uv = (origin + corner * cell_size) /\n"
-    "       vec2(cell_pitch.x * cell_pitch.y, cell_pitch.z * ceil(glyph_count / cell_pitch.y));\n"
+    "       vec2(cell_pitch.x * cell_pitch.y, cell_pitch.z * ceil(cell_pitch.w / cell_pitch.y));\n"
     "}\n";
 static const char *BHO_FS =
     "#version 300 es\n"
@@ -959,7 +968,7 @@ static const char *BHO_FS =
     "}\n";
 
 static GLuint bho_tex[2], bho_prog, bho_vbo, bho_instances, bho_vao;
-static GLint bho_u_size, bho_u_xf, bho_u_tex, bho_u_color, bho_u_scale, bho_u_cell, bho_u_glyph_count;
+static GLint bho_u_size, bho_u_xf, bho_u_tex, bho_u_color, bho_u_scale, bho_u_cell;
 static int bho_state; /* 0 unknown, 1 ready, -1 failed */
 
 typedef struct { float cell[2]; float glyph; } bho_inst;
@@ -980,13 +989,6 @@ static GLuint bho_shader(GLenum type, const char *src) {
 
 /* One instanced pass with the given ink colour. The caller holds the saved
  * GL state and the bound VAO/program; this only uploads and draws. */
-static int bho_clip_on, bho_clip[4];
-
-void bho_set_clip(int on, int x, int y, int w, int h) {
-    bho_clip_on = on && w > 0 && h > 0;
-    bho_clip[0] = x; bho_clip[1] = y; bho_clip[2] = w; bho_clip[3] = h;
-}
-
 static void bho_draw_pass(bho_inst *inst, size_t n, float cr, float cg, float cb) {
     if (!n) return;
     glBindBuffer(GL_ARRAY_BUFFER, bho_instances);
@@ -1002,14 +1004,7 @@ static void bho_draw_pass(bho_inst *inst, size_t n, float cr, float cg, float cb
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glBlendEquation(GL_FUNC_ADD);
     glDisable(GL_DEPTH_TEST);
-    /* A stale scene scissor must not hide the text; only a clip set with
-     * bho_set_clip applies. */
-    if (bho_clip_on) {
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(bho_clip[0], bho_clip[1], bho_clip[2], bho_clip[3]);
-    } else {
-        glDisable(GL_SCISSOR_TEST);
-    }
+    glDisable(GL_SCISSOR_TEST);
     glDrawArraysInstanced(GL_TRIANGLES, 0, 6, (GLsizei)n);
     glVertexAttribDivisor(1, 0);
     glVertexAttribDivisor(2, 0);
@@ -1039,9 +1034,12 @@ static int bho_init(void) {
     bho_u_xf = glGetUniformLocation(bho_prog, "cell_pitch");
     bho_u_tex = glGetUniformLocation(bho_prog, "atlas");
     bho_u_color = glGetUniformLocation(bho_prog, "color");
-    bho_u_glyph_count = glGetUniformLocation(bho_prog, "glyph_count");
-    if (bho_u_cell < 0 || bho_u_size < 0 || bho_u_scale < 0 || bho_u_xf < 0 ||
-        bho_u_tex < 0 || bho_u_color < 0 || bho_u_glyph_count < 0) {
+    /* A -1 here means the uniform was renamed, removed from the shader, or
+     * optimized away; the draw would then silently use the default value.
+     * The overlay has no fallback visual, so treat it as a failed init and
+     * let the caller skip the pass instead of drawing wrong glyphs. */
+    if (bho_u_cell < 0 || bho_u_size < 0 || bho_u_scale < 0 ||
+        bho_u_xf < 0 || bho_u_tex < 0 || bho_u_color < 0) {
         goto fail;
     }
 
@@ -1090,7 +1088,6 @@ fail:
 
 void bho_release(void) {
 #ifdef NCZ_GLES3_BUILD
-    bho_clip_on = 0;
     if (bho_vbo) glDeleteBuffers(1, &bho_vbo);
     if (bho_instances) glDeleteBuffers(1, &bho_instances);
     if (bho_vao) glDeleteVertexArrays(1, &bho_vao);
@@ -1171,8 +1168,6 @@ void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]) 
 
     GLboolean prev_cull = glIsEnabled(GL_CULL_FACE);
     GLboolean prev_scissor = glIsEnabled(GL_SCISSOR_TEST);
-    GLint prev_box[4];
-    glGetIntegerv(GL_SCISSOR_BOX, prev_box);
 
     if (!bho_init()) goto restore;
 
@@ -1185,9 +1180,9 @@ void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]) 
     glUniform2f(bho_u_cell, bho_font_width(font), bho_font_height(font));
     glUniform2f(bho_u_size, (float)w, (float)h);
     glUniform1f(bho_u_scale, (float)bho_scale(l->b[0].px, font));
-    glUniform3f(bho_u_xf, (float)(BHO_GLYPH_W + BHO_ATLAS_PAD),
-                (float)BHO_ATLAS_COLS, (float)(BHO_GLYPH_H + BHO_ATLAS_PAD));
-    glUniform1f(bho_u_glyph_count, (float)BHO_NGLYPHS);
+    glUniform4f(bho_u_xf, (float)(BHO_GLYPH_W + BHO_ATLAS_PAD),
+                (float)BHO_ATLAS_COLS, (float)(BHO_GLYPH_H + BHO_ATLAS_PAD),
+                (float)BHO_NGLYPHS);
     bho_draw_pass(inst, counts[0], BHO_COLOR_R, BHO_COLOR_G, BHO_COLOR_B);
     bho_draw_pass(inst + off_dark, counts[1], BHO_DARK_R, BHO_DARK_G, BHO_DARK_B);
 
@@ -1198,8 +1193,7 @@ restore:
     glBindTexture(GL_TEXTURE_2D, (GLuint)prev_tex);
     glActiveTexture((GLenum)prev_active);
     if (prev_cull) glEnable(GL_CULL_FACE);
-    glScissor(prev_box[0], prev_box[1], prev_box[2], prev_box[3]);
-    if (prev_scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    if (prev_scissor) glEnable(GL_SCISSOR_TEST);
     glUseProgram((GLuint)prev_prog);
     glBlendEquationSeparate((GLenum)prev_eq, (GLenum)prev_eq_a);
     glBlendFuncSeparate((GLenum)prev_src, (GLenum)prev_dst, (GLenum)prev_src_a, (GLenum)prev_dst_a);

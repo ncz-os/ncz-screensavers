@@ -415,6 +415,63 @@ def test_documented_options_cover_the_whole_schema():
     assert "Future work (not done): smooth timed transition" not in modes
 
 
+def test_both_option_docs_state_the_same_option_count():
+    """The two option docs must agree on how many runtime options there are.
+
+    `docs/BLACKHOLE-OPTIONS.md` (prose, grouped by option group) and
+    `docs/BLACKHOLE_OPTIONS.md` (generated from the chooser TSV, one row per
+    option) are read as the same schema by different audiences. Stating
+    different totals is a documentation bug even when every individual row is
+    right, and neither count gate catches it: the runtime doc's gate compares
+    its own claim with its own rows, and the prose doc's gate above only checks
+    that every schema row appears. So the totals are pinned against the schema
+    and against each other here.
+    """
+    schema = [
+        l.split("\t")
+        for l in (ROOT / "assets/screensaver-chooser/options/blackhole.tsv")
+        .read_text()
+        .splitlines()
+        if l and not l.startswith("#")
+    ]
+    # The chooser TSV carries no header row today (its first line is the
+    # `flight-glare` option), but a column-header row would otherwise be read
+    # as an option named after the first column and break the equality below
+    # with a misleading diff. Drop any such row by shape: a header's cells are
+    # column names, never a `NCZ_BLACKHOLE_*` environment name, so a row whose
+    # last column does not look like an env name is not an option row.
+    schema = [row for row in schema if row[-1].startswith("NCZ_BLACKHOLE_")]
+    header = (ROOT / "src/blackhole_opts.h").read_text()
+    # BH_OPTS names are quoted C string literals; the identifier alphabet is
+    # [A-Za-z0-9_-] (today all lowercase with dashes, but an underscored name
+    # must not be silently dropped from the set and hide real drift).
+    names = set(re.findall(r'^\s*\{"([A-Za-z0-9_-]+)"', header, re.MULTILINE))
+    assert names == {row[0] for row in schema}, (
+        "BH_OPTS and the chooser schema disagree; fix the schema first"
+    )
+    total = len(names)
+
+    prose_doc = (ROOT / "docs/BLACKHOLE-OPTIONS.md").read_text()
+    runtime_doc = (ROOT / "docs/BLACKHOLE_OPTIONS.md").read_text()
+    prose = re.search(r"all (\d+) Black Hole options", prose_doc)
+    assert prose, "docs/BLACKHOLE-OPTIONS.md no longer states its option count"
+    runtime = re.search(r"all (\d+) options below", runtime_doc)
+    assert runtime, "docs/BLACKHOLE_OPTIONS.md no longer states its option count"
+
+    assert int(prose.group(1)) == total, (
+        f"docs/BLACKHOLE-OPTIONS.md says {prose.group(1)} options, "
+        f"the schema has {total}"
+    )
+    assert int(runtime.group(1)) == total, (
+        f"docs/BLACKHOLE_OPTIONS.md says {runtime.group(1)} options, "
+        f"the schema has {total}"
+    )
+    assert prose.group(1) == runtime.group(1), (
+        f"the two option docs disagree on the count: "
+        f"{prose.group(1)} vs {runtime.group(1)}"
+    )
+
+
 def test_seasonal_option_accepts_every_palette():
     schema = ROOT / "assets/screensaver-chooser/options/blackhole.tsv"
     options = {row.split("\t")[0]: row.split("\t")
@@ -436,7 +493,7 @@ def test_option_test_parser_preserves_literal_choice_lists():
     assert rows["doppler"]["choices"] == "on,off,cinematic"
     assert (
         rows["scene"]["choices"]
-        == "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar"
+        == "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,random"
     )
     assert ",cygnus,ember,frost,lilac," in rows["palette"]["choices"]
 

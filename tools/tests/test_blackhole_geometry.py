@@ -16,6 +16,11 @@ No binary is needed: both files are parsed as text.
 import csv
 import pathlib
 import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from blackhole_pp_select import select_non_sdl_branches  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OPTS_H = ROOT / "src" / "blackhole_opts.h"
@@ -77,7 +82,9 @@ def parse_opts_h():
     env, "label", "description", "group"}``, possibly wrapped across lines, so
     the braces are matched and the body split on top-level commas.
     """
-    src = _strip_comments(OPTS_H.read_text())
+    # The table has rows split by #ifdef NCZ_SDL (a default that differs on the
+    # SDL host); read it as the non-SDL build so every row has one opening.
+    src = _strip_comments(select_non_sdl_branches(OPTS_H.read_text()))
     # Skip the array initializer ``= {`` and start at the first row ``{"name"...``.
     start = src.index("BH_OPTS[]")
     rows = {}

@@ -48,6 +48,7 @@ static GLenum film_status(GLenum target){
  return status;
 }
 #define bh_taa_enabled() 1
+static void bh_dump_shader(const char *stage,const char *src){(void)stage;(void)src;} /* comp() may call it */
 '''
     comp = next(line for line in SCENE.splitlines() if line.startswith('static GLuint comp(GLenum t,const char*x){'))
     body = (ROOT / 'tests/blackhole_render_targets.inc').read_text()

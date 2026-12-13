@@ -179,3 +179,18 @@ src-arxiv-astro-ph/0508302	Shafee R. et al. (2006), ApJ 636, L113		astro-ph/0508
 src-arxiv-astro-ph/9712018	Orosz J.A. et al. (1998), ApJ 499, 375		astro-ph/9712018
 src-arxiv-astro-ph/9806300	Zampieri L. et al. (1998), ApJL;		astro-ph/9806300
 src-arxiv-astro-ph/9901141	Komossa & Bade (1999), A&A (in press per arXiv)		astro-ph/9901141
+src-blackcat	Corral-Santana J.M. et al. (2016), A&A 587, A61, BlackCAT catalogue of stellar-mass black holes in X-ray transients (orbital periods read from https://www.astro.puc.cl/BlackCAT/transients.php, 2026-12-10)		1510.08869
+src-arxiv-2612.04279	Gaia Collaboration, Mazeh T. et al. (2026), Gaia Data Release 4: Dormant black holes discovered in binaries		2612.04279
+src-arxiv-2102.09091	Miller-Jones J.C.A. et al. (2021), Science 371, 1046, cygnus X-1 distance and masses		2102.09091
+src-arxiv-0810.3447	Orosz J.A. et al. (2009), ApJ 697, 573, LMC X-1		0810.3447
+src-arxiv-0710.3165	Orosz J.A. et al. (2007), Nature 449, 872, M33 X-7		0710.3165
+src-arxiv-1001.4616	Crowther P.A. et al. (2010), MNRAS 403, L41, NGC 300 X-1		1001.4616
+src-arxiv-1402.0085	Orosz J.A. et al. (2014), ApJ 794, 154, LMC X-3		1402.0085
+src-arxiv-1708.04667	Heida M. et al. (2017), ApJ 846, 132, GX 339-4 donor		1708.04667
+src-arxiv-2201.13201	Mikolajewska J. et al. (2022), MNRAS 509, 5326, MAXI J1820+070 donor		2201.13201
+src-arxiv-2104.07042	Mata Sanchez D. et al. (2021), MNRAS 506, 581, MAXI J1305-704		2104.07042
+src-arxiv-2209.10395	Yanes-Rizo I.V. et al. (2022), ApJ 940, L21, XTE J1859+226		2209.10395
+
+src-arxiv-2612.05617	El-Badry K. (2026), A magnetic white dwarf merger product orbiting the nearest known black hole (preprint, not peer reviewed)		2612.05617
+src-olivera-nieto-2026	Olivera-Nieto L. et al. (2026), arXiv:2607.06360, merged black-hole X-ray binary candidate table (MIT-licensed, github.com/LauraOlivera/x-ray-binary-catalog)		2607.06360
+src-watchdog	Tetarenko B.E. et al. (2016), ApJS 222, 15, WATCHDOG: a comprehensive all-sky database of Galactic black hole X-ray binaries	10.3847/0067-0049/222/2/15	1512.00778

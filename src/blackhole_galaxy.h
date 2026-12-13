@@ -1,11 +1,18 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #ifndef BLACKHOLE_GALAXY_H
 #define BLACKHOLE_GALAXY_H
+#include "blackhole_galaxy_model.h"
+#include "blackhole_scenes.h"
 /* Types: spiral, flocculent, barred, lenticular, elliptical, irregular,
  * ring, edge-on, interacting. A cycle permutes all nine before repeating. */
 static int bh_galaxy_type(uint32_t seed,long cycle,int pin){
  return pin>=0?pin:(int)((bhs_hash(seed,975)+(uint32_t)cycle)%9);
 }
+#define BH_GAL_STRINGIFY_(...) #__VA_ARGS__
+#define BH_GAL_STRINGIFY(...) BH_GAL_STRINGIFY_(__VA_ARGS__)
+#define BH_GAL_LOCAL
+#define BH_GAL_FLOAT(x) float(x)
+#define BH_GAL_ABS abs
 static const char *bh_galaxy_fs =
 "#version 300 es\n"
 "precision highp float;\n"
@@ -14,45 +21,52 @@ static const char *bh_galaxy_fs =
 "uniform float refinement;\n"
 "uniform float nucleus;\n"
 "out vec4 color;\n"
-"float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\n"
-"float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}\n"
-"float rnd(float k){return hash(vec2(mod(seed,8191.),k));}\n"
+BH_GAL_STRINGIFY(BH_GALAXY_MODEL) "\n"
+"float rnd(float k){return bhg_random(mod(seed,8191.),k); }\n"
+"float starsAt(vec2 p,float cells){\n"
+" vec2 q=mat2(.8,.6,-.6,.8)*p*cells;\n"
+" vec2 cell=floor(q)+rnd(19.)*182., f=fract(q);\n"
+" float hit=bhg_hash(cell.x+9.,cell.y+27.);\n"
+" if(hit<.975)return 0.;\n"
+" vec2 center=.24+.52*vec2(bhg_hash(cell.x,cell.y),bhg_hash(cell.x+21.,cell.y-4.));\n"
+" float d=length(f-center);\n"
+" return bhg_bell(d/.13)*mix(.19,1.,pow((hit-.975)/.025,4.));\n"
+"}\n"
 "void main(){\n"
-" vec2 p=(gl_FragCoord.xy/2048.-.5)*12.*mix(1.,.03125,refinement);float r=length(p),a=atan(p.y,p.x);\n"
-" float pitch=mix(.19,.48,rnd(2.)),arms=2.+floor(rnd(3.)*5.),winding=rnd(4.)<.5?-1.:1.;\n"
-" float grain=noise(p*19.+rnd(5.)*20.),fine=noise(p*73.+13.);\n"
-" float warp=noise(p*3.+rnd(6.)*30.);\n"
-" float phase=arms*a-winding*arms*log(r+.07)/pitch+6.2831853*rnd(7.);\n"
-" if(kind==1)phase+=3.*warp;\n"
-" float ridge=pow(.5+.5*cos(phase+warp),9.);\n"
-" float dust=pow(.5+.5*cos(phase+warp-.45),18.);\n"
-" float bar=exp(-p.y*p.y*38.-p.x*p.x/mix(.2,1.8,rnd(8.)));\n"
-" float disk=exp(-r)*(.12+ridge*(.3+.7*grain))*smoothstep(.15,.6,r);\n"
-" float bulge=exp(-3.7*pow(r,.65))*mix(.3,1.1,rnd(9.));\n"
-" if(kind==2)disk+=.65*bar;\n"
-" if(kind==3){disk=exp(-r)*.20;dust*=.1;bulge*=2.;}\n"
-" if(kind==4){disk=0.;dust=0.;bulge=exp(-4.2*pow(r,.25))*16.;}\n"
-" if(kind==5){disk=exp(-r)*smoothstep(.37,.65,warp)*grain*.7;bulge*=.12;}\n"
-" if(kind==6){disk=exp(-pow((r-1.7)*5.,2.))*(.3+.7*grain);dust*=.2;}\n"
-" if(kind==8){vec2 q=p-vec2(2.1,1.1);float rr=length(q);disk+=exp(-rr*2.)*.4+exp(-pow(p.y-.28*p.x*p.x,2.)*14.-r*.6)*.08;}\n"
-" float knots=pow(fine,12.)*ridge*exp(-r*.7)*3.;\n"
-" vec3 old=vec3(.8,.57,.28),young=vec3(.22,.41,.72),hii=vec3(.8,.08,.24);\n"
-" vec3 c=old*bulge+mix(old,young,mix(.3,.9,rnd(10.)))*disk+hii*knots;\n"
-" float transmission=exp(-dust*mix(.5,3.,rnd(11.))*smoothstep(.3,.8,r));\n"
-" c*=transmission;\n"
-" // Continuous nuclear dust texture, evaluated only at bake time.\n"
-" float nuclear=noise(p*1300.+rnd(12.)*30.);\n"
-" c*=1.+refinement*.22*(nuclear-.5)*smoothstep(.002,.03,r);\n"
-" // Unresolved halo globulars, kept sparse and outside the bulge.\n"
-" float stars=step(.9985,hash(floor(p*85.)+seed*.0001))*exp(-r*.55)*smoothstep(.4,1.,r);\n"
-" c+=stars*old*(kind==4?.12:.035);\n"
+" float scale=refinement>.5?.03125:1.;\n"
+" float size=refinement<0.?1024.:2048.;\n"
+" vec2 p=(gl_FragCoord.xy/size-.5)*12.*scale;\n"
+" float r=length(p), a=r>0.?atan(p.y,p.x):0., edge=bhg_edge(r);\n"
+" if(edge<=0.){color=vec4(0.);return;}\n"
+" float modelSeed=mod(seed,8191.);\n"
+" if(refinement<0.){\n"
+"  float stars=starsAt(p,10.)*edge*exp(-r*.66)*smoothstep(.24,.6,r);\n"
+"  color=vec4(stars,0.,0.,1.);return;\n"
+" }\n"
+" BhGalaxyPopulation pop=bhg_population(kind,modelSeed,r,a);\n"
+" float start=bhg_start(kind);\n"
+" float bulge=.49*exp(-5.1*pow(r,.60));\n"
+" if(kind==2)bulge+=.35*exp(-pow(abs(p.x)/start,4.)*2.0-p.y*p.y*37.);\n"
+" if(kind==3)bulge*=1.7;\n"
+" if(kind==4)bulge=2.6*exp(-4.4*pow(length(p*vec2(1.,1.13)),.38));\n"
+" if(kind==5)bulge*=.23;\n"
+" if(kind==8){\n"
+"  vec2 q=p-vec2(2.1,1.1);\n"
+"  pop.oldDisk+=(.23*exp(-length(q)*2.8)+.055*bhg_bell((p.y-.28*p.x*p.x)/.25)*exp(-r*.55))*edge;\n"
+"  pop.young+=.035*bhg_cloud(p.x*11.,p.y*11.)*exp(-length(q)*1.7)*edge;\n"
+" }\n"
+" bulge=(bulge+.45*bhg_bell(r/.027))*edge;\n"
+" float dust=clamp(pop.dust,0.,1.);\n"
+" vec3 c=vec3(bhg_red(pop,bulge),bhg_green(pop,bulge),bhg_blue(pop,bulge));\n"
+" if(refinement>.5)c*=1.+.15*(bhg_noise(p.x*630.+rnd(12.)*41.,p.y*630.+rnd(12.)*41.)-.5)*smoothstep(.003,.03,r);\n"
+" if(kind==4)c+=vec3(1.,.89,.70)*starsAt(p,18.)*exp(-r*.77)*edge*.20;\n"
 " // M87: one-sided, tapered kiloparsec-scale jet embedded in the halo.\n"
 " // The closing view uses the existing bent-ray relativistic jet.\n"
 " if(nucleus<-.5){float along=p.x,wide=.012+.025*abs(along);\n"
 "  float jet=exp(-p.y*p.y/(wide*wide)-abs(along)*.7)*smoothstep(.04,.12,abs(along));\n"
 "  jet*=along>0.?1.:.06;jet*=.55+.45*pow(.5+.5*cos(along*24.),4.);\n"
-"  c+=vec3(.12,.23,.36)*jet;}\n"
-" c*=1.-smoothstep(3.5,5.8,r); // vanish before the square texture boundary\n"
+"  c+=vec3(.12,.23,.36)*jet*edge;}\n"
+
 " float resolved=0.;\n"
 " if(nucleus>.5&&refinement>.5){\n"
 "  // Compressed circular S-star orbits; angular evolution is applied by\n"
@@ -61,10 +75,15 @@ static const char *bh_galaxy_fs =
 "   float az=6.2831853*rnd(40.+k);vec2 center=rr*vec2(cos(az),sin(az));\n"
 "   resolved+=exp(-dot(p-center,p-center)/.00000018)*(.3+.7*rnd(60.+k));}\n"
 "  // A broad optically thin, ring-like nuclear flow, with no centre fill.\n"
-"  c=old*bulge; // circular flow: rotation does not shear nuclear dust texels\n"
-"  float ring=exp(-pow((r-.0035)/.0015,2.));\n"
+"  c=vec3(1.,.72,.43)*bulge; // circular flow: rotation does not shear nuclear dust texels\n"
+"  float ring=bhg_bell((r-.0035)/.0015);\n"
 "  c+=ring*vec3(.28,.11,.025);\n"
 " }\n"
-" color=vec4(clamp(c*2.,0.,1.),nucleus>.5&&refinement>.5?resolved:transmission);\n"
+" color=vec4(c*bhg_highlight(max(c.r,max(c.g,c.b))),nucleus>.5&&refinement>.5?resolved:dust);\n"
 "}\n";
+#undef BH_GAL_LOCAL
+#undef BH_GAL_ABS
+#undef BH_GAL_FLOAT
+#undef BH_GAL_STRINGIFY
+#undef BH_GAL_STRINGIFY_
 #endif

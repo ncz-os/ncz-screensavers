@@ -54,6 +54,15 @@ Open work for the Black Hole saver, in priority order. Status as of 2026-11-20. 
 - **Evidence gate:** each piece ships with a test against a published or analytic reference (a rigid-tilt shadow check, a Stokes parameter sanity case) and with the fidelity table updated in the same change, so the page never claims more than the code does.
 - **Status:** added 2026-12-14 at operator request. Not started.
 
+## 10. Galaxy scene: keep the cold gas around an active nucleus
+
+Source: Newsweek, "What happens when black holes collide", on an NRAO study of 13+ years of ALMA data (lead author Scott Wilkinson, Queen's University). Galaxies with actively feeding black holes held as much central cold gas as galaxies with less active ones, so black holes do not routinely clear their host's core and stop star formation.
+
+- In `galaxy-zoom`, an active nucleus (jet, bright accretion) should sit inside dense cold-gas lanes and star-forming knots, not inside a cleared cavity. Keep the gas and dust lanes and the young-star clumps right up to the nucleus; do not carve a hole around it.
+- Check the close view: the current capture shows the core with no visible black hole. The hole's shadow and a thin accretion ring should read at the end of the zoom, surrounded by gas.
+- Scene facts: add a line that central gas survives an active black hole (ALMA result), without presenting it as settled for every galaxy.
+- Merger and binary facts, same article: the orbit tightens and speeds up as the pair closes, then the final collision takes under a second after millions to billions of years of inspiral. LIGO's first detection (September 2015) was about 29 and 36 solar masses, ending as about 62, with about 3 solar masses radiated as gravitational waves. The merger scene should compress the inspiral and make the last moment fast.
+
 ## Nice to have
 - Multi-monitor: a different seed or scene per output, plus ultrawide framing.
 - Accessibility: a reduced-motion mode and colour-blind-safe palettes.

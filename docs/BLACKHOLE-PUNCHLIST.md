@@ -47,6 +47,13 @@ Open work for the Black Hole saver, in priority order. Status as of 2026-11-20. 
 - **Evidence gate:** a capture of each object on the GPU hosts, checked against a written description of what each should show; captions reviewed for uncertainty wording.
 - **Status:** the named-object library job is delivered and held for re-cut after the palettes and Kerr merge; this item is added to that re-cut and to a new environment job.
 
+## 9. Tilted and twisted disks, and polarization (the "not modelled" list)
+- **Why:** these are the two entries still marked NOT MODELLED in [BLACKHOLE-PHYSICS-STATUS.md](BLACKHOLE-PHYSICS-STATUS.md) and on the public Black Hole page. Closing them moves the fidelity claim from "not modelled" to "approximate" and makes the named-object scenes more honest.
+- **Tilted and twisted disks:** today a disk is one plane (`disk-tilt` only chooses that plane), and the analytic crossing angle assumes the same plane for every image order. A tilt between the disk and the spin axis, and a radial warp or twist, need ray intersections with a curved or inclined surface instead of a plane, and a rule for how the surface changes with radius. Item 7's "warped" archetype is the visual layer; this item is the propagation underneath it. Start with a rigid tilt (a single plane that is not the equatorial plane), then a smooth radial warp.
+- **Polarization:** the radio quadrature integrates scalar intensity only. Polarized transfer needs a magnetic field geometry, projected Stokes parameters along each ray, and parallel transport of the polarization vector through the curved spacetime. Start with a documented toy field (for example a toroidal or vertical field) and the "Polarisation ticks" display in the Nice to have list; do not present it as measured data.
+- **Evidence gate:** each piece ships with a test against a published or analytic reference (a rigid-tilt shadow check, a Stokes parameter sanity case) and with the fidelity table updated in the same change, so the page never claims more than the code does.
+- **Status:** added 2026-12-14 at operator request. Not started.
+
 ## Nice to have
 - Multi-monitor: a different seed or scene per output, plus ultrawide framing.
 - Accessibility: a reduced-motion mode and colour-blind-safe palettes.

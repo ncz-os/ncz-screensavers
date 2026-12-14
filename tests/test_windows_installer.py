@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""The Windows installers: one NSIS script, two flavors.
+"""The Windows installer: one NSIS script, one installer, two install modes.
 
-ports/windows/installer.nsi builds the machine-wide installer by default and
-the per-user one with -DPERUSER (no admin, everything under %LOCALAPPDATA%,
-HKCU only). ports/windows/package.sh stages the files and runs makensis once
-per flavor.
+ports/windows/installer.nsi builds a single NCZ-BlackHole-Setup-<ver>.exe with
+NSIS MultiUser: "Just me" (default; no admin, everything under the user's
+profile, HKCU only) or "All users" (administrator; .scr in System32, HKLM).
+ports/windows/package.sh stages the files and runs makensis once.
 
 Checks, none of which needs Windows:
 
-  * the per-user flavor asks for no elevation, installs under
-    $LOCALAPPDATA, registers under HKCU and keeps the .scr beside the engine;
-  * outside the two flavor blocks the script never names HKLM, System32 or
-    $PROGRAMFILES, so the per-user build cannot write machine-wide state;
-  * every ${STAGE} path the script packs is staged by package.sh, and the two
-    output names package.sh expects are the ones the script writes;
+  * the script uses MultiUser, defaults to the current user, accepts
+    /CURRENTUSER and /ALLUSERS, and registers under the chosen mode (SHCTX);
+  * machine-wide paths (System32, Program Files, HKLM) appear only where the
+    script branches on the all-users mode, so a just-me install never writes
+    machine-wide state;
+  * every ${STAGE} path the script packs is staged by package.sh, and the one
+    output name package.sh expects is the one the script writes;
   * the .scr launcher looks beside itself, then HKCU, then HKLM;
   * the packagers take their default version from ports/bh-version.sh, and
     that script reads the newest Black Hole heading of CHANGELOG.md;
-  * when makensis is on PATH, both flavors compile against a stand-in stage
+  * when makensis is on PATH, the installer compiles against a stand-in stage
     directory (skipped with a notice when it is not installed).
 
 Exit status: 0 when every check passed, 1 on any failure.
@@ -60,90 +61,61 @@ def strip_nsis_comments(text):
     )
 
 
-def split_flavors(text):
-    """Return (peruser, machine, shared) text of the script.
-
-    The script selects a flavor with !ifdef (or !ifndef) PERUSER / !else / !endif
-    blocks;
-    everything outside those blocks is compiled into both installers."""
-    peruser, machine, shared = [], [], []
-    state = "shared"
-    for line in text.splitlines():
-        word = line.strip()
-        if word.startswith(("!ifdef PERUSER", "!ifndef PERUSER")):
-            check(state == "shared", "nested PERUSER block in installer.nsi")
-            state = "peruser" if word.startswith("!ifdef") else "machine"
-            other = "machine" if state == "peruser" else "peruser"
-        elif word.startswith("!else") and state != "shared":
-            state, other = other, state
-        elif word.startswith("!endif") and state != "shared":
-            state = "shared"
-        else:
-            {"peruser": peruser, "machine": machine, "shared": shared}[state].append(
-                line
-            )
-    check(state == "shared", "unterminated PERUSER block in installer.nsi")
-    return "\n".join(peruser), "\n".join(machine), "\n".join(shared)
-
-
 def check_script():
     text = strip_nsis_comments(read(NSI))
-    peruser, machine, shared = split_flavors(text)
-    check(
-        re.search(r"^\s*RequestExecutionLevel\s+user\s*$", peruser, re.M),
-        "per-user flavor must set RequestExecutionLevel user",
-    )
-    check(
-        re.search(r'^\s*InstallDir\s+"\$LOCALAPPDATA\\', peruser, re.M),
-        "per-user flavor must install under $LOCALAPPDATA",
-    )
-    check(
-        re.search(r"^\s*!define\s+ROOT\s+HKCU\s*$", peruser, re.M),
-        "per-user flavor must register under HKCU",
-    )
-    check(
-        re.search(
-            r'^\s*!define\s+SCRPATH\s+"\$INSTDIR\\NCZ-BlackHole\.scr"', peruser, re.M
-        ),
-        "per-user flavor must keep the .scr beside the engine",
-    )
-    check(
-        re.search(r"UserSetup-\$\{VERSION\}\.exe", peruser),
-        "per-user flavor must write NCZ-BlackHole-UserSetup-<version>.exe",
-    )
-    for word in (
-        "HKLM",
-        "System32",
-        "$SYSDIR",
-        "$PROGRAMFILES",
-        "RequestExecutionLevel admin",
+    for define in (
+        "MULTIUSER_INSTALLMODE_COMMANDLINE",
+        "MULTIUSER_INSTALLMODE_DEFAULT_CURRENTUSER",
+        "MULTIUSER_INSTALLMODE_64_BIT",
     ):
-        check(word not in peruser, "per-user flavor names " + word)
         check(
-            word not in shared,
-            "installer.nsi names %s outside the machine-wide blocks" % word,
+            re.search(r"^\s*!define\s+" + define + r"\b", text, re.MULTILINE),
+            "installer.nsi must define " + define,
         )
     check(
-        re.search(r"^\s*RequestExecutionLevel\s+admin\s*$", machine, re.M),
-        "machine-wide flavor must set RequestExecutionLevel admin",
+        re.search(r"^\s*!define\s+ROOT\s+SHCTX\s*$", text, re.MULTILINE),
+        "the registry root must follow the chosen mode (SHCTX)",
     )
+    check("PERUSER" not in text, "installer.nsi must not keep the PERUSER flavor")
     check(
-        re.search(r"^\s*!define\s+ROOT\s+HKLM\s*$", machine, re.M),
-        "machine-wide flavor must register under HKLM",
+        re.search(
+            r"OutFile\s+\"\$\{OUTDIR\}\\NCZ-BlackHole-Setup-\$\{VERSION\}\.exe\"", text
+        ),
+        "installer.nsi must write NCZ-BlackHole-Setup-<version>.exe",
     )
+    check("UserSetup" not in text, "installer.nsi still names the UserSetup installer")
+    # Machine-wide locations may only be named inside an all-users branch.
+    lines = text.splitlines()
+    depth_allusers = 0
+    for line in lines:
+        word = line.strip()
+        if re.match(r'\$\{If\}\s+\$MultiUser\.InstallMode\s+==\s+"AllUsers"', word):
+            depth_allusers += 1
+            continue
+        if depth_allusers and word.startswith("${Else}"):
+            depth_allusers = 0
+            continue
+        if depth_allusers and word.startswith("${EndIf}"):
+            depth_allusers = 0
+            continue
+        for needle in ("System32", "$SYSDIR", "HKLM", "$PROGRAMFILES"):
+            if (
+                needle in word
+                and not depth_allusers
+                and not word.startswith(
+                    ("!define", "StrCpy", "StrLen", "${If}", "${AndIf}", "${ElseIf}")
+                )
+            ):
+                check(False, "machine-wide path outside an all-users branch: " + word)
     check(
-        re.search(r"NCZ-BlackHole-Setup-\$\{VERSION\}\.exe", machine),
-        "machine-wide flavor must write NCZ-BlackHole-Setup-<version>.exe",
-    )
-    check(
-        "WriteUninstaller" in shared
-        and re.search(r'^Section\s+"Uninstall"', shared, re.M),
+        "WriteUninstaller" in text
+        and re.search(r'^Section\s+"Uninstall"', text, re.MULTILINE),
         "installer.nsi must write and define the uninstaller",
     )
     check(
         re.search(
             r"WriteRegStr\s+\$\{ROOT\}\s+\"\$\{UNK\}\"\s+\"DisplayVersion\"\s+\"\$\{VERSION\}\"",
-            shared,
+            text,
         ),
         "the uninstall entry must carry the package version",
     )
@@ -198,26 +170,23 @@ def check_stage(text):
         "package.sh stages %s but the uninstaller removes %s"
         % (sorted(staged), sorted(removed)),
     )
-    runs = re.findall(r"^makensis\b[^\n]*", package, re.M)
-    check(len(runs) == 2, "package.sh must run makensis once per flavor")
+    runs = re.findall(r"^makensis\b[^\n]*", package, re.MULTILINE)
+    check(len(runs) == 1, "package.sh must run makensis exactly once")
     check(
-        re.search(r"^zig rc /:auto-includes gnu ", package, re.M) is not None,
+        re.search(r"^zig rc /:auto-includes gnu ", package, re.MULTILINE) is not None,
         "package.sh must call zig rc with /:auto-includes gnu (zig rc takes no --target)",
     )
-    check(
-        sum("-DPERUSER" in r for r in runs) == 1,
-        "package.sh must build exactly one installer with -DPERUSER",
-    )
+    check("-DPERUSER" not in package, "package.sh must not build a PERUSER flavor")
     for r in runs:
         for flag in ("-DVERSION=", "-DSTAGE=", "-DOUTDIR=", "installer.nsi"):
             check(flag in r, "makensis call lacks %s: %s" % (flag, r))
-    for name in ("NCZ-BlackHole-Setup-", "NCZ-BlackHole-UserSetup-"):
-        check(name in package, "package.sh does not report " + name)
+    check("NCZ-BlackHole-Setup-" in package, "package.sh does not report the installer")
+    check("UserSetup" not in package, "package.sh still names the UserSetup installer")
 
 
 def check_stub():
     stub = read(STUB)
-    body = re.search(r"static int install_dir\(.*?\n}\n", stub, re.S)
+    body = re.search(r"static int install_dir\(.*?\n}\n", stub, re.DOTALL)
     check(body, "saver_stub.c has no install_dir()")
     if not body:
         return
@@ -243,7 +212,7 @@ def check_version():
     heads = re.findall(
         r"^## Black Hole (\d+\.\d+\.\d+)",
         read(os.path.join(ROOT, "CHANGELOG.md")),
-        re.M,
+        re.MULTILINE,
     )
     check(
         heads and out.stdout.strip() == heads[0],
@@ -274,35 +243,26 @@ def check_makensis():
         ):
             with open(os.path.join(stage, name), "w") as f:
                 f.write("stand-in\n")
-        for flavor, name in (
-            ([], "NCZ-BlackHole-Setup-9.8.7.exe"),
-            (["-DPERUSER"], "NCZ-BlackHole-UserSetup-9.8.7.exe"),
-        ):
-            run = subprocess.run(
-                [
-                    exe,
-                    "-V2",
-                    "-WX",
-                    *flavor,
-                    "-DVERSION=9.8.7",
-                    "-DSTAGE=" + stage,
-                    "-DOUTDIR=" + tmp,
-                    NSI,
-                ],
-                capture_output=True,
-                text=True,
-            )
-            check(
-                run.returncode == 0,
-                "makensis %s failed:\n%s%s"
-                % (" ".join(flavor), run.stdout, run.stderr),
-            )
-            check(
-                os.path.getsize(os.path.join(tmp, name)) > 0
-                if os.path.exists(os.path.join(tmp, name))
-                else False,
-                "makensis did not write " + name,
-            )
+        name = "NCZ-BlackHole-Setup-9.8.7.exe"
+        run = subprocess.run(
+            [
+                exe,
+                "-V2",
+                "-WX",
+                "-DVERSION=9.8.7",
+                "-DSTAGE=" + stage,
+                "-DOUTDIR=" + tmp,
+                NSI,
+            ],
+            capture_output=True,
+            text=True,
+        )
+        check(run.returncode == 0, "makensis failed:\n%s%s" % (run.stdout, run.stderr))
+        check(
+            os.path.exists(os.path.join(tmp, name))
+            and os.path.getsize(os.path.join(tmp, name)) > 0,
+            "makensis did not write " + name,
+        )
 
 
 def main():

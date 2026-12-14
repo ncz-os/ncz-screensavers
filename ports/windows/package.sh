@@ -1,7 +1,7 @@
 #!/bin/bash
 # usage: ports/windows/package.sh <ABSOLUTE build-dir> <ABSOLUTE out-dir> [version]
 # version defaults to the Black Hole release version (ports/bh-version.sh).
-# Produces NCZ-BlackHole-Setup-<ver>.exe (machine-wide, admin) and NCZ-BlackHole-UserSetup-<ver>.exe (per-user, no admin).
+# Produces one NCZ-BlackHole-Setup-<ver>.exe: "Just me" (no admin, default) or "All users" (asks for admin only then).
 # Needs zig (cross C compiler) and makensis. Stages files, builds the .scr stub, builds the installer.
 set -eu
 build="$1"; out="$2"
@@ -31,5 +31,4 @@ zig rc /:auto-includes gnu -DVER="${resver}" -fo "$stage/saver_resources.res" "$
 zig cc -target x86_64-windows-gnu -O2 -Wl,--subsystem,windows -o "$stage/NCZ-BlackHole.scr" "$here/saver_stub.c" "$stage/saver_resources.res" -luser32 -lgdi32 -lkernel32
 rm -f "$stage/saver_resources.res"
 makensis -V2 -DVERSION="$ver" -DSTAGE="$stage" -DOUTDIR="$out" "$here/installer.nsi"
-makensis -V2 -DPERUSER -DVERSION="$ver" -DSTAGE="$stage" -DOUTDIR="$out" "$here/installer.nsi"
-for f in "$out"/NCZ-BlackHole-Setup-"$ver".exe "$out"/NCZ-BlackHole-UserSetup-"$ver".exe; do ls -la "$f"; shasum -a 256 "$f"; done
+for f in "$out"/NCZ-BlackHole-Setup-"$ver".exe; do ls -la "$f"; shasum -a 256 "$f"; done

@@ -25,14 +25,14 @@ More detail (multiple displays, making it the default saver): [BLACKHOLE-MACOS.m
 
 ## Windows 10 and 11 (x64)
 
-1. Download `NCZ-BlackHole-Setup-0.1.10.exe` and run it (administrator rights are needed for the screensaver file),
-   or `NCZ-BlackHole-UserSetup-0.1.10.exe` to install for your own account only, with no administrator rights.
-2. The first installs to `C:\Program Files\NCZ-OS\BlackHole` and adds `NCZ-BlackHole.scr` to `System32`; the second
-   installs under `%LOCALAPPDATA%\NCZ-OS\BlackHole`. Both create Start menu shortcuts for a preview and for Settings and
-   make Black Hole your screen saver unless you clear that choice.
+1. Download `NCZ-BlackHole-Setup-0.1.10.exe` and run it. Choose **Just me** (no administrator rights, the default) or
+   **All users** (needs administrator rights).
+2. Just me installs under `%LOCALAPPDATA%\Programs\NCZ-OS\BlackHole`; All users installs to
+   `C:\Program Files\NCZ-OS\BlackHole` and adds `NCZ-BlackHole.scr` to `System32`. Either way it creates Start menu
+   shortcuts for a preview and for Settings and makes Black Hole your screen saver unless you clear that choice.
 3. Open Settings > Personalization > Lock screen > Screen saver to check that **NCZ Black Hole** is selected.
 
-Silent install: `NCZ-BlackHole-Setup-0.1.10.exe /S` (add `/SETDEFAULT=0` to keep your current screen saver). Uninstall from
+Silent install: `NCZ-BlackHole-Setup-0.1.10.exe /S` (add `/ALLUSERS` from an elevated prompt for all users; add `/SETDEFAULT=0` to keep your current screen saver). Uninstall from
 Apps > Installed apps. Details: [WINDOWS-INSTALL.md](WINDOWS-INSTALL.md).
 
 The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time. Click **More info**, then **Run anyway**. On a work or school PC an administrator policy may block unsigned installers.

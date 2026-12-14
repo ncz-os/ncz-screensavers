@@ -15,23 +15,23 @@ Unicode true
 !define OUTDIR "."
 !endif
 
-; Two flavors from one script.
-;   default : machine-wide, needs admin, .scr in System32 (listed by the Screen Saver Settings dialog)
-;   -DPERUSER: no admin, everything under %LOCALAPPDATA%, only HKCU is written
-!ifdef PERUSER
-  !define ROOT HKCU
-  !define SCRPATH "$INSTDIR\NCZ-BlackHole.scr"
-  OutFile "${OUTDIR}\NCZ-BlackHole-UserSetup-${VERSION}.exe"
-  InstallDir "$LOCALAPPDATA\NCZ-OS\BlackHole"
-  RequestExecutionLevel user
-!else
-  !define ROOT HKLM
-  !define SCRPATH "$WINDIR\System32\NCZ-BlackHole.scr"
-  OutFile "${OUTDIR}\NCZ-BlackHole-Setup-${VERSION}.exe"
-  InstallDir "$PROGRAMFILES64\NCZ-OS\BlackHole"
-  InstallDirRegKey HKLM "Software\NCZ-OS\BlackHole" "InstallDir"
-  RequestExecutionLevel admin
-!endif
+; One installer for everyone (NSIS MultiUser).
+;   Just me   (default) : no admin, files under %LOCALAPPDATA%, only HKCU is written
+;   All users           : needs administrator rights; .scr goes to System32
+; Silent: /S /CURRENTUSER (default) or /S /ALLUSERS (needs an elevated prompt).
+OutFile "${OUTDIR}\NCZ-BlackHole-Setup-${VERSION}.exe"
+!define MULTIUSER_EXECUTIONLEVEL Highest
+!define MULTIUSER_MUI
+!define MULTIUSER_INSTALLMODE_COMMANDLINE
+!define MULTIUSER_INSTALLMODE_DEFAULT_CURRENTUSER
+!define MULTIUSER_INSTALLMODE_64_BIT 1
+!define MULTIUSER_INSTALLMODE_INSTDIR "NCZ-OS\BlackHole"
+!define MULTIUSER_INSTALLMODE_INSTDIR_REGISTRY_KEY "Software\NCZ-OS\BlackHole"
+!define MULTIUSER_INSTALLMODE_INSTDIR_REGISTRY_VALUENAME "InstallDir"
+!include "MultiUser.nsh"
+; Registry root follows the chosen mode (SHCTX = HKLM for all users, HKCU for just me).
+!define ROOT SHCTX
+Var SCR
 
 Name "NCZ-OS Black Hole Screensaver"
 SetCompressor /SOLID lzma
@@ -45,6 +45,7 @@ Var WarmWait
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${STAGE}\LICENSE.txt"
+!insertmacro MULTIUSER_PAGE_INSTALLMODE
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -75,19 +76,35 @@ Var WarmWait
   ${EndIf}
 !macroend
 
+; Where the .scr lives for the chosen mode. All users: System32 (listed by the Screen Saver Settings
+; dialog). Just me: the install folder.
+!macro SetScrPath
+  ${If} $MultiUser.InstallMode == "AllUsers"
+    StrCpy $SCR "$WINDIR\System32\NCZ-BlackHole.scr"
+  ${Else}
+    StrCpy $SCR "$INSTDIR\NCZ-BlackHole.scr"
+  ${EndIf}
+!macroend
+
 Section "Black Hole screensaver" SEC_MAIN
   SectionIn RO
   SetRegView 64
+  ; The installer is 32-bit: a registry-less all-users default can land in "Program Files (x86)".
+  ${If} $MultiUser.InstallMode == "AllUsers"
+  ${AndIf} $INSTDIR == "$PROGRAMFILES32\NCZ-OS\BlackHole"
+    StrCpy $INSTDIR "$PROGRAMFILES64\NCZ-OS\BlackHole"
+  ${EndIf}
+  !insertmacro SetScrPath
   SetOutPath "$INSTDIR"
   File /r "${STAGE}\app\*"
-!ifdef PERUSER
-  File "${STAGE}\NCZ-BlackHole.scr"
-!else
-  ${DisableX64FSRedirection}
-  SetOutPath "$WINDIR\System32"
-  File "/oname=NCZ-BlackHole.scr" "${STAGE}\NCZ-BlackHole.scr"
-  ${EnableX64FSRedirection}
-!endif
+  ${If} $MultiUser.InstallMode == "AllUsers"
+    ${DisableX64FSRedirection}
+    SetOutPath "$WINDIR\System32"
+    File "/oname=NCZ-BlackHole.scr" "${STAGE}\NCZ-BlackHole.scr"
+    ${EnableX64FSRedirection}
+  ${Else}
+    File "${STAGE}\NCZ-BlackHole.scr"
+  ${EndIf}
   WriteRegStr ${ROOT} "Software\NCZ-OS\BlackHole" "InstallDir" "$INSTDIR"
   ; Second screen (docs/BLACKHOLE-DATA-SCREEN.md): data panel on the monitors that do not
   ; render the scene. Never overwrites a choice the user already made.
@@ -109,6 +126,7 @@ Section "Black Hole screensaver" SEC_MAIN
 SectionEnd
 
 Section "Make Black Hole my screensaver" SEC_DEF
+  !insertmacro SetScrPath
   ; Keep the first-ever values so uninstall can restore them exactly; an upgrade must not overwrite them.
   ReadRegStr $0 HKCU "${PREV}" "saved"
   ${If} $0 != "1"
@@ -117,7 +135,7 @@ Section "Make Black Hole my screensaver" SEC_DEF
     !insertmacro SavePrev "ScreenSaveTimeOut"
     WriteRegStr HKCU "${PREV}" "saved" "1"
   ${EndIf}
-  WriteRegStr HKCU "${DESK}" "SCRNSAVE.EXE" "${SCRPATH}"
+  WriteRegStr HKCU "${DESK}" "SCRNSAVE.EXE" "$SCR"
   WriteRegStr HKCU "${DESK}" "ScreenSaveActive" "1"
   ClearErrors
   ReadRegStr $0 HKCU "${DESK}" "ScreenSaveTimeOut"
@@ -152,6 +170,7 @@ SectionEnd
 ;   /WARMCACHE=0    skip the shader warm-up
 ;   /WARMCACHE=1    silent install waits for the warm-up (default silent: starts it in the background)
 Function .onInit
+  !insertmacro MULTIUSER_INIT
   StrCpy $WarmWait 0
   ${GetParameters} $R0
   ${GetOptions} $R0 "/SETDEFAULT=" $R1
@@ -179,13 +198,33 @@ FunctionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC_WARM} "Compile the graphics shaders now so the first screensaver start is not blank for minutes."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
+Function un.onInit
+  !insertmacro MULTIUSER_UNINIT
+  ; The folder this uninstaller runs from says which mode installed it, even when both a
+  ; just-me and an all-users copy exist on the PC.
+  StrLen $1 "$PROGRAMFILES64"
+  StrCpy $2 "$INSTDIR" $1
+  ${If} $2 == "$PROGRAMFILES64"
+    Call un.MultiUser.InstallMode.AllUsers
+  ${Else}
+    StrLen $1 "$PROGRAMFILES32"
+    StrCpy $2 "$INSTDIR" $1
+    ${If} $2 == "$PROGRAMFILES32"
+      Call un.MultiUser.InstallMode.AllUsers
+    ${Else}
+      Call un.MultiUser.InstallMode.CurrentUser
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
 Section "Uninstall"
   SetRegView 64
+  !insertmacro SetScrPath
   ; Restore the user's screensaver settings, but only if the saver is still ours.
   ReadRegStr $0 HKCU "${DESK}" "SCRNSAVE.EXE"
   ReadRegStr $3 HKCU "${PREV}" "saved"
   ${If} $3 == "1"
-    ${If} $0 == "${SCRPATH}"
+    ${If} $0 == "$SCR"
       !insertmacro RestorePrev "SCRNSAVE.EXE"
       !insertmacro RestorePrev "ScreenSaveActive"
       !insertmacro RestorePrev "ScreenSaveTimeOut"
@@ -193,13 +232,13 @@ Section "Uninstall"
     ${EndIf}
     DeleteRegKey HKCU "${PREV}"
   ${EndIf}
-!ifdef PERUSER
-  Delete "$INSTDIR\NCZ-BlackHole.scr"
-!else
-  ${DisableX64FSRedirection}
-  Delete "$WINDIR\System32\NCZ-BlackHole.scr"
-  ${EnableX64FSRedirection}
-!endif
+  ${If} $MultiUser.InstallMode == "AllUsers"
+    ${DisableX64FSRedirection}
+    Delete "$WINDIR\System32\NCZ-BlackHole.scr"
+    ${EnableX64FSRedirection}
+  ${Else}
+    Delete "$INSTDIR\NCZ-BlackHole.scr"
+  ${EndIf}
   Delete "$SMPROGRAMS\NCZ-OS\Black Hole Screensaver Settings.lnk"
   Delete "$SMPROGRAMS\NCZ-OS\Black Hole Screensaver (preview).lnk"
   RMDir "$SMPROGRAMS\NCZ-OS"
@@ -222,9 +261,9 @@ Section "Uninstall"
     RMDir "$INSTDIR\.."
   ${EndIf}
   DeleteRegKey ${ROOT} "Software\NCZ-OS\BlackHole"
-!ifndef PERUSER
-  ; A per-user install of the same account keeps its own values under this key.
-  DeleteRegKey /ifempty HKCU "Software\NCZ-OS\BlackHole"
-!endif
+  ${If} $MultiUser.InstallMode == "AllUsers"
+    ; A per-user install of the same account keeps its own values under this key.
+    DeleteRegKey /ifempty HKCU "Software\NCZ-OS\BlackHole"
+  ${EndIf}
   DeleteRegKey ${ROOT} "${UNK}"
 SectionEnd

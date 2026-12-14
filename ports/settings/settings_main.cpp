@@ -397,6 +397,14 @@ int main(int, char **)
             if (ImGui::BeginTabItem("About")) {
                 ImGui::TextWrapped("The Black Hole screensaver is a real-time relativistic ray tracer: gravitational lensing, "
                                    "accretion disks, jets, tidal disruption, binary mergers, and named real objects with sourced masses.");
+                ImGui::SeparatorText("AI and this project");
+                ImGui::TextWrapped("We use AI coding assistants as tools, the way we use compilers and static analyzers. "
+                                   "A person is accountable for everything we ship: AI tools cannot take responsibility, sign off "
+                                   "or certify anything. Changes go through automated tests and review, and the numbers on screen are "
+                                   "checked against the cited papers. This is the approach the Linux kernel project takes: tools are "
+                                   "allowed, and humans are responsible for the result.");
+                ImGui::TextWrapped("If you find an error, tell us and we will fix it. If you would rather not use software built "
+                                   "with AI-assisted tools, we understand and respect that.");
                 ImGui::SeparatorText("More from NCZ-OS");
                 ImGui::BulletText("NCZ-OS: Linux for ARM and x86 with the Singularity desktop");
                 ImGui::BulletText("zoder: agentic coding harness");

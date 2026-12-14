@@ -39,6 +39,16 @@ licence, and where the data comes from.
 
 ![Black Hole](docs/screenshots/blackhole/black-hole-tidal-disruption.jpg)
 
+## AI and this project
+
+We use AI coding assistants as tools, the way we use compilers and static analyzers. A person is accountable for
+everything we ship: AI tools cannot take responsibility, sign off or certify anything. Changes go through automated
+tests and review, and the numbers on screen are checked against the cited papers. This is the approach the Linux
+kernel project takes: tools are allowed, and humans are responsible for the result.
+
+If you find an error, tell us and we will fix it. If you would rather not use software built with AI-assisted tools,
+we understand and respect that.
+
 ## Documentation
 
 - **[docs/user-guide.md](docs/user-guide.md)** — turn it on, choose a saver,

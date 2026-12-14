@@ -38,11 +38,38 @@ static int install_dir(char *out, DWORD cap)
     return reg_dir(HKEY_CURRENT_USER, out, cap) || reg_dir(HKEY_LOCAL_MACHINE, out, cap);
 }
 
-static BOOL CALLBACK count_mon(HMONITOR m, HDC dc, LPRECT r, LPARAM lp)
+struct mon_scan { int count, primary; };
+
+/* Counts the monitors and notes which one (in this enumeration order, the same one
+ * --display=N uses) is the primary monitor. */
+static BOOL CALLBACK scan_mon(HMONITOR m, HDC dc, LPRECT r, LPARAM lp)
 {
-    (void)m; (void)dc; (void)r;
-    (*(int *)lp)++;
+    (void)dc; (void)r;
+    struct mon_scan *s = (struct mon_scan *)lp;
+    MONITORINFO mi;
+    memset(&mi, 0, sizeof mi);
+    mi.cbSize = sizeof mi;
+    if (GetMonitorInfoA(m, &mi) && (mi.dwFlags & MONITORINFOF_PRIMARY)) s->primary = s->count;
+    s->count++;
     return TRUE;
+}
+
+/* What the other monitors do: HKCU then HKLM value SecondScreen, default data. */
+static void second_screen_value(char *out, DWORD cap)
+{
+    static const HKEY roots[2] = { HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE };
+    out[0] = 0;
+    for (int i = 0; i < 2 && !out[0]; i++) {
+        HKEY k;
+        DWORD n = cap - 1, type = 0;
+        if (RegOpenKeyExA(roots[i], "Software\\NCZ-OS\\BlackHole", 0, KEY_READ | KEY_WOW64_64KEY, &k) != ERROR_SUCCESS)
+            continue;
+        if (RegQueryValueExA(k, "SecondScreen", NULL, &type, (BYTE *)out, &n) != ERROR_SUCCESS || type != REG_SZ)
+            out[0] = 0;
+        else
+            out[n < cap ? n : cap - 1] = 0;
+        RegCloseKey(k);
+    }
 }
 
 static void paint_preview(HWND w)
@@ -92,9 +119,23 @@ static int run_preview(unsigned long long hv)
 
 static int run_saver(const char *dir, const char *extra)
 {
-    int mons = 0, plan[SAVER_MAX_DISPLAYS];
-    EnumDisplayMonitors(NULL, NULL, count_mon, (LPARAM)&mons);
-    int n = saver_plan_displays(mons, plan, SAVER_MAX_DISPLAYS);
+    struct mon_scan scan = { 0, 0 };
+    int plan[SAVER_MAX_DISPLAYS], roles[SAVER_MAX_DISPLAYS];
+    EnumDisplayMonitors(NULL, NULL, scan_mon, (LPARAM)&scan);
+    int n = saver_plan_displays(scan.count, plan, SAVER_MAX_DISPLAYS);
+    char ssv[32];
+    second_screen_value(ssv, sizeof ssv);
+    int ss = saver_second_screen_mode(ssv);
+    for (int i = 0; i < n; i++) roles[i] = NCZ_ROLE_SCENE;
+    n = saver_plan_roles(n, plan, roles, scan.primary, ss);
+    /* One id ties the scene process to the data processes; a mirror shares one launch seed. */
+    char session[48];
+    snprintf(session, sizeof session, "scr%lx%lx", (unsigned long)GetCurrentProcessId(), (unsigned long)GetTickCount());
+    if (n > 1 && ss == NCZ_SS_MIRROR) {
+        char seed[16];
+        snprintf(seed, sizeof seed, "%lu", (unsigned long)((GetTickCount() ^ (GetCurrentProcessId() << 8)) % 2147483646u + 1u));
+        SetEnvironmentVariableA("NCZ_BLACKHOLE_FIXED_SEED", seed);
+    }
     char exe[MAX_PATH + 64];
     snprintf(exe, sizeof exe, "%s\\blackhole_gles3.exe", dir);
 
@@ -109,8 +150,13 @@ static int run_saver(const char *dir, const char *extra)
     DWORD t0[SAVER_MAX_DISPLAYS];
     int live = 0;
     for (int i = 0; i < n; i++) {
-        char line[MAX_PATH + 512], disp[32] = "";
+        char line[MAX_PATH + 640], disp[160] = "";
         if (plan[i] >= 0) snprintf(disp, sizeof disp, " --display=%d", plan[i]);
+        if (n > 1 && ss == NCZ_SS_DATA) {
+            size_t l = strlen(disp);
+            snprintf(disp + l, sizeof disp - l, "%s --session=%s",
+                     roles[i] == NCZ_ROLE_DATA ? " --screen-role=data" : " --fact-layout=dual", session);
+        }
         snprintf(line, sizeof line, "\"%s\" /s%s %.300s", exe, disp, extra);
         STARTUPINFOA si = { sizeof si };
         PROCESS_INFORMATION pi;

@@ -13,7 +13,7 @@ project(
         'warning_level=2',
         # Default -O0/-g; downstream packagers usually override.
     ],
-    version: '0.8.28',
+    version: '0.8.29',
     license: 'Apache-2.0',
 )
 
@@ -817,6 +817,9 @@ blackhole_exe = executable(
         'src/bho_glyphs.c',
         # First-run and bake splash (shared with the SDL port).
         'src/blackhole_splash.c',
+        # Second screen: the data panel (CPU render + GL presenter).
+        'src/blackhole_datapanel.c', 'src/blackhole_factengine.c',
+        'src/blackhole_datapanel_gl.c',
     ]) + gen_sources,
     include_directories: inc,
     dependencies: common_gles3_deps + [dependency('threads')],
@@ -1543,6 +1546,41 @@ test_blackhole_overlay_render = executable(
 )
 test('blackhole-telemetry-render', test_blackhole_overlay_render)
 
+# Second screen data panel (docs/BLACKHOLE-DATA-SCREEN.md): the state file, the
+# text composition and the CPU renderer are pure C, so five catalog objects, a
+# portrait canvas, the standby sheet and a stale link are rendered headless.
+test_blackhole_datapanel = executable(
+    'test_blackhole_datapanel',
+    files(['tests/test_blackhole_datapanel.c', 'src/blackhole_datapanel.c', 'src/blackhole_factengine.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-datapanel', test_blackhole_datapanel)
+
+test_blackhole_factengine = executable(
+    'test_blackhole_factengine',
+    files(['tests/test_blackhole_factengine.c', 'src/blackhole_factengine.c', 'src/blackhole_datapanel.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-factengine', test_blackhole_factengine)
+test('blackhole-enrichment-generated', find_program('python3'),
+     args: [files('tools/bh_enrichment_gen.py'), '--check'])
+bh_datapanel_cli = executable(
+    'bh_datapanel_cli',
+    files(['tools/bh_datapanel_cli.c', 'src/blackhole_datapanel.c', 'src/blackhole_factengine.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-datapanel-generated', find_program('python3'),
+     args: [files('tools/bh_object_data_gen.py'), '--check'])
+
 # The `telemetry` option itself: default on, CLI (--telemetry /
 # --no-telemetry), environment, key file, precedence, and the two presets that
 # turn it on. Drives the REAL option table through the shared parser on a
@@ -2258,6 +2296,12 @@ overlay_gl_test = executable('test_blackhole_overlay_gl',
     include_directories: include_directories('src'),
     c_args: ['-DNCZ_GLES3_BUILD=1'], dependencies: [dep_egl, dep_glesv2, dep_m])
 test('blackhole-overlay-gl', overlay_gl_test, timeout: 60,
+    env: ['MESA_SHADER_CACHE_DISABLE=true'])
+datapanel_gl_test = executable('test_blackhole_datapanel_gl',
+    ['tests/test_blackhole_datapanel_gl.c', 'src/blackhole_datapanel.c', 'src/blackhole_factengine.c', 'src/blackhole_datapanel_gl.c', 'src/bho_glyphs.c'],
+    include_directories: include_directories('src'),
+    c_args: ['-DNCZ_GLES3_BUILD=1', '-D_GNU_SOURCE'], dependencies: [dep_egl, dep_glesv2, dep_m])
+test('blackhole-datapanel-gl', datapanel_gl_test, timeout: 60,
     env: ['MESA_SHADER_CACHE_DISABLE=true'])
 framebuffer_test = executable('test_bh_framebuffer', 'tests/test_bh_framebuffer.c',
     include_directories: include_directories('src'), dependencies: [dep_egl, dep_glesv2, dep_m])

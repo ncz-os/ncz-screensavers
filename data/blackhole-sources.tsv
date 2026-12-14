@@ -191,6 +191,7 @@ src-arxiv-2201.13201	Mikolajewska J. et al. (2022), MNRAS 509, 5326, MAXI J1820+
 src-arxiv-2104.07042	Mata Sanchez D. et al. (2021), MNRAS 506, 581, MAXI J1305-704		2104.07042
 src-arxiv-2209.10395	Yanes-Rizo I.V. et al. (2022), ApJ 940, L21, XTE J1859+226		2209.10395
 
-src-arxiv-2612.05617	El-Badry K. (2026), A magnetic white dwarf merger product orbiting the nearest known black hole (preprint, not peer reviewed)		2612.05617
+src-arxiv-2612.05617	El-Badry K. (2026), A magnetic white dwarf merger product orbiting the nearest known black hole (preprint, not peer reviewed; the arXiv record was withdrawn on 2026-12-07 pending consultation with collaborators, so its numbers are UNVERIFIED against a published version)		2612.05617
+src-10.1051-0004-6361-202451046	Howil K., Wyrzykowski L., Kruszynska K., Zielinski P., Bachelet E., Gromadzki M., et al. (2025), A&A 694, A94, Uncovering the Invisible: A Study of Gaia18ajz, a Candidate Black Hole Revealed by Microlensing. Read from the arXiv abstract page (arXiv:2403.09006v3); journal reference and related DOI taken from the same record.	10.1051/0004-6361/202451046	2403.09006
 src-olivera-nieto-2026	Olivera-Nieto L. et al. (2026), arXiv:2607.06360, merged black-hole X-ray binary candidate table (MIT-licensed, github.com/LauraOlivera/x-ray-binary-catalog)		2607.06360
 src-watchdog	Tetarenko B.E. et al. (2016), ApJS 222, 15, WATCHDOG: a comprehensive all-sky database of Galactic black hole X-ray binaries	10.3847/0067-0049/222/2/15	1512.00778

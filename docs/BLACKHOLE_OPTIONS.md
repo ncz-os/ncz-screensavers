@@ -13,7 +13,7 @@ asserts every option and uniform name in this doc exists in the source.
 
 ## Runtime versus compile-time
 
-- **Runtime** (this doc): all 158 options below. Set via command line,
+- **Runtime** (this doc): all 163 options below. Set via command line,
   `NCZ_BLACKHOLE_*` environment, the saved config file, presets, or the
   chooser plugin (TSV + env column). Parsed once per launch in
   `ncz_hack_preinit` (`src/gles3_blackhole.c`), resolved in `bh_resolve`;
@@ -112,6 +112,7 @@ asserts every option and uniform name in this doc exists in the source.
 | `jet-precession` | float | `1` | 0..4 |  | `NCZ_BLACKHOLE_JET_PRECESSION` | Look | Slow precession (wobble) of the jet axis around the disk normal: 0 = fixed axis, 1 = the default 5-degree wobble. |
 | `jet-width` | float | `1` | 0.3..3 |  | `NCZ_BLACKHOLE_JET_WIDTH` | Look | Multiplier on the collimation (width) of both jets. |
 | `jet-color` | enum | `auto` | auto,palette,blue,white,orange,cyan |  | `NCZ_BLACKHOLE_JET_COLOR` | Look | Colour of the jets: auto and palette track the disk palette; blue, white, orange, cyan are fixed non-thermal colours, consistent across palettes. |
+| `quasar-glare` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_QUASAR_GLARE` | Look | Quasar-scene-only luminosity gain: disk-core and jet-base radiance rise steeply (about inverse-square) as the camera approaches, at a fixed exposure, so near shots saturate toward white while far shots keep the disk luminous and the jet visible. 0 = the pre-option look (default 1, maximum 2). The gain is rate-limited (a few percent per second) and ramps in over several seconds: no flashing or strobing. Every other scene is unaffected. |
 | `hot-sector` | float | `0.22` | 0..1 |  | `NCZ_BLACKHOLE_HOT_SECTOR` | Look | Amplitude of the rotating bright sector in the stylized palette. |
 | `scene` | enum | `random` | single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,random |  | `NCZ_BLACKHOLE_SCENE` | Scene | random: pick a scene at launch and move on to another every scene-rotate seconds, skipping scenes this GPU cannot hold at a playable frame rate (default). single: one black hole. |
 | `scene-quality` | enum | `auto` | auto,light,rich |  | `NCZ_BLACKHOLE_SCENE_QUALITY` | Scene | light: thin-lens approximation for integrated GPUs; rich: every ray is integrated through the field of all holes. |
@@ -187,6 +188,10 @@ asserts every option and uniform name in this doc exists in the source.
 | `sweep-range` | float | `60` | 0..90 |  | `NCZ_BLACKHOLE_SWEEP_RANGE` | Camera | Half-amplitude of the inclination sweep (flyby=sweep): the camera moves between the base inclination minus this and plus this. 0 holds the camera at the base inclination. |
 | `sweep-phase` | float | `0` | 0..360 |  | `NCZ_BLACKHOLE_SWEEP_PHASE` | Camera | Starting phase of the inclination sweep (flyby=sweep): 0 starts at the base inclination moving toward face-on. Only the sweep direction still comes from the seed. |
 | `seed` | int | `0` | 0..4.29497e+09 |  | `NCZ_BLACKHOLE_SEED` | System | Fixes the per-launch randomness so a run can be reproduced; 0 = random. |
+| `screen-role` | enum | `scene` | scene,data |  | `NCZ_BLACKHOLE_SCREEN_ROLE` | System | scene: render the black hole scene (default). data: draw a live data panel for the object the scene screen shows, a cheap 2D sheet that never ray marches. Set by the launcher on every screen but the one rendering the scene. Command line or environment only; the role is read before the config file. See `docs/BLACKHOLE-DATA-SCREEN.md`. |
+| `session` | string | `` |  |  | `NCZ_BLACKHOLE_SESSION` | System | Names the pair of processes that share one scene. A scene process with a session id writes its resolved state (object, seed, mass, spin, view angle, shot, rates) to a small file about once a second; a data process with the same id reads it. 1 to 48 characters of A-Z a-z 0-9 _ . - ; empty = no sharing. |
+| `fact-layout` | enum | `single` | single,dual |  | `NCZ_BLACKHOLE_FACT_LAYOUT` | System | single: this screen shows short rotating facts; dual: the data screen carries the facts and this screen keeps its caption only (set by the launcher when a data screen runs). |
+| `data-fps` | int | `15` | 1..60 |  | `NCZ_BLACKHOLE_DATA_FPS` | System | Redraws per second of the data panel (screen-role=data). The panel is cheap; a low rate keeps the GPU near idle. |
 | `hdr` | enum | `off` | off,on |  | `NCZ_BLACKHOLE_HDR` | Look | on: render the scene into a half-float target and tone map at the end, so disk and ring values above 1.0 survive to the curve. A GPU without a renderable float target falls back to the off path. off: the original single-pass display transform (bit-identical). |
 | `bloom-mode` | enum | `legacy` | legacy,karis |  | `NCZ_BLACKHOLE_BLOOM_MODE` | Look | legacy: the palette halo inside the scene shader (default). karis: a 6-level screen-space downsample/upsample chain fed by the linear buffer, with a luma-weighted Karis average on the first level so single bright pixels do not sparkle; the bloom option sets its strength. |
 | `auto-exposure-mode` | enum | `flight` | flight,histogram |  | `NCZ_BLACKHOLE_AUTO_EXPOSURE_MODE` | Look | flight: the camera iris that reads distance (default). histogram: read back a small level of the linear buffer one frame late, build a log-luminance histogram, and hold the median at a fixed key while the brightest 0.5 percent stays in range, smoothed over time. No readback happens when off. |

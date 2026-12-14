@@ -240,12 +240,22 @@ static void bho_block_tl(bho_block *b, const bho_fields *f) {
         snprintf(line, sizeof line, "%s", f->obj_class);
         bho_line(b, line);
     }
-    if (f->seed_set) {
-        /* Lower-case hex with the 0x prefix, leading zeros dropped: "0x2a". */
+    int traj = f->encounter[0] && f->traj_e > 1.f && f->has_periapsis;
+    if (f->seed_set && !traj) {
+        /* Lower-case hex with the 0x prefix, leading zeros dropped: "0x2a". The seed is on the data screen. */
         snprintf(line, sizeof line, "seed 0x%lx", (unsigned long)f->seed);
         bho_line(b, line);
     }
-    if(f->encounter[0]) { bho_line(b,f->encounter); bho_line(b,f->phase); }
+    if(f->encounter[0]) {
+        /* The plan name is only the style of the pass: label it as the trajectory and give its elements. */
+        snprintf(line, sizeof line, "traj %s", f->encounter);
+        bho_line(b, line);
+        if (traj) {
+            snprintf(line, sizeof line, "e %.2f r_p %.1f R_s", (double)f->traj_e, (double)f->periapsis_rs);
+            bho_line(b, line);
+        }
+        bho_line(b,f->phase);
+    }
     else if (f->flyby[0]) {
         snprintf(line, sizeof line, "fly %s", f->flyby);
         bho_line(b, line);

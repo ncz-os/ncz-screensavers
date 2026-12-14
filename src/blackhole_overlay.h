@@ -202,6 +202,7 @@ typedef struct {
     char palette[16];          /* resolved palette name */
     int has_periapsis;
     float periapsis_rs;
+    float traj_e;              /* flight camera path eccentricity (Kepler hyperbola), 0 = none */
     int has_inclination;
     float inclination_deg;
     int has_observer;

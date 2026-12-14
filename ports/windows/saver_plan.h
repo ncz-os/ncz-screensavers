@@ -5,6 +5,7 @@
 #define NCZ_SAVER_PLAN_H
 
 #include <stddef.h>
+#include "../../include/ncz_display_map.h"
 
 enum saver_mode { SAVER_IGNORE = 0, SAVER_RUN, SAVER_PREVIEW, SAVER_CONFIG };
 
@@ -62,6 +63,27 @@ static inline int saver_plan_displays(int monitor_count, int *out, int cap)
     if (n > cap) n = cap;
     for (int i = 0; i < n; i++) out[i] = i;
     return n;
+}
+
+/* Second screen (docs/BLACKHOLE-DATA-SCREEN.md). The registry value SecondScreen
+ * (data, mirror, scene, off; default data) says what the monitors other than the
+ * primary one do. saver_plan_roles turns the plan from saver_plan_displays into the
+ * processes to start: the primary monitor first (scene), then the rest as
+ * data (role NCZ_ROLE_DATA) or as scenes. With one monitor, or a plan of one, it
+ * changes nothing. An unknown value means data. Returns the process count. */
+static inline int saver_second_screen_mode(const char *value)
+{
+    int m = ncz_ss_parse(value);
+    return m == NCZ_SS_INVALID ? NCZ_SS_DATA : m;
+}
+
+static inline int saver_plan_roles(int n, int *plan, int *roles, int primary, int mode)
+{
+    if (n <= 1) {
+        if (n == 1) roles[0] = NCZ_ROLE_SCENE;
+        return n;
+    }
+    return ncz_ss_assign(plan, roles, n, primary, mode);
 }
 
 /* A child exiting normally (input on its monitor) ends the whole saver. An

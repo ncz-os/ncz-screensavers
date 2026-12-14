@@ -212,7 +212,7 @@ static const bh_fact bh_facts[] = {
     {"o-v404-cyg", "V404 Cygni: a black hole of about 9 Suns whose 2015 outburst sent jets swinging in new directions within minutes."},
     {"o-grs-1915", "GRS 1915+105: a black hole of about 12 Suns, 28,000 light-years away, that fires blobs which seem to outrun light."},
     {"o-gx-339-4", "GX 339-4: a black hole of uncertain mass (about 2 to 10 Suns) that cycles through outbursts every few years."},
-    {"o-a0620-00", "A0620-00: a black hole of about 6.6 Suns roughly 3,500 light-years away, among the closest known."},
+    {"o-a0620-00", "A0620-00: a black hole of about 6.6 Suns roughly 3,457 light-years away, among the closest known."},
     {"o-xte-j1118", "XTE J1118+480: a black hole of roughly 7 to 8.5 Suns circled by a small star every 4 hours."},
     {"o-gro-j1655", "GRO J1655-40: a black hole of about 6 Suns whose 1994 jets may or may not have looked faster than light, depending on its distance."},
     {"o-lmc-x1", "LMC X-1: a black hole of about 11 Suns in a neighbouring galaxy, feeding on a giant star every 3.9 days."},
@@ -281,7 +281,7 @@ static const bh_fact bh_facts[] = {
     {"o-gaia-bh18", "Gaia BH18: a dormant black hole of about 17.2 Suns, 3,620 light-years away, orbited by a Sun-like star every 5.2 years."},
     {"o-gaia-bh19", "Gaia BH19: a dormant black hole of about 7.0 Suns, 3,970 light-years away, orbited by a orange dwarf every 622.0 days."},
     {"o-gaia-bh20", "Gaia BH20: a dormant black hole of about 7.8 Suns, 3,920 light-years away, orbited by a orange dwarf every 586.0 days."},
-    {"o-gaia-bh21", "Gaia BH21: a dormant black hole of about 10.2 Suns, 650 light-years away, orbited by a white dwarf every 172.8 days."},
+    {"o-gaia-bh21", "Gaia BH21: a dormant black hole of about 10.2 Suns, 649 light-years away, orbited by a white dwarf every 172.8 days."},
     {"o-gaia-bh22", "Gaia BH22: a dormant black hole of about 12.1 Suns, 3,120 light-years away, orbited by a orange dwarf every 104.2 days."},
     {"o-gaia-bh23", "Gaia BH23: a dormant black hole of about 7.5 Suns, 4,470 light-years away, orbited by a orange dwarf every 5.9 years."},
     {"o-gaia-bh24", "Gaia BH24: a dormant black hole of about 9.2 Suns, 4,910 light-years away, orbited by a Sun-like star every 5.8 years."},
@@ -291,7 +291,7 @@ static const bh_fact bh_facts[] = {
     {"o-xte-j1859", "XTE J1859+226: a black hole of about 8 Suns, 41,000 light-years away, circled by a K dwarf every 6.6 hours."},
     {"o-grs-1009", "GRS 1009-45: a black hole of at least 4 Suns, 12,000 light-years away, circled by a K dwarf every 6.8 hours."},
     {"o-h1705-250", "H 1705-250: a black hole of roughly 5 to 8 Suns, 28,000 light-years away, circled by a K dwarf every 12.5 hours."},
-    {"o-gaia-bh27", "Gaia BH27: the nearest known black hole, 421 light-years away, orbited by a white dwarf."},
+    {"o-gaia-bh27", "Gaia BH27: the nearest known black hole, 421 light-years away, orbited by a white dwarf. UNVERIFIED."},
     {"o-maxi-j1744-294", "MAXI J1744-294: an X-ray transient that is a candidate black hole, with no measured mass yet."},
     {"o-swift-j151857-0-572147", "Swift J151857.0-572147: an X-ray transient that is a candidate black hole, with no measured mass yet."},
     {"o-swift-j1727-8-1613", "Swift J1727.8-1613: an X-ray transient that is a candidate black hole, with no measured mass yet."},
@@ -363,6 +363,7 @@ static const bh_fact bh_facts[] = {
     {"o-ks-1739-304", "KS 1739-304: an X-ray binary that is a candidate black hole, with no measured mass yet."},
     {"o-1a-1742-289", "1A 1742-289: an X-ray binary that is a candidate black hole, with no measured mass yet."},
     {"o-cxou-j174805-0-244643", "CXOU J174805.0-244643: an X-ray binary that is a candidate black hole, with no measured mass yet."},
+    {"o-gaia18ajz", "Gaia18ajz: a candidate lone black hole of about 5 Suns, 1.14 kpc (3,718 light-years) away, found only by microlensing."},
 };
 
 #define BH_FACT_COUNT (sizeof bh_facts / sizeof bh_facts[0])

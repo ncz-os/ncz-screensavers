@@ -169,6 +169,22 @@
       <summary>Audio intensity</summary>
       <description>Depth of every audio-reactive mapping, 0..1. 0 is identical to off and is the safe floor for photosensitivity; the shared limiter additionally caps flashes and the tempo at 180 BPM. Only screensavers that opt in to the beat layer are affected, and dynamics-default still governs how strongly a beat-layer saver reacts.</description>
     </key>
+    <key name="second-screen" type="s">
+      <choices>
+        <choice value="data"/>
+        <choice value="mirror"/>
+        <choice value="scene"/>
+        <choice value="off"/>
+      </choices>
+      <default>'data'</default>
+      <summary>Black Hole on a second screen</summary>
+      <description>With more than one screen, the Black Hole saver renders the scene on one screen (primary-output) and shows a live data panel about the same object on every other screen: the cheapest way to run it, since a single scene render gets the whole GPU. mirror renders the same launch seed on every screen. scene renders an independent scene on every screen. off covers one screen only. A single screen is unaffected.</description>
+    </key>
+    <key name="primary-output" type="s">
+      <default>''</default>
+      <summary>Screen that renders the scene</summary>
+      <description>Output name (for example DP-1) of the screen that renders the Black Hole scene when there are several. Empty picks the screen at the origin of the layout.</description>
+    </key>
     <key name="verify-render" type="b">
       <default>true</default>
       <summary>Detect black screensavers</summary>

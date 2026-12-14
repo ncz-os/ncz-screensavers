@@ -23,9 +23,14 @@
  * into an IOSurface and hands it to EVERY attached view. The primary screen
  * shows the scene; every other view (other screens, or duplicate views of the
  * primary one) MIRRORS the same frames aspect-fit, so no screen is ever black
- * and the GPU renders one scene. A later "data" role can replace the mirror per
- * non-primary screen (NCZ_BH_SECOND_SCREEN=mirror|data; default mirror; data is a stub
- * panel that says it is not implemented). The helper lives while any attached
+ * and the GPU renders one scene. With two or more screens the other screens show
+ * the live data panel instead (role "data"; NCZ_BH_SECOND_SCREEN=mirror restores the
+ * mirror; data is the default, as in the SDL launcher): ONE more helper process
+ * renders the panel (--screen-role=data, a cheap 2D sheet) through its own relay
+ * file, and the scene helper runs with --fact-layout=dual so its screen keeps only
+ * the object caption. The two helpers share the panel state through the session id
+ * (--session) in a directory both can write. If the data helper cannot run, those
+ * views fall back to mirroring the scene. Each helper lives while any attached
  * view is live and visible. A view that has no frame yet, or whose
  * frames stall (shader bake), shows a "Compiling shaders" screen instead of
  * black, and an error text if the helper cannot run. */
@@ -50,6 +55,7 @@ static uint64_t mono_ns(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW
 - (void)presentSurface:(IOSurfaceRef)surf;
 - (void)updateOverlayHaveFrame:(BOOL)have stalledSeconds:(double)stalled sinceStart:(double)since dead:(BOOL)dead;
 - (void)setHelper:(NCZRelayHelper *)h;
+- (void)demoteToMirror;
 @end
 
 enum { kRing = 3, kMaxRestarts = 6 };
@@ -73,7 +79,8 @@ static void sweep_stale_relay_files(void)
     closedir(d);
 }
 
-static NCZRelayHelper *g_helper; /* the one scene helper of this host process */
+static NCZRelayHelper *g_helper;      /* the one scene helper of this host process */
+static NCZRelayHelper *g_data_helper; /* the one data panel helper, when a second screen shows data */
 
 /* The primary screen: NSScreen.mainScreen, which is nil in a host with no key window
  * (the system saver host), then the first of NSScreen.screens (the one with the menu bar). */
@@ -96,13 +103,27 @@ typedef NS_ENUM(int, NCZRole) { NCZRoleScene = 0, NCZRoleMirror = 1, NCZRoleData
 static BOOL second_screen_is_data(void)
 {
     const char *e = getenv("NCZ_BH_SECOND_SCREEN");
-    return e && !strcmp(e, "data");
+    return !(e && !strcmp(e, "mirror"));
 }
+
+/* The panel state is shared by session id between the scene helper and the data helper:
+ * both get the same id and the same directory (inside this host's sandbox container). */
+static NSString *panel_session(void)
+{
+    static NSString *id_;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ id_ = [NSString stringWithFormat:@"mac%d", getpid()]; });
+    return id_;
+}
+
+static NSString *panel_session_dir(void) { return [NSTemporaryDirectory() stringByAppendingPathComponent:@"ncz-saver"]; }
 
 @interface NCZRelayHelper : NSObject
 @property (readonly) uint32_t key;
 @property (readonly) BOOL hasProcess;
-- (instancetype)initWithKey:(uint32_t)key;
+- (instancetype)initWithKey:(uint32_t)key data:(BOOL)data screen:(NSScreen *)screen;
+@property (readonly) BOOL isData;
+@property (readonly) BOOL dead;
 - (void)attach:(NCZBlackHoleSaverView *)v;
 - (void)detach:(NCZBlackHoleSaverView *)v;
 - (NSDictionary *)stats;
@@ -121,17 +142,22 @@ static BOOL second_screen_is_data(void)
     uint64_t _startedNs, _lastFrameNs, _lastRestartNs, _allInvisibleSince, _statNs;
     BOOL _noProcWarned, _crashed, _suspended, _dead, _firstLogged, _haveReal; /* _haveReal: a frame that is not just black has arrived */
     uint64_t _firstFrameNs;
+    BOOL _isData;
+    NSScreen *_sizeScreen; /* the screen the relay frame is sized from (the data screen for a data helper) */
+    BOOL _demoted;
 }
 
-- (instancetype)initWithKey:(uint32_t)key
+@synthesize isData = _isData;
+- (BOOL)dead { return _dead; }
+- (instancetype)initWithKey:(uint32_t)key data:(BOOL)data screen:(NSScreen *)screen
 {
-    if ((self = [super init])) { _key = key; _views = [NSMutableArray array]; }
+    if ((self = [super init])) { _key = key; _isData = data; _sizeScreen = screen; _views = [NSMutableArray array]; }
     return self;
 }
 
 - (BOOL)hasProcess { return _task && [_task isRunning]; }
 
-static int running_helper_count(void) { return g_helper.hasProcess ? 1 : 0; }
+static int running_helper_count(void) { return (g_helper.hasProcess ? 1 : 0) + (g_data_helper.hasProcess ? 1 : 0); }
 
 - (void)logCount
 {
@@ -143,7 +169,7 @@ static int running_helper_count(void) { return g_helper.hasProcess ? 1 : 0; }
     if ([_views containsObject:v]) return;
     [_views addObject:v];
     [v setHelper:self];
-    os_log(relay_log(), "view attached to the scene helper (primary screen %u, %lu views)", _key, (unsigned long)_views.count);
+    os_log(relay_log(), "view attached to the %{public}s helper (screen %u, %lu views)", _isData ? "data" : "scene", _key, (unsigned long)_views.count);
     if (!_timer) {
         _startedNs = _lastFrameNs = mono_ns();
         [self launch];
@@ -170,6 +196,7 @@ static int running_helper_count(void) { return g_helper.hasProcess ? 1 : 0; }
     if (_timer) { dispatch_source_cancel(_timer); _timer = nil; }
     [self stopProcess];
     if (g_helper == self) g_helper = nil;
+    if (g_data_helper == self) g_data_helper = nil;
     [self logCount];
 }
 
@@ -216,7 +243,7 @@ static int running_helper_count(void) { return g_helper.hasProcess ? 1 : 0; }
  * NCZ_RELAY_PIXELS (default 1920x1080) pixels, same aspect. */
 - (void)sizeFromPrimaryScreen
 {
-    NSScreen *sc = primary_screen();
+    NSScreen *sc = _sizeScreen ?: primary_screen();
     double sf = sc ? sc.backingScaleFactor : 1.0;
     double pw = MAX(64.0, (sc ? sc.frame.size.width : 1920) * sf), ph = MAX(64.0, (sc ? sc.frame.size.height : 1080) * sf), limit = 1920.0 * 1080.0;
     const char *env = getenv("NCZ_RELAY_PIXELS");
@@ -239,7 +266,17 @@ static int running_helper_count(void) { return g_helper.hasProcess ? 1 : 0; }
     unlink(_path.fileSystemRepresentation);
     NSTask *task = [[NSTask alloc] init];
     task.executableURL = [NSURL fileURLWithPath:[app stringByAppendingPathComponent:@"Contents/MacOS/NCZ-BlackHole"]];
-    task.arguments = @[ @"--watch-parent", [@"--saver-relay=" stringByAppendingString:_path], [NSString stringWithFormat:@"--relay-size=%dx%d", _pxW, _pxH] ];
+    NSMutableArray *args = [@[ @"--watch-parent", [@"--saver-relay=" stringByAppendingString:_path], [NSString stringWithFormat:@"--relay-size=%dx%d", _pxW, _pxH] ] mutableCopy];
+    if (_isData) {
+        [args addObjectsFromArray:@[ @"--screen-role=data", [@"--session=" stringByAppendingString:panel_session()], @"--data-fps=15" ]];
+    } else if (second_screen_is_data() && [NSScreen screens].count > 1) {
+        /* a data screen exists: the facts live there, this screen keeps the object caption */
+        [args addObjectsFromArray:@[ @"--fact-layout=dual", [@"--session=" stringByAppendingString:panel_session()] ]];
+    }
+    task.arguments = args;
+    NSMutableDictionary *env = [[[NSProcessInfo processInfo] environment] mutableCopy];
+    env[@"NCZ_SESSION_DIR"] = panel_session_dir();
+    task.environment = env;
     __weak NCZRelayHelper *weak = self;
     task.terminationHandler = ^(NSTask *t) {
         os_log(relay_log(), "helper pid=%d exited status=%d reason=%ld%{public}s", t.processIdentifier, t.terminationStatus, (long)t.terminationReason,
@@ -252,7 +289,7 @@ static int running_helper_count(void) { return g_helper.hasProcess ? 1 : 0; }
         _crashed = NO;
         _lastFrames = 0;
         _startedNs = _lastFrameNs = mono_ns();
-        os_log(relay_log(), "engine started pid=%d primary=%u relay=%dx%d path=%{public}@", task.processIdentifier, _key, _pxW, _pxH, _path);
+        os_log(relay_log(), "%{public}s engine started pid=%d screen=%u relay=%dx%d path=%{public}@", _isData ? "data" : "scene", task.processIdentifier, _key, _pxW, _pxH, _path);
         [self logCount];
     } else {
         _dead = YES;
@@ -309,6 +346,12 @@ static int running_helper_count(void) { return g_helper.hasProcess ? 1 : 0; }
         if (frames != _lastFrames) [self deliver:frames now:now];
     }
     double since = (double)(now - _startedNs) * 1e-9, stalled = (double)(now - _lastFrameNs) * 1e-9;
+    if (_isData && _dead && !_demoted) {
+        _demoted = YES;
+        os_log_error(relay_log(), "data helper cannot run: its screens mirror the scene instead");
+        for (NCZBlackHoleSaverView *v in [_views copy]) [v demoteToMirror];
+        return;
+    }
     for (NCZBlackHoleSaverView *v in _views) [v updateOverlayHaveFrame:_haveReal stalledSeconds:stalled sinceStart:since dead:_dead];
 }
 
@@ -365,13 +408,18 @@ static int running_helper_count(void) { return g_helper.hasProcess ? 1 : 0; }
 - (NSDictionary *)stats
 {
     return @{ @"shown" : @(_shown), @"dropped" : @(_dropped), @"restarts" : @(_restarts), @"engine_pid" : @(_task.processIdentifier),
-              @"relay" : @(_hdr != NULL), @"published" : @(_hdr ? atomic_load(&_hdr->frames) : 0), @"primary" : @(_key), @"views" : @(_views.count) };
+              @"relay" : @(_hdr != NULL), @"published" : @(_hdr ? atomic_load(&_hdr->frames) : 0), @"primary" : @(_key), @"views" : @(_views.count), @"data" : @(_isData) };
 }
 
 /* Join (or start) the one scene helper. */
-+ (void)attachView:(NCZBlackHoleSaverView *)v
++ (void)attachView:(NCZBlackHoleSaverView *)v role:(NCZRole)role screen:(NSScreen *)screen
 {
-    if (!g_helper) g_helper = [[NCZRelayHelper alloc] initWithKey:primary_screen_key()];
+    if (role == NCZRoleData) {
+        if (!g_data_helper) g_data_helper = [[NCZRelayHelper alloc] initWithKey:screen_key(screen) data:YES screen:screen];
+        [g_data_helper attach:v];
+        return;
+    }
+    if (!g_helper) g_helper = [[NCZRelayHelper alloc] initWithKey:primary_screen_key() data:NO screen:nil];
     [g_helper attach:v];
 }
 
@@ -508,16 +556,24 @@ static CGColorRef orange(CGFloat a) { return CGColorCreateGenericRGB(1.0, 0.62, 
 
 - (void)updateOverlayHaveFrame:(BOOL)have stalledSeconds:(double)stalled sinceStart:(double)since dead:(BOOL)dead
 {
-    if (_role == NCZRoleData) { [self showVeil:YES text:@"DATA SCREEN: NOT IMPLEMENTED" dimmed:NO]; return; }
     if (dead) { [self showVeil:YES text:@"NCZ Black Hole could not start its renderer" dimmed:NO]; return; }
     if (!have) { [self showVeil:YES text:(since > 30.0 ? @"Still compiling shaders for this display..." : kCompileText) dimmed:NO]; return; }
     if (stalled > 1.5) { [self showVeil:YES text:(stalled > 30.0 ? @"Still compiling shaders for this scene..." : @"Compiling shaders for this scene...") dimmed:YES]; return; }
     [self showVeil:NO text:nil dimmed:NO];
 }
 
+/* The data helper cannot run: show the scene on this screen instead of an error. */
+- (void)demoteToMirror
+{
+    NCZRelayHelper *old = _helper;
+    _role = NCZRoleMirror;
+    [old detach:self];
+    NSScreen *mine = self.window.screen ?: primary_screen();
+    [NCZRelayHelper attachView:self role:NCZRoleMirror screen:mine];
+}
+
 - (void)presentSurface:(IOSurfaceRef)surf
 {
-    if (_role == NCZRoleData) return;
     self.layer.contents = (__bridge id)surf;
     _shownHere++;
 }
@@ -617,7 +673,7 @@ static CGColorRef orange(CGFloat a) { return CGColorCreateGenericRGB(1.0, 0.62, 
                _role == NCZRoleScene ? "scene" : (_role == NCZRoleMirror ? "mirror" : "data"));
         [self addSessionObservers];
         [self updateOverlayHaveFrame:NO stalledSeconds:0 sinceStart:0 dead:NO];
-        [NCZRelayHelper attachView:self];
+        [NCZRelayHelper attachView:self role:_role screen:mine];
         os_log(relay_log(), "didstart window=%p screen=%{public}@ key=%u role=%{public}s", self.window, self.window.screen.localizedName ?: @"?", key, _role == NCZRoleScene ? "scene" : (_role == NCZRoleMirror ? "mirror" : "data"));
     } @catch (NSException *e) {
         os_log_error(relay_log(), "start FAILED (%{public}@): %{public}@ %{public}@", how, e.name, e.reason);

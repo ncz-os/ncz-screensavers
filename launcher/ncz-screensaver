@@ -65,7 +65,15 @@ DEFAULTS = {
     "show-all-hacks": False,
     "audio-reactive": "off",
     "audio-intensity": 0.5,
+    # Black Hole on a multi-screen desktop: one screen renders the scene, the others
+    # show this (docs/BLACKHOLE-DATA-SCREEN.md). data = a live data panel (default),
+    # mirror = the same launch seed on every screen, scene = an independent scene on
+    # every screen (the old behaviour), off = the saver covers one screen only.
+    "second-screen": "data",
+    "primary-output": "",
 }
+SECOND_SCREEN_MODES = ("data", "mirror", "scene", "off")
+OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9_.:+-]{0,64}$")
 AUDIO_MODES = ("off", "system", "mic")
 MODES = ("off", "one", "random", "playlist")
 INT_RANGES = {
@@ -325,6 +333,10 @@ def validate_setting(key, value):
         raise SystemExit(f"audio-reactive must be one of {', '.join(AUDIO_MODES)}")
     if key == "audio-intensity" and not 0.0 <= float(value) <= 1.0:
         raise SystemExit("audio-intensity must be between 0.0 and 1.0")
+    if key == "second-screen" and value not in SECOND_SCREEN_MODES:
+        raise SystemExit(f"second-screen must be one of {', '.join(SECOND_SCREEN_MODES)}")
+    if key == "primary-output" and not OUTPUT_NAME_RE.match(str(value)):
+        raise SystemExit("primary-output must be an output name such as DP-1 (or empty for automatic)")
     if key in INT_RANGES:
         lo, hi = INT_RANGES[key]
         if not isinstance(value, int) or not lo <= value <= hi:
@@ -2299,6 +2311,83 @@ def is_our_process(pid):
     return b"ncz-screensaver" in cmdline
 
 
+# --------------------------------------------------------------------------
+# Second screen (Black Hole): one screen renders the scene, the others a data panel
+# --------------------------------------------------------------------------
+OUTPUT_LINE_RE = re.compile(r"^output (\S+) (-?\d+) (-?\d+) (\d+) (\d+)$")
+MAX_SECOND_SCREENS = 7
+
+
+def list_outputs(binary, env):
+    """Real outputs of the running compositor as dicts (name, x, y, w, h), via the
+    hack's own NCZ_LIST_OUTPUTS mode; [] when it cannot say."""
+    e = dict(env)
+    e["NCZ_LIST_OUTPUTS"] = "1"
+    e.pop("NCZ_OUTPUT", None)
+    try:
+        res = subprocess.run(
+            [binary],
+            env=e,
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+            stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    outs = []
+    seen = set()
+    for line in res.stdout.splitlines():
+        m = OUTPUT_LINE_RE.match(line.strip())
+        if m and OUTPUT_NAME_RE.match(m.group(1)) and m.group(1) not in seen:
+            seen.add(m.group(1))
+            outs.append(
+                {
+                    "name": m.group(1),
+                    "x": int(m.group(2)),
+                    "y": int(m.group(3)),
+                    "w": int(m.group(4)),
+                    "h": int(m.group(5)),
+                }
+            )
+    return outs
+
+
+def choose_primary(outputs, configured=""):
+    """The output that renders the scene: the configured one when present, else the
+    one at the origin of the layout, else the first listed."""
+    if not outputs:
+        return None
+    for o in outputs:
+        if configured and o["name"] == configured:
+            return o
+    for o in outputs:
+        if o["x"] == 0 and o["y"] == 0:
+            return o
+    return outputs[0]
+
+
+def second_screen_plan(outputs, settings):
+    """[(output name, role)] with the primary first; a single entry (or none) means
+    nothing changes. role is scene, data or mirror."""
+    mode = str(settings.get("second-screen", "data"))
+    if mode == "off" or len(outputs) < 2:
+        return []
+    primary = choose_primary(outputs, str(settings.get("primary-output", "")))
+    plan = [(primary["name"], "scene")]
+    role = {"data": "data", "mirror": "mirror", "scene": "scene"}[mode]
+    for o in outputs:
+        if o is not primary and len(plan) <= MAX_SECOND_SCREENS:
+            plan.append((o["name"], role))
+    return plan
+
+
+def is_blackhole(hack_id):
+    return str(hack_id).startswith("blackhole")
+
+
+
 def terminate_group(pgid, grace=1.0, child=None):
     """SIGTERM the hack's process group, wait up to `grace` seconds, then SIGKILL.
 
@@ -2358,6 +2447,7 @@ class Supervisor:
         self.failures = Failures()
         self.rt = runtime_dir()
         self.child = None
+        self.extras = []  # second-screen helpers: dicts name, role, proc, began, restarts
         self.child_hack = None
         self.stop_requested = False
         self.last_hack = None
@@ -2408,17 +2498,10 @@ class Supervisor:
             pool.remove(self.last_hack)
         return random.choice(pool) if pool else None
 
-    def launch(self, hack_id, offload=None):
-        binary = find_binary(hack_id)
-        if not binary:
-            log(f"{hack_id}: no executable found")
-            return None
-        env = build_child_env(
-            hack_id, self.settings, offload=offload, options=self.overrides.get(hack_id)
-        )
+    def spawn(self, binary, env):
         logf = open(self.rt / "hack.log", "ab")  # noqa: SIM115 - handed to the child
         try:
-            child = subprocess.Popen(
+            return subprocess.Popen(
                 [binary],
                 env=env,
                 stdout=logf,
@@ -2429,9 +2512,80 @@ class Supervisor:
             )
         finally:
             logf.close()
+
+    def second_screen_env(self, hack_id, base_env, name, role, session, seed, mirror=False, dual=False):
+        env = dict(base_env)
+        env["NCZ_OUTPUT"] = name
+        env["NCZ_BLACKHOLE_SESSION"] = session
+        if role == "data":
+            env["NCZ_BLACKHOLE_SCREEN_ROLE"] = "data"
+        elif dual:
+            # the data screen carries the facts; the scene screen keeps its caption only
+            env["NCZ_BLACKHOLE_FACT_LAYOUT"] = "dual"
+        if mirror:
+            env["NCZ_BLACKHOLE_FIXED_SEED"] = str(seed)
+        return env
+
+    def launch(self, hack_id, offload=None):
+        binary = find_binary(hack_id)
+        if not binary:
+            log(f"{hack_id}: no executable found")
+            return None
+        env = build_child_env(
+            hack_id, self.settings, offload=offload, options=self.overrides.get(hack_id)
+        )
+        plan = []
+        if is_blackhole(hack_id):
+            plan = second_screen_plan(list_outputs(binary, env), self.settings)
+        if plan:
+            session = f"{os.getpid():x}{int(time.time()):x}"
+            seed = random.randint(1, 2**31 - 1)
+            log(f"{hack_id}: second screen {self.settings.get('second-screen')}: " + ", ".join(f"{n}={r}" for n, r in plan))
+            mirror = self.settings.get("second-screen") == "mirror"
+            dual = any(r == "data" for _, r in plan[1:])
+            env = self.second_screen_env(hack_id, env, plan[0][0], "scene", session, seed, mirror, dual)
+        child = self.spawn(binary, env)
+        self.stop_extras()
+        for name, role in plan[1:]:
+            xenv = build_child_env(hack_id, self.settings, offload=None, options=self.overrides.get(hack_id))
+            xenv = self.second_screen_env(hack_id, xenv, name, role, session, seed, mirror)
+            try:
+                proc = self.spawn(binary, xenv)
+            except OSError as exc:
+                log(f"{hack_id}: second screen {name} did not start: {exc}")
+                continue
+            self.extras.append({"name": name, "role": role, "env": xenv, "binary": binary, "proc": proc, "began": time.monotonic(), "restarts": 0})
         return child
 
+    def stop_extras(self):
+        extras, self.extras = self.extras, []
+        for x in extras:
+            if x["proc"] is not None and x["proc"].poll() is None:
+                terminate_group(x["proc"].pid, child=x["proc"])
+
+    def tend_extras(self):
+        """Restart a second-screen helper that died on its own (a few times); True when
+        one of them quit cleanly after running a while, which is a person dismissing the
+        saver on that screen."""
+        now = time.monotonic()
+        for x in self.extras:
+            proc = x["proc"]
+            if proc is None or proc.poll() is None:
+                continue
+            code = proc.poll()
+            if code == 0 and now - x["began"] >= EARLY_EXIT_SECONDS:
+                return True
+            if x["restarts"] >= 3:
+                x["proc"] = None
+                continue
+            x["restarts"] += 1
+            log(f"second screen {x['name']} exited with status {code}; restarting ({x['restarts']}/3)")
+            x["proc"] = self.spawn(x["binary"], x["env"])
+            x["began"] = now
+        return False
+
     def stop_child(self):
+        self.stop_extras()
         if self.child is not None:
             terminate_group(self.child.pid, child=self.child)
             self.child = None
@@ -2509,6 +2663,9 @@ class Supervisor:
                 atomic_write(
                     self.rt / "verified.json", json.dumps(sorted(self.verified))
                 )
+            if self.extras and self.tend_extras():
+                self.stop_child()
+                return "ended"  # dismissed on a second screen
             if cycle and now - began >= cycle:
                 return "rotate"
             time.sleep(0.1)

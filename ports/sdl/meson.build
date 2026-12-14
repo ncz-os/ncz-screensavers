@@ -33,6 +33,7 @@ blackhole = executable('blackhole_gles3', [
     src / 'bh_infall.c', src / 'bh_noise_bake.c',
     src / 'bh_specialize.c', src / 'bh_capture.c', src / 'bh_capture_gl.c',
     src / 'blackhole_randomize.c', src / 'blackhole_overlay.c', src / 'bho_glyphs.c', src / 'blackhole_splash.c',
+    src / 'blackhole_datapanel.c', src / 'blackhole_factengine.c', src / 'blackhole_datapanel_gl.c',
 ], include_directories: include_directories('../../include', src),
    dependencies: deps, c_args: c_flags,
    link_args: angle_libraries + (host_machine.system() == 'darwin' ? ['-lobjc', '-framework', 'ApplicationServices'] : []),

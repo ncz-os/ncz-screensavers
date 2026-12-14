@@ -1,3 +1,17 @@
+ncz-screensavers (0.8.29) unstable; urgency=medium
+
+  * Black Hole 0.1.10: with two or more screens, one screen draws the black
+    hole and the others show a live data screen about the same object
+    (system, companion star, distance, light travel time, mass, spin, live
+    telemetry and, during a flight, the camera's trajectory). One fact engine
+    now serves single and dual displays. New options screen-role, session and
+    data-fps; launcher settings second-screen and primary-output.
+  * Black Hole: fixed a crash on Wayland desktops where the saver stopped
+    after its first frame; new quasar-glare option; catalog adds Gaia18ajz
+    and corrects several chart distances.
+
+ -- Jason Perlow <jperlow@gmail.com>  Sun, 13 Dec 2026 13:00:00 -0500
+
 ncz-screensavers (0.8.28) unstable; urgency=medium
 
   * Black Hole 0.1.9: one engine and one shader set for Linux, macOS and

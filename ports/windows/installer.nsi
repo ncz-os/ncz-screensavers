@@ -89,6 +89,11 @@ Section "Black Hole screensaver" SEC_MAIN
   ${EnableX64FSRedirection}
 !endif
   WriteRegStr ${ROOT} "Software\NCZ-OS\BlackHole" "InstallDir" "$INSTDIR"
+  ; Second screen (docs/BLACKHOLE-DATA-SCREEN.md): data panel on the monitors that do not
+  ; render the scene. Never overwrites a choice the user already made.
+  ReadRegStr $0 ${ROOT} "Software\NCZ-OS\BlackHole" "SecondScreen"
+  StrCmp $0 "" 0 +2
+  WriteRegStr ${ROOT} "Software\NCZ-OS\BlackHole" "SecondScreen" "data"
   WriteRegStr ${ROOT} "${UNK}" "DisplayName" "NCZ-OS Black Hole Screensaver"
   WriteRegStr ${ROOT} "${UNK}" "DisplayVersion" "${VERSION}"
   WriteRegStr ${ROOT} "${UNK}" "Publisher" "NCZ-OS"

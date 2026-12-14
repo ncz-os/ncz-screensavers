@@ -129,7 +129,7 @@ preset with no catalog mass leaves the mass off.
 | v404-cyg | artistic | V404 Cygni: a black hole of about 9 Suns whose 2015 outburst sent jets swinging in new directions within minutes. | 9 solar masses in the preset |
 | grs-1915 | artistic | GRS 1915+105: a black hole of about 12 Suns, 28,000 light-years away, that fires blobs which seem to outrun light. | 10.1 solar masses in the preset |
 | gx-339-4 | artistic | GX 339-4: a black hole of uncertain mass (about 2 to 10 Suns) that cycles through outbursts every few years. | no catalog mass; mass off |
-| a0620-00 | artistic | A0620-00: a black hole of about 6.6 Suns roughly 3,500 light-years away, among the closest known. | 6.6 solar masses in the preset |
+| a0620-00 | artistic | A0620-00: a black hole of about 6.6 Suns roughly 3,457 light-years away, among the closest known. | 6.6 solar masses in the preset |
 | xte-j1118 | artistic | XTE J1118+480: a black hole of roughly 7 to 8.5 Suns circled by a small star every 4 hours. | no catalog mass; mass off |
 | gro-j1655 | artistic | GRO J1655-40: a black hole of about 6 Suns whose 1994 jets may or may not have looked faster than light, depending on its distance. | 6.3 solar masses in the preset |
 | lmc-x1 | artistic | LMC X-1: a black hole of about 11 Suns in a neighbouring galaxy, feeding on a giant star every 3.9 days. | 10.91 solar masses in the preset |
@@ -197,7 +197,7 @@ preset with no catalog mass leaves the mass off.
 | gaia-bh18 | artistic | Gaia BH18: a dormant black hole of about 17.2 Suns, 3,620 light-years away, orbited by a Sun-like star every 5.2 years. | 17.23 solar masses in the preset |
 | gaia-bh19 | artistic | Gaia BH19: a dormant black hole of about 7.0 Suns, 3,970 light-years away, orbited by a orange dwarf every 622.0 days. | 7.05 solar masses in the preset |
 | gaia-bh20 | artistic | Gaia BH20: a dormant black hole of about 7.8 Suns, 3,920 light-years away, orbited by a orange dwarf every 586.0 days. | 7.82 solar masses in the preset |
-| gaia-bh21 | artistic | Gaia BH21: a dormant black hole of about 10.2 Suns, 650 light-years away, orbited by a white dwarf every 172.8 days. | 10.24 solar masses in the preset |
+| gaia-bh21 | artistic | Gaia BH21: a dormant black hole of about 10.2 Suns, 649 light-years away, orbited by a white dwarf every 172.8 days. | 10.24 solar masses in the preset |
 | gaia-bh22 | artistic | Gaia BH22: a dormant black hole of about 12.1 Suns, 3,120 light-years away, orbited by a orange dwarf every 104.2 days. | 12.14 solar masses in the preset |
 | gaia-bh23 | artistic | Gaia BH23: a dormant black hole of about 7.5 Suns, 4,470 light-years away, orbited by a orange dwarf every 5.9 years. | 7.49 solar masses in the preset |
 | gaia-bh24 | artistic | Gaia BH24: a dormant black hole of about 9.2 Suns, 4,910 light-years away, orbited by a Sun-like star every 5.8 years. | 9.16 solar masses in the preset |
@@ -207,7 +207,7 @@ preset with no catalog mass leaves the mass off.
 | xte-j1859 | artistic | XTE J1859+226: a black hole of about 8 Suns, 41,000 light-years away, circled by a K dwarf every 6.6 hours. | 7.8 solar masses in the preset |
 | grs-1009 | artistic | GRS 1009-45: a black hole of at least 4 Suns, 12,000 light-years away, circled by a K dwarf every 6.8 hours. | no catalog mass; mass off |
 | h1705-250 | artistic | H 1705-250: a black hole of roughly 5 to 8 Suns, 28,000 light-years away, circled by a K dwarf every 12.5 hours. | no catalog mass; mass off |
-| gaia-bh27 | artistic | Gaia BH27: the nearest known black hole, 421 light-years away, orbited by a white dwarf. | 8.9 solar masses in the preset |
+| gaia-bh27 | artistic | Gaia BH27: the nearest known black hole, 421 light-years away, orbited by a white dwarf. UNVERIFIED. | 8.9 solar masses in the preset |
 | maxi-j1744-294 | artistic | MAXI J1744-294: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | swift-j151857-0-572147 | artistic | Swift J151857.0-572147: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | swift-j1727-8-1613 | artistic | Swift J1727.8-1613: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
@@ -279,6 +279,7 @@ preset with no catalog mass leaves the mass off.
 | ks-1739-304 | artistic | KS 1739-304: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | 1a-1742-289 | artistic | 1A 1742-289: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | cxou-j174805-0-244643 | artistic | CXOU J174805.0-244643: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| gaia18ajz | artistic | Gaia18ajz: a candidate lone black hole of about 5 Suns, 1.14 kpc (3,718 light-years) away, found only by microlensing. | 5 solar masses in the preset |
 <!-- bh_objects_gen:end -->
 
 ## Screenshots

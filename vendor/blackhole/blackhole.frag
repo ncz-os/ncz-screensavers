@@ -273,6 +273,9 @@ uniform float u_images;
 // u_jet_width: multiplier on the collimation width. u_jet_color: 0 auto / 1
 // palette (palette-tracking), 2 blue, 3 white, 4 orange, 5 cyan.
 uniform float u_jet_beaming, u_jet_precess, u_jet_width, u_jet_color;
+// Quasar glare (quasar scene only): luminosity gain on disk-core and jet-base
+// radiance as the camera approaches. 1 = the pre-option look; C clamps it.
+uniform float u_quasar_glare;
 uniform float u_jet_sweep_rate, u_jet_sweep_amp; // lighthouse sweep (quasar scene): rad/s and cone half-angle; 0 = the slow default wobble
 // Director camera (xyz position, w = 1 when active; up = disk normal),
 // burn-in drift of the framing. Legacy spin options do not alter propagation.
@@ -1278,9 +1281,15 @@ vec3 disk_color(vec3 p,vec3 diskN,float drama){
  // The flat disk returns here, exactly as before the swirl existed. The
  // thickness floor's additive grazing emission belongs to this return too,
  // because this path never reaches the tail below.
+ // Quasar glare (quasar scene only): the disk-core radiance carries the
+ // distance gain on the inner disk, weighted toward the core. At gain 1
+ // (the pre-option look, or any other scene) the factor is exactly 1.
+ float qgain=1.;
+ if(u_quasar_glare>0.)
+  qgain*=mix(1.,u_quasar_glare,exp(-max(r-diskEdge,0.)/max(.35*max(g_dout-diskEdge,1.),.5)));
  if(u_disk_swirl<=0.)
- return transport*cA*edge*max(.32+(1.2*g_diskTurb+u_disk_swirl*1.8)*n*lanes+spots*(.6+.8*n),.05)*armGain*streak*u_density*u_disk_emission*turbulent*material*slabPath+slabGlow;
- vec3 res=transport*cA*edge*max(.32+(1.2*g_diskTurb+u_disk_swirl*1.8)*n*lanes+spots*(.6+.8*n),.05)*armGain*streak*u_density*u_disk_emission*turbulent*material*slabPath;
+ return qgain*(transport*cA*edge*max(.32+(1.2*g_diskTurb+u_disk_swirl*1.8)*n*lanes+spots*(.6+.8*n),.05)*armGain*streak*u_density*u_disk_emission*turbulent*material*slabPath)+slabGlow;
+ vec3 res=qgain*(transport*cA*edge*max(.32+(1.2*g_diskTurb+u_disk_swirl*1.8)*n*lanes+spots*(.6+.8*n),.05)*armGain*streak*u_density*u_disk_emission*turbulent*material*slabPath);
  // The swirl keeps the hue of the palette: deeper in the arms, and the hot core runs to a pale tint of
  // the same hue instead of a neutral white (which turned every palette grey toward the middle).
  if(u_disk_swirl>0.){
@@ -1638,6 +1647,11 @@ vec3 jet_emission(vec3 p,vec3 axis,vec3 photon){
 #endif
  vec3 base=jetGain*JET_EMISSIVITY*tint*(spine+sheath)*knots*filaments*fade*asymmetry*
            transportG4(doppler,1.-1./r);
+ // Quasar glare (quasar scene only): the jet-base radiance carries the same
+ // distance gain as the disk core, concentrated near the base. Gain 1 leaves
+ // this factor at exactly 1.
+ if(u_quasar_glare>0.)
+  base*=mix(1.,u_quasar_glare,exp(-h/max(4.,.25*u_jet_len)));
  if(u_ejecta<=0.||u_ejecta_rate<=0.)return base;
  const float launchSpeed=.8, deceleration=.003, cadence=8., lifetime=96.;
  float travel=(launchSpeed-sqrt(max(launchSpeed*launchSpeed-

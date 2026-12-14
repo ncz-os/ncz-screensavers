@@ -255,6 +255,45 @@ static void output_mode(void *d, struct wl_output *o, uint32_t flags, int32_t w,
 }
 static void output_name(void *d, struct wl_output *o, const char *name) { (void)d; (void)o; (void)name; }
 static void output_description(void *d, struct wl_output *o, const char *desc) { (void)d; (void)o; (void)desc; }
+/* Multi-output mode (second screen, docs/BLACKHOLE-DATA-SCREEN.md). Off unless
+ * NCZ_OUTPUT (run on the output of that name) or NCZ_LIST_OUTPUTS (print the
+ * outputs and exit) is set; then every output is bound so it can be named. With
+ * neither set the first-output-only behaviour above is unchanged. */
+#define NCZ_MAX_OUTPUTS 8
+static struct ncz_out_slot {
+    struct wl_output *o;
+    struct app *a;
+    uint32_t reg_name;
+    char name[64];
+    int x, y, w, h;
+} g_outs[NCZ_MAX_OUTPUTS];
+static int g_nouts;
+static int g_multi_out;
+static struct wl_output *g_chosen_output;   /* NULL = let the compositor choose */
+static void outx_geometry(void *d, struct wl_output *o, int32_t x, int32_t y, int32_t pw, int32_t ph, int32_t sub, const char *make, const char *model, int32_t tr) {
+    (void)o; (void)pw; (void)ph; (void)sub; (void)make; (void)model; (void)tr;
+    struct ncz_out_slot *s = d; s->x = x; s->y = y;
+}
+static void outx_mode(void *d, struct wl_output *o, uint32_t flags, int32_t w, int32_t h, int32_t refresh) {
+    (void)o; (void)refresh;
+    struct ncz_out_slot *s = d;
+    if (flags & 1u) { s->w = w; s->h = h; }   /* WL_OUTPUT_MODE_CURRENT */
+}
+static void outx_done(void *d, struct wl_output *o) { (void)d; (void)o; }
+static void outx_scale(void *d, struct wl_output *o, int32_t scale) {
+    struct ncz_out_slot *s = d;
+    if (s->a && s->a->output == o) { s->a->output_scale = scale > 0 ? scale : 1; scale_changed(s->a); }
+}
+static void outx_name(void *d, struct wl_output *o, const char *name) {
+    (void)o;
+    struct ncz_out_slot *s = d;
+    snprintf(s->name, sizeof s->name, "%s", name ? name : "");
+}
+static void outx_description(void *d, struct wl_output *o, const char *desc) { (void)d; (void)o; (void)desc; }
+static const struct wl_output_listener outx_listener = {
+    .geometry = outx_geometry, .mode = outx_mode, .done = outx_done,
+    .scale = outx_scale, .name = outx_name, .description = outx_description,
+};
 static const struct wl_output_listener output_listener = {
     .geometry = output_geometry,
     .mode = output_mode,
@@ -284,10 +323,27 @@ static void surface_preferred_buffer_scale(void *d, struct wl_surface *s, int32_
     a->preferred_buffer_scale = scale > 0 ? scale : 1;
     scale_changed(a);
 }
+/* Every wl_surface event needs a handler: libwayland aborts the process when
+ * the compositor sends an event whose listener slot is NULL, and the compositor
+ * sends enter as soon as the surface maps on an output. */
+static void surface_enter(void *d, struct wl_surface *s, struct wl_output *o) {
+    (void)d; (void)s; (void)o;
+}
+static void surface_leave(void *d, struct wl_surface *s, struct wl_output *o) {
+    (void)d; (void)s; (void)o;
+}
+#ifdef WL_SURFACE_PREFERRED_BUFFER_TRANSFORM_SINCE_VERSION
+static void surface_preferred_buffer_transform(void *d, struct wl_surface *s, uint32_t t) {
+    (void)d; (void)s; (void)t;
+}
+#endif
 static const struct wl_surface_listener surface_listener = {
-    .enter = NULL,
-    .leave = NULL,
+    .enter = surface_enter,
+    .leave = surface_leave,
     .preferred_buffer_scale = surface_preferred_buffer_scale,
+#ifdef WL_SURFACE_PREFERRED_BUFFER_TRANSFORM_SINCE_VERSION
+    .preferred_buffer_transform = surface_preferred_buffer_transform,
+#endif
 };
 
 static void reg_global(void *d, struct wl_registry *r, uint32_t n,
@@ -304,7 +360,17 @@ static void reg_global(void *d, struct wl_registry *r, uint32_t n,
          * rest) and lets the last-announced output's scale overwrite the
          * one that matters. The surface's own wl_surface.enter event tells
          * us the output it is actually on; until then the first is used. */
-        if (!a->output) {
+        if (g_multi_out) {
+            if (g_nouts < NCZ_MAX_OUTPUTS) {
+                struct ncz_out_slot *sl = &g_outs[g_nouts];
+                sl->o = wl_registry_bind(r, n, &wl_output_interface, v < 4 ? v : 4);
+                if (sl->o) {
+                    sl->a = a; sl->reg_name = n;
+                    wl_output_add_listener(sl->o, &outx_listener, sl);
+                    g_nouts++;
+                }
+            }
+        } else if (!a->output) {
             struct wl_output *out = wl_registry_bind(r, n, &wl_output_interface, v < 4 ? v : 4);
             if (out) {
                 a->output = out;
@@ -1415,6 +1481,10 @@ int main(int argc, char **argv, char **envp) {
     }
     if (!g_headless) {
     /* Wayland connect + bind. */
+    {
+        const char *wo = getenv("NCZ_OUTPUT"), *lo = getenv("NCZ_LIST_OUTPUTS");
+        g_multi_out = (wo && *wo) || (lo && *lo && strcmp(lo, "0") != 0);
+    }
     app.display = wl_display_connect(NULL);
     if (!app.display) {
         fprintf(stderr, "gles3_harness: wl_display_connect failed\n");
@@ -1432,6 +1502,28 @@ int main(int argc, char **argv, char **envp) {
     }
     wl_seat_add_listener(app.seat, &seat_listener, &app);
     if (wl_display_roundtrip(app.display) < 0) ncz_harness_die(1);
+    if (g_multi_out) {
+        if (wl_display_roundtrip(app.display) < 0) ncz_harness_die(1);
+        if (getenv("NCZ_LIST_OUTPUTS")) {
+            /* One line per real output: name, position, current size. */
+            for (int i = 0; i < g_nouts; i++)
+                if (g_outs[i].name[0] && g_outs[i].w > 0 && g_outs[i].h > 0)
+                    printf("output %s %d %d %d %d\n", g_outs[i].name, g_outs[i].x, g_outs[i].y, g_outs[i].w, g_outs[i].h);
+            fflush(stdout);
+            exit(0);
+        }
+        const char *want = getenv("NCZ_OUTPUT");
+        for (int i = 0; want && *want && i < g_nouts; i++)
+            if (!strcmp(g_outs[i].name, want)) {
+                g_chosen_output = g_outs[i].o;
+                app.output = g_outs[i].o;
+                app.output_name = g_outs[i].reg_name;
+                break;
+            }
+        if (want && *want)
+            fprintf(stderr, g_chosen_output ? "[diag] output %s selected\n"
+                                            : "[diag] output %s not found; the compositor chooses\n", want);
+    }
     }
 
     /* EGL. */
@@ -1574,7 +1666,7 @@ int main(int argc, char **argv, char **envp) {
          * a live O6N test rendered 4500+ correct frames with zero errors
          * while showing nothing on the actual (DP-2) display -- it was
          * fullscreening onto a disconnected output the whole time. */
-        xdg_toplevel_set_fullscreen(app.xdg_toplevel, NULL);
+        xdg_toplevel_set_fullscreen(app.xdg_toplevel, g_chosen_output);
         wl_surface_commit(app.surface);
         for (int i = 0; i < 50 && !app.configured; i++) {
             if (wl_display_roundtrip(app.display) < 0) ncz_harness_die(1);
@@ -1585,7 +1677,7 @@ int main(int argc, char **argv, char **envp) {
     /* NULL output -- see the comment on the xdg_toplevel_set_fullscreen
      * fallback path above; same reasoning applies to the layer-shell path. */
     app.layer_surface = zwlr_layer_shell_v1_get_layer_surface(
-        app.layer_shell, app.surface, NULL,
+        app.layer_shell, app.surface, g_chosen_output,
         ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, "gles3-hack");
     if (!app.layer_surface) {
         fprintf(stderr, "gles3_harness: get_layer_surface failed\n");

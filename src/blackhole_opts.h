@@ -180,6 +180,8 @@ static const ncz_opt_def BH_OPTS[] = {
   "Jet width", "Multiplier on the collimation (width) of both jets.", "Look"},
  {"jet-color", NCZ_OPT_ENUM, "auto", 0, 0, "auto,palette,blue,white,orange,cyan", "", NULL,
   "Jet colour", "Colour of the jets. auto: track the disk palette (default). palette: same. blue, white, orange, cyan: a fixed non-thermal colour, consistent across palettes.", "Look"},
+ {"quasar-glare", NCZ_OPT_FLOAT, "1", 0, 2, "", "", NULL,
+  "Quasar glare", "Quasar-scene-only luminosity gain: disk-core and jet-base radiance rise steeply (about inverse-square) as the camera approaches, at a fixed exposure, so near shots saturate toward white while far shots keep the disk luminous and the jet visible. 0 = the pre-option look (default 1, maximum 2). The gain is rate-limited (a few percent per second) and ramps in over several seconds: no flashing or strobing. Every other scene is unaffected.", "Look"},
  {"hot-sector", NCZ_OPT_FLOAT, "0.22", 0, 1, "", "", NULL,
   "Hot sector", "Amplitude of the rotating bright sector in the stylized palette.", "Look"},
  {"scene", NCZ_OPT_ENUM, "random", 0, 0, BH_SCENES, "", NULL,
@@ -349,6 +351,16 @@ static const ncz_opt_def BH_OPTS[] = {
   "Auto exposure mode", "flight: the camera iris that reads distance (default). histogram: read back a small level of the linear buffer one frame late, build a log-luminance histogram, and hold the median at a fixed key while the brightest 0.5 percent stays in range, smoothed over time. No readback happens when off.", "Look"},
  {"grade", NCZ_OPT_FLOAT, "0", 0, 1, "", "", NULL,
   "Grade", "Cinematic finish in the final pass only: a slight vignette plus deterministic per-frame film grain that is weaker in the blacks. 0 keeps the frame unchanged (default).", "Look"},
+ /* Second screen (docs/BLACKHOLE-DATA-SCREEN.md). The default keeps every existing
+  * launch exactly as it was: scene role, no session file. */
+ {"screen-role", NCZ_OPT_ENUM, "scene", 0, 0, "scene,data", "", NULL,
+  "Screen role", "scene: render the black hole scene (default). data: draw a live data panel for the object the scene screen shows, a cheap 2D sheet that never ray marches. Set by the launcher on every screen but the one rendering the scene. Command line or environment only; the role is read before the config file.", "System"},
+ {"session", NCZ_OPT_STRING, "", 0, 0, "", "", NULL,
+  "Session id", "Names the pair of processes that share one scene. A scene process with a session id writes its resolved state (object, seed, mass, spin, view angle, shot, rates) to a small file about once a second; a data process with the same id reads it. 1 to 48 characters of A-Z a-z 0-9 _ . - ; empty = no sharing.", "System"},
+ {"fact-layout", NCZ_OPT_ENUM, "single", 0, 0, "single,dual", "", NULL,
+  "Fact layout", "single: this screen carries the short rotating facts, tied to the shot on screen. dual: a second screen shows the full data panel, so this screen keeps only the object caption. The launcher sets dual on the scene screen when it starts data panels.", "System"},
+ {"data-fps", NCZ_OPT_INT, "15", 1, 60, "", "", NULL,
+  "Data panel rate", "Redraws per second of the data panel (screen-role=data). The panel is cheap; a low rate keeps the GPU near idle.", "System"},
 };
 
 #define BH_NOPTS (sizeof BH_OPTS / sizeof BH_OPTS[0])

@@ -70,6 +70,8 @@
 #include "blackhole_overlay.h"
 #include "blackhole_native_overlay.h"
 #include "blackhole_facts.h"
+#include "blackhole_datapanel.h"
+#include "blackhole_factengine.h"
 #include "bh_flyphase.h"
 #include "blackhole_readback.h"
 #include "blackhole_randomize.h"
@@ -299,6 +301,7 @@ typedef struct {
  GLint max_steps,lite_u,victim_u,victim2_u;
  /* scene uniforms (blackhole_scenes.h) */
  GLint sc_holes,sc_scn,sc_gw,sc_gw2,sc_fx,sc_tde,sc_tde2,sc_tde3,sc_tidal,sc_gal,sc_gal2,sc_zoom,sc_fold,sc_star;
+ GLint quasar_glare;
  BhSceneFrame sf;
  BhDirector dir;int dir_ready;float frame[2];
  /* The opening camera (bh_framing.h): the close framing the director's first
@@ -450,6 +453,7 @@ typedef struct {
  int promo;              /* bottom-centre project URL line (default on) */
  int facts;              /* rotating fact line under the promo (default on) */
  float jet_beaming,jet_precess,jet_width;int jet_color;
+ float quasar_glare;
  /* Cinematic post (FB1639). All default off; post is the single gate that
   * decides whether the HDR/bloom/composite chain runs at all. */
  int hdr_mode,bloom_mode,ae_mode,tm_mode,post;
@@ -527,7 +531,16 @@ static const BhRollField BH_ROLL_FIELDS[]={
 #define BH_NROLL (sizeof BH_ROLL_FIELDS/sizeof BH_ROLL_FIELDS[0])
 static void csv_add(char *b,size_t sz,const char *n){size_t l=strlen(b);if(l+1>=sz)return;if(l)b[l++]=',';snprintf(b+l,sz-l,"%s",n);}
 static void set_num(const char *name, double v){char b[32];snprintf(b,sizeof b,"%.6g",v);setenv(name,b,1);}
+/* The data role never rolls the look: it draws a panel, not a scene. Read from the command
+ * line and the environment only, because the roll runs before the option set exists. */
+static int bh_argv_data_role(int argc,char**argv){
+ const char*e=getenv("NCZ_BLACKHOLE_SCREEN_ROLE");
+ int data=e&&!strcmp(e,"data");
+ for(int i=1;i<argc;i++)if(argv[i]&&!strncmp(argv[i],"--screen-role=",14))data=!strcmp(argv[i]+14,"data");
+ return data;
+}
 void ncz_hack_preinit(int argc, char **argv){
+ if(bh_argv_data_role(argc,argv))return;
  const char *env_mode=getenv("NCZ_BLACKHOLE_RANDOMIZE"),*arg_mode=NULL,*arg_seed=NULL;
  const char *env_seed=getenv("NCZ_BLACKHOLE_SEED");
  if(!env_seed||!*env_seed)env_seed=getenv("NCZ_BLACKHOLE_FIXED_SEED");
@@ -741,6 +754,9 @@ static void bh_resolve(void){
  b->telemetry_contrast=ncz_opts_get_bool(&g_o,"telemetry-contrast")?1:0;
  b->promo=ncz_opts_get_bool(&g_o,"promo")?1:0;
  b->facts=ncz_opts_get_bool(&g_o,"facts")?1:0;
+ /* Two screens: the data panel carries the facts, this screen keeps the caption only. */
+ {const char*fe=getenv("NCZ_BLACKHOLE_FACT_LAYOUT");   /* the SDL harness sets it after the options were read */
+  if(!strcmp(ncz_opts_get(&g_o,"fact-layout"),"dual")||(fe&&!strcmp(fe,"dual")))b->facts=0;}
  /* Weak GPUs (Intel UHD class): lighter defaults for the optional extras unless the user set them. */
  if(!strcmp(ncz_gpu_class_current(),"weak")){
   if(!ncz_opts_is_set(&g_o,"bloom"))b->bloom=0.f;
@@ -792,6 +808,8 @@ static void bh_resolve(void){
   b->jet_precess=ENH("jet-precession",1.f)(float)ncz_opts_get_float(&g_o,"jet-precession"));
   b->jet_width=ENH("jet-width",1.f)(float)ncz_opts_get_float(&g_o,"jet-width"));
   b->jet_color=jet_color_id(ncz_opts_get(&g_o,"jet-color"));
+  b->quasar_glare=ncz_opts_get_float(&g_o,"quasar-glare");
+  if(b->quasar_glare<0.f)b->quasar_glare=0.f;if(b->quasar_glare>2.f)b->quasar_glare=2.f;
  /* Cinematic post (FB1639): each effect is its own option and every one of
   * them defaults off. post stays 0 unless one is set, so the default launch
   * compiles no post program and renders the existing path unchanged. */
@@ -1186,6 +1204,7 @@ static void bh_telemetry_fields(State*s,double bt,double anim_t,int rw,int rh,fl
     (unsigned)s->flight.shot<sizeof(bhf_shots)/sizeof(bhf_shots[0])){
   const BhFlight *v=&s->flight;
   snprintf(f->encounter,sizeof f->encounter,"%s",bhf_plans[v->plan].name);
+  f->traj_e=v->conic.e>1.?(float)v->conic.e:0.f;
   double left=v->duration*.5-(v->tick*BHF_DT-v->start);
   snprintf(f->phase,sizeof f->phase,"%s %s %.0fs",bhf_shots[v->shot],left>0?"approach":"departure",fabs(left));
  }
@@ -1536,20 +1555,19 @@ static double bh_marquee_clock(void){
  return t-t0;
 }
 static const char*bh_marquee_text(void){return g_b.facts?bh_object_about(g_b.object):NULL;}
-static uint16_t g_fact_order[BH_FACT_COUNT];
-_Static_assert(BH_FACT_COUNT<=65535,"fact order index is 16 bits");
-static int g_fact_ready,g_fact_slot=-1,g_fact_w,g_fact_h,g_fact_sw,g_fact_sh,g_fact_tele;
+/* The fact engine (blackhole_factengine.h): a pool for the object on screen and a seeded
+ * scheduler that never repeats a fact until the eligible ones are used up, prefers facts
+ * that belong to the shot on screen and keeps to the length budget of this layout. */
+static bhf_pool g_fpool;static bhf_sched g_fsched;
+static const bh_object*g_fpool_obj;static int g_fpool_ready,g_fact_phase;
+static int g_fact_slot=-1,g_fact_w,g_fact_h,g_fact_sw,g_fact_sh,g_fact_tele,g_fact_ph_seen=-1;
 static float g_fact_avail;
 static bho_layout g_fact_lay;
-static void bh_fact_shuffle(void){
- uint32_t x=g_b.seed?g_b.seed:(uint32_t)time(NULL);
- x^=0x9E3779B9u;if(!x)x=1;
- for(size_t i=0;i<BH_FACT_COUNT;i++)g_fact_order[i]=(uint16_t)i;
- for(size_t i=BH_FACT_COUNT-1;i>0;i--){
-  x^=x<<13;x^=x>>17;x^=x<<5;
-  size_t j=x%(i+1);uint16_t t=g_fact_order[i];g_fact_order[i]=g_fact_order[j];g_fact_order[j]=t;
- }
- g_fact_ready=1;
+static void bh_fact_prepare(void){
+ if(g_fpool_ready&&g_fpool_obj==g_b.object)return;
+ bhf_pool_build(&g_fpool,g_b.object);
+ bhf_sched_init(&g_fsched,g_b.seed?g_b.seed:(uint32_t)time(NULL));
+ g_fpool_obj=g_b.object;g_fpool_ready=1;g_fact_slot=-1;
 }
 static float bh_fact_avail(int w){
  if(!g_b.telemetry)return 0.f;
@@ -1564,7 +1582,7 @@ static float bh_fact_avail(int w){
  return ext>0.f?(float)w-2.f*(ext+gap):0.f;
 }
 static void bh_fact_update(int w,int h,double bt){
- if(!g_fact_ready)bh_fact_shuffle();
+ bh_fact_prepare();
  int slot=bt>0?(int)(bt/BH_FACT_SECONDS):0;
  float avail=bh_fact_avail(w);
  int tele=g_b.telemetry?1:0;
@@ -1588,25 +1606,24 @@ static void bh_fact_update(int w,int h,double bt){
    slot=(int)(c/period)*BH_MARQUEE_FACTS+(int)((ph-pass)/BH_FACT_SECONDS);
   }
  }
- if(slot==g_fact_slot&&w==g_fact_w&&h==g_fact_h&&g_ovl_sw==g_fact_sw&&g_ovl_sh==g_fact_sh&&tele==g_fact_tele&&avail==g_fact_avail)return;
- g_fact_slot=slot;g_fact_w=w;g_fact_h=h;g_fact_sw=g_ovl_sw;g_fact_sh=g_ovl_sh;g_fact_tele=tele;g_fact_avail=avail;
+ if(slot==g_fact_slot&&w==g_fact_w&&h==g_fact_h&&g_ovl_sw==g_fact_sw&&g_ovl_sh==g_fact_sh&&tele==g_fact_tele&&avail==g_fact_avail&&g_fact_phase==g_fact_ph_seen)return;
+ g_fact_ph_seen=g_fact_phase;g_fact_slot=slot;g_fact_w=w;g_fact_h=h;g_fact_sw=g_ovl_sw;g_fact_sh=g_ovl_sh;g_fact_tele=tele;g_fact_avail=avail;
  g_fact_lay.n=0;
  if(tele&&avail<=0.f)return;
  g_fact_marquee=0;
- /* With a catalog object on screen, facts about other objects are skipped and
-  * the object's own fact leads (first slot, then every fourth). */
- char own[64]="";
- if(g_b.object&&g_b.object->catalog_id)snprintf(own,sizeof own,"o-%s",g_b.object->catalog_id);
- if(own[0]&&slot%4==0&&!mq_facts)   /* after a marquee pass the record was just shown */
-  for(size_t i=0;i<BH_FACT_COUNT;i++)
-   if(!strcmp(bh_facts[i].id,own)){
-    if(bho_fact_layout(&g_fact_lay,bh_facts[i].text,w,h,avail)==0)return;
-    break;
-   }
- for(size_t k=0;k<BH_FACT_COUNT;k++){
-  size_t idx=g_fact_order[((size_t)slot+k)%BH_FACT_COUNT];
-  if(own[0]&&!strncmp(bh_facts[idx].id,"o-",2))continue;
-  if(bho_fact_layout(&g_fact_lay,bh_facts[idx].text,w,h,avail)==0)return;
+ /* Short facts: even slots carry the line for the shot on screen (or the object caption), odd
+  * slots a did-you-know fact, the object's own first. Each is drawn from the scheduler, which
+  * never repeats one before the eligible ones are used up; one that does not fit this
+  * surface counts as shown and the next is tried. */
+ bhf_budget bud=bhf_budget_for(BHF_SINGLE,bhf_aspect_of(w,h));
+ bhf_kind kinds[2]={(slot&1)?BHF_K_DYK:BHF_K_CAPTION,(slot&1)?BHF_K_CAPTION:BHF_K_DYK};
+ for(int ki=0;ki<2;ki++){
+  for(int tries=0;tries<8;tries++){
+   int idx=bhf_pick_slot(&g_fsched,&g_fpool,kinds[ki],slot,(bhf_phase)g_fact_phase,bud.caption_chars);
+   if(idx<0)break;
+   if(bho_fact_layout(&g_fact_lay,g_fpool.items[idx].text,w,h,avail)==0)return;
+   bhf_reject(&g_fsched,kinds[ki],idx);
+  }
  }
 }
 static bho_ink g_bhf_ink;
@@ -1737,6 +1754,8 @@ static void bh_draw_caption(int w,int h,double elapsed){
  * the harness drew the scene smaller and calls ncz_hack_overlay_native_draw. */
 static void bh_overlay_pass(State*s,int w,int h,int sw,int sh,double bt,double elapsed,float cam_rs){
  g_ovl_sw=sw;g_ovl_sh=sh;
+ g_fact_phase=BHF_PH_NONE;
+ if(bh_flight_active()&&s->flight_ready&&(unsigned)s->flight.shot<7)g_fact_phase=(int)s->flight.shot+1;
  bho_set_scene_size(sw,sh);
  bh_draw_telemetry(s,w,h,bt,cam_rs,NULL);
  if(g_b.promo)bh_draw_promo(w,h,bt,NULL);
@@ -1822,6 +1841,70 @@ static void bh_palette_cycle(State *s,const BhOpts *b,long k){
  s->palette_now=selected==BH_SEASON_NONE?normal:selected;
  s->palette_cycle=k;
 }
+#define BH_QG_GAIN_MAX 9.f          // peak gain over the range at glare=2
+#define BH_QG_GAIN_MIN 0.111111f    // deep-far floor, 1/BH_QG_GAIN_MAX
+#define BH_QG_RATE_MAX 0.05f        // max gain change per real second
+#define BH_QG_RAMP_SECONDS 6.f      // ramp-in window after the first frame
+
+// Quasar glare (quasar scene only): the gain state. qg_ready gates the first
+// frame; qg_prev_wall anchors the per-frame wall delta for the rate cap;
+// qg_gain is the rate-limited gain this frame. These are file-static, like
+// the other frame-time globals: one screensaver process, one scene at a
+// time, so a single gain state is correct.
+static int qg_ready;
+static double qg_prev_wall;
+static float qg_gain;
+
+// Target gain for one distance. d is the camera distance in the shader's own
+// units; gmax = BH_QG_GAIN_MAX^glare. Inverse-square over [BH_SC_DMIN,
+// BH_SC_DMAX]: the near end reaches gmax, the far end BH_QG_GAIN_MIN.
+static float bh_quasar_gain_at(float d,float gmax){
+ float dmin=(float)BH_SC_DMIN[BH_SC_QUASAR],dmax=(float)BH_SC_DMAX[BH_SC_QUASAR];
+ float u=(dmax-d)/fmax(dmax-dmin,1.f);
+ u=u<0.f?0.f:(u>1.f?1.f:u);
+ float g=pow(BH_QG_GAIN_MAX,g_b.quasar_glare*u);
+ return g>BH_QG_GAIN_MIN?(g<gmax?g:gmax):(g>0.f?BH_QG_GAIN_MIN:gmax);
+}
+
+// The rate-limited gain for this frame, in [BH_QG_GAIN_MIN, gmax]. The gain
+// moves at most BH_QG_RATE_MAX per real second: the budget is computed from
+// the per-frame wall delta, so the cap holds at any frame pacing, and a
+// target jump larger than the per-second rate is spread over the ramp window
+// instead of stepping. No frame-mean luminance step can flash or strobe.
+static float bh_quasar_glare_gain(State*s,float t){
+ float gmax=pow(BH_QG_GAIN_MAX,g_b.quasar_glare);
+ float target=1.f;
+ if(g_b.sc.scene==BH_SC_QUASAR&&g_b.quasar_glare>0.f){
+  // Camera distance when known; fall back to the scene midpoint so the
+  // first frames before the camera is valid do not use scene time as distance.
+  float dmin=(float)BH_SC_DMIN[BH_SC_QUASAR],dmax=(float)BH_SC_DMAX[BH_SC_QUASAR];
+  float d=s->cam_rs>0.f?s->cam_rs:(dmin+dmax)*.5f;
+  target=bh_quasar_gain_at(d,gmax);
+ }
+ double wall=now();
+ if(!qg_ready){
+  // Initialize to the first-frame target so the ramp starts from the
+  // correct value instead of a hardcoded 1.0.
+  qg_ready=1;
+  qg_prev_wall=wall;
+  qg_gain=target;
+ }else{
+  float dt=(float)(wall-qg_prev_wall);
+  if(dt<0.f)dt=0.f;
+  qg_prev_wall=wall;
+  if(dt>0.f&&target!=qg_gain){
+   // Budget: at most BH_QG_RATE_MAX * dt per frame. This is the hard cap.
+   float budget=BH_QG_RATE_MAX*dt;
+   float step=target-qg_gain;
+   if(step>budget)step=budget;
+   if(step<-budget)step=-budget;
+   qg_gain+=step;
+  }
+ }
+ if(qg_gain<BH_QG_GAIN_MIN)qg_gain=BH_QG_GAIN_MIN;
+ return qg_gain;
+}
+
 static void bh_frame_uniforms(State*s,double t,double treal){
  const BhOpts*b=&g_b;
  float exposure=b->exposure;
@@ -2088,6 +2171,7 @@ glUniform1f(s->jet_beaming,b->jet_beaming);glUniform1f(s->jet_precess,b->jet_pre
   BhSceneFrame*f=&s->sf;
   bh_scene_frame(&b->sc,t,f);
   glUniform4fv(s->sc_holes,3,f->holes);glUniform4fv(s->sc_scn,1,f->scn);
+ glUniform1f(s->quasar_glare,bh_quasar_glare_gain(s,t));
   glUniform4fv(s->sc_gw,1,f->gw);glUniform4fv(s->sc_gw2,1,f->gw2);glUniform4fv(s->sc_fx,1,f->fx);
   glUniform4fv(s->sc_tde,1,f->tde);glUniform4fv(s->sc_tde2,1,f->tde2);glUniform4fv(s->sc_tde3,1,f->tde3);
   if(s->sc_tidal>=0)glUniform4fv(s->sc_tidal,1,f->tidal);
@@ -2956,6 +3040,7 @@ static void bh_program_bind(State*s){
 #undef L
 #define LS(n,u) s->n=glGetUniformLocation(s->program,u)
  LS(sc_holes,"u_holes");LS(sc_scn,"u_scn");LS(sc_gw,"u_gw");LS(sc_gw2,"u_gw2");LS(sc_fx,"u_fx");
+ LS(quasar_glare,"u_quasar_glare");
  LS(sc_star,"u_star");LS(sc_tde,"u_tde");LS(sc_tde2,"u_tde2");LS(sc_tde3,"u_tde3");LS(sc_tidal,"u_tidal");LS(sc_gal,"u_gal");LS(sc_gal2,"u_gal2");LS(sc_zoom,"u_zoom");LS(sc_fold,"u_fold");
  LS(jitter,"u_jitter");LS(dither,"u_dither");LS(camo,"u_camo");LS(drift,"u_drift");LS(jet_duty,"u_jet_duty");LS(photon_ring,"u_photon_ring");LS(bright_stars,"u_bright_stars");LS(images,"u_images");LS(enh,"u_enh");LS(view_geom,"u_view_geom");LS(spin_axis,"u_spin_axis");LS(noise_tex_loc,"u_noise_tex");LS(frag_maps_loc,"u_frag_maps");LS(body_vol_loc,"u_body_vol");LS(noise_size_loc,"u_noise_size");LS(noise_on_loc,"u_noise_on");
  LS(delay_loc,"u_delay");LS(delay_on,"u_delay_on");LS(radio,"u_radio");LS(shear,"u_shear");LS(thermal_loc,"u_thermal");
@@ -3510,7 +3595,120 @@ static void bh_spec_tick(State*s){
  }
 }
 
+/* ---- second screen (docs/BLACKHOLE-DATA-SCREEN.md) ----------------------------
+ * scene role: about once a second the resolved state goes to the session file.
+ * data role:  no scene is built at all; draw_blackhole draws the CPU panel. */
+static struct{
+ int on;char path[560];bhd_state st;double read_t,start,frame_t;
+ unsigned char*buf;int bw,bh,k,fps;
+}g_dp;
+static int bh_data_role(void){
+ const ncz_opts*o=ncz_harness_opts();
+ return o&&!strcmp(ncz_opts_get(o,"screen-role"),"data");
+}
+/* The session id: the option, else NCZ_SESSION_AUTO (set by the SDL harness for the
+ * processes it starts itself). Empty = no sharing. */
+static const char*bh_session_id(const ncz_opts*o){
+ const char*id=o?ncz_opts_get(o,"session"):"";
+ if(id&&*id)return id;
+ const char*e=getenv("NCZ_SESSION_AUTO");
+ return e&&*e?e:"";
+}
+static void bh_sleep_s(double s){
+ if(s<=0.)return;
+#ifdef NCZ_SDL
+ SDL_DelayNS((Uint64)(s*1e9));
+#else
+ struct timespec ts={(time_t)s,(long)((s-(double)(time_t)s)*1e9)};
+ nanosleep(&ts,NULL);
+#endif
+}
+static void init_data_role(ModeInfo*m){
+ const ncz_opts*o=ncz_harness_opts();
+ memset(&g_dp,0,sizeof g_dp);
+ g_dp.on=1;m->data=&g_dp;
+ const char*id=bh_session_id(o);
+ if(!*id||bhd_state_path(g_dp.path,sizeof g_dp.path,id))g_dp.path[0]=0;
+ g_dp.fps=o?ncz_opts_get_int(o,"data-fps"):BHD_DEFAULT_FPS;
+ if(g_dp.fps<1)g_dp.fps=BHD_DEFAULT_FPS;
+ g_dp.start=now();
+ bhd_state_init(&g_dp.st);
+ fprintf(stderr,"[diag] blackhole screen-role=data session=%s fps=%d\n",g_dp.path[0]?id:"(none)",g_dp.fps);
+}
+static void draw_data_role(ModeInfo*m){
+ int w=m->xgwa.width,h=m->xgwa.height;
+ if(w<1)w=1;if(h<1)h=1;
+ double t0=now(),t=t0-g_dp.start;
+ if(g_dp.path[0]&&t0-g_dp.read_t>=.5){
+  g_dp.read_t=t0;
+  bhd_state fresh;
+  if(bhd_state_read(g_dp.path,&fresh)==0)g_dp.st=fresh;
+ }
+ int k=bhd_logical_scale(w,h),lw=(w+k-1)/k,lh=(h+k-1)/k;
+ if(lw!=g_dp.bw||lh!=g_dp.bh||!g_dp.buf){
+  free(g_dp.buf);g_dp.buf=malloc((size_t)lw*(size_t)lh*4);
+  g_dp.bw=lw;g_dp.bh=lh;g_dp.k=k;
+  if(!g_dp.buf){g_dp.bw=g_dp.bh=0;return;}
+ }
+ double age=g_dp.st.valid?(double)(bhd_wall_ms()-g_dp.st.wall_ms)/1000.:0.;
+ bhd_view v;
+ bhd_compose_ex(&g_dp.st,age,t,t,bhf_aspect_of(lw,lh),&v);
+ if(bhd_render(&v,lw,lh,t,g_dp.buf)==0)bhdg_present(g_dp.buf,lw,lh,w,h,1);
+ /* hold the redraw rate: the panel is cheap, so the frame loop sleeps instead of spinning */
+ double spent=now()-t0,budget=1./(double)g_dp.fps;
+ bh_sleep_s(budget-spent);
+}
+static void free_data_role(ModeInfo*m){
+ bhdg_release();
+ free(g_dp.buf);
+ memset(&g_dp,0,sizeof g_dp);
+ m->data=NULL;
+}
+
+/* Scene side: publish what this frame resolved for the data screen, once a second. */
+static void bh_session_publish(State*s){
+ static double last=-1e9;static char path[560];static int init;
+ double t=now();
+ if(t-last<1.)return;
+ last=t;
+ if(!init){
+  init=1;
+  const char*id=bh_session_id(&g_o);
+  if(!*id||bhd_state_path(path,sizeof path,id))path[0]=0;
+ }
+ if(!path[0])return;
+ bho_fields keep=g_bho;int keep_valid=g_bho_valid;
+ bh_telemetry_fields(s,t-s->started,t-s->started,g_bho.render_w,g_bho.render_h,bh_cam_rs(s));
+ bho_fields f=g_bho;
+ g_bho=keep;g_bho_valid=keep_valid;
+ bhd_state st;bhd_state_init(&st);
+ st.valid=1;
+ if(g_b.object)snprintf(st.preset,sizeof st.preset,"%s",g_b.object->preset);
+ snprintf(st.scene,sizeof st.scene,"%s",g_bh_scene_name);
+ st.seed=s->launch_seed;
+ st.mass_msun=s->mass;st.mass_illustrative=s->mass_illustrative;
+ st.has_spin=f.has_spin;st.spin=f.spin;snprintf(st.spin_basis,sizeof st.spin_basis,"%s",g_bh_spin_basis);
+ if(g_b.incl>0.f){st.has_view=1;st.view_deg=g_b.incl;}
+ else if(f.has_inclination){st.has_view=1;st.view_deg=f.inclination_deg;}
+ if(g_b.object){snprintf(st.accretion,sizeof st.accretion,"%s",g_b.object->accretion?g_b.object->accretion:"disk");st.jet=g_b.object->jet;}
+ snprintf(st.shot,sizeof st.shot,"%s",f.phase);
+ snprintf(st.encounter,sizeof st.encounter,"%s",f.encounter);
+ if(f.traj_e>1.f&&f.has_periapsis){st.traj_e=f.traj_e;st.traj_rp_rs=f.periapsis_rs;}
+ snprintf(st.palette,sizeof st.palette,"%s",f.palette);
+ st.sim_s=f.sim_s;st.time_rate=f.time_rate;
+ st.has_fps=f.has_fps;st.fps=f.fps;
+ st.render_w=f.render_w;st.render_h=f.render_h;
+ st.render_scale=g_nat.w>0&&g_nat.scene_w>0?(float)g_nat.scene_w/(float)g_nat.w:1.f;
+ snprintf(st.gpu_class,sizeof st.gpu_class,"%s",f.gpu_class);
+ {const GLubyte*gr=glGetString(GL_RENDERER);snprintf(st.renderer,sizeof st.renderer,"%s",gr?(const char*)gr:f.renderer);}
+ st.scene_time_s=f.scene_time_s;
+ st.wall_ms=bhd_wall_ms();
+ st.writer_pid=(long)getpid();
+ bhd_state_write(path,&st);
+}
+
 static void init_blackhole(ModeInfo*m){
+ if(bh_data_role()){init_data_role(m);return;}
  static const char*vs="#version 300 es\nlayout(location=0) in vec2 p;void main(){gl_Position=vec4(p,0,1);}\n";
  State*s=calloc(1,sizeof*s);
  if(!s){ncz_harness_die(1);return;}
@@ -5451,6 +5649,7 @@ static int bh_post_capture(State*s,float*acc,int w,int h,GLuint target,int float
 }
 
 static void draw_blackhole(ModeInfo*m){
+ if(g_dp.on){draw_data_role(m);return;}
  State*s=m->data;
  if(!s||!s->program)return;
  int w=m->xgwa.width,h=m->xgwa.height;
@@ -5497,6 +5696,7 @@ static void draw_blackhole(ModeInfo*m){
  /* Telemetry overlay: the FINAL pass, over the finished (bloomed and
   * tone-mapped) picture. A no-op when the toggle is off. */
  bh_meter_frame(s,rw,rh,now());
+ bh_session_publish(s);
  /* A harness that upscales this frame and draws after the upscale announced
   * the drawable size: the overlay waits for ncz_hack_overlay_native_draw so its
   * glyphs land 1:1 on drawable pixels instead of being resampled with the
@@ -5978,4 +6178,6 @@ static void reshape_blackhole(ModeInfo*m,int w,int h){(void)m;(void)w;(void)h;}
 static Bool blackhole_handle_event(ModeInfo*m,XEvent*e){(void)m;(void)e;return False;}
 static void release_blackhole(ModeInfo*m){(void)m;}
 static ModeSpecOpt blackhole_opts={0,NULL,0,NULL,NULL};
-struct xscreensaver_function_table blackhole_xscreensaver_function_table={.name="blackhole",.class_="BlackHole",.init_cb=init_blackhole,.draw_cb=draw_blackhole,.reshape_cb=reshape_blackhole,.event_cb=blackhole_handle_event,.free_cb=free_blackhole,.release_cb=release_blackhole,.opts=&blackhole_opts,.defaults_str=DEFAULTS};
+/* The data role has its own teardown; the scene's free_blackhole stays free of it. */
+static void free_blackhole_any(ModeInfo*m){if(g_dp.on){free_data_role(m);return;}free_blackhole(m);}
+struct xscreensaver_function_table blackhole_xscreensaver_function_table={.name="blackhole",.class_="BlackHole",.init_cb=init_blackhole,.draw_cb=draw_blackhole,.reshape_cb=reshape_blackhole,.event_cb=blackhole_handle_event,.free_cb=free_blackhole_any,.release_cb=release_blackhole,.opts=&blackhole_opts,.defaults_str=DEFAULTS};

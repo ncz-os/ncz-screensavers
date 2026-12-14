@@ -59,4 +59,20 @@ static inline const char **ncz_sdl_child_argv(int argc, char **argv, const char 
     }
     return args;
 }
+/* The same, with up to two extra engine arguments (the second-screen role). */
+static inline const char **ncz_sdl_child_argv_ex(int argc, char **argv, const char *display, const char *extra1, const char *extra2)
+{
+    if (argc < 1 || (size_t)argc > SIZE_MAX / sizeof *argv - 5) return NULL;
+    size_t n = (size_t)argc;
+    const char **args = malloc((n + 5) * sizeof *args);
+    if (args) {
+        for (size_t i = 0; i < n; i++) args[i] = argv[i];
+        args[n++] = display;
+        if (extra1) args[n++] = extra1;
+        if (extra2) args[n++] = extra2;
+        args[n++] = "--watch-parent";
+        args[n] = NULL;
+    }
+    return args;
+}
 #endif

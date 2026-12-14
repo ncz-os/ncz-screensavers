@@ -73,9 +73,9 @@ def test_every_catalog_row_is_covered():
     with open(gen.OBJECTS_TSV, newline="") as f:
         rows = list(csv.DictReader(f, delimiter="\t"))
     files, objs, _ = gen.generated_files()
-    assert len(rows) == 193
-    assert len(objs) == 187
-    assert len([p for p in files if p.suffix == ".conf"]) == 187
+    assert len(rows) == 194
+    assert len(objs) == 188
+    assert len([p for p in files if p.suffix == ".conf"]) == 188
 
 
 def test_massless_row_gets_no_mass():
@@ -401,7 +401,7 @@ def test_non_ascii_catalog_reads_under_the_c_locale(sandbox):
     )
     assert done.returncode == 0, done.stderr
     assert (
-        done.stdout.split()[0] == "193"
+        done.stdout.split()[0] == "194"
     )  # the shipped catalog, read with no locale help
 
 

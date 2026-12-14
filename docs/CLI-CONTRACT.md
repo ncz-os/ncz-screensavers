@@ -35,6 +35,8 @@ A front end writes these keys; the launcher and the idle daemon read them on eve
 | `render-scale-mode`, `render-scale`, `max-render-height` | s, d, i | render quality (`auto` or `fixed`) |
 | `audio-reactive` | s | source for the shared audio/beat layer: `off` (default), `system` (output monitor), `mic` (default microphone, recorded locally only) |
 | `audio-intensity` | d | depth of every audio-reactive mapping, 0.0 .. 1.0, default 0.5; 0 is identical to off |
+| `second-screen` | s | Black Hole on several screens: `data` (default; one screen renders the scene, the others show a live data panel), `mirror` (same launch seed everywhere), `scene` (independent scene on every screen), `off` (one screen only) |
+| `primary-output` | s | output name (e.g. `DP-1`) of the screen that renders the scene; empty = the screen at the layout origin |
 | `hack-options` | a{sa{ss}} | per-hack option values, validated by the launcher |
 | `blackhole-color-mode`, `verify-render` | s, b | legacy palette key; one-time black-frame check |
 

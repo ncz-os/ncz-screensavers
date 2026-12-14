@@ -20,12 +20,20 @@
 
 #define BH_SEED_LOG_MAX (2 * 1024 * 1024)
 
-/* Windows (mingw) headers lack these open() flags; 0 leaves the call valid there. */
+/* Strict -std=c11 hides these on macOS; Darwin's own values keep the symlink check. Windows has neither. */
 #ifndef O_CLOEXEC
-#define O_CLOEXEC 0
+#  ifdef __APPLE__
+#    define O_CLOEXEC 0x01000000
+#  else
+#    define O_CLOEXEC 0
+#  endif
 #endif
 #ifndef O_NOFOLLOW
-#define O_NOFOLLOW 0
+#  ifdef __APPLE__
+#    define O_NOFOLLOW 0x0100
+#  else
+#    define O_NOFOLLOW 0
+#  endif
 #endif
 
 /* Resolve the log file. Returns 0 and fills path, or -1 when the file log is off or has no home. */

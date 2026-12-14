@@ -77,4 +77,39 @@ static inline int ncz_disp_plan(int mode, int index, int count, int *out, int ca
     return 1;
 }
 
+/* Second screen (docs/BLACKHOLE-DATA-SCREEN.md): with several displays, one renders
+ * the scene and the others show the data panel. Shared by the SDL harness and the
+ * Windows .scr launcher (ports/windows/saver_plan.h wraps it). */
+enum { NCZ_SS_DATA = 0, NCZ_SS_MIRROR = 1, NCZ_SS_SCENE = 2, NCZ_SS_OFF = 3, NCZ_SS_INVALID = -1 };
+enum { NCZ_ROLE_SCENE = 0, NCZ_ROLE_DATA = 1 };
+
+/* "data" (also NULL and ""), "mirror", "scene" or "off". */
+static inline int ncz_ss_parse(const char *s)
+{
+    if (!s || !*s || !strcmp(s, "data")) return NCZ_SS_DATA;
+    if (!strcmp(s, "mirror")) return NCZ_SS_MIRROR;
+    if (!strcmp(s, "scene")) return NCZ_SS_SCENE;
+    if (!strcmp(s, "off")) return NCZ_SS_OFF;
+    return NCZ_SS_INVALID;
+}
+
+/* Turn a display plan (indices of every display to cover) into the processes to
+ * run: the primary display first and rendering the scene, then the others with the
+ * role the mode gives them. Mode off keeps the primary only. A primary that is not
+ * in the plan falls back to its first entry. plan[] is rewritten in place and
+ * roles[] filled (same capacity); returns the process count. */
+static inline int ncz_ss_assign(int *plan, int *roles, int n, int primary, int mode)
+{
+    if (n <= 0) return 0;
+    int at = 0;
+    for (int i = 0; i < n; i++) if (plan[i] == primary) { at = i; break; }
+    int first = plan[at];
+    for (int i = at; i > 0; i--) plan[i] = plan[i - 1];
+    plan[0] = first;
+    roles[0] = NCZ_ROLE_SCENE;
+    if (mode == NCZ_SS_OFF) return 1;
+    for (int i = 1; i < n; i++) roles[i] = mode == NCZ_SS_DATA ? NCZ_ROLE_DATA : NCZ_ROLE_SCENE;
+    return n;
+}
+
 #endif

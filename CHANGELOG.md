@@ -4,6 +4,36 @@ Release history of `ncz-screensavers` (engine, launcher and lock-hosted feed).
 The Debian changelog in `debian/changelog` carries the same entries in package
 form, plus every release before 0.8.10.
 
+## Black Hole 0.1.10 (macOS and Windows installers, Linux package) / ncz-screensavers 0.8.29 (2026-12-13)
+
+- With two or more screens, one screen draws the black hole and the others show
+  a live data screen about the same object: its name and type, the system and
+  companion star, where it is and how long its light takes to reach Earth,
+  distance, mass, spin and viewing angle with how each was established, live
+  telemetry and a scrolling description. During a flight encounter it also
+  states the camera's trajectory: the Kepler hyperbola's eccentricity and
+  closest approach, the speeds and the bend of the path. The whole sheet
+  drifts slowly so no text stays on the same pixels. On macOS the second
+  display shows it by default; set `NCZ_BH_SECOND_SCREEN=mirror` to mirror the
+  scene instead. New options `screen-role`, `session`, `data-fps`; see
+  `docs/BLACKHOLE-DATA-SCREEN.md`.
+- One fact engine for single and dual displays (new `fact-layout` option);
+  seeded no-repeat, shot-aware scheduler, confidence-tagged values on the data
+  screen.
+- The top-left readout labels a flight as `traj <plan>` with its eccentricity
+  and closest approach instead of the plan name alone.
+- Linux: the data screen is in the `ncz-screensavers` 0.8.29 package; the
+  launcher shows it on the second output.
+- Linux: fixed a crash on Wayland desktops such as labwc, where the saver
+  stopped a moment after its first frame.
+- The quasar scene's glare now grows with how close the camera is, with a
+  rate limit and a slow ramp-in so brightness never jumps. New option
+  `quasar-glare` (0 to 2, default 1, which keeps the look unchanged).
+- Catalog: adds Gaia18ajz, marks the withdrawn Gaia BH27 record as such, and
+  corrects several chart distances.
+- Windows: the first start of each scene compiles shaders for several minutes
+  on Intel Iris Xe class graphics; later starts use the saved result.
+
 ## Black Hole 0.1.9 (macOS and Windows installers, Linux package) / ncz-screensavers 0.8.28 (2026-12-13)
 
 - macOS: the screen saver now draws inside the saver itself, through a frame

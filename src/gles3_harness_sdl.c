@@ -354,14 +354,44 @@ static SDL_DisplayID pick_display(void)
  * re-launches itself for each other one. */
 static void spawn_other_displays(int argc, char **argv)
 {
-    int count = 0, plan[MAX_CHILD_DISPLAYS + 1];
+    int count = 0, plan[MAX_CHILD_DISPLAYS + 1], roles[MAX_CHILD_DISPLAYS + 1];
     SDL_DisplayID *ids = SDL_GetDisplays(&count);
-    SDL_free(ids);
     int n = ncz_disp_plan(NCZ_DISP_ALL, -1, count, plan, MAX_CHILD_DISPLAYS + 1);
+    /* Several displays: the primary renders the scene, the others show the data panel
+     * (NCZ_SECOND_SCREEN=data, the default; mirror and scene both start a scene on each
+     * display; off covers the primary only). One display: nothing changes. */
+    int mode = ncz_ss_parse(SDL_getenv("NCZ_SECOND_SCREEN"));
+    if (mode == NCZ_SS_INVALID) mode = NCZ_SS_DATA;
+    int split = 0;
+    if (n > 1 && ids) {
+        SDL_DisplayID primary = SDL_GetPrimaryDisplay();
+        int pidx = 0;
+        for (int i = 0; i < count; i++) if (ids[i] == primary) pidx = i;
+        n = ncz_ss_assign(plan, roles, n, pidx, mode);
+        split = 1;
+    } else {
+        for (int i = 0; i < n; i++) roles[i] = NCZ_ROLE_SCENE;
+    }
+    SDL_free(ids);
+    if (split && mode == NCZ_SS_MIRROR && !SDL_getenv("NCZ_BLACKHOLE_FIXED_SEED")) {
+        /* mirror: every process uses the same launch seed (children inherit the environment) */
+        char seed[16];
+        snprintf(seed, sizeof seed, "%u", (unsigned)(SDL_GetTicksNS() % 2147483646u) + 1u);
+        SDL_setenv_unsafe("NCZ_BLACKHOLE_FIXED_SEED", seed, 1);
+    }
+    char session[64] = "", role_arg[64] = "";
+    if (split && mode == NCZ_SS_DATA) {
+        /* The scene process (this one) and its data children share this id through the
+         * environment; the engine reads it when its own session option is empty. */
+        snprintf(session, sizeof session, "sdl%llx", (unsigned long long)SDL_GetTicksNS());
+        SDL_setenv_unsafe("NCZ_SESSION_AUTO", session, 1);
+        SDL_setenv_unsafe("NCZ_BLACKHOLE_FACT_LAYOUT", "dual", 1);   /* the data screen carries the facts */
+        snprintf(role_arg, sizeof role_arg, "--screen-role=data");
+    }
     for (int k = 1; k < n; k++) {
         char dopt[32];
         snprintf(dopt, sizeof dopt, "--display=%d", plan[k]);
-        const char **args = ncz_sdl_child_argv(argc, argv, dopt);
+        const char **args = ncz_sdl_child_argv_ex(argc, argv, dopt, roles[k] == NCZ_ROLE_DATA ? role_arg : NULL, NULL);
         if (!args) { fprintf(stderr, "[diag] out of memory launching display %d\n", plan[k]); break; }
         SDL_Process *p = SDL_CreateProcess(args, false);
         free(args);

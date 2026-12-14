@@ -51,6 +51,41 @@ int main(void)
     CHECK(saver_child_exit_ends_saver(1, 800) == 0);      /* failed to start: ignore that monitor */
     CHECK(saver_child_exit_ends_saver(1, 600000) == 1);   /* crash later: end the saver */
 
+    /* second screen: primary first as the scene, the rest as data */
+    {
+        int plan[SAVER_MAX_DISPLAYS], roles[SAVER_MAX_DISPLAYS];
+        int n = saver_plan_displays(3, plan, SAVER_MAX_DISPLAYS);
+        n = saver_plan_roles(n, plan, roles, 1, NCZ_SS_DATA);
+        CHECK(n == 3 && plan[0] == 1 && plan[1] == 0 && plan[2] == 2);
+        CHECK(roles[0] == NCZ_ROLE_SCENE && roles[1] == NCZ_ROLE_DATA && roles[2] == NCZ_ROLE_DATA);
+        n = saver_plan_displays(3, plan, SAVER_MAX_DISPLAYS);
+        n = saver_plan_roles(n, plan, roles, 0, NCZ_SS_DATA);
+        CHECK(n == 3 && plan[0] == 0 && plan[1] == 1 && plan[2] == 2 && roles[0] == NCZ_ROLE_SCENE);
+        n = saver_plan_displays(2, plan, SAVER_MAX_DISPLAYS);
+        n = saver_plan_roles(n, plan, roles, 1, NCZ_SS_SCENE);
+        CHECK(n == 2 && plan[0] == 1 && plan[1] == 0 && roles[0] == NCZ_ROLE_SCENE && roles[1] == NCZ_ROLE_SCENE);
+        n = saver_plan_displays(2, plan, SAVER_MAX_DISPLAYS);
+        n = saver_plan_roles(n, plan, roles, 0, NCZ_SS_MIRROR);
+        CHECK(n == 2 && roles[1] == NCZ_ROLE_SCENE);
+        n = saver_plan_displays(3, plan, SAVER_MAX_DISPLAYS);
+        n = saver_plan_roles(n, plan, roles, 2, NCZ_SS_OFF);
+        CHECK(n == 1 && plan[0] == 2 && roles[0] == NCZ_ROLE_SCENE);
+        /* a primary that is not in the plan (a hot-unplug) falls back to the first entry */
+        n = saver_plan_displays(2, plan, SAVER_MAX_DISPLAYS);
+        n = saver_plan_roles(n, plan, roles, 7, NCZ_SS_DATA);
+        CHECK(n == 2 && plan[0] == 0 && roles[1] == NCZ_ROLE_DATA);
+        /* one monitor, or the unknown-count plan: unchanged */
+        n = saver_plan_displays(1, plan, SAVER_MAX_DISPLAYS);
+        n = saver_plan_roles(n, plan, roles, 0, NCZ_SS_DATA);
+        CHECK(n == 1 && plan[0] == 0 && roles[0] == NCZ_ROLE_SCENE);
+        n = saver_plan_displays(0, plan, SAVER_MAX_DISPLAYS);
+        n = saver_plan_roles(n, plan, roles, 0, NCZ_SS_DATA);
+        CHECK(n == 1 && plan[0] == -1);
+        CHECK(saver_second_screen_mode(NULL) == NCZ_SS_DATA && saver_second_screen_mode("") == NCZ_SS_DATA);
+        CHECK(saver_second_screen_mode("mirror") == NCZ_SS_MIRROR && saver_second_screen_mode("scene") == NCZ_SS_SCENE);
+        CHECK(saver_second_screen_mode("off") == NCZ_SS_OFF && saver_second_screen_mode("bogus") == NCZ_SS_DATA);
+    }
+
     if (fails) return 1;
     puts("windows saver plan: ok");
     return 0;

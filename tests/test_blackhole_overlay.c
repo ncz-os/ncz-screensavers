@@ -624,6 +624,34 @@ static void test_promo_line(void) {
     ok(bho_promo_build(NULL, 1920, 1080) == -1, "promo rejects a null layout");
 }
 
+static void test_trajectory_label(void) {
+    bho_fields f;
+    bho_layout l;
+    char buf[512];
+    sample(&f);
+    snprintf(f.encounter, sizeof f.encounter, "Voyager 2 / Neptune");
+    snprintf(f.phase, sizeof f.phase, "plunge approach 40s");
+    f.has_periapsis = 1; f.periapsis_rs = 4.08f; f.traj_e = 1.8f;
+    bho_layout_build(&l, &f, 1920, 1080);
+    const bho_block *tl = corner(&l, BHO_Q_TL);
+    ok(tl != NULL, "the encounter corner is drawn for a flight");
+    if (tl) {
+        joined(tl, buf, sizeof buf);
+        ok(strstr(buf, "traj Voyager 2 / Neptune") != NULL, "the plan name is labeled as the trajectory");
+        ok(strstr(buf, "e 1.80 r_p 4.1 R_s") != NULL, "the Kepler elements follow the label");
+        ok(strstr(buf, "plunge approach") != NULL, "the shot phase is kept");
+    }
+    /* without elements the name is still labeled, and the seed comes back */
+    f.traj_e = 0.f;
+    bho_layout_build(&l, &f, 1920, 1080);
+    tl = corner(&l, BHO_Q_TL);
+    if (tl) {
+        joined(tl, buf, sizeof buf);
+        ok(strstr(buf, "traj Voyager 2 / Neptune") != NULL, "label without elements");
+        ok(strstr(buf, "e 1.80") == NULL, "no invented elements");
+    }
+}
+
 int main(void) {
     {
         /* ANGLE wraps the real GPU name in its own backend decoration; the readout shows only the GPU. */
@@ -680,6 +708,7 @@ int main(void) {
     test_extreme_aspect_ratios();
     test_composition_full();
     test_composition_omits_unknown();
+    test_trajectory_label();
     test_truncation();
     test_fps_kept_off_when_unmeasured();
     test_line_count_never_exceeds_the_block();

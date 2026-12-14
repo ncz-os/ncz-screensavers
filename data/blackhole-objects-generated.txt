@@ -50,6 +50,7 @@ gaia-bh6.conf
 gaia-bh7.conf
 gaia-bh8.conf
 gaia-bh9.conf
+gaia18ajz.conf
 ghz9.conf
 gro-j0422.conf
 gro-j1655.conf

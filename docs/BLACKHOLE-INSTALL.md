@@ -16,8 +16,7 @@ How close to real it is, where it is artistic, and where the data comes from: [B
 3. Some Macs need one more step: if System Settings > Screen Saver does not show NCZ Black Hole selected, scroll to "Other",
    click **NCZ Black Hole**, and check the start time.
 
-The installer is not signed or notarized, so macOS blocks it the first time. Right-click the installer and choose Open, or go to
-System Settings > Privacy & Security, scroll down and click **Open Anyway**. macOS asks for an administrator password.
+The installer is signed with a Developer ID certificate and notarized by Apple, so it opens normally. If macOS still asks, choose Open.
 
 To remove it all, open the disk image again and double-click **Uninstall NCZ Black Hole**. It removes both apps, the saver and
 the settings and shader cache, and restores your previous screensaver choice.
@@ -36,7 +35,7 @@ More detail (multiple displays, making it the default saver): [BLACKHOLE-MACOS.m
 Silent install: `NCZ-BlackHole-Setup-0.1.10.exe /S` (add `/SETDEFAULT=0` to keep your current screen saver). Uninstall from
 Apps > Installed apps. Details: [WINDOWS-INSTALL.md](WINDOWS-INSTALL.md).
 
-The installer is not code-signed, so SmartScreen shows "Windows protected your PC": choose More info, then Run anyway.
+The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time. Click **More info**, then **Run anyway**. On a work or school PC an administrator policy may block unsigned installers.
 The first run compiles its shaders: about 4 minutes on Intel integrated graphics, where only the default scene is used, and expected to be shorter on a discrete card (not measured). Later runs start from a cache.
 It uses OpenGL ES through ANGLE (Direct3D 11).
 

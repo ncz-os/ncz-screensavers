@@ -17,7 +17,8 @@ Use a Linux laptop or desktop with a real Wayland session and a GPU, logged in a
 3. Set both idle delays to zero for the run, and note the old values (300 and 300):
    `gsettings set org.gnome.desktop.session idle-delay 0`
    `gsettings set dev.ncz.screensaver hack-idle-delay 86400`
-4. The screen must be unlocked before the run. If it locks, frame callbacks stop and the engine renders nothing.
+4. The idle daemon and the two settings above were not enough: the desktop locked the screen again about a minute after each unlock. Hold an idle inhibit for the run with a small script that calls `org.freedesktop.ScreenSaver.Inhibit` on the session bus and keeps running (`Gio.bus_get_sync` then `call_sync`, then a main loop), and kill it by PID afterwards.
+   The screen must be unlocked before the run. If it locks, frame callbacks stop and the engine renders nothing.
 5. Never kill `singularity-lockscreen`. The compositor keeps the session locked and the panel stays blank until reboot.
 6. Kill stray engines by exact PID (`pgrep -x blackhole_gles3`, `kill <pid>`). `pgrep -f` also matches the wrapper shell. `pgrep -x` cannot match names over 15 characters.
 
@@ -36,6 +37,11 @@ timeout -s KILL 75 /usr/lib/ncz-screensavers/blackhole_gles3 \
 - Do not set `NCZ_TEST_SURFACE_SIZE`. With a fixed scale it renders at twice that size (2560x1440 became 5120x2880), and without a fixed scale the sizes drift and are not 16:9.
 - The frame size is the panel's native size (3840x2160 on PEGASUS). The engine needs `timeout -s KILL`: it ignores a plain TERM while stalled.
 - Same seed for every scene so the captures can be repeated.
+- `--telemetry=false --promo=false --facts=false --caption=off` removes the corner readouts, the `www.ncz-os.com` line and the captions. Without them every frame carries a HUD and a watermark.
+- `--randomize=off` stops the look re-rolling. Without it the run also picks up the desktop's saved screensaver options (flight plan, palette).
+- `m87-star` and `sagittarius-a-star` are presets of the single-hole scene, not scenes: use `--scene=single --preset=m87-star`. `--scene=m87-star` silently falls back to another scene.
+- Framing: the engine's own cameras swing between too close and too far. Pin the single hole with `--flyby=orbit --inclination=12 --distance-min=12 --distance-max=12`. Widen or tighten the other scenes with `--lens` (below 1 widens, 2 or more tightens). Check each scene on a contact sheet before exporting.
+- `tidal-disruption` is empty for its first seconds and its cycle is 110 s: run at least 130 s and take a late frame. `galaxy-zoom` opens on a far view of the galaxy; run about 100 s to reach the close view.
 
 ## Picking and exporting
 
@@ -50,7 +56,7 @@ Replace the files in `assets/black-hole/` in the site tree and deploy the one si
 
 ## Clean up
 
-Delete the capture directory on the host, restore the idle settings (300 and 300), restart `ncz-screensaver-idled`, remove the drain marker.
+Delete the capture directory on the host, kill the inhibit script by PID, restore the idle settings (300 and 300), restart `ncz-screensaver-idled`, remove the drain marker.
 
 ## Known stalls
 

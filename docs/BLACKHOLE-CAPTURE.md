@@ -40,8 +40,16 @@ timeout -s KILL 75 /usr/lib/ncz-screensavers/blackhole_gles3 \
 - `--telemetry=false --promo=false --facts=false --caption=off` removes the corner readouts, the `www.ncz-os.com` line and the captions. Without them every frame carries a HUD and a watermark.
 - `--randomize=off` stops the look re-rolling. Without it the run also picks up the desktop's saved screensaver options (flight plan, palette).
 - `m87-star` and `sagittarius-a-star` are presets of the single-hole scene, not scenes: use `--scene=single --preset=m87-star`. `--scene=m87-star` silently falls back to another scene.
+- The two presets are dark (EHT palette, dim red crescent). Left at the preset's own camera they look identical. Use `--scene=single --preset=<name> --distance-min=9 --distance-max=9 --lens=2.5` and take a frame from about 20 s in: M87* then shows its jet and Sgr A* a bare crescent.
+- `binary` and `merger` look alike at the default camera. For `binary` use `--scene=binary --preset=binary --lens=0.4`: two separate holes side by side, frame about 0x1f4 at a dump interval of 50.
+- `merger` (`--scene=merger --preset=merger --scene-cycle=30 --lens=0.7`) runs: two holes in orbit, a close pair, the merge, a ringdown swirl, then the remnant. The merge falls between frames 0x1d0 (holes touching) and 0x1e0 (remnant already formed) at a dump interval of 16, which is too coarse to catch it. Dump every 2nd frame and take the frames in between, or take it from the demo video (about 170 s into `NCZ-BlackHole-demo-0.1.10.mp4`, cropped to the middle 80% to drop the HUD, scaled to 1920x1080).
+- Run one capture at a time on a host. Never start two engines at once.
 - Framing: the engine's own cameras swing between too close and too far. Pin the single hole with `--flyby=orbit --inclination=12 --distance-min=12 --distance-max=12`. Widen or tighten the other scenes with `--lens` (below 1 widens, 2 or more tightens). Check each scene on a contact sheet before exporting.
 - `tidal-disruption` is empty for its first seconds and its cycle is 110 s: run at least 130 s and take a late frame. `galaxy-zoom` opens on a far view of the galaxy; run about 100 s to reach the close view.
+
+## Panel scale
+
+PEGASUS runs its 4K panel (eDP-1) at scale 2. At scale 2 the engine shows only the top-left quarter of the frame. Before capturing: `wlr-randr --output eDP-1 --scale 1`. After: `wlr-randr --output eDP-1 --scale 2`.
 
 ## Picking and exporting
 
@@ -56,7 +64,7 @@ Replace the files in `assets/black-hole/` in the site tree and deploy the one si
 
 ## Clean up
 
-Delete the capture directory on the host, kill the inhibit script by PID, restore the idle settings (300 and 300), restart `ncz-screensaver-idled`, remove the drain marker.
+Delete the capture directory on the host, kill the inhibit script by PID, restore the panel scale (2) and the idle settings (300 and 300), restart `ncz-screensaver-idled`, remove the drain marker.
 
 ## Known stalls
 

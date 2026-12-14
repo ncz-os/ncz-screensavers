@@ -58,8 +58,8 @@ Twisted or tilted disks and polarization.
   citations are marked "citation only" where we confirmed them from an abstract or a search excerpt without reading
   the full paper.
 - **On-screen facts:** 163 short statements in `data/blackhole-facts-*.tsv`, each with a source link.
-- **Known discrepancy:** the Sagittarius A* mass is 4.154 million solar masses in the preset (GRAVITY 2019) and 4.297
-  million in the catalog. We have not reconciled them.
+- **Sagittarius A\* mass:** 4.297 million solar masses at R0 = 8277 pc (GRAVITY 2022) in the preset, the catalog and
+  the on-screen caption. An earlier preset used the 2019 value (4.154 million); it was updated to match the catalog.
 - **Generated files** (`assets/.../presets/blackhole/` and `src/blackhole_objects_gen.h`) are produced from the
   catalog by `tools/bh_objects_gen.py`.
 - **Graphics-card speed table** (used to choose scenes and render size): approximate throughput figures from

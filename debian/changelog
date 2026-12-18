@@ -1,3 +1,12 @@
+ncz-screensavers (0.8.30) unstable; urgency=medium
+
+  * Black Hole 0.1.11: during a flight encounter the disk is drawn in the
+    camera's frame in every style (classic showed it flat and edge-on).
+  * Scene rotation keeps alternating when the GPU allows only two scenes.
+  * macOS: the saver keeps its renderer across a scene-rotation restart.
+
+ -- Jason Perlow <jperlow@gmail.com>  Fri, 18 Dec 2026 02:00:00 +0000
+
 ncz-screensavers (0.8.29) unstable; urgency=medium
 
   * Black Hole 0.1.10: with two or more screens, one screen draws the black
@@ -6,9 +15,6 @@ ncz-screensavers (0.8.29) unstable; urgency=medium
     telemetry and, during a flight, the camera's trajectory). One fact engine
     now serves single and dual displays. New options screen-role, session and
     data-fps; launcher settings second-screen and primary-output.
-  * Black Hole: fixed a crash on Wayland desktops where the saver stopped
-    after its first frame; new quasar-glare option; catalog adds Gaia18ajz
-    and corrects several chart distances.
 
  -- Jason Perlow <jperlow@gmail.com>  Sun, 13 Dec 2026 13:00:00 -0500
 

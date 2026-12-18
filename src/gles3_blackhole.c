@@ -4710,7 +4710,7 @@ static void bh_draw_pass(State*s,int rw,int rh,double bt,double treal,int steps,
  // periapse direction). Draws are conditional on the family in
  // init_blackhole; the shader uses whatever values are present.
  glUniform1f(s->orbit_q,s->v[44]);
- if(bh_flight_active()&&!s->axis_override){glUniform4f(s->disk_axis,0,0,1,0);glUniform4f(s->disk_precess,0,0,1,0);}
+ if(bh_flight_active()&&!s->axis_override){glUniform4f(s->disk_axis,0,0,1,0);glUniform4f(s->disk_precess,0,0,1,0);glUniform4f(s->spin_axis,0,0,1,0);}
  glUniform1f(s->orbit_e,ncz_opts_get_float(&g_o,"orbit-e")>0?ncz_opts_get_float(&g_o,"orbit-e"):s->v[45]);
  glUniform1f(s->orbit_omega,s->v[46]);
  /* Tier-driven step count. The Schwarzschild Binet integration in the
@@ -5032,16 +5032,20 @@ static const char*bh_pick_random_scene(uint32_t seed,char*out,size_t n){
  const char*skip=getenv("NCZ_BLACKHOLE_SCENE_LAST");
  const char*sc_env=getenv("NCZ_BLACKHOLE_SCENES");
  (void)sc_env;
- const char*ok[BH_RANDOM_POOL_N];int k=0,dropped=0;
+ const char*ok[BH_RANDOM_POOL_N];int k=0,dropped=0,allowed=0;
  for(int i=0;i<BH_RANDOM_POOL_N;i++){
-  if(skip&&!strcmp(skip,BH_RANDOM_POOL[i]))continue;
   if(bh_scene_is_heavy(renderer,BH_RANDOM_POOL[i]))continue;
+  allowed++;                        /* offered on this GPU, before the last-scene exclusion */
+  if(skip&&!strcmp(skip,BH_RANDOM_POOL[i]))continue;
   /* Every scene is offered on every GPU: the render-scale controller lowers the resolution to hold the frame rate. */
   ok[k++]=BH_RANDOM_POOL[i];
  }
  if(dropped)fprintf(stderr,"[diag] blackhole scene=random: %d scene(s) left out for this GPU (score %.2f, renderer=%s)\n",dropped,bh_gpu_score(renderer),renderer);
  if(!k){snprintf(out,n,"single");return out;}
- if(k==1)g_bh_scene_rotate_s=0.;
+ /* Rotation stops only when this GPU allows fewer than two scenes in total;
+  * with exactly two allowed, excluding the last leaves one and the next pick
+  * is the other one, so the two alternate. */
+ if(allowed<2)g_bh_scene_rotate_s=0.;
  /* Drop recently shown scenes while enough others remain: at most k-2 of them, so two or more stay to choose from. */
  char hist[BH_HIST_N][32];int hn=bh_scene_history(hist);
  const char*fresh[BH_RANDOM_POOL_N];int fk=0;

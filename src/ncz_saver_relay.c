@@ -37,6 +37,7 @@ void ncz_relay_stats(unsigned long *frames, double *read_ms, double *copy_ms)
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -60,12 +61,51 @@ static uint64_t now_ns(void)
 
 int ncz_relay_active(void) { return hdr != NULL; }
 
+/* Single-shot per process image: opened once after startup/re-exec, never twice. */
 int ncz_relay_open(const char *path, int width, int height)
 {
     if (width <= 0 || height <= 0 || width > 16384 || height > 16384) return -1;
     map_bytes = ncz_relay_file_bytes((uint32_t)width, (uint32_t)height);
+
+    /* Scene rotation re-execs this process in place (same pid). Reopen our
+     * existing, fully-ready (ready == 1), geometry-matching relay file instead
+     * of unlinking it, so the viewer's mapping keeps seeing our heartbeats. */
+    int rfd = open(path, O_RDWR | O_CLOEXEC);
+    if (rfd >= 0) {
+        struct stat st;
+        ncz_relay_hdr probe;
+        if (fstat(rfd, &st) == 0 && S_ISREG(st.st_mode) && (size_t)st.st_size == map_bytes &&
+            pread(rfd, &probe, sizeof probe, 0) == (ssize_t)sizeof probe &&
+            probe.magic == NCZ_RELAY_MAGIC && probe.version == NCZ_RELAY_VERSION &&
+            probe.width == (uint32_t)width && probe.height == (uint32_t)height &&
+            probe.stride == (uint32_t)width * 4 && probe.slots == NCZ_RELAY_SLOTS &&
+            probe.slot_bytes == (uint64_t)width * height * 4 &&
+            atomic_load(&probe.writer_pid) == (uint32_t)getpid() &&
+            atomic_load(&probe.ready) == 1) {
+            void *rm = mmap(NULL, map_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, rfd, 0);
+            if (rm != MAP_FAILED) {
+                hdr = rm;
+                fd = rfd;
+                /* Drop the previous image's published slot so the viewer waits
+                 * for a fresh frame, but keep `reading`: the viewer may still
+                 * hold that slot, and clearing it would let the next publish
+                 * overwrite the frame it is drawing. Keep its heartbeat too. */
+                atomic_store(&hdr->latest, NCZ_RELAY_NO_SLOT);
+                opened_ns = now_ns();
+                atomic_store(&hdr->ready, 1);
+                file_path = strdup(path);
+                w = width;
+                h = height;
+                const char *rsync = getenv("NCZ_RELAY_SYNC");
+                use_pbo = !(rsync && *rsync == '1');
+                return 0;
+            }
+        }
+        close(rfd);
+    }
+
     unlink(path);
-    fd = open(path, O_RDWR | O_CREAT | O_EXCL, 0600);
+    fd = open(path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
     if (fd < 0) { perror("ncz_relay: open"); return -1; }
     if (ftruncate(fd, (off_t)map_bytes) != 0) { perror("ncz_relay: ftruncate"); goto fail; }
     void *m = mmap(NULL, map_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);

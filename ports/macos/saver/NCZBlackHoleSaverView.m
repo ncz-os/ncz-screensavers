@@ -281,7 +281,14 @@ static int running_helper_count(void) { return (g_helper.hasProcess ? 1 : 0) + (
     task.terminationHandler = ^(NSTask *t) {
         os_log(relay_log(), "helper pid=%d exited status=%d reason=%ld%{public}s", t.processIdentifier, t.terminationStatus, (long)t.terminationReason,
                t.terminationStatus == NCZ_RELAY_EXIT_STALE ? " (heartbeat stale exit)" : "");
-        dispatch_async(dispatch_get_main_queue(), ^{ NCZRelayHelper *me = weak; if (me && me->_task == t) me->_crashed = YES; /* a requested stop clears _task first */ });
+        BOOL stale = (t.terminationStatus == NCZ_RELAY_EXIT_STALE);
+        dispatch_async(dispatch_get_main_queue(), ^{ /* main queue: _restarts is only mutated in tick */
+            NCZRelayHelper *me = weak;
+            if (me && me->_task == t) {
+                if (stale) os_log(relay_log(), "heartbeat stale exit: %{public}d restarts remaining", kMaxRestarts - me->_restarts);
+                me->_crashed = YES; /* a requested stop clears _task first */
+            }
+        });
     };
     NSError *error = nil;
     if ([task launchAndReturnError:&error]) {

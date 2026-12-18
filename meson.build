@@ -13,7 +13,7 @@ project(
         'warning_level=2',
         # Default -O0/-g; downstream packagers usually override.
     ],
-    version: '0.8.29',
+    version: '0.8.30',
     license: 'Apache-2.0',
 )
 
@@ -1449,6 +1449,19 @@ test_bh_capture = executable(
     install: false,
 )
 test('blackhole-capture', test_bh_capture)
+# Saver frame relay across a scene-rotation re-exec: ncz_relay_open() must
+# reopen the same file (same pid) instead of replacing the inode the viewer
+# already mapped. Plain POSIX (fork/execv/mmap); libGLESv2 is linked only to
+# resolve the capture symbols, which this test never calls.
+test_relay_reexec = executable(
+    'relay_reexec_test',
+    files(['tests/relay_reexec_test.c', 'src/ncz_saver_relay.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_glesv2, dep_m],
+    install: false,
+)
+test('relay-reexec', test_relay_reexec, timeout: 30)
 # blackhole cadence predicate / transition: the adaptive-quality controller
 # must classify a frame's inter-draw dt against the ACTIVE feed budget
 # (warm-15, capped-30, capped-60), not just the panel refresh. This test
@@ -2288,6 +2301,11 @@ kerr_test = executable('test_bh_kerr', 'tests/test_bh_kerr.c',
 test('blackhole-kerr', kerr_test, timeout: 120)
 test('blackhole-kerr-render', find_program('python3'),
     args: [files('tests/blackhole_kerr_render.py'), blackhole_exe, meson.current_build_dir()],
+    timeout: 600)
+# The flight camera pins the disk to +Z; the shader reads the normal from
+# u_spin_axis, so classic and enhanced must see the disk in the same plane.
+test('blackhole-flight-disk-frame', find_program('python3'),
+    args: [files('tests/blackhole_flight_disk_frame.py'), blackhole_exe, meson.current_build_dir()],
     timeout: 600)
 
 

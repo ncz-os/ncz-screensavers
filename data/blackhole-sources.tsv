@@ -1,6 +1,6 @@
 key	citation	doi	arxiv
 citation-only-1e-1740	Mirabel I.F. et al. (1992), Nature 358, 215 (title and page confirmed through a search excerpt)		
-citation-only-gs-2000	Ioannou Z., Robinson E.L., Welsh W.F., Haswell C.A. (2004), AJ 127, 481. The abstract was read from a repository record; no arXiv id was found		
+citation-only-gs-2000	Ioannou Z., Robinson E.L., Welsh W.F., Haswell C.A. (2004), AJ 127, 481	10.1086/380215	
 src-10.1038-235037a0	History: Webster B. & Murdin P. (1972), Nature 235, 37; Bolton C.T. (1972), Nature 235, 271	10.1038/235037a0	
 src-10.1038-333523a0	Rees (1988), Nature 333, 523-528	10.1038/333523a0	
 src-10.1038-355614a0	Casares J., Charles P.A., Naylor T. (1992), Nature 355, 614	10.1038/355614a0	
@@ -166,7 +166,7 @@ src-arxiv-2312.07766	Surti et al. (2024), ApJ		2312.07766
 src-arxiv-2404.03719	Burdge K.B. et al. (2024)		2404.03719
 src-arxiv-2411.12804	Ubertosi et al. (2025), A&A 693, A171		2411.12804
 src-arxiv-2412.15705	Zdziarski A.A. et al. (2024)		2412.15705
-src-arxiv-2504.07169	Hernandez-Garcia et al. (2025) (journal version unverified)		2504.07169
+src-arxiv-2504.07169	Hernandez-Garcia et al. (2025), Nature Astronomy 9, 895	10.1038/s41550-025-02523-9	2504.07169
 src-arxiv-2509.16304	NICER follow-up, A&A 2025		2509.16304
 src-arxiv-2603.24893	Zou et al. (2026) (preprint)		2603.24893
 src-arxiv-astro-ph/0201086	Verolme et al. (2002), MNRAS 335, 517		astro-ph/0201086
@@ -179,7 +179,7 @@ src-arxiv-astro-ph/0508302	Shafee R. et al. (2006), ApJ 636, L113		astro-ph/0508
 src-arxiv-astro-ph/9712018	Orosz J.A. et al. (1998), ApJ 499, 375		astro-ph/9712018
 src-arxiv-astro-ph/9806300	Zampieri L. et al. (1998), ApJL;		astro-ph/9806300
 src-arxiv-astro-ph/9901141	Komossa & Bade (1999), A&A (in press per arXiv)		astro-ph/9901141
-src-blackcat	Corral-Santana J.M. et al. (2016), A&A 587, A61, BlackCAT catalogue of stellar-mass black holes in X-ray transients (orbital periods read from https://www.astro.puc.cl/BlackCAT/transients.php, 2026-12-10)		1510.08869
+src-blackcat	Corral-Santana J.M. et al. (2016), A&A 587, A61, BlackCAT catalogue of stellar-mass black holes in X-ray transients (orbital periods from https://www.astro.puc.cl/BlackCAT/transients.php)		1510.08869
 src-arxiv-2612.04279	Gaia Collaboration, Mazeh T. et al. (2026), Gaia Data Release 4: Dormant black holes discovered in binaries		2612.04279
 src-arxiv-2102.09091	Miller-Jones J.C.A. et al. (2021), Science 371, 1046, cygnus X-1 distance and masses		2102.09091
 src-arxiv-0810.3447	Orosz J.A. et al. (2009), ApJ 697, 573, LMC X-1		0810.3447
@@ -187,11 +187,20 @@ src-arxiv-0710.3165	Orosz J.A. et al. (2007), Nature 449, 872, M33 X-7		0710.316
 src-arxiv-1001.4616	Crowther P.A. et al. (2010), MNRAS 403, L41, NGC 300 X-1		1001.4616
 src-arxiv-1402.0085	Orosz J.A. et al. (2014), ApJ 794, 154, LMC X-3		1402.0085
 src-arxiv-1708.04667	Heida M. et al. (2017), ApJ 846, 132, GX 339-4 donor		1708.04667
-src-arxiv-2201.13201	Mikolajewska J. et al. (2022), MNRAS 509, 5326, MAXI J1820+070 donor		2201.13201
+src-arxiv-2201.13201	Mikolajewska J. et al. (2022), ApJ 930, 9, MAXI J1820+070 donor	10.3847/1538-4357/ac6099	2201.13201
 src-arxiv-2104.07042	Mata Sanchez D. et al. (2021), MNRAS 506, 581, MAXI J1305-704		2104.07042
-src-arxiv-2209.10395	Yanes-Rizo I.V. et al. (2022), ApJ 940, L21, XTE J1859+226		2209.10395
+src-arxiv-2209.10395	Yanes-Rizo I.V. et al. (2022), MNRAS 517, 1476	10.1093/mnras/stac2719	2209.10395
 
-src-arxiv-2612.05617	El-Badry K. (2026), A magnetic white dwarf merger product orbiting the nearest known black hole (preprint, not peer reviewed; the arXiv record was withdrawn on 2026-12-07 pending consultation with collaborators, so its numbers are UNVERIFIED against a published version)		2612.05617
-src-10.1051-0004-6361-202451046	Howil K., Wyrzykowski L., Kruszynska K., Zielinski P., Bachelet E., Gromadzki M., et al. (2025), A&A 694, A94, Uncovering the Invisible: A Study of Gaia18ajz, a Candidate Black Hole Revealed by Microlensing. Read from the arXiv abstract page (arXiv:2403.09006v3); journal reference and related DOI taken from the same record.	10.1051/0004-6361/202451046	2403.09006
+src-arxiv-2612.05617	El-Badry K. (2026), A magnetic white dwarf merger product orbiting the nearest known black hole (preprint, not peer reviewed; temporarily withdrawn on 2026-12-07 pending consultation with collaborators)		2612.05617
+src-10.1051-0004-6361-202451046	Howil K., Wyrzykowski L., Kruszynska K., Zielinski P., Bachelet E., Gromadzki M., et al. (2025), A&A 694, A94, Uncovering the Invisible: A Study of Gaia18ajz, a Candidate Black Hole Revealed by Microlensing (arXiv:2403.09006).	10.1051/0004-6361/202451046	2403.09006
 src-olivera-nieto-2026	Olivera-Nieto L. et al. (2026), arXiv:2607.06360, merged black-hole X-ray binary candidate table (MIT-licensed, github.com/LauraOlivera/x-ray-binary-catalog)		2607.06360
 src-watchdog	Tetarenko B.E. et al. (2016), ApJS 222, 15, WATCHDOG: a comprehensive all-sky database of Galactic black hole X-ray binaries	10.3847/0067-0049/222/2/15	1512.00778
+src-arxiv-1106.2930	Doi A. et al. (2011), Nuclear Radio Continuum Emission of Low-Luminosity Active Galactic Nucleus NGC 4258		1106.2930
+src-arxiv-2510.06810	Yu Y. and Zhang J. (2025), Hard X-ray view of NGC 315 and NGC 4261		2510.06810
+src-arxiv-2512.09649	Mahida A. D. et al. (2025), No evidence for accretion around the intermediate-mass black hole in Omega Centauri		2512.09649
+src-zenodo-25084091	Mathur V. (2026), Gaia BH27: independent confirmation from public Gaia DR4, ZTF and archival survey data (Skydex finding; not peer reviewed)	10.5281/zenodo.25084091	
+src-arxiv-1108.5180	Medling et al. (2011), ApJ 743, 32	10.1088/0004-637X/743/1/32	1108.5180
+src-arxiv-1402.0148	Steiner et al. (2014), ApJL 793, L29	10.1088/2041-8205/793/2/L29	1402.0148
+src-10.1086-425145	Casares J. et al. (2004), ApJ 613, L133, dynamical lower bound for GS 1354-64	10.1086/425145	
+src-arxiv-2308.08642	Janssens S. et al. (2023), A&A 677, L9, MWC 656 is unlikely to contain a black hole		2308.08642
+src-arxiv-2601.14403	Ultraviolet spectroscopy reveals a hot and luminous companion to the Be star+black hole candidate MWC 656 (2026), arXiv:2601.14403		2601.14403

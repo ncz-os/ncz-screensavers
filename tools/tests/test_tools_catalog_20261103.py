@@ -55,7 +55,7 @@ SHIPS = gen_catalog.ship_list(MESON_SRC)
 # Operator-ratified inventory at the FB151 base (release/0.8.19-20261029).
 # A deliberate ship-set change updates these numbers with the operator's
 # sign-off, not by loosening the gate.
-EXPECTED_SHIP_COUNT = 74
+EXPECTED_SHIP_COUNT = 75
 EXPECTED_GROUPS = {
     "Black Hole Simulation": 1,
     "hyprsaver": 30,
@@ -63,6 +63,7 @@ EXPECTED_GROUPS = {
     "Classics": 11,
     "Fractasia": 1,
     "Magmasimplex": 1,
+    "Hive Data Screen": 1,
 }
 
 
@@ -86,7 +87,7 @@ def binary_rows():
 def test_ship_list_is_the_ratified_inventory():
     assert len(SHIPS) == EXPECTED_SHIP_COUNT
     assert len(set(SHIPS)) == len(SHIPS)
-    assert all(t.endswith("_gles3") for t in SHIPS)
+    assert [t for t in SHIPS if not t.endswith("_gles3")] == ["hive_shm"]
 
 
 def test_catalog_groups_match_the_ship_set():
@@ -175,7 +176,7 @@ HAVER_IDS = _meson_map("hyprsaver_ids")  # {shader stem: catalog id}
 # static file exists. These are the hacks whose only options are the common
 # ones (docs/savers.md): ported shaders declare options in the shader source.
 COMMON_ONLY = frozenset(
-    {"projectiveplane", "klein", "hypertorus"}
+    {"projectiveplane", "klein", "hypertorus", "hive_shm"}
 ) | {s.removesuffix("_gles3") for s in SHIPS if s.startswith("hyprsaver_")}
 
 
@@ -199,7 +200,7 @@ def provably_built(stem):
     """True iff meson.build provably builds an executable for `stem` (shipped
     or install-extras development target alike)."""
     binary = stem + "_gles3"
-    if binary in DIRECT_EXEC:
+    if stem in DIRECT_EXEC or binary in DIRECT_EXEC:
         return True
     if stem in CLASSICS_PORTED or stem in set(CLASSICS_IDS.values()):
         cname = {v: k for k, v in CLASSICS_IDS.items()}.get(stem, stem)

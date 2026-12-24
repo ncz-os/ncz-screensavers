@@ -10,10 +10,8 @@ pinned, the classic style kept its seeded tilted spin axis and every
 "edge" shot looked down onto a face-on disk with no lensed arc.
 
 With the disk pinned, classic and enhanced fly the same shots past a disk
-in the same plane, so the share of image rows the disk fills matches
-between the two styles at every capture time. Measured at 320x180 with
-llvmpipe (seed 12345, voyager1-saturn): before the fix the classic share
-filled no rows at 20 s while enhanced filled 0.31; after it, the two differ by at most 0.04.
+in the same plane. Give the two styles the same palette and tone map, and
+remove the other light sources so bright rows measure the disk.
 """
 
 import os
@@ -76,6 +74,7 @@ def render(executable, work, style, at, name):
     )
     command = [
         str(executable),
+        f"--style={style}",
         "--scene=single",
         "--flightplan=voyager1-saturn",
         "--spin=0",
@@ -86,10 +85,18 @@ def render(executable, work, style, at, name):
         "--catalog-object=off",
         "--telemetry=off",
         "--promo=off",
+        "--palette=stylized",
+        "--tonemap=classic",
+        "--jet=0",
+        "--stars=off",
+        "--nebula=0",
+        "--sky-extras=off",
+        "--flight-dust=off",
+        "--infall=off",
+        "--bloom=0",
+        "--fringe=0",
         f"--capture={work / (name + '-%d.png')}",
     ]
-    if style == "enhanced":
-        command.insert(1, "--style=enhanced")
     result = subprocess.run(
         command,
         cwd=ROOT,
@@ -114,6 +121,7 @@ def test(executable, work):
             path, log = render(executable, work, style, at, f"{style}-{at}")
             assert "flightcam=1" in log, (style, at)
             shares[style] = row_share(path)
+            assert shares[style] > 0, (style, at, "no bright disk rows")
         diff = abs(shares["classic"] - shares["enhanced"])
         worst = max(worst, diff)
         print(

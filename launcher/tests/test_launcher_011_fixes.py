@@ -484,7 +484,11 @@ class SupervisorPublishesHackBeforeLaunchTests(unittest.TestCase):
             self.stop_requested = True
             return "stop"
 
-        sup = ns.Supervisor(args, settings, catalog)
+        with mock.patch.dict(os.environ, self.env):
+            sup = ns.Supervisor(args, settings, catalog)
+        # This test isolates publication order from the host's Hive state.
+        sup.hive_guard = mock.Mock()
+        sup.hive_guard.restricted.return_value = False
 
         with (
             mock.patch.object(ns.Supervisor, "write_state", capture_state),

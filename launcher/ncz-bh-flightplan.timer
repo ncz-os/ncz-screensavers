@@ -1,9 +1,0 @@
-[Unit]
-Description=Rotate probe flight plans with the five-minute re-roll
-
-[Timer]
-OnActiveSec=310s
-OnUnitActiveSec=300s
-
-[Install]
-WantedBy=timers.target

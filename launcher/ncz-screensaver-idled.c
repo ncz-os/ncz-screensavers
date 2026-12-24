@@ -134,6 +134,9 @@ struct idled_settings {
     /* dev.sinty.lockscreen lock-on-suspend (the Singularity settings toggle);
      * true when that schema is not installed. */
     bool  shell_lock_on_suspend;
+    /* dev.ncz.screensaver hive-saver-palette (owned), "color" default. */
+    char *hive_saver_palette;
+    char *hive_saver_policy;
 };
 
 /* Allocated plan: -1 means "no notification for this role". */
@@ -190,6 +193,9 @@ static void settings_clear(struct idled_settings *s)
 {
     g_free(s->mode);
     s->mode = NULL;
+    g_free(s->hive_saver_palette);
+    s->hive_saver_palette = NULL;
+    g_clear_pointer(&s->hive_saver_policy, g_free);
 }
 
 /* dev.sinty.lockscreen, when the Singularity shell's schema is installed. Its
@@ -208,6 +214,20 @@ static void settings_load(GSettings *settings, struct idled_settings *out)
     out->lock_delay       = g_settings_get_int(settings, "lock-delay");
     out->lock_on_suspend  = g_settings_get_boolean(settings, "lock-on-suspend");
     out->display_off_delay= g_settings_get_int(settings, "display-off-delay");
+    /* Both Hive settings are optional when using an older schema.
+     * settings_clear() resets their pointers before the lookup. */
+    {
+        GSettingsSchema *schema = NULL;
+        g_object_get(settings, "settings-schema", &schema, NULL);
+        if (schema) {
+            if (g_settings_schema_has_key(schema, "hive-saver-palette"))
+                out->hive_saver_palette = g_settings_get_string(settings, "hive-saver-palette");
+            if (g_settings_schema_has_key(schema, "hive-saver-policy"))
+                out->hive_saver_policy = g_settings_get_string(settings, "hive-saver-policy");
+            g_settings_schema_unref(schema);
+        }
+    }
+    if (!out->hive_saver_palette) out->hive_saver_palette = g_strdup("color");
 }
 
 /* ------------------------------------------------------------------------- *
@@ -226,7 +246,8 @@ static void spawn_action_locked(struct idled_state *st);
 static void on_child_exited(GPid pid, gint status, gpointer user_data);
 static void on_lock_child_exited(GPid pid, gint status, gpointer user_data);
 static gboolean logind_inhibit_close_cb(gpointer user_data);
-static char **build_lock_argv(struct idled_state *st, int *argc_out);
+static char **build_lock_argv(int *argc_out);
+static char **hive_child_env(struct idled_state *st);
 static void delegated_lock(struct idled_state *st);
 
 /* ------------------------------------------------------------------------- *
@@ -374,10 +395,10 @@ static void stop_then_lock(struct idled_state *st)
  * When the NCZ lock renderer is configured (post-install/64-ncz-lock-saver-plan.sh
  * and /etc/ncz/lock-renderer.env name a command), the session lock presents the
  * screensaver frames and there is no room for this daemon's own wlr-layer-shell
- * saver. In that mode the daemon disabled its saver (plan_compute) and, at
- * hack-idle-delay, asks the shell to lock -- the shell's lock client then uses
- * the configured renderer. If the shell's ScreenSaver service is unavailable it
- * runs the lock command directly, with the renderer in that child's environment.
+ * saver. In delegated mode plan_compute disables the layer-shell saver.
+ * The daemon asks the shell to lock when its renderer is the packaged feed.
+ * Otherwise, or when the shell's ScreenSaver service is unavailable, the
+ * daemon runs the lock command directly with the guarded feed.
  * ------------------------------------------------------------------------- */
 
 /* SINGULARITY_LOCK_RENDERER from the lock-renderer env file, or NULL. The
@@ -457,30 +478,40 @@ static bool delegated_lock_dbus(struct idled_state *st)
     return true;
 }
 
+#ifndef NCZ_LOCK_FEED
+#define NCZ_LOCK_FEED "/usr/libexec/ncz-screensaver-feed"
+#endif
+
+static bool lock_renderer_is_guarded(const char *command)
+{
+    return g_strcmp0(command, NCZ_LOCK_FEED) == 0;
+}
+
 static void delegated_lock(struct idled_state *st)
 {
     if (session_has_lockscreen()) {
         log_debug("delegated: session already locked; not asking again");
         return;
     }
-    if (delegated_lock_dbus(st)) {
+    /* The shell can launch its configured renderer. Only delegate through
+     * D-Bus when that command is the packaged feed with the Hive guard. */
+    if (lock_renderer_is_guarded(st->lock_renderer_cmd) && delegated_lock_dbus(st)) {
         log_info("delegated: asked the shell to lock (ScreenSaver.Lock)");
         return;
     }
-    if (!st->lock_renderer_cmd || !*st->lock_renderer_cmd) {
-        log_warn("delegated: shell ScreenSaver unavailable and no renderer "
-                 "command; not locking");
-        return;
+    if (st->lock_renderer_cmd && *st->lock_renderer_cmd &&
+        !lock_renderer_is_guarded(st->lock_renderer_cmd)) {
+        log_warn("delegated: replacing configured renderer %s with %s for Hive worker protection",
+                 st->lock_renderer_cmd, NCZ_LOCK_FEED);
     }
     int argc = 0;
-    char **argv = build_lock_argv(st, &argc);
+    char **argv = build_lock_argv(&argc);
     if (!argv || argc == 0) { g_strfreev(argv); return; }
-    /* g_spawn_async with envp=NULL inherits this process's environment; set the
-     * renderer for the child only (single-threaded main loop, no race). */
-    g_setenv("SINGULARITY_LOCK_RENDERER", st->lock_renderer_cmd, TRUE);
+    char **child_env = hive_child_env(st);
+    child_env = g_environ_setenv(child_env, "SINGULARITY_LOCK_RENDERER", NCZ_LOCK_FEED, TRUE);
     GError *err = NULL;
     GPid pid = -1;
-    if (g_spawn_async(NULL, argv, NULL,
+    if (g_spawn_async(NULL, argv, child_env,
                       G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
                       NULL, NULL, &pid, &err)) {
         st->lock_pid = pid;
@@ -490,7 +521,7 @@ static void delegated_lock(struct idled_state *st)
         log_warn("delegated: lock spawn failed: %s", err->message);
         g_clear_error(&err);
     }
-    g_unsetenv("SINGULARITY_LOCK_RENDERER");
+    g_strfreev(child_env);
     g_strfreev(argv);
 }
 
@@ -506,9 +537,10 @@ static void notif_dispatch_idled(struct idled_state *st, enum notif_role r)
         }
         if (st->saver_pid <= 0) {
             char *argv[] = { "ncz-screensaver", "start", "--idle", NULL };
+            char **child_env = hive_child_env(st);
             GError *err = NULL;
             GPid pid = -1;
-            if (g_spawn_async(NULL, argv, NULL,
+            if (g_spawn_async(NULL, argv, child_env,
                               G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
                               NULL, NULL, &pid, &err)) {
                 st->saver_pid = pid;
@@ -518,6 +550,7 @@ static void notif_dispatch_idled(struct idled_state *st, enum notif_role r)
                 log_warn("saver spawn failed: %s", err->message);
                 g_clear_error(&err);
             }
+            g_strfreev(child_env);
         }
         state_set(st, "saver");
         state_file_update(st);
@@ -652,9 +685,64 @@ static void on_lock_child_exited(GPid pid, gint status, gpointer user_data)
     }
 }
 
-static char **build_lock_argv(struct idled_state *st, int *argc_out)
+/* Pass policy and palette to the lock client and saver. The launcher checks
+ * worker activity when it selects a saver, and the feed monitors it while
+ * the saver runs. Resolving worker activity here would delay lock startup. */
+/* The resolved policy: NULL or empty -> "auto". Unknown values fall back to
+ * "auto" so a typo cannot disable the thermal protection. */
+static const char *hive_saver_policy(const char *configured)
 {
-    (void)st;
+    const char *const values[] = {
+        g_getenv("NCZ_HIVE_SAVER_POLICY"), configured, g_getenv("NCZ_SAVER_PREF")
+    };
+    const char *const policies[] = {"auto", "always", "off"};
+    for (size_t i = 0; i < G_N_ELEMENTS(values); i++) {
+        if (!values[i]) continue;
+        char *candidate = g_strstrip(g_strdup(values[i]));
+        for (size_t j = 0; j < G_N_ELEMENTS(policies); j++) {
+            if (g_ascii_strcasecmp(candidate, policies[j]) == 0) {
+                g_free(candidate);
+                return policies[j];
+            }
+        }
+        g_free(candidate);
+    }
+    return "auto";
+}
+
+/* Match the launcher and schema. A valid environment override takes
+ * priority over the settings key. */
+static const char *hive_saver_palette(const char *from_settings)
+{
+    const char *const values[] = {g_getenv("NCZ_HIVE_PALETTE"), from_settings};
+    const char *const palettes[] = {"color", "phosphor", "amber", "mono"};
+    for (size_t i = 0; i < G_N_ELEMENTS(values); i++) {
+        if (!values[i]) continue;
+        char *candidate = g_strstrip(g_strdup(values[i]));
+        for (size_t j = 0; j < G_N_ELEMENTS(palettes); j++) {
+            if (g_ascii_strcasecmp(candidate, palettes[j]) == 0) {
+                g_free(candidate);
+                return palettes[j];
+            }
+        }
+        g_free(candidate);
+    }
+    return "color";
+}
+
+static char **hive_child_env(struct idled_state *st)
+{
+    const struct idled_settings *settings = &st->cur_settings;
+    const char *policy = hive_saver_policy(settings->hive_saver_policy);
+    const char *palette = hive_saver_palette(settings->hive_saver_palette);
+    char **env = g_get_environ();
+    env = g_environ_setenv(env, "NCZ_HIVE_SAVER_POLICY", policy, TRUE);
+    env = g_environ_setenv(env, "NCZ_HIVE_PALETTE", palette, TRUE);
+    return g_environ_unsetenv(env, "NCZ_SAVER_PREF");
+}
+
+static char **build_lock_argv(int *argc_out)
+{
     const char *env = g_getenv("NCZ_LOCK_CMD");
     if (env && *env) {
         char **argv = NULL;
@@ -690,16 +778,22 @@ static void spawn_action_locked(struct idled_state *st)
         return;
     }
     int argc = 0;
-    char **argv = build_lock_argv(st, &argc);
+    char **argv = build_lock_argv(&argc);
     if (!argv || argc == 0) {
         log_warn("no lock command available (set NCZ_LOCK_CMD or install ncz-lock)");
         return;
     }
     GError *err = NULL;
     GPid pid = -1;
-    if (!g_spawn_async(NULL, argv, NULL,
+    char **child_env = hive_child_env(st);
+    const char *renderer = g_environ_getenv(child_env, "SINGULARITY_LOCK_RENDERER");
+    if (renderer && !lock_renderer_is_guarded(renderer))
+        child_env = g_environ_setenv(child_env, "SINGULARITY_LOCK_RENDERER", NCZ_LOCK_FEED, TRUE);
+    gboolean spawned = g_spawn_async(NULL, argv, child_env,
                        G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
-                       NULL, NULL, &pid, &err)) {
+                       NULL, NULL, &pid, &err);
+    g_strfreev(child_env);
+    if (!spawned) {
         log_warn("lock spawn failed: %s", err->message);
         g_clear_error(&err);
         g_strfreev(argv);

@@ -68,6 +68,10 @@
 #include <math.h>
 #include <GLES3/gl32.h>
 #include "ncz_gl.h"
+#ifdef NCZ_SDL
+#include "ncz_platform.h"
+#endif
+#include "bh_atlas.h"
 #include "ncz_hack_shim.h"
 #include "ncz_options.h"
 #include "ncz_harness_cfg.h"
@@ -390,13 +394,19 @@ static char *load_text(const char *vendor_rel){
   const char *base = vendor_rel + strlen("vendor/magmasimplex/");
   char path[1024];
   FILE *f = NULL; const char *u = NULL;
+#ifdef NCZ_SDL
+  if(ncz_asset_path(vendor_rel+strlen("vendor/"),path,sizeof path)){
+    f=fopen(path,"rb");
+    if(f)u=path;
+  }
+#endif
   const char *roots[] = {
     "vendor/magmasimplex/",
     "../vendor/magmasimplex/",
     "../../vendor/magmasimplex/",
     "/usr/share/ncz-screensavers/shaders/magmasimplex/"
   };
-  for(unsigned i = 0; i < 4; i++){
+  for(unsigned i = 0; !f && i < 4; i++){
     snprintf(path, sizeof path, "%s%s", roots[i], base);
     f = fopen(path, "rb");
     if(f){ u = path; break; }
@@ -489,34 +499,6 @@ static void make_2d_fbo_pair(GLuint *fbo_a, GLuint *fbo_b,
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                            GL_TEXTURE_2D, texs[i], 0);
     check_fbo(i == 0 ? "2d a" : "2d b");
-  }
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
-  glBindTexture(GL_TEXTURE_2D, 0);
-}
-
-static void make_atlas_fbo_pair(GLuint *fbo_a, GLuint *fbo_b,
-                                GLuint *tex_a, GLuint *tex_b,
-                                int atlas_w, int atlas_h,
-                                GLenum internal_format,
-                                GLenum format, GLenum type){
-  glGenFramebuffers(1, fbo_a);
-  glGenFramebuffers(1, fbo_b);
-  glGenTextures(1, tex_a);
-  glGenTextures(1, tex_b);
-  GLuint fbos[2] = { *fbo_a, *fbo_b };
-  GLuint texs[2] = { *tex_a, *tex_b };
-  for(int i = 0; i < 2; i++){
-    glBindTexture(GL_TEXTURE_2D, texs[i]);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, internal_format, atlas_w, atlas_h, 0,
-                 format, type, NULL);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbos[i]);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                           GL_TEXTURE_2D, texs[i], 0);
-    check_fbo(i == 0 ? "atlas a" : "atlas b");
   }
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
   glBindTexture(GL_TEXTURE_2D, 0);
@@ -1062,9 +1044,9 @@ static void init_magmasimplex(ModeInfo *m){
   }
   {
     int n = s->grid_n;
-    int sq = (int)ceilf(sqrtf((float)n));
-    s->atlas_w = n * sq;
-    s->atlas_h = n * sq;
+    /* The atlas geometry comes from the shared helper (src/bh_atlas.[ch]). */
+    s->atlas_w = bhatlas_dim(n);
+    s->atlas_h = s->atlas_w;
   }
 
   /* Allocate 2D ping-pong FBOs. */
@@ -1106,21 +1088,19 @@ static void init_magmasimplex(ModeInfo *m){
   if(s->tier == TIER_HIGH_3D){
     GLenum af = s->have_half_float_rt ? GL_RGBA16F : GL_RGBA;
     GLenum at_ = s->have_half_float_rt ? GL_HALF_FLOAT : GL_UNSIGNED_BYTE;
-    make_atlas_fbo_pair(&s->fbo_atlas_v_a, &s->fbo_atlas_v_b,
-                        &s->atlas_v_a, &s->atlas_v_b,
-                        s->atlas_w, s->atlas_h, af, GL_RGBA, at_);
-    make_atlas_fbo_pair(&s->fbo_atlas_t_a, &s->fbo_atlas_t_b,
-                        &s->atlas_t_a, &s->atlas_t_b,
-                        s->atlas_w, s->atlas_h, af, GL_RGBA, at_);
-    make_atlas_fbo_pair(&s->fbo_atlas_p_a, &s->fbo_atlas_p_b,
-                        &s->atlas_p_a, &s->atlas_p_b,
-                        s->atlas_w, s->atlas_h, af, GL_RGBA, at_);
-    make_atlas_fbo_pair(&s->fbo_atlas_hue_a, &s->fbo_atlas_hue_b,
-                        &s->atlas_hue_a, &s->atlas_hue_b,
-                        s->atlas_w, s->atlas_h, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
-    make_atlas_fbo_pair(&s->fbo_atlas_pr_a, &s->fbo_atlas_pr_b,
-                        &s->atlas_pr_a, &s->atlas_pr_b,
-                        s->atlas_w, s->atlas_h, af, GL_RGBA, at_);
+    if (bhatlas_pair(&s->fbo_atlas_v_a, &s->fbo_atlas_v_b,
+                     &s->atlas_v_a, &s->atlas_v_b, s->grid_n, af, GL_RGBA, at_) ||
+        bhatlas_pair(&s->fbo_atlas_t_a, &s->fbo_atlas_t_b,
+                     &s->atlas_t_a, &s->atlas_t_b, s->grid_n, af, GL_RGBA, at_) ||
+        bhatlas_pair(&s->fbo_atlas_p_a, &s->fbo_atlas_p_b,
+                     &s->atlas_p_a, &s->atlas_p_b, s->grid_n, af, GL_RGBA, at_) ||
+        bhatlas_pair(&s->fbo_atlas_hue_a, &s->fbo_atlas_hue_b,
+                     &s->atlas_hue_a, &s->atlas_hue_b, s->grid_n, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE) ||
+        bhatlas_pair(&s->fbo_atlas_pr_a, &s->fbo_atlas_pr_b,
+                     &s->atlas_pr_a, &s->atlas_pr_b, s->grid_n, af, GL_RGBA, at_)) {
+      ncz_harness_die(1);
+      return;
+    }
   }
 
   /* Render uniform locations. */
@@ -1283,10 +1263,12 @@ static void draw_magmasimplex(ModeInfo *m){
   if(s->u_render_tex_temp >= 0) glUniform1i(s->u_render_tex_temp, 2);
 
   if(s->render_3d){
-    int sq = (int)ceilf(sqrtf((float)s->grid_n));
-    if(s->u_render_atlas_size >= 0)   glUniform2f(s->u_render_atlas_size, (float)s->atlas_w, (float)s->atlas_h);
-    if(s->u_render_atlas_slices >= 0) glUniform1f(s->u_render_atlas_slices, (float)sq);
-    if(s->u_render_grid_n >= 0)       glUniform1f(s->u_render_grid_n, (float)s->grid_n);
+    /* The atlas uniform values come from the shared helper. */
+    float a_size[2] = {0.f, 0.f}, a_slices = 0.f, a_grid = 0.f;
+    bhatlas_uniforms(s->grid_n, a_size, &a_slices, &a_grid);
+    if(s->u_render_atlas_size >= 0)   glUniform2f(s->u_render_atlas_size, a_size[0], a_size[1]);
+    if(s->u_render_atlas_slices >= 0) glUniform1f(s->u_render_atlas_slices, a_slices);
+    if(s->u_render_grid_n >= 0)       glUniform1f(s->u_render_grid_n, a_grid);
   }
 
   draw_quad(s);

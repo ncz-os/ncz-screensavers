@@ -177,6 +177,9 @@ def env(tmp_path, monkeypatch):
     (tmp_path / "proc").mkdir()
     (tmp_path / "cache").mkdir()
     mod = load_launcher()
+    # The calibrator is a fixture executable. Its tests should run regardless
+    # of the real worker's state.
+    monkeypatch.setattr(mod.HiveGuard, "restricted", lambda self: False)
     mod.tmp = tmp_path
     mod.sysfs = sysfs
     return mod
@@ -2164,8 +2167,9 @@ def test_unknown_gpu_offload_value_behaves_like_auto_including_on_battery(env):
         assert env.pool_class(settings) == "weak"
 
 
-def test_calibration_happens_inside_the_supervisor_after_state_exists(env, monkeypatch):
+def test_calibration_happens_inside_the_supervisor_after_state_exists(env, monkeypatch, tmp_path):
     layout(env, "single-soc")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     order = []
     monkeypatch.setattr(
         env.Supervisor,
@@ -2175,7 +2179,8 @@ def test_calibration_happens_inside_the_supervisor_after_state_exists(env, monke
     monkeypatch.setattr(
         env.Supervisor, "calibrate", lambda self: order.append("calibrate")
     )
-    monkeypatch.setattr(env.Supervisor, "pick", lambda self: None)
+    monkeypatch.setattr(env.Supervisor, "pick", lambda self: "blackhole_gles3")
+    monkeypatch.setattr(env.Supervisor, "run_one", lambda self, hack, deadline: "ended")
     args = type(
         "A",
         (),
@@ -2184,7 +2189,7 @@ def test_calibration_happens_inside_the_supervisor_after_state_exists(env, monke
     sup = env.Supervisor(args, dict(env.DEFAULTS), [])
     monkeypatch.setattr(env.signal, "signal", lambda *a: None)
     sup.run()
-    assert order[:2] == ["state", "calibrate"]
+    assert order == ["state", "state", "calibrate"]
 
 
 # ----------------------------------------------------------------------------

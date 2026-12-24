@@ -114,6 +114,16 @@ int ncz_wayland_render_size(int logical_w, int logical_h, double scale, int max_
     return scaled;
 }
 
+int ncz_wayland_present(int logical_w, int logical_h, double out_scale, int have_viewporter,
+                        int *rw, int *rh, int *buffer_scale) {
+    *buffer_scale = 1;
+    if (have_viewporter) return *rw != logical_w || *rh != logical_h;
+    if (out_scale >= 1.0 && out_scale == floor(out_scale)) *buffer_scale = (int)out_scale;
+    *rw = logical_w * *buffer_scale;
+    *rh = logical_h * *buffer_scale;
+    return 0;
+}
+
 const char *ncz_gpu_class(const char *r, const char *env) {
     if (env && !strcasecmp(env, "weak")) return "weak";
     if (env && !strcasecmp(env, "mid")) return "mid";
@@ -183,11 +193,45 @@ void ncz_render_scale_init(NczRenderScale *c, double scale, double min_scale,
     c->realloc_frames = realloc_frames ? realloc_frames : NCZ_RENDER_REALLOC_FRAMES;
     c->warmup_frames = warmup_frames;
     c->scale_before = 0.0;
+    c->comfort = c->reserve_ms = 0.0;
+    c->full_max = max_scale;
+    c->unlimited = 0.0;
+    c->recent_ms = 0.0;
+}
+
+void ncz_render_scale_reserve(NczRenderScale *c, double comfort, double reserve_ms) {
+    if (!c) return;
+    c->comfort = comfort > 0.0 ? comfort : 0.0;
+    c->reserve_ms = reserve_ms;
+}
+
+/* The target in force for a frame of ms: the normal one while the comfort scale
+ * can hold it, the reserve when even that scale misses the reserve, and
+ * between the two whatever keeps the scale at comfort. */
+static double scale_aim(const NczRenderScale *c, double ms) {
+    if (!(c->comfort > 0.0) || !(c->reserve_ms > c->target_ms) || !(c->scale > 0.0)) return c->target_ms;
+    double there = ms * (c->comfort * c->comfort) / (c->scale * c->scale);
+    return there < c->target_ms ? c->target_ms : there > c->reserve_ms ? c->reserve_ms : there;
+}
+
+double ncz_render_frame_load(int *late, double busy_ms, double interval_ms, double late_ms) {
+    if (interval_ms > late_ms) *late = *late < 6 ? *late + 2 : 6;
+    else if (*late > 0) --*late;
+    double load = .8 * interval_ms;
+    return interval_ms > late_ms && *late >= 4 && load > busy_ms ? load : busy_ms;
+}
+
+double ncz_render_rest_ms(double busy_ms, double free_ms, double max_ms) {
+    double over = busy_ms - free_ms;
+    if (!(over > 0.0)) return 0.0;
+    double rest = 2.0 * over < .5 * busy_ms ? 2.0 * over : .5 * busy_ms;
+    return rest < max_ms ? rest : max_ms;
 }
 
 #define NCZ_SCALE_SEVERE_AFTER 30UL
 int ncz_render_scale_update(NczRenderScale *c, double dt_ms, unsigned long frame) {
     if (!c || !(dt_ms > 0.0) || !(c->target_ms > 0.0)) return 0;
+    c->recent_ms = c->recent_ms > 0.0 ? c->recent_ms + NCZ_SCALE_ALPHA * (dt_ms - c->recent_ms) : dt_ms;
     /* Severe overload. The gentle controller below moves in frames: a warm-up
      * of warmup_frames (~120) and one step of at most 1/8 every
      * realloc_frames (~30). That protects a low-fps GPU from being scaled down
@@ -202,7 +246,7 @@ int ncz_render_scale_update(NczRenderScale *c, double dt_ms, unsigned long frame
      * gentle stepping below. */
     if (dt_ms >= NCZ_SCALE_SEVERE * c->target_ms * NCZ_SCALE_SEVERE_TOL) {
         if (++c->overload_streak >= 3 && frame > NCZ_SCALE_SEVERE_AFTER) {
-            double q = scale_quantise(c->scale / sqrt(dt_ms / c->target_ms));
+            double q = scale_quantise(c->scale / sqrt(dt_ms / scale_aim(c, dt_ms)));
             if (q < c->min_scale) q = c->min_scale;
             c->overload_streak = 0;
             if (q < c->scale - NCZ_RENDER_SCALE_STEP + 1e-9) {
@@ -228,7 +272,7 @@ int ncz_render_scale_update(NczRenderScale *c, double dt_ms, unsigned long frame
         return 0;
     }
     c->smoothed_ms += NCZ_SCALE_ALPHA * (dt_ms - c->smoothed_ms);
-    double ratio = c->smoothed_ms / c->target_ms;
+    double ratio = c->smoothed_ms / scale_aim(c, c->smoothed_ms);
     if (ratio > NCZ_SCALE_BAND_HI) { c->down_streak++; c->up_streak = 0; }
     else if (ratio < NCZ_SCALE_BAND_LO) { c->up_streak++; c->down_streak = 0; }
     else { c->down_streak = 0; c->up_streak = 0; }
@@ -444,6 +488,7 @@ int ncz_render_scale_restart(NczRenderScale *c, double scale) {
     if (q > c->max_scale) q = c->max_scale;
     c->pending = q;
     c->smoothed_ms = 0.0;
+    c->recent_ms = 0.0;
     c->have_sample = 0;
     c->down_streak = 0;
     c->up_streak = 0;
@@ -451,4 +496,28 @@ int ncz_render_scale_restart(NczRenderScale *c, double scale) {
     if (fabs(q - c->scale) < NCZ_RENDER_SCALE_STEP - 1e-9) return 0;
     c->scale = q;
     return 1;
+}
+
+int ncz_render_scale_limit(NczRenderScale *c, double ceiling) {
+    if (!c) return 0;
+    double top = ceiling < c->full_max ? ceiling : c->full_max;
+    if (top < c->min_scale) top = c->min_scale;
+    if (fabs(top - c->max_scale) < 1e-9) return 0;
+    double want = c->scale;
+    c->max_scale = top;
+    if (c->scale > top) {
+        if (!(c->unlimited > 0.0)) c->unlimited = c->scale;
+        want = top;
+    } else if (c->unlimited > 0.0) {
+        want = c->unlimited < top ? c->unlimited : top;
+        if (top >= c->unlimited) c->unlimited = 0.0;
+        if (c->recent_ms > 0.0) {
+            double fits = scale_quantise(c->scale / sqrt(c->recent_ms / scale_aim(c, c->recent_ms)));
+            if (fits < c->scale) fits = c->scale;
+            if (fits < want) want = fits;
+        }
+    }
+    if (want == c->scale) return 0;
+    c->scale_before = 0.0;
+    return ncz_render_scale_restart(c, want);
 }

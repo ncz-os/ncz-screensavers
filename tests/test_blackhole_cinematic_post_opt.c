@@ -67,7 +67,7 @@ static void test_table_rows(void) {
         check_eq(d->def, rows[i].def, "option defaults to the pre-option path");
         if (rows[i].choices) check_eq(d->choices, rows[i].choices, "option choice list");
         ok(d->desc[0] != 0, "option has a description");
-        ok(d->group && !strcmp(d->group, "Look"), "option is in the Look group");
+        ok(d->group && !strcmp(d->group, "Image"), "option is in the Image group");
     }
     const ncz_opt_def *g = row("grade");
     ok(g && g->type == NCZ_OPT_FLOAT && g->min == 0 && g->max == 1,

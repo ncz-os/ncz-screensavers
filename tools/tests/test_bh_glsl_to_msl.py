@@ -6,7 +6,7 @@ Unit tests run the text transform on small shaders and check the pieces the
 task asks for: one std140 uniform block with a JSON offset/type/array-size
 map, explicit sampler bindings, layout(location) on inputs/outputs, and
 stripped precision qualifiers. The integration test converts the real
-assembled Black Hole shaders for the single, binary, TDE and Kerr-enabled
+assembled Black Hole shaders for the single, binary, TDE, zoom and Kerr-enabled
 variants all the way to SPIR-V with glslangValidator, and to MSL with
 spirv-cross when it is installed. `xcrun metal` is only run when a Metal
 toolchain exists; on Linux it is skipped.
@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import bh_glsl_to_msl as conv  # noqa: E402
+from bh_zoom_variants import ZOOM_VARIANTS  # noqa: E402
 
 FRAG = ROOT / "vendor" / "blackhole" / "blackhole.frag"
 GLSLANG = shutil.which("glslangValidator")
@@ -644,6 +645,9 @@ SCENES = {
     "binary": {"BH_SCENE": "1", "BH_LIGHT": "0"},
     "tde": {"BH_SCENE": "3", "BH_LIGHT": "0"},
     "kerr": {"BH_SCENE": "0", "BH_LIGHT": "0", "BH_KERR": "1"},
+    **{name: {"BH_SCENE": "4", "BH_LIGHT": "0", "BH_THERMAL": "1",
+              "BH_INFALL_CAMERA": "0", "BH_HOST_GALAXY": "0", **dict.fromkeys(flags, "1")}
+       for name, flags in ZOOM_VARIANTS.items()},
 }
 
 
@@ -679,6 +683,9 @@ def _body_refs_uniforms(glsl: str, members: dict) -> None:
 def test_real_shader_converts_to_spirv(name, tmp_path):
     defines = SCENES[name]
     glsl, uniforms, samplers = conv.transform(FRAG.read_text(), defines)
+    if name in ZOOM_VARIANTS:
+        assert ("u_noise_on" in uniforms["members"]) == ("BH_ZOOM_BAKED_NOISE" not in defines)
+        assert ("radioOutflow(cam,ray,jetAxis)" in glsl) == ("BH_ZOOM_NO_JET" not in defines)
     # The transform must be self-consistent: every member referenced in the
     # body exists in the block, and the block size matches the layout.
     assert uniforms["size_bytes"] > 0

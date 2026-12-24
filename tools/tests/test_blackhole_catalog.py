@@ -32,7 +32,7 @@ def main(build):
         rows = list(csv.DictReader(f, delimiter="\t"))
     with sources.open(encoding="utf-8", newline="") as f:
         source_rows = {r["key"]: r for r in csv.DictReader(f, delimiter="\t")}
-    assert len(rows) == len({r["id"] for r in rows}) == 193
+    assert len(rows) == len({r["id"] for r in rows}) == 194
     assert all(r["sources"] and all(k in source_rows for k in r["sources"].split(";")) for r in rows)
     assert all(r["doi"] or r["arxiv"] or r["key"] in {"citation-only-gs-2000", "citation-only-1e-1740"} for r in source_rows.values())
     allowed = {"measured", "estimated", "model-dependent", "disputed", "candidate"}

@@ -1,4 +1,4 @@
-"""Check SDL startup options and packaged presets from an unrelated directory."""
+"""Check the SDL shader, startup options and packaged presets."""
 import os
 from pathlib import Path
 import subprocess
@@ -8,6 +8,9 @@ import tempfile
 
 def main():
     exe = Path(sys.argv[1]).resolve()
+    source = Path(__file__).resolve().parents[1] / "vendor/blackhole/blackhole.frag"
+    staged = exe.parent / "shaders/blackhole.frag"
+    assert staged.read_bytes() == source.read_bytes(), f"stale SDL shader at {staged}"
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as scratch:
         env = {k: v for k, v in os.environ.items() if not k.startswith("NCZ_")}
         env.update(HOME=scratch, XDG_CONFIG_HOME=scratch, XDG_DATA_HOME=scratch)

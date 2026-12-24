@@ -1,0 +1,53 @@
+#!/bin/sh
+# ncz-console-saver: stop the unit before the files are removed or replaced.
+# On upgrade the unit's enabled state is stashed for postinst so an upgrade
+# neither enables a unit the administrator disabled nor disables an enabled
+# one; on remove/deconfigure the unit is disabled.
+#
+# NCZ_SAVER_ROOT (default /) is a root prefix for tests.
+set -e
+
+ROOT=${NCZ_SAVER_ROOT:-/}
+ROOT=${ROOT%/}
+pfx() { printf '%s%s' "$ROOT" "$1"; }
+
+UNIT=ncz-console-saver.service
+SEED_DIR=$(pfx /var/lib/ncz-console-saver)
+
+case "$1" in
+    remove|deconfigure)
+        if [ -d "$(pfx /run/systemd/system)" ]; then
+            deb-systemd-invoke stop "$UNIT" || true
+            systemctl disable "$UNIT" >/dev/null 2>&1 || true
+        fi
+        ;;
+    upgrade)
+        mkdir -p "$SEED_DIR"
+        # Stash whether the administrator had the unit enabled. Ask systemd
+        # when it is running; otherwise fall back to the enablement symlink so
+        # the state is still recorded in a chroot or container.
+        enabled=0
+        if [ -d "$(pfx /run/systemd/system)" ]; then
+            if systemctl is-enabled "$UNIT" >/dev/null 2>&1; then
+                enabled=1
+            fi
+        else
+            for link in \
+                "$(pfx /etc/systemd/system/multi-user.target.wants/$UNIT)" \
+                "$(pfx /etc/systemd/system/graphical.target.wants/$UNIT)"; do
+                if [ -L "$link" ]; then
+                    enabled=1
+                    break
+                fi
+            done
+        fi
+        printf '%s\n' "$enabled" > "$SEED_DIR/was-enabled"
+        if [ -d "$(pfx /run/systemd/system)" ]; then
+            systemctl stop "$UNIT" >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

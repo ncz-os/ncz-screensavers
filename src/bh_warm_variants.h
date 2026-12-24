@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* bh_warm_variants.h - every distinct blackhole.frag source the saver can
- * select, enumerated in one place.
+/* bh_warm_variants.h - representative blackhole.frag primary programs.
  *
  * Why this exists
  * ---------------
@@ -28,12 +27,13 @@
  *   BH_DISK_STREAKS   0/1  (disk-streaks > 0)
  *   BH_INFALL_SPRITE  0/1  (tidal sprite pass)
  *   BH_INFALL_CAMERA  0/1  (infall camera pass)
+ *   BH_ZOOM_NO_JET     galaxy primary with host.counter <= 0
+ *   BH_ZOOM_BAKED_NOISE galaxy primary with a successful, enabled noise bake
  *
- * ... but a variant is only ever built when its preconditions hold, which is
- * why the live count is far below the full cross product. bh_warm_variants.c
- * applies exactly the same predicates the engine applies, so the warm list can
- * never miss a variant the saver would select for a shipped preset. The test
- * tests/test_bh_warm_variants.c proves the coverage preset by preset.
+ * The two zoom flags are independent. False means omit the define, since
+ * the shader checks for presence. The table covers all four combinations
+ * on the base zoom row. Other launch options and uniform specialization
+ * can produce additional cache keys.
  */
 #ifndef BH_WARM_VARIANTS_H
 #define BH_WARM_VARIANTS_H
@@ -59,6 +59,8 @@ typedef struct {
     int disk_streaks;       /* BH_DISK_STREAKS */
     int infall_sprite;      /* BH_INFALL_SPRITE */
     int infall_camera;      /* BH_INFALL_CAMERA */
+    int zoom_no_jet;        /* BH_ZOOM_NO_JET */
+    int zoom_baked_noise;   /* BH_ZOOM_BAKED_NOISE */
 } BhShaderVariant;
 
 /* Status of one warm pass. */
@@ -79,16 +81,18 @@ typedef struct {
 int bh_variant_multi_light(int scene, int light);
 /* Can a TDE scene use solid bodies (quality != low and not the lite class)? */
 int bh_variant_tde_solid(int scene, int lite, int quality_low);
-/* The warm candidates: one variant per possible engine selection. */
+/* The primary warm candidates. */
 const BhShaderVariant *bh_warm_variants(size_t *count);
 /* Build the define block for one variant into buf (NUL-terminated). Returns the
- * number of characters written, or -1 when buf is too small. */
+ * number of characters written, or -1 for an invalid zoom flag combination
+ * or insufficient space. */
 int bh_variant_defines(const BhShaderVariant *v, char *buf, size_t cap);
 /* Find the variant the engine would select for these independent booleans.
  * Returns the index into bh_warm_variants() or -1 if not found. */
 int bh_warm_variant_index(int scene, int light, int kerr, int ambient_volumes,
                           int tidal, int tde_solid, int lite, int disk_streaks,
-                          int infall_sprite, int infall_camera);
+                          int infall_sprite, int infall_camera,
+                          int zoom_no_jet, int zoom_baked_noise);
 
 #ifdef __cplusplus
 }

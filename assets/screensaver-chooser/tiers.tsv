@@ -85,3 +85,4 @@ blackhole_gles3--three-body	weak	41.0/33.5	60.0/16.8	46.4/22.4	-	60.0/16.9	2026-
 blackhole_gles3--tidal-disruption	weak	10.5/116.8	37.2/33.5	60.0/16.7	-	60.0/16.9	2026-09-29 4230773
 blackhole_gles3--enhanced	weak	24.2/83.5	52.0/33.6	60.0/16.7	-	60.0/16.9	2026-09-29 b03cd3b
 magmasimplex_gles3	mid	24.5/41.6	28.4/35.5	60.0/16.7	60.0/16.7	58.8/38.8	2026-10-05 20ab73e
+hive_shm	weak	-	-	-	-	-	declared 2026-12-19

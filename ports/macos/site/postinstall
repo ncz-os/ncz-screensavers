@@ -1,0 +1,29 @@
+#!/bin/bash
+# Turns idle start on for new users of this Mac, retires the screen saver module
+# of earlier releases and opens Settings, which also starts the menu bar helper.
+here="$(cd "$(dirname "$0")" && pwd)"
+id=com.ncz-os.blackhole.store
+# Defaults only: what a user chose in Settings stays.
+defaults write "/Library/Preferences/$id" IdleSaverEnabled -bool true
+defaults write "/Library/Preferences/$id" IdleSaverMinutes -int 5
+chmod 644 "/Library/Preferences/$id.plist"
+user="$(stat -f %Su /dev/console)"
+case "$user" in root|"") exit 0 ;; esac
+uid="$(id -u "$user")"
+home="$(dscl . -read "/Users/$user" NFSHomeDirectory | awk '{print $2}')"
+old="$home/Library/Screen Savers/NCZ Black Hole.saver"
+if [ -d "$home" ] && [ -d "$old" ]; then
+    sudo -u "$user" -H bash "$here/set-default.sh" --restore >/dev/null 2>&1
+    rm -rf "$old"
+    # The 0.1 installer set this time for its own screen saver: back to the macOS default.
+    if [ "$(sudo -u "$user" -H defaults -currentHost read com.apple.screensaver idleTime 2>/dev/null)" = 300 ]; then
+        sudo -u "$user" -H defaults -currentHost delete com.apple.screensaver idleTime
+    fi
+fi
+# The backup of the 0.1 installer is used up, or stale if the user removed that saver by
+# hand. A later uninstall must not bring back an old choice.
+[ -d "$home" ] && rm -f "$home/Library/Application Support/com.apple.wallpaper/Store/Index.plist.ncz-backup"
+# After an update: run the helper from the new files.
+launchctl kickstart -k "gui/$uid/$id.idle" 2>/dev/null
+launchctl asuser "$uid" sudo -u "$user" open "/Applications/NCZ Black Hole Settings.app" 2>/dev/null
+exit 0

@@ -242,6 +242,10 @@ static void tidal_tests(void)
     double hills = pow(tidal_radius_ratio(1., 1., 1.), 1.5);
     CHECK(tidal_radius_ratio(hills * .999, 1., 1.) > 1.);
     CHECK(tidal_radius_ratio(hills * 1.001, 1., 1.) < 1.);
+    /* About 1.1e8 solar masses: lighter holes tear a Sun-like star apart, heavier ones swallow it whole. */
+    CHECK(hills > 1.0e8 && hills < 1.3e8);
+    CHECK(!bh_tde_swallows(1e5) && !bh_tde_swallows(4.297e6) && !bh_tde_swallows(1e7));
+    CHECK(bh_tde_swallows(6.5e9) && bh_tde_swallows(6.6e10) && !bh_tde_swallows(0.));
     CHECK(tidal_regime(BHI_SUPERMASSIVE, 1.) == BH_TIDAL_CAPTURE);
     CHECK(debris_count(BH_TIDAL_CAPTURE, 5., 1., 48) == 0);
     CHECK(debris_count(BHI_STELLAR, 1., 1., 48) >

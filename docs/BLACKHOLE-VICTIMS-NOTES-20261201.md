@@ -54,3 +54,5 @@ Each gas or ice giant takes a cloud class, a band count (8 to 20) and a band con
 | ice: cyan, deep blue, green-teal, methane haze | four blue-green pairs | Uranus and Neptune as seen; the variants are artistic |
 
 Not implemented: storm spots, rings, binary stars, the finer rocky sub-types, brown dwarfs and hot Jupiters as separate victims, deep against partial encounters.
+
+Update 2026-12-22: `auto` draws the sun, red dwarf, blue giant or red giant. The other bodies are drawn by name or by `random`.

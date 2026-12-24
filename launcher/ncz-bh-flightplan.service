@@ -1,6 +1,0 @@
-[Unit]
-Description=Advance the black-hole saver to the next real probe encounter
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/ncz-bh-flightplan-rotate --next --duration 300

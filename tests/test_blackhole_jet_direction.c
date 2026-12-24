@@ -7,8 +7,8 @@
  * and pins the advection form:
  *
  *   correct: the knot/shock phase advects in the UNSIGNED axis coordinate h,
- *            e.g.  h*.55-u_time*1.6   and   h*.35-u_time*1.2
- *            with a per-lobe side mask  sf*sa>0.  so each lobe paints only its
+ *            e.g.  h*.55-u_time*1.6   and   h-JET_BETA*u_time
+ *            with the pole selected by sign(sa) so each lobe paints only its
  *            own side.
  *
  *   the bug: the phase carried a per-lobe SIGN, e.g.  -u_time*1.6*sf  or the
@@ -48,14 +48,14 @@ int main(int argc, char **argv) {
 
     /* The two-lobe evaluator and its beaming/side machinery are present. */
     if (contains("u_jet_beaming") < 1) { failures++; fprintf(stderr, "FAIL: u_jet_beaming absent\n"); }
-    if (contains("sf*sa>0.") < 1) { failures++; fprintf(stderr, "FAIL: per-lobe side mask absent\n"); }
+    if (contains("float sf=sign(sa)") < 1) { failures++; fprintf(stderr, "FAIL: per-lobe side mask absent\n"); }
 
     /* Outward advection in the UNSIGNED axis coordinate. */
     if (contains("h*.55-u_time*1.6") < 1) {
         failures++; fprintf(stderr, "FAIL: outward knot phase h*.55-u_time*1.6 absent\n");
     }
-    if (contains("h*.35-u_time*1.2") < 1) {
-        failures++; fprintf(stderr, "FAIL: outward shock phase h*.35-u_time*1.2 absent\n");
+    if (contains("h-JET_BETA*u_time") < 1) {
+        failures++; fprintf(stderr, "FAIL: outward volume phase h-JET_BETA*u_time absent\n");
     }
 
     /* None of the inward / one-directional forms may survive anywhere. */

@@ -7,6 +7,7 @@
 #else
 #include <SDL3/SDL_opengles2.h>
 #endif
+#include "preset_rules.h"
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include "imgui_impl_opengl3.h"
@@ -30,6 +31,7 @@ struct Opt {
 static std::vector<Opt> g_opts;
 static std::map<std::string, std::string> g_val;
 static std::vector<std::pair<std::string, std::string>> g_presets;
+static std::map<std::string, Values> g_preset_val;
 static std::string g_dir, g_conf, g_status;
 
 static void dbg(const char *m)
@@ -68,7 +70,6 @@ static void load_schema()
         if (c.size() < 9) continue;
         Opt o{c[0], c[1], c[2], c[3], c[4], c[6], c[7], c[8], {}};
         if (!c[5].empty()) o.choices = split(c[5], ',');
-        if (o.name == "seasonal") o.def = "auto";
         if (o.name == "taa") o.def = "off";
         g_opts.push_back(o);
         g_val[o.name] = o.def;
@@ -99,7 +100,7 @@ static void load_conf()
 {
     for (auto &o : g_opts) g_val[o.name] = o.def;
     std::ifstream f(g_conf);
-    std::string line;
+    std::string line, scene;
     bool in = false;
     while (std::getline(f, line)) {
         line = trim(line);
@@ -110,7 +111,9 @@ static void load_conf()
         if (eq == std::string::npos) continue;
         std::string k = trim(line.substr(0, eq)), v = trim(line.substr(eq + 1));
         if (find_opt(k)) g_val[k] = v;
+        if (k == "scene") scene = v;
     }
+    if (!scene.empty()) pick_scene(g_preset_val, g_val, scene);
 }
 
 static bool save_conf()
@@ -145,11 +148,16 @@ static void add_preset(const fs::path &path)
     if (path.extension() != ".conf") return;
     std::string id = path.stem().string(), nm = id;
     std::ifstream f(path);
-    std::string line;
+    std::string line, section;
     while (std::getline(f, line)) {
         line = trim(line);
-        if (line.rfind("name=", 0) == 0) { nm = trim(line.substr(5)); break; }
-        if (line == "[blackhole]") break;
+        if (line.empty() || line[0] == '#' || line[0] == ';') continue;
+        if (line[0] == '[') { section = line; continue; }
+        auto eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string k = trim(line.substr(0, eq)), v = trim(line.substr(eq + 1));
+        if (section == "[preset]" && k == "name") nm = v;
+        else if (section == "[blackhole]") g_preset_val[id][k] = v;
     }
     g_presets.push_back({id, nm});
 }
@@ -158,6 +166,7 @@ static void add_preset(const fs::path &path)
 static void load_presets()
 {
     g_presets.clear();
+    g_preset_val.clear();
     std::error_code ec;
     for (auto &e : fs::directory_iterator(g_dir + "presets", ec)) {
         if (e.is_directory(ec)) {
@@ -200,9 +209,16 @@ static void launch_preview()
 
 static void widget(const Opt &o, const char *label_override = nullptr)
 {
-    std::string &v = g_val[o.name];
+    /* A setting the preset decides shows the preset's value and cannot be changed here;
+     * only the scene can, and that ends the preset. */
+    const std::string *theirs = preset_sets(g_preset_val, g_val, o.name);
+    const bool scene = o.name == "scene";
+    std::string shown = theirs ? *theirs : "";
+    const std::string was = shown;
+    std::string &v = theirs ? shown : g_val[o.name];
     std::string label = (label_override ? label_override : o.label) + std::string("##") + o.name;
     ImGui::PushID(o.name.c_str());
+    ImGui::BeginDisabled(theirs && !scene);
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.5f);
     if (o.type == "bool") {
         bool b = v == "true";
@@ -233,7 +249,9 @@ static void widget(const Opt &o, const char *label_override = nullptr)
         snprintf(buf, sizeof buf, "%s", v.c_str());
         if (ImGui::InputText(label.c_str(), buf, sizeof buf)) v = buf;
     }
-    if (ImGui::IsItemHovered() && !o.desc.empty()) {
+    ImGui::EndDisabled();
+    if (theirs && scene && shown != was) pick_scene(g_preset_val, g_val, shown);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) && !o.desc.empty()) {
         ImGui::BeginTooltip();
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.f);
         ImGui::TextUnformatted(o.desc.c_str());
@@ -250,19 +268,26 @@ static void basics()
     ImGui::SeparatorText("Scene");
     if (auto *o = find_opt("scene")) widget(*o, "Scene type");
     if (auto *o = find_opt("scene-cycle")) widget(*o, "Scene loop length (seconds, 0 = automatic)");
-    std::string &pv = g_val["preset"];
+    const std::string pv = g_val["preset"];
     std::string cur = pv.empty() ? "(none)" : pv;
     for (auto &p : g_presets) if (p.first == pv) cur = p.second;
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * 0.5f);
     if (ImGui::BeginCombo("Named object or preset", cur.c_str())) {
-        if (ImGui::Selectable("(none)", pv.empty())) pv.clear();
+        if (ImGui::Selectable("(none)", pv.empty())) g_val["preset"].clear();
         for (auto &p : g_presets)
-            if (ImGui::Selectable(p.second.c_str(), p.first == pv)) pv = p.first;
+            if (ImGui::Selectable(p.second.c_str(), p.first == pv)) {
+                auto *sc = find_opt("scene");
+                pick_preset(g_preset_val, g_val, p.first, sc ? sc->def : "random");
+            }
         ImGui::EndCombo();
     }
-    ImGui::SeparatorText("Colour");
+    if (auto *sc = preset_sets(g_preset_val, g_val, "scene"))
+        ImGui::TextDisabled("This preset shows the %s scene. The settings it decides are gray. Pick another scene to turn it off.", sc->c_str());
+    else if (!g_val["preset"].empty())
+        ImGui::TextDisabled("The settings this preset decides are gray. Choose (none) to change them.");
+    ImGui::SeparatorText("Color");
     if (auto *o = find_opt("palette")) widget(*o, "Palette");
-    if (auto *o = find_opt("seasonal")) widget(*o, "Holiday colour themes");
+    if (auto *o = find_opt("seasonal")) widget(*o, "Holiday color themes");
     // The telescope blur is off by default for Sgr A* and M87*.
     if (auto *o = find_opt("eht-look")) widget(*o, "EHT look (telescope blur)");
     ImGui::SeparatorText("On-screen text");
@@ -270,6 +295,7 @@ static void basics()
     if (auto *o = find_opt("promo")) widget(*o, "Show www.ncz-os.com");
     if (auto *o = find_opt("caption")) widget(*o, "Object captions");
     ImGui::SeparatorText("Performance");
+    if (auto *o = find_opt("render")) widget(*o);
     if (auto *o = find_opt("quality")) widget(*o, "Quality");
     if (auto *o = find_opt("debris")) widget(*o, "Debris");
     if (auto *o = find_opt("taa")) widget(*o, "Temporal smoothing");
@@ -280,8 +306,14 @@ static void all_options(char *filter)
     ImGui::InputTextWithHint("##filter", "Filter options", filter, 64);
     std::string f = filter;
     std::transform(f.begin(), f.end(), f.begin(), ::tolower);
-    const char *cats[] = {"Scene", "Look", "Camera", "Physics", "Geometry", "System", "Capture"};
-    for (auto *cat : cats) {
+    /* Known groups in a fixed order, then any other group in the schema in the order
+     * it first appears, so a new group never hides its options. */
+    std::vector<std::string> cats = {"Scene", "Look", "Image", "Sky", "Jets", "Camera",
+                                     "Physics", "Geometry", "Overlay", "System", "Capture"};
+    for (auto &o : g_opts)
+        if (!o.cat.empty() && std::find(cats.begin(), cats.end(), o.cat) == cats.end())
+            cats.push_back(o.cat);
+    for (auto &cat : cats) {
         std::vector<const Opt *> list;
         for (auto &o : g_opts) {
             if (o.cat != cat) continue;
@@ -303,8 +335,8 @@ int main(int, char **)
     dbg("start");
     g_conf = conf_path();
     load_schema();
-    load_conf();
     load_presets();
+    load_conf();
     dbg("loaded");
 
     if (!SDL_Init(SDL_INIT_VIDEO)) { dbg(SDL_GetError()); return 1; }

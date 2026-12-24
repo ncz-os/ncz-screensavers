@@ -29,17 +29,36 @@ def test_hint_is_set_before_video_init():
     assert text.index("SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES") < text.index("SDL_Init(SDL_INIT_VIDEO)")
 
 
-def test_fullscreen_hides_dock_and_menu_bar_outside_saver_mode():
+def test_fullscreen_auto_hides_dock_and_menu_bar_outside_saver_mode():
+    # Auto-hide (not hide) keeps the menu bar reachable at the top edge, so
+    # Settings and View > Exit Full Screen work in fullscreen too.
     text = _text()
     assert "setPresentationOptions:" in text
-    assert "else if (fullscreen) hide_dock_and_menu_bar();" in text
+    assert "kAutoHideDock | kAutoHideMenuBar" in text
+    assert "if (!saver_mode && !relay_path) set_mac_fullscreen_chrome(app.window, fullscreen);" in text
+
+
+def test_fullscreen_and_windowed_toggle_outside_saver_mode():
+    text = _text()
+    assert "bh_settings_mac_take_fullscreen_toggle()" in text
+    assert "SDL_SetWindowFullscreen(app.window, fullscreen);" in text
+    assert "event.key.key == SDLK_ESCAPE && !about_open" in text
 
 
 def test_saver_mode_window_does_not_take_input_from_the_host():
     text = _text()
     assert "SDL_PROP_WINDOW_CREATE_FOCUSABLE_BOOLEAN" in text
     assert "setIgnoresMouseEvents:" in text
-    assert "if (saver_mode) saver_let_input_through(app.window);" in text
+    # Hosted by the system saver: input passes through. The store app's own idle
+    # viewer (NCZ_IDLE_VIEWER) takes the input that ends it instead.
+    assert "if (saver_mode && !idle_viewer()) saver_let_input_through(app.window);" in text
+    assert "if (saver_mode && !idle_viewer()) SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_FOCUSABLE_BOOLEAN, false);" in text
+
+
+def test_idle_viewer_leaves_the_system_screen_saver_alone():
+    text = _text()
+    killall = text.index('"/usr/bin/killall"')
+    assert "if (!idle_viewer()) {" in text[killall - 200 : killall]
 
 
 def test_saver_exit_does_not_depend_on_window_events():
@@ -95,3 +114,26 @@ def test_settings_preset_loader_accepts_flat_and_grouped_layouts():
     src = (pathlib.Path(__file__).resolve().parents[2] / "ports/settings/settings_main.cpp").read_text()
     assert "static void add_preset(const fs::path &path)" in src
     assert "add_preset(e.path());" in src and "add_preset(p.path());" in src
+
+
+def test_escape_never_quits_the_mac_app_outside_saver_mode():
+    # Esc leaves fullscreen; in a window it is ignored (Command-Q quits).
+    text = _text()
+    assert "!saver_mode && !relay_path) {\n                continue;" in text
+
+
+def test_escape_never_quits_during_shader_compilation():
+    # The compile splash pumps its own events: on the Mac it must follow the
+    # main loop's policy (Esc leaves fullscreen or is ignored), not quit.
+    text = _text()
+    start = text.index("int ncz_harness_splash_frame(")
+    body = text[start:text.index("\n}\n", start)]
+    apple = body.index("#ifdef __APPLE__")
+    quit_check = body.index("SDLK_ESCAPE) ||")
+    assert apple < quit_check
+    # A target state, so a second Esc or a key repeat cannot undo the first.
+    assert "if (now) g_splash_want_fs = 0;" in body
+    assert "if (!event.key.repeat) g_splash_want_fs = !now;" in body
+    assert "!saver_mode && !relay_path" in body
+    # The main loop applies a toggle queued during compilation.
+    assert "if ((bool)g_splash_want_fs != fullscreen) fs_toggle_pending = true;" in text

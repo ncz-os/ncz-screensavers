@@ -101,7 +101,8 @@ def test_higher_orders_reuse_disk_color_so_emission_and_beaming_apply():
     assert "u_density*u_disk_emission*turbulent" in SHADER
     assert "trans=0.;break;" in SHADER  # nearest opaque emitting surface
     assert "transport=sourceFlux*transportG4(dop,max(1.-1./max(r,1.001),.02))" in SHADER
-    assert "return transport*cA*edge" in SHADER
+    assert "return qgain*(transport*cA*edge" in SHADER
+    assert "vec3 res=qgain*(transport*cA*edge" in SHADER
     assert "float g=doppler*sqrt(max(metric,0.)/g_observer);float g2=g*g;return g2*g2;" in SHADER
     assert "cA*(emittedLuma/observedLuma)" in SHADER
 

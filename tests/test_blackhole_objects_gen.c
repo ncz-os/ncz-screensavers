@@ -33,7 +33,7 @@ static void test_fields(const bh_object *o)
 {
     BH_CHECK(*o->name && *o->type);
     BH_CHECK(o->mass_msun >= 0 && o->distance_pc >= 0 && o->redshift >= 0);
-    BH_CHECK(o->mass_msun == 0 || (o->mass_msun >= 5 && o->mass_msun <= 1e11));
+    BH_CHECK(o->mass_msun <= 1e11);
     BH_CHECK(o->spin_min >= 0 && o->spin_min <= o->spin_max && o->spin_max <= 0.998);
     BH_CHECK(o->inclination_min_deg >= 0);
     BH_CHECK(o->inclination_min_deg <= o->inclination_max_deg);
@@ -64,6 +64,8 @@ static void test_conf(const bh_object *o, const char *root)
     const char *mass = ncz_opts_get(&opts, "mass");
     if (o->mass_msun == 0)
         BH_CHECK(!strcmp(mass, "off"));
+    else if (o->mass_msun < 5)
+        BH_CHECK(!strcmp(mass, "auto"));
     else
         BH_CHECK(fabs(strtod(mass, NULL) - o->mass_msun) <= 1e-6 * o->mass_msun);
     ncz_opts_free(&opts);
@@ -89,9 +91,21 @@ static int caption_fits(const bh_object *o, int font, int w, int h)
 int main(int argc, char **argv)
 {
     BH_CHECK(argc == 2);
-    BH_CHECK(NGEN == 187);
-    BH_CHECK(NGEN + NHAND == 193);
+    BH_CHECK(NGEN == 188);
+    BH_CHECK(NGEN + NHAND == 194);
     test_unique_ids();
+    BH_CHECK(bh_object_find("lb-1") && bh_object_find("gaia-bh27"));
+    int seen[NGEN];
+    memset(seen, 0, sizeof seen);
+    for (unsigned seed = 0; seed < 8192; seed++) {
+        const bh_object *o = bh_object_for_scene("single", seed);
+        BH_CHECK(o && !strcmp(o->scene, "single"));
+        for (int j = 0; j < NGEN; j++) if (o == &bh_objects_gen[j]) seen[j] = 1;
+    }
+    for (int j = 0; j < NGEN; j++) {
+        const bh_object *o = &bh_objects_gen[j];
+        BH_CHECK(seen[j] == (!strcmp(o->scene, "single") && strcmp(o->catalog_id, "lb-1")));
+    }
     static const int sizes[][2] = {{1920, 1080}, {1280, 720}};
     int misfit[2] = {0, 0};
     for (int i = 0; i < NGEN; i++) {

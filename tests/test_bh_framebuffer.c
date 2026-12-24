@@ -16,7 +16,7 @@
 static GLuint shader(GLenum type,const char *src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,NULL);glCompileShader(s);
  GLint ok;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);
- if(!ok){char log[8192];glGetShaderInfoLog(s,sizeof log,NULL,log);fprintf(stderr,"%s\n",log);return 0;}return s;
+ if(!ok){char log[65536];glGetShaderInfoLog(s,sizeof log,NULL,log);fprintf(stderr,"COMPILE %d: %s\n",type,log);return 0;}return s;
 }
 int main(int argc,char **argv){
  CHECK(argc==2);
@@ -69,7 +69,9 @@ int main(int argc,char **argv){
  "fragColor=vec4(vec3(value),1.);}\n");
  GLuint vs=shader(GL_VERTEX_SHADER,"#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}"),fs=shader(GL_FRAGMENT_SHADER,src);CHECK(vs&&fs);
  GLuint prog=glCreateProgram();glAttachShader(prog,vs);glAttachShader(prog,fs);glLinkProgram(prog);
- GLint linked;glGetProgramiv(prog,GL_LINK_STATUS,&linked);CHECK(linked);glUseProgram(prog);
+ GLint linked;glGetProgramiv(prog,GL_LINK_STATUS,&linked);
+ if(!linked){char log[65536];glGetProgramInfoLog(prog,sizeof log,NULL,log);fprintf(stderr,"LINK: %s\n",log);}
+ CHECK(linked);glUseProgram(prog);
  BhtTable table;CHECK(bht_build(&table));GLuint tx[3];glGenTextures(3,tx);
  const char *names[]={"u_tr_forward","u_tr_inverse","u_tr_ends"};float *data[]={table.forward,table.inverse,table.ends};
  for(int i=0;i<3;i++){

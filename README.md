@@ -37,6 +37,12 @@ The light around a single black hole is computed from general relativity; most o
 [docs/BLACKHOLE-FIDELITY.md](docs/BLACKHOLE-FIDELITY.md) says what is simulated closely, where we take artistic
 licence, and where the data comes from.
 
+Minimum hardware is a mid-range GPU or iGPU.
+Low-end integrated graphics such as Intel Iris Xe can render it but are slow
+and are not a supported target.
+The first run of each scene compiles shaders for about 10 to 14 minutes. The
+result is cached afterwards, per scene.
+
 ![Black Hole](docs/screenshots/blackhole/black-hole-tidal-disruption.jpg)
 
 ## AI and this project

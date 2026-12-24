@@ -13,6 +13,14 @@ static inline double tidal_radius_ratio(double hole, double mass, double radius)
     return (695700. / 2.953250076) * radius * cbrt(hole / mass) / hole;
 }
 
+/* A Sun-like star reaches the horizon of a hole this heavy before the tide can
+ * tear it apart (the Hills mass, about 1.1e8 solar masses with the Newtonian
+ * tidal radius and the Schwarzschild horizon): it is swallowed whole. */
+static inline int bh_tde_swallows(double hole)
+{
+    return hole > 0 && tidal_radius_ratio(hole, 1., 1.) <= 1.;
+}
+
 /* Size and distance share units. Exaggerate the strain above onset. */
 static inline double stretch_factor(double mass_ratio, double size, double distance,
                                     double strength)

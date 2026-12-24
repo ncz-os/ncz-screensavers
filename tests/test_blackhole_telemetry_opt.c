@@ -64,8 +64,7 @@ static void test_table_row(void) {
     if (!d) return;
     ok(d->type == NCZ_OPT_BOOL, "telemetry is a boolean");
     ok(!strcmp(d->def, "true"), "telemetry defaults to true");
-    ok(strstr(d->label, "Telemetry") != NULL || strstr(d->label, "telemetry") != NULL,
-       "telemetry has a label");
+    ok(!strcmp(d->label, "Readouts"), "telemetry has a label");
     ok(d->desc[0] != 0, "telemetry has a description");
     /* The shared prefix and the underscore form give the env name. */
 }
@@ -87,6 +86,34 @@ static void test_default_on(void) {
     ok(ncz_opts_is_set(&o,"spin") && ncz_opts_get_float(&o,"spin")==0 &&
        bh_disk_edge(ncz_opts_get_float(&o,"spin"),-1)==3.f,"explicit zero spin uploads the original edge");
     ncz_opts_free(&o);
+}
+
+/* The scale reference has its own switch, on by default, read from every channel. */
+static void test_scale_reference(void) {
+    const ncz_opt_def *d = row("scale-reference");
+    ok(d && d->type == NCZ_OPT_BOOL && !strcmp(d->def, "true"), "scale-reference is a boolean, on by default");
+    ok(d && !strcmp(d->group, "Overlay"), "scale-reference is listed with the overlay settings");
+    char kf[] = "ncz-bh-scale-XXXXXX";
+    int fd = mkstemp(kf);
+    ok(fd >= 0, "temp key file");
+    if (fd < 0) return;
+    dprintf(fd, "[blackhole]\nscale-reference=false\n");
+    close(fd);
+    ncz_opts o;
+    resolve(&o, kf, NULL, 0);
+    ok(!ncz_opts_get_bool(&o, "scale-reference"), "blackhole.conf scale-reference=false is read");
+    ok(ncz_opts_get_bool(&o, "telemetry"), "and leaves the readouts on");
+    ncz_opts_free(&o);
+    setenv("NCZ_BLACKHOLE_SCALE_REFERENCE", "true", 1);
+    resolve(&o, kf, NULL, 0);
+    ok(ncz_opts_get_bool(&o, "scale-reference"), "the environment wins over the file");
+    ncz_opts_free(&o);
+    const char *a[] = {"--no-scale-reference"};
+    resolve(&o, NULL, a, 1);
+    ok(!ncz_opts_get_bool(&o, "scale-reference"), "the command line wins over the environment");
+    ncz_opts_free(&o);
+    unsetenv("NCZ_BLACKHOLE_SCALE_REFERENCE");
+    unlink(kf);
 }
 
 static void test_channels(void) {
@@ -168,7 +195,7 @@ static void test_contrast_row(void) {
     ok(strstr(d->label, "contrast") != NULL || strstr(d->label, "Contrast") != NULL,
        "telemetry-contrast has a label");
     ok(d->desc[0] != 0, "telemetry-contrast has a description");
-    ok(d->group && !strcmp(d->group, "Look"), "telemetry-contrast is in the Look group");
+    ok(d->group && !strcmp(d->group, "Overlay"), "telemetry-contrast is in the Overlay group");
 }
 
 static void test_contrast_channels(void) {
@@ -230,6 +257,7 @@ int main(int argc, char **argv) {
     test_contrast_row();
     test_default_on();
     test_channels();
+    test_scale_reference();
     test_contrast_channels();
     if (argc > 1) test_presets(argv[1]);
     if (fails) {

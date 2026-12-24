@@ -51,7 +51,9 @@ static int test_variant_index_lookup(void)
         0,             /* lite */
         0,             /* disk_streaks */
         0,             /* infall_sprite */
-        0              /* infall_camera */
+        0,             /* infall_camera */
+        0,             /* zoom_no_jet */
+        0              /* zoom_baked_noise */
     );
     
     if (idx < 0) return 0;
@@ -59,8 +61,37 @@ static int test_variant_index_lookup(void)
     /* Verify we can find it again */
     size_t count;
     const BhShaderVariant *variants = bh_warm_variants(&count);
-    if (idx >= (int)count) return 0;
+    if (idx >= (int)count || variants[idx].scene != BH_SC_SINGLE) return 0;
     
+    return 1;
+}
+
+static int test_zoom_variants(void)
+{
+    size_t count;
+    const BhShaderVariant *variants = bh_warm_variants(&count);
+    char buf[512];
+    for (int no_jet = 0; no_jet <= 1; ++no_jet) {
+        for (int baked = 0; baked <= 1; ++baked) {
+            int idx = bh_warm_variant_index(BH_SC_GALAXY, 0, 0, 0, 0, 0,
+                                            0, 0, 0, 0, no_jet, baked);
+            if (idx < 0 || (size_t)idx >= count) return 0;
+            BhShaderVariant v = variants[idx];
+            int len = bh_variant_defines(&v, buf, sizeof buf);
+            if (len < 0 || (size_t)len != strlen(buf)) return 0;
+            if ((strstr(buf, "BH_ZOOM_NO_JET") != NULL) != no_jet ||
+                (strstr(buf, "BH_ZOOM_BAKED_NOISE") != NULL) != baked) return 0;
+            if (no_jet && !strstr(buf, "#define BH_ZOOM_NO_JET 1\n")) return 0;
+            if (baked && !strstr(buf, "#define BH_ZOOM_BAKED_NOISE 1\n")) return 0;
+            if (bh_variant_defines(&v, buf, (size_t)len) >= 0) return 0;
+            if (!no_jet && !baked) continue;
+            v.infall_sprite = 1;
+            if (bh_variant_defines(&v, buf, sizeof buf) >= 0) return 0;
+            v.infall_sprite = 0;
+            v.scene = BH_SC_SINGLE;
+            if (bh_variant_defines(&v, buf, sizeof buf) >= 0) return 0;
+        }
+    }
     return 1;
 }
 
@@ -174,6 +205,7 @@ int main(void)
     
     TEST(test_warm_variants_count);
     TEST(test_variant_index_lookup);
+    TEST(test_zoom_variants);
     TEST(test_variant_defines_generation);
     TEST(test_runtime_gates_not_emitted_per_variant);
     TEST(test_variant_defines_with_kerr);

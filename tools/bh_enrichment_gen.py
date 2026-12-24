@@ -97,28 +97,41 @@ def pair(best, lo, hi, div, digits=4):
     return f(best / div), f" (+{f(hi / div)}/-{f(lo / div)})"
 
 
+MASS_SCOPES = {
+    "remnant": "remnant",
+    "southern-nucleus": "southern nucleus",
+    "jet-aligned-orbit": "jet-aligned orbit",
+    "compact-object": "compact object",
+}
+
+
 def fmt_mass(m):
+    scope = MASS_SCOPES.get(m.get("scope"))
+    suffix = f" ({scope})" if scope else ""
     if m.get("best_msun") is not None:
         _, name, div = scaled(m["best_msun"], MASS_UNITS)
         unit = (name + " Msun").strip()
         val, err = pair(m["best_msun"], m.get("err_lo_msun"), m.get("err_hi_msun"), div)
-        return f"{val}{err} {unit}"
+        return f"{val}{err} {unit}{suffix}"
     if m.get("lower_limit_msun") is not None:
         txt, name, div = scaled(m["lower_limit_msun"], MASS_UNITS)
-        return f"> {txt} {(name + ' Msun').strip()}"
+        return f"> {txt} {(name + ' Msun').strip()}{suffix}"
     if m.get("upper_limit_msun") is not None:
         txt, name, div = scaled(m["upper_limit_msun"], MASS_UNITS)
-        return f"< {txt} {(name + ' Msun').strip()}"
+        return f"< {txt} {(name + ' Msun').strip()}{suffix}"
     rng = m.get("range_msun") or (
         [m["range_lo_msun"], m["range_hi_msun"]] if m.get("range_lo_msun") is not None and m.get("range_hi_msun") is not None else None
     )
     if rng:
         t1, n1, d1 = scaled(rng[0], MASS_UNITS)
         t2, n2, d2 = scaled(rng[1], MASS_UNITS)
-        return f"{t1} to {t2} {(n2 + ' Msun').strip()}" if n1 == n2 else f"{t1} {n1} to {t2} {n2} Msun".replace("  ", " ")
+        if n1 == n2:
+            return f"{t1} to {t2} {(n2 + ' Msun').strip()}{suffix}"
+        return f"{t1} {n1} to {t2} {n2} Msun{suffix}".replace("  ", " ")
     if m.get("primary_best_msun") is not None:
-        txt, name, div = scaled(m["primary_best_msun"], MASS_UNITS)
-        return f"{txt} {(name + ' Msun').strip()} (primary)"
+        _, name, div = scaled(m["primary_best_msun"], MASS_UNITS)
+        val, err = pair(m["primary_best_msun"], m.get("err_lo_msun"), m.get("err_hi_msun"), div)
+        return f"{val}{err} {(name + ' Msun').strip()} (primary)"
     return ""
 
 
@@ -152,6 +165,9 @@ def fmt_incl(i):
 def fmt_z(z):
     if z.get("value") is None:
         return ""
+    if z.get("err_lo") is not None or z.get("err_hi") is not None:
+        val, err = pair(z["value"], z.get("err_lo"), z.get("err_hi"), 1.0)
+        return f"z = {val}{err}"
     err = f" +/- {num(z['err'], 2)}" if z.get("err") else ""
     return f"z = {z['value']:.5g}{err}"
 
@@ -209,13 +225,15 @@ def fields_for(o):
         if key == "distance":
             value, method = fmt_distance(b), b.get("method", "")
         elif key == "redshift":
-            value = fmt_z(b)
+            value, method = fmt_z(b), b.get("method", "")
         elif key == "mass":
             value, method = fmt_mass(b), b.get("method", "")
             if b.get("ci"):
                 method = f"{method}; interval: {b['ci']}" if method else f"interval: {b['ci']}"
         elif key == "spin":
             value, method = fmt_spin(b), b.get("method", "")
+            if not value and tags.get(key) == "contested" and method:
+                value = "model-dependent"
         elif key == "inclination":
             value, method = fmt_incl(b), b.get("what", "")
         elif key == "luminosity":
@@ -230,6 +248,12 @@ def fields_for(o):
         if not value:
             continue
         out.append((label, clip(value, VALUE_MAX), clip(method, METHOD_MAX), tags.get(key) or "unverified"))
+    emission = o.get("emission", {})
+    tag = tags.get("emission") or "unverified"
+    if emission.get("accretion"):
+        out.append(("OBSERVED EMISSION", clip(emission["accretion"], VALUE_MAX), "", tag))
+    if emission.get("epoch"):
+        out.append(("EMISSION EPOCH", clip(emission["epoch"], VALUE_MAX), "", tag))
     return out
 
 
@@ -243,6 +267,8 @@ def load_refs(path):
                 first = first.replace(" et al.", "").replace(" et al", "") + " et al."
             tail = f"doi:{r['doi']}" if r.get("doi") else (f"arXiv:{r['arxiv']}" if r.get("arxiv") else "")
             jr = r.get("journal") or "preprint"
+            if (r.get("verify_note") or "").lower().startswith("temporarily withdrawn"):
+                jr = "withdrawn preprint"
             refs[r["key"]] = clip(f"{first} {r['year']}, {jr}" + (f"; {tail}" if tail else ""), REF_MAX)
     return refs
 

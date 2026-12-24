@@ -4,6 +4,7 @@
 Run: python3 -m unittest discover -s launcher/tests -v
 """
 
+import argparse
 import importlib.machinery
 import importlib.util
 import json
@@ -13,6 +14,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
@@ -58,6 +60,25 @@ class ParserTests(unittest.TestCase):
 
 
 class EnvTests(unittest.TestCase):
+    def test_blackhole_fresh_cycle_and_legacy_palette(self):
+        schema = ET.parse(SCHEMA_XML)
+        for key in ("hack-options", "blackhole-color-mode"):
+            value = schema.find(f".//key[@name='{key}']/default").text
+            self.assertEqual(ns.parse_gvariant(value), ns.DEFAULTS[key])
+        opts = ROOT / "assets/screensaver-chooser/options"
+        with mock.patch.dict(os.environ, {"NCZ_SCREENSAVER_OPTIONS": str(opts)}):
+            env = ns.hack_option_env("blackhole_gles3", ns.DEFAULTS)
+            self.assertEqual(env["NCZ_BLACKHOLE_PALETTE"], "cygnus")
+            sequence = env["NCZ_BLACKHOLE_CYCLE_PALETTES"].split(",")
+            self.assertEqual(sequence[0], "cygnus")
+            self.assertIn("eht", sequence)
+            self.assertLess(len(sequence) * float(env["NCZ_BLACKHOLE_CYCLE_INTERVAL"]),
+                            float(env["NCZ_BLACKHOLE_SCENE_ROTATE"]))
+            for choice in ("stylized", "kipthorne", "cygnus", "eht"):
+                settings = {**ns.DEFAULTS, "blackhole-color-mode": choice}
+                env = ns.hack_option_env("blackhole_gles3", settings)
+                self.assertEqual(env["NCZ_BLACKHOLE_PALETTE"], choice)
+
     def test_blackhole_telemetry_bridge(self):
         # The schema-level key seeds the `telemetry` option when hack-options
         # does not already carry it; an explicit hack-options value wins.
@@ -273,6 +294,51 @@ class HackOptionTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"NCZ_BLACKHOLE_PALETTE": "eht"}):
             env = ns.hack_option_env("blackhole_gles3", {})
         self.assertIn("palette", env["NCZ_HACK_PINNED"].split(","))
+
+    def test_scene_and_preset_with_another_scene(self):
+        hack = "blackhole_gles3"
+        opts = ROOT / "assets/screensaver-chooser/options"
+
+        def env(stored, overrides=None):
+            out = ns.hack_option_env(hack, {"hack-options": {hack: stored}}, overrides)
+            pins = out["NCZ_HACK_PINNED"].split(",")
+            for name in ("scene", "preset"):
+                self.assertEqual(name in pins, f"NCZ_BLACKHOLE_{name.upper()}" in out)
+            return out.get("NCZ_BLACKHOLE_SCENE"), out.get("NCZ_BLACKHOLE_PRESET")
+
+        with mock.patch.dict(os.environ, {"NCZ_SCREENSAVER_OPTIONS": str(opts)}):
+            self.assertEqual(ns.preset_scene(hack, "ton-618"), "quasar")
+            self.assertEqual(ns.preset_scene(hack, "ember"), "")
+            self.assertEqual(ns.preset_scene(hack, "../x"), "")
+            # a fresh install: a random scene and no object
+            fresh = ns.hack_option_env(hack, ns.DEFAULTS)
+            self.assertEqual(fresh["NCZ_BLACKHOLE_SCENE"], "random")
+            self.assertNotIn("NCZ_BLACKHOLE_PRESET", fresh)
+            ton = {"preset": "ton-618"}
+            self.assertEqual(env({**ton, "scene": "binary"}), ("binary", None))
+            self.assertEqual(env({**ton, "scene": "random"}), (None, "ton-618"))
+            self.assertEqual(env({**ton, "scene": "quasar"}), ("quasar", "ton-618"))
+            self.assertEqual(env({"preset": "ember", "scene": "binary"}), ("binary", "ember"))
+            self.assertEqual(env({"scene": "binary"}, ton), (None, "ton-618"))
+            self.assertEqual(env(ton, {"scene": "random"}), ("random", None))
+            self.assertEqual(env({}, {**ton, "scene": "binary"}), ("binary", "ton-618"))
+
+    def test_set_option_keeps_the_last_of_scene_and_preset(self):
+        hack = "blackhole_gles3"
+        opts = ROOT / "assets/screensaver-chooser/options"
+        stored = {hack: {"scene": "random", "scene-rotate": "300"}}
+
+        def put(name, value):
+            with mock.patch.object(ns, "load_settings", lambda: ({"hack-options": stored}, True)), \
+                 mock.patch.object(ns, "cmd_set", lambda key, v: stored.update(v) or 0):
+                ns.cmd_set_option(argparse.Namespace(hack=hack, name=name, value=value))
+            return {k: v for k, v in stored[hack].items() if k != "scene-rotate"}
+
+        with mock.patch.dict(os.environ, {"NCZ_SCREENSAVER_OPTIONS": str(opts)}):
+            self.assertEqual(put("preset", "ton-618"), {"preset": "ton-618"})
+            self.assertEqual(put("scene", "binary"), {"scene": "binary"})
+            self.assertEqual(put("preset", "ember"), {"scene": "binary", "preset": "ember"})
+            self.assertEqual(put("scene", "random"), {"scene": "random", "preset": "ember"})
 
     def test_overrides_beat_stored_and_legacy_color_fills_palette(self):
         settings = {

@@ -13,11 +13,9 @@ rm -rf "$stage"; mkdir -p "$stage/app"
 resver="$(printf '%s' "${ver#v}" | awk -F. '{printf "%d,%d,%d,0", $1+0, $2+0, $3+0}')"
 sdl="$build/ports/sdl"
 cp "$sdl"/blackhole_gles3.exe "$sdl"/SDL3.dll "$sdl"/libEGL.dll "$sdl"/libGLESv2.dll "$sdl"/d3dcompiler_47.dll "$stage/app/"
-# The settings helper is optional: only copy it when the build produced it.
-# An explicit if keeps the optional copy independent of set -e semantics.
-if [ -f "$sdl/blackhole_settings.exe" ]; then
-    cp "$sdl/blackhole_settings.exe" "$stage/app/"
-fi
+# The Start menu entry and the Settings button of Windows both open this program.
+[ -f "$sdl/blackhole_settings.exe" ] || { echo "package.sh: $sdl/blackhole_settings.exe is missing; run ports/settings/build-windows.sh" >&2; exit 1; }
+cp "$sdl/blackhole_settings.exe" "$stage/app/"
 cp -R "$sdl/shaders" "$sdl/presets" "$stage/app/"
 cp "$root/assets/screensaver-chooser/options/blackhole.tsv" "$stage/app/blackhole-options.tsv"
 cp "$root/LICENSE" "$stage/LICENSE.txt"

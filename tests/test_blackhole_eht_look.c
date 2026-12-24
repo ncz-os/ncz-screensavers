@@ -77,7 +77,7 @@ static void test_table_row(void) {
     ok(!strcmp(d->def, "false"), "eht-look defaults to false (off)");
     ok(!strcmp(d->group, "Look"), "eht-look is in the Look group");
     ok(d->label[0] != 0 && d->desc[0] != 0, "eht-look has a label and a description");
-    ok(strstr(d->label, "EHT look") != NULL, "eht-look label names the toggle");
+    ok(strstr(d->label, "Telescope blur") != NULL, "eht-look label names the toggle");
     ok(strstr(d->desc, "Sgr A*") != NULL && strstr(d->desc, "M87*") != NULL,
        "eht-look description names the holes it applies to");
 
@@ -108,7 +108,13 @@ static void test_defaults(void) {
 }
 
 static void test_four_case_parsing(void) {
-    char kf[] = "/tmp/bh-eht-look-XXXXXX";
+    /* Fleet /tmp can be out of inodes; honor TMPDIR (meson sets it to the
+     * private test dir, which the offload runner keeps on a real disk). */
+    const char *tmpd = getenv("TMPDIR");
+    char kf[256];
+    int n = snprintf(kf, sizeof kf, "%s/bh-eht-look-XXXXXX",
+             tmpd && tmpd[0] ? tmpd : "/tmp");
+    if (n < 0 || (size_t)n >= sizeof kf) return;  /* truncated template */
     int fd = mkstemp(kf);
     ok(fd >= 0, "temp key file");
     if (fd < 0) return;

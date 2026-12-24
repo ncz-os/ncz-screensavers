@@ -32,3 +32,8 @@ option(
     'singularity-plugin-dir', type: 'string', value: '/opt/singularity/lib/singularity/plugins',
     description: 'Where Singularity loads plugins from.',
 )
+
+option(
+    'sdl-collection', type: 'boolean', value: false,
+    description: 'Build the complete screensaver collection when using the SDL backend.',
+)

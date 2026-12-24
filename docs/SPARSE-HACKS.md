@@ -53,4 +53,4 @@ black frame scores 0, so the floor still separates a working sparse scene from a
 `hacks.tsv` stays at four columns because the Vala chooser plugin requires exactly four.
 The gate change itself belongs to `tools/host-test-agent.py` (LEAD 2).
 
-Screenshots: `docs/hyprsaver-shots/sparse-hacks-chimera-2026-09-29.jpg`.
+Screenshots: `docs/hyprsaver-shots/sparse-hacks-2026-09-29.jpg`.

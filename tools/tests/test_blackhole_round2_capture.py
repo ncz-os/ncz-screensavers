@@ -69,6 +69,9 @@ def capture(tmp_path_factory):
                 f"--capture-size={size[0]}x{size[1]}",
                 "--capture-supersample=1",
                 "--telemetry=false",
+                "--promo=off",
+                "--facts=off",
+                "--catalog-object=off",
                 "--infall=off",
                 "--seed=12345",
                 *args,
@@ -78,6 +81,7 @@ def capture(tmp_path_factory):
             capture_output=True,
             text=True,
             timeout=90,
+            check=False,
         )
         unavailable = (
             "surfaceless EGL unavailable",
@@ -111,6 +115,27 @@ def capture(tmp_path_factory):
 def display_luma(rgb):
     r, g, b = rgb
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def test_cygnus_lobes_on_opening_frame(capture, tmp_path):
+    # A stale installed shader used to give a valid host with no jet.
+    # Start outside the checkout to cover shader selection as well as the
+    # catalog, layer mask, uniforms, lens, projection and display transform.
+    (pixels,) = capture(
+        "cygnus-opening", "--scene=galaxy-zoom", "--galaxy-object=cygnus-a",
+        "--capture-at=0", "--randomize=off", "--data-screen=false",
+        "--caption=off", "--star-density=0", "--nebula=0",
+        rgb=True, root=tmp_path, env_extra={"XDG_CONFIG_HOME": str(tmp_path)},
+    )
+    width, height = SIZE
+    for side in (-1, 1):
+        outer = [
+            rgb for i, rgb in enumerate(pixels)
+            if .22 * width < side * (i % width - width/2) < .44 * width
+            and abs(i // width - height/2) < .39 * height
+        ]
+        assert sum(display_luma(p) > .20 for p in outer) > 150
+        assert sum(display_luma(p) > .75 for p in outer) > 4
 
 
 def metrics(pixels):
@@ -201,35 +226,43 @@ PRESET_SAMPLES = [(seed, time) for seed in (12345, 7, 99) for time in (0, 6, 10)
 # Measured GPU frame means (software EGL, 320x180, capture supersample 1).
 # The sweep camera frames differ strongly per seed, so each sample carries
 # its own reference; +-8% catches exposure-gain mutations (a 44% gain cut
-# moves the mean about 20%) while tolerating renderer rounding.
+# moves the mean 19 to 24%) while tolerating renderer rounding.
+# The scene is pinned: these presets leave it random, and what a seed picks
+# changes with the scene list. Measured again on 2026-12-22 for the folded
+# disk, the mass-dependent disk size and the clumped disk structure.
 EMBER_MEANS = {
-    (12345, 0): 0.2321,
-    (12345, 6): 0.2361,
-    (12345, 10): 0.2384,
-    (7, 0): 0.1642,
-    (7, 6): 0.1654,
-    (7, 10): 0.1672,
-    (99, 0): 0.2046,
-    (99, 6): 0.2057,
-    (99, 10): 0.2056,
+    (12345, 0): 0.2114,
+    (12345, 6): 0.1946,
+    (12345, 10): 0.2252,
+    (7, 0): 0.2138,
+    (7, 6): 0.1921,
+    (7, 10): 0.1902,
+    (99, 0): 0.1301,
+    (99, 6): 0.0901,
+    (99, 10): 0.0824,
 }
 FROST_MEANS = {
-    (12345, 0): 0.2122,
-    (12345, 6): 0.2159,
-    (12345, 10): 0.2179,
-    (7, 0): 0.1441,
-    (7, 6): 0.1445,
-    (7, 10): 0.1459,
-    (99, 0): 0.2037,
-    (99, 6): 0.2037,
-    (99, 10): 0.2037,
+    (12345, 0): 0.2094,
+    (12345, 6): 0.1900,
+    (12345, 10): 0.2226,
+    (7, 0): 0.2112,
+    (7, 6): 0.1882,
+    (7, 10): 0.1861,
+    (99, 0): 0.1514,
+    (99, 6): 0.1114,
+    (99, 10): 0.1039,
 }
 
 
 @pytest.mark.parametrize(("seed", "time"), PRESET_SAMPLES)
 def test_ember_preset_exposure(capture, seed, time):
     (pixels,) = capture(
-        "ember", "--preset=ember", f"--seed={seed}", f"--capture-at={time}", rgb=True
+        "ember",
+        "--preset=ember",
+        "--scene=single",
+        f"--seed={seed}",
+        f"--capture-at={time}",
+        rgb=True,
     )
     mean, *_ = metrics(pixels)
     expected = EMBER_MEANS[(seed, time)]
@@ -242,7 +275,12 @@ def test_ember_preset_exposure(capture, seed, time):
 @pytest.mark.parametrize(("seed", "time"), PRESET_SAMPLES)
 def test_frost_preset_exposure(capture, seed, time):
     (pixels,) = capture(
-        "frost", "--preset=frost", f"--seed={seed}", f"--capture-at={time}", rgb=True
+        "frost",
+        "--preset=frost",
+        "--scene=single",
+        f"--seed={seed}",
+        f"--capture-at={time}",
+        rgb=True,
     )
     mean, *_ = metrics(pixels)
     expected = FROST_MEANS[(seed, time)]
@@ -278,13 +316,35 @@ def test_hybrid_foreground_disk_inside_shadow(capture, preset):
     print(f"{preset} shadow foreground luma {disk:.6f}, disk off {background:.6f}")
 
 
+@pytest.mark.parametrize(
+    "scene,time", (("binary", 16), ("three-body", 16), ("merger", 57), ("merger", 66))
+)
+def test_empty_multiple_lens_has_no_outline(capture, scene, time):
+    # Even maximum wave amplitude cannot inject radiance or paint the shadow.
+    (off,) = capture(
+        f"{scene}-empty-{time}",
+        f"--scene={scene}",
+        f"--capture-at={time}",
+        "--palette=stylized",
+        "--layers=none",
+        "--ripples=2",
+        "--disk-emission=0",
+        "--jet=0",
+        "--stars=off",
+        "--nebula=0",
+        "--environment=off",
+        "--flight-dust=off",
+        "--sky-extras=off",
+        "--background-detail=off",
+        rgb=True,
+    )
+    assert max(map(display_luma, off)) < 0.05
+
+
 @pytest.mark.parametrize("preset", ("ember", "frost"))
-def test_hybrid_ring_gated_on_kerr_ray(capture, preset):
-    # The neutral foreground ring sits at the Schwarzschild critical impact and
-    # only follows a circular shadow. kerrRay reads the CPU-uploaded u_kerr_ray:
-    # 0 here (circular Schwarzschild shadow) renders the ring; forcing 1 via
-    # NCZ_BH_KERR_RAY (the state the Kerr ray-tracing row uploads) must suppress
-    # it. This proves the gate is driven by real uniform state, not a constant.
+def test_empty_hybrid_lens_has_no_outline(capture, preset):
+    # The old neutral critical-curve overlay lit empty rays independently
+    # of the gas. With every light source off, the whole image must be dark.
     options = (
         f"--preset={preset}",
         "--capture-at=0",
@@ -295,23 +355,28 @@ def test_hybrid_ring_gated_on_kerr_ray(capture, preset):
         "--bloom=0",
         "--fringe=0",
     )
-    (on,) = capture(f"{preset}-ring-kerr0", *options, rgb=True)
     (off,) = capture(
-        f"{preset}-ring-kerr1", *options, rgb=True, env_extra={"NCZ_BH_KERR_RAY": "1"}
+        f"{preset}-empty",
+        *options,
+        "--scene=single",
+        "--disk-emission=0",
+        "--stars=off",
+        "--nebula=0",
+        "--environment=off",
+        "--infall=off",
+        rgb=True,
     )
-    # u_kerr_ray gates only the neutral-ring block, so any pixel difference
-    # between these two otherwise-identical renders is exactly the ring being
-    # suppressed. (The ring mixes toward a fixed HDR white, so it can brighten
-    # or dim a pixel; compare raw pixels rather than assuming a direction.)
-    changed = sum(a != b for a, b in zip(on, off))
-    assert changed > 0, "kerrRay gate did not suppress the neutral ring"
-    print(f"{preset} neutral-ring pixels changed by kerrRay gate: {changed}")
+    assert max(map(display_luma, off)) < 0.05
 
 
 @pytest.mark.parametrize("preset", ("ember", "frost"))
 def test_hybrid_display_luma_ratio(capture, preset):
+    # Clumps and spiral arms also make one side of a frame brighter. Reversing
+    # the spin swaps the approaching side and leaves that structure in place
+    # at t=0, so the geometric mean of the two ratios is the Doppler part.
     options = (
         f"--preset={preset}",
+        "--scene=single",
         "--capture-at=0",
         "--flyby=sweep",
         "--sweep-range=0",
@@ -320,10 +385,19 @@ def test_hybrid_display_luma_ratio(capture, preset):
         "--bloom=0",
         "--fringe=0",
     )
-    (on,) = capture(f"{preset}-ratio", *options, rgb=True)
+    (forward,), (reverse,) = (
+        capture(
+            f"{preset}-ratio-{direction}",
+            *options,
+            f"--spin-direction={direction}",
+            rgb=True,
+        )
+        for direction in ("prograde", "retrograde")
+    )
     (off,) = capture(f"{preset}-ratio-off", *options, "--disk-emission=0", rgb=True)
-    luma = list(map(display_luma, on))
-    background = list(map(display_luma, off))
+    forward, reverse, background = (
+        list(map(display_luma, frame)) for frame in (forward, reverse, off)
+    )
     width, height = SIZE
     ratios = []
     for y in range(height):
@@ -333,11 +407,9 @@ def test_hybrid_display_luma_ratio(capture, preset):
             if not 30**2 < (x - 159.5) ** 2 + (y - 94) ** 2 <= 65**2:
                 continue
             left, right = y * width + x, y * width + width - 1 - x
-            if (
-                min(luma[left], luma[right]) > 0.10
-                and max(background[left], background[right]) < 0.05
-            ):
-                ratios.append(luma[right] / luma[left])
+            lit = (forward[left], forward[right], reverse[left], reverse[right])
+            if min(lit) > 0.10 and max(background[left], background[right]) < 0.05:
+                ratios.append((lit[1] / lit[0] * lit[2] / lit[3]) ** 0.5)
     assert len(ratios) > 1000
     median = statistics.median(ratios)
     print(
@@ -450,10 +522,12 @@ def test_frost_scene_tint_is_steel_not_cygnus(capture, preset):
 
 def test_faithful_exposure(capture):
     # Isolate the thermal disk exposure from unrelated jet emission.
-    options = ("--palette=faithful", "--inclination=70", "--jet=0")
+    options = ("--palette=faithful", "--scene=single", "--inclination=70", "--jet=0")
     default = metrics(capture("default", *options, rgb=True)[0])
     print(f"default: mean, p99, p99.9, max RGB, clipped = {default}")
-    assert 0.15 <= default[0] <= 0.30 and 0.50 <= default[1] <= 0.85, default
+    # Measured 2026-12-22: mean 0.1414, p99 0.8867. A 44% exposure cut gives
+    # 0.104 and 0.802, a gain of 1.8 gives 0.186 and 0.948.
+    assert 0.13 <= default[0] <= 0.155 and 0.84 <= default[1] <= 0.93, default
     spinning = []
     for spin in (0, 0.9, 0.998):
         measured = metrics(
@@ -587,6 +661,7 @@ def test_infall_colour_motion_and_coverage(capture):
     import colorsys
 
     options = (
+        "--scene=single",
         "--mass=1000000",
         "--palette=thermal",
         "--flyby=random",
@@ -689,7 +764,7 @@ def test_infall_preset_resolution():
 
     for name, mass, distance in (
         ("m87-star", 6.5e9, 16.8),
-        ("sagittarius-a-star", 4.154e6, 0.008178),
+        ("sagittarius-a-star", 4.297e6, 0.008277),  # GRAVITY 2022
     ):
         preset = config(f"--preset={name}")
         assert float(preset["mass"]) == mass

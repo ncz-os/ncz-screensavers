@@ -86,6 +86,6 @@ def test_a_budget_trip_never_removes_the_victim_or_the_disk():
 
 
 def test_mali_is_classed_by_core_not_by_name():
-    body = SRC[SRC.index('static int bh_renderer_is_lite('):SRC.index('static int bh_lite(void){')]
+    body = (ROOT / 'src/bh_gpu_class.h').read_text()
     assert 'immortalis' in body and '"g72"' in body
-    assert body.index('strcasestr(r,"mali"))return') < body.index('for(int i=0;bh_lite_names[i];i++)')
+    assert body.index('strcasestr(r, "mali"))') < body.index('return bh_gpu_named(r, names);')

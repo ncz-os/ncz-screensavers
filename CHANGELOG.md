@@ -4,6 +4,336 @@ Release history of `ncz-screensavers` (engine, launcher and lock-hosted feed).
 The Debian changelog in `debian/changelog` carries the same entries in package
 form, plus every release before 0.8.10.
 
+## ncz-screensavers 0.8.42 (2026-12-24)
+
+- Black Hole: the text on screen is finished public text, lines break between
+  words, and several statements about published work are corrected.
+
+## Black Hole 0.1.13 (Windows installer, Linux download) / ncz-screensavers 0.8.41 (2026-12-23)
+
+- Linux download that needs no package manager: the engine, the settings app,
+  looks and libraries in one folder, for 64-bit PCs and Arm.
+- The Windows installer always carries the settings app. The build stops when it
+  is missing.
+- Windows: turning off the data screen in the settings app now also applies when
+  Windows starts the screensaver.
+- Windows: preparing the graphics during installation now ends by itself. It ran
+  until a time limit, and a silent install left it running.
+- Windows: installing or removing Black Hole while it runs no longer leaves a mix
+  of old and new files. The installer closes the saver first.
+- When the ray marcher cannot be built, the voxel engine takes over for that
+  session instead of ending the saver. On Windows this also happens when the
+  build takes longer than 30 seconds; it then goes on in the background for a
+  later start.
+- Windows: a dismissed saver ends at once, also while it prepares its graphics.
+- Windows: with the ray marcher the picture no longer stands still for half a
+  minute, 20 seconds after the start.
+- The voxel engine holds a steady 60 frames per second, or 30 where 60 would
+  cost too much of the picture. It draws fewer cells first and lowers the
+  resolution second. New options `voxel-quality`, `voxel-fps` and
+  `voxel-resolution` pin each part; all are `auto` by default.
+- On weak integrated graphics (Intel except Arc, small Radeon, Apple A-series,
+  most phone-class GPUs) the engine setting `auto` always uses the voxel
+  engine. The ray marcher is too slow there, and is no longer compiled at start
+  or by the installer, which took minutes. A named engine still wins.
+  `docs/BLACKHOLE-ENGINE-DEFAULTS.md` lists the rules.
+- With `kerr=on` (ray-traced spin) `auto` stays on the ray marcher.
+- Text keeps its normal size when the picture is drawn at a lower resolution. At
+  a quarter of the resolution an object's name used to cover the hole.
+- Two merging black holes without gas show against a brighter sky. The picture
+  was almost black.
+- Data screen: a spin drawn against the disk keeps its minus sign, as in the
+  corner text, and is marked illustrative.
+- Data screen: the time rate is no longer cut off, and long labels no longer run
+  into their values.
+- Every palette draws its whole disk in both engines. The voxel engine showed no
+  disk with `lilac`, and the ray marcher left out the part of the disk in front
+  of the hole with `lilac` and the 12 holiday palettes.
+- Data screen: the line about an object's home is a plain sentence, and the
+  catalog text uses US spelling.
+- macOS: a website installer with the menu bar helper, the settings app and an
+  uninstaller.
+
+## Black Hole: corner readouts
+
+- The scrolling line and the facts keep two characters of space to the bottom
+  corner readouts at every resolution and scale. The gap was a fixed number of
+  pixels, too small from 1440p up, and the clip of the scrolling line had no
+  effect, so its text came out over the clock and the object's name.
+- The GPU readout shows only the name of the GPU: "AMD Radeon 780M", not
+  "AMD Radeon 780M (radeonsi,".
+- The size reference (San Francisco, the Sun, Neptune's orbit and so on) is a
+  thin ring of its true size with a dimension line, and the label gives the size
+  in kilometers and miles. A reference of a few pixels is not enlarged; an arrow
+  points at it.
+- Quasars without known jets (J0529-4351, J2157-3602, ULAS J1120+0641,
+  APM 08279+5255, CID-947, Poniuaena) have a bright disk and a wind blowing off it. The
+  galaxy zoom gave them two jets. H1821+643 has a faint radio jet and keeps it.
+  TON 618 is radio-loud: its jets are a model, no large ones have been imaged.
+  A saved jet setting no longer adds jets to an object that has none.
+- A galaxy zoom started from an object's preset ends on that object's own hole.
+- `render=auto` lets the ray marcher and the voxel engine take turns on a fast
+  system, one scene each. `render=alternate` does so on every system. Heat and
+  slow frames still move a system to the voxel engine.
+- The flight plan timer is gone. The package enabled it by mistake; every five
+  minutes it replaced the Black Hole look, scene and camera and erased the options
+  of all other savers. An upgrade stops it, and the next login removes the values
+  it left. Options of other savers that it erased cannot be brought back.
+  `ncz-bh-flightplan-rotate` can still be run by hand and keeps every choice.
+- Settings page: "Reset all" returns to the shipped options and colors, and every
+  look has its own swatch.
+- A preview ends on mouse movement, a click or the wheel, not only on a key.
+
+## Black Hole: detailed voxel view
+
+- The voxel view draws fine lensed cells in place of blocks, in all seven
+  scenes, with the jets, companion star, galaxy shapes and radio hosts of the
+  ray marcher and the same corner readouts and scale reference. It is what a
+  16-inch 2019 MacBook Pro starts on and what heat switches any machine to.
+- New engine setting: auto (default), raymarch, voxel. Auto also moves to the
+  cells where the ray marcher cannot hold 20 frames a second and the cells are
+  faster, and goes back when the machine is cool.
+- The old blocks remain only under the voxel setting, on a GPU that cannot
+  build the cells. Auto and heat keep the ray marcher there.
+
+## Black Hole: 30 frames a second on the Mac
+
+- The picture goes below half the display's resolution when a scene would
+  otherwise miss 30 frames a second, down to about 1300x740 on a 4K display.
+  Half resolution is kept where it can hold 30, and sharpness comes back when
+  there is room.
+- A warm Mac no longer keeps the slow form of a scene's shader. The faster form
+  is built and used, and the resolution is still adjusted, at every heat level.
+- A scene starts small and smooth, and sharpens after a few seconds when its
+  faster shader is ready.
+- One hitch while the faster shader is tried no longer drops it for the scene.
+- Auto moves to the cells below 27 frames a second, once resolution and detail
+  have nothing left to give.
+
+## Black Hole: the Mac idle helper has a menu bar icon
+
+- The helper that starts the view after a time without input shows an icon in
+  the menu bar. Its menu starts the view at once, opens the Black Hole
+  settings, pauses the idle start, or quits the helper until the next login.
+- The view it starts covers the Dock and the menu bar on every display and in
+  every Space, takes the focus and hides the pointer.
+- That view runs at full speed. macOS treated it as background work, which took
+  a scene from 60 frames a second to 6 and its start to 14 seconds.
+
+## All savers: right size on scaled displays
+
+- A full-resolution picture on a scaled (HiDPI) output is shown at the right
+  size. On a 2x display it was drawn twice too large, with the center off to
+  one corner. Without the compositor's viewporter, whole scales use the buffer
+  scale and fractional ones the logical size.
+
+## Black Hole: sizes against the horizon
+
+- The scale reference says what it measures. The count is across the event
+  horizon; the dark disk on screen is the shadow, 2.6 times as wide, and a new
+  label line says so. The drawn ring was already the right size against the
+  shadow at every distance, lens and frame shape checked.
+- With two or three holes the corner readout calls the mass a total and gives
+  the Schwarzschild radius of one hole ("each", or "largest"), the hole the
+  scale reference marks. It gave the radius of the total mass before.
+- The tidal disruption scene no longer tears a Sun-like star apart at a hole
+  above about 100 million solar masses, where the star is swallowed whole. It
+  did when a mass or a preset such as TON 618 was set with `tidal` off.
+- The spin readout keeps the value and unit of the disk's inner edge on a long
+  line ("edge 4.3" was 4.36 Rs with the unit cut off), shows a retrograde disk
+  as a negative spin with the Kerr image too, and prints a radius above
+  1,000 AU as "1.3K AU".
+- Catalog: 4U 1543-47 mass range 8.4 to 10.4 solar masses; MWC 656 marked as
+  disputed with no mass (newer spectra find no black hole); GW231123 component
+  masses 137 and 101; M33 X-7 range includes the 11.4 of its caption; NGC 6240
+  mass marked model-dependent; TON 618 note on the lower published value.
+- Galaxy zoom: the 200 pc ring is the dense ring inside the Central Molecular
+  Zone, not the whole zone. TON 618 preset text no longer says it tears stars
+  apart.
+
+## Black Hole: the galaxy zoom moves at once
+
+- The dive starts with the first frame and the galaxy turns from the first frame,
+  in the sense in which its arms trail. The zoom used to hold the wide view still
+  for 12.8 seconds and to turn only near the hole.
+- The picture appears sooner. The table of light paths is computed on all cores,
+  the zoom no longer waits for a specialized shader on macOS, and the remaining
+  shader work happens before the first picture instead of freezing it later.
+  The scene clock starts with the first visible picture.
+
+## Black Hole: the galaxy zoom ends at a real quasar
+
+- The black hole at the end of the galaxy zoom is drawn like the one in the
+  quasar scene: a thin ragged disk of infalling gas, white-hot inside, with its
+  far side bent over a black shadow. It was a smooth ring before. The zoom takes
+  the settings from the preset of the object it flies to (TON 618, 3C 273, M87*,
+  Sagittarius A*) or from the Quasar preset, and draws with the same code.
+- The jets of that hole start at its poles and are bent and hidden by the same
+  laws as in the quasar scene. The long jet of Cygnus A and others has smooth
+  edges, and its knots are brighter instead of wider.
+- A flow setting saved for the single black hole no longer changes the zoom.
+
+## Black Hole: the scene you pick is the scene you get
+
+- A saved preset such as TON 618 no longer replaces the scene picked in
+  Settings. Picking a scene turns a preset with another scene off, and picking a
+  preset brings its scene. This holds in the macOS window, the Settings app for
+  Windows and macOS, the Singularity page and the launcher; older settings files
+  that hold both start the chosen scene.
+- The settings windows show what is in effect. Settings that a preset decides
+  show the preset's value and are gray.
+- The random scene stays random on a GPU where every scene was once marked as
+  too slow. It always showed the single black hole before.
+- Saving in the macOS window no longer adds a blank line to the file each time.
+
+## Black Hole: macOS 26 and screen saver mode
+
+- The macOS app, its libraries and the screen saver are built for macOS 26.0.
+  The app needed the macOS of the build machine before. `build-deps.sh` builds
+  the bundled libraries, and packaging stops when a file needs a newer macOS
+  than the Info.plist says (`ports/macos/check-min-macos.sh`).
+- "Start as a screen saver after" works again after the app was replaced by a
+  copy with another kind of signature, such as TestFlight by a direct download.
+  The app checks its background helper at launch and when the setting is
+  applied, and registers it again when it is out of date or does not start.
+- The screen saver no longer drops to about half its frame rate on 4K displays.
+  Each frame is submitted to the GPU before the one before it is read back; the
+  binary, merger, three-body and tidal scenes were slow on most launches.
+
+## Black Hole: voxel view fixes
+
+- A capture of the voxel view in the single scene ran the flight optics pass
+  without a vertex buffer, which crashed some drivers. The voxel path no longer
+  runs it (the live voxel view never did).
+- Tidal disruption: the cube view now models a body wide enough for its debris
+  stream to stay in frame and return (an artistic mass ratio), shows the debris
+  in color instead of black and clipped white, and a still advances to its own
+  time.
+- The HUD no longer prints "pace 0.00" in the voxel view.
+- A still reads the object ticker at the capture time.
+
+## Black Hole: temperature sensors on CIX Sky1
+
+- Thermal protection now finds the CPU and GPU sensors on Sky1 boards. It
+  reported "sensor unavailable" there before and never slowed down.
+
+## Black Hole: NVIDIA GPU temperature
+
+- With the NVIDIA proprietary driver the GPU temperature was invisible to
+  thermal protection. It is now read through NVML, loaded at run time, and
+  only when the NVIDIA GPU is the one drawing.
+
+## Lock screen: thermal limits
+
+- A lock-renderer policy that set any `NCZ_FEED_*` thermal value switched Black
+  Hole's own limits off, so a hot machine kept drawing at 30 fps. Both now
+  apply and the stricter wins.
+- Back-off points: CIX Sky1 warm at 78 C and hot at 85 C; NVIDIA warm at 80 C
+  and hot at 87 C. Other CPU and AMD sensors keep their own limits.
+
+## Black Hole: sizes against the horizon
+
+- The scale reference, mass and radius readouts, tidal disruption and several
+  catalog entries are corrected so that sizes against the horizon are accurate.
+
+## Lock screen: mode "off"
+
+- With the saver mode set to "off" the lock-screen feed now starts nothing. It
+  used to pick a random saver.
+
+## Black Hole: M87* and Sagittarius A* framing
+
+- The two presets open on a long lens with more exposure, so the ring fills the
+  frame. The camera distance and light paths are unchanged.
+- Both pin a prograde flow. A random direction used to move the bright side
+  from launch to launch and could leave the ring small and faint.
+- M87* keeps its jet.
+
+## Black Hole: feeding quasar
+
+- The quasar scene and TON 618 show a hole that is feeding. Filaments and
+  clumps spiral in from a wide reservoir, heat from dull red to white and
+  vanish at the shadow. Six bodies are always on their way in at different
+  stages: giants and gas clouds are drawn out into streams that flare in the
+  disk, small stars disappear whole. The queue does not repeat.
+- Two bright, narrow, straight jets after images of Cygnus A, M87 and 3C 273:
+  a white spine in a blue sheath, compact knots moving outward, and hot spots
+  with lobes at the ends (`docs/BLACKHOLE-FIDELITY.md`).
+- New framing, low over the disk through a long lens, for the quasar presets
+  and for quasars chosen by scene rotation.
+- New option `scale-reference`, on by default, in every scene: something
+  familiar at its true size against the hole, from a city to Neptune's orbit
+  by mass. About 43 Solar Systems fit across the horizon of TON 618.
+- The feeding quasar is paced at an even 30 frames a second (24 at the least)
+  and uses the time for resolution. Other scenes keep 60.
+- The brown dust wall behind the quasar is much thinner. `torus-density`
+  restores it, and `folded-disk=off` keeps the plain disk.
+
+## Hive worker screensaver
+
+- The Hive screen lists the subscription seats (Codex, Freebuff,
+  Antigravity, Grok, Muse Code, Hanzo and any other the bus reports) between
+  the running and finished jobs: state, host, job and model for each.
+  Freebuff and the other expected seats stay listed, as `! OFFLINE`, when
+  nothing reports for them. `NCZ_HIVE_SEATS` sets the expected list. The
+  data comes from the job and agent documents the screen already reads.
+- One failed bus poll no longer dims the screen or raises the `STALE`
+  warning. That takes two failures in a row.
+- `hive_gles3`: a light Hive data screen in the Black Hole HUD's own style
+  (the same yellow pixel font and corner/marquee layout), showing this host's
+  worker state, fleet counts, running jobs and a ticker of recent completions
+  and failures. It reads the Hive bus with two read-only GETs (`/v1/jobs`,
+  `/v1/agents`) on a background thread, keeps the last good snapshot and marks
+  it STALE with its age when the bus fails, and redraws one to two times a
+  second.
+- The launchers prefer `hive_gles3` while this host has an active Hive worker
+  (build-busy marker, claimed job, or the worker unit), so hosts running
+  workers skip the heavy GL savers; `dev.ncz.screensaver` `hive-saver-policy`
+  (`auto`, `always`, `off`) controls the rule.
+- `hive_gles3`: the data screen now keeps moving and uses a green phosphor
+  look. The ticker scrolls at a steady rate, the job list scrolls as a marquee
+  or drifts in a slow wobble when it fits, all text orbits a few pixels every
+  60 seconds for burn-in protection, a block cursor blinks after the host
+  name, new rows type in and finished rows fade out. A slight glow and faint
+  scanlines are on by default. `dev.ncz.screensaver` `hive-saver-palette`
+  selects `phosphor` (default), `amber` (the Black Hole yellow) or `mono`
+  (white). Scroll and cursor are redrawn at a 10 fps cap (2 fps on battery or
+  a weak GPU class); the data itself refreshes at 1-2 fps.
+
+## Black Hole 0.1.12 (macOS and Windows installers, Linux package, Mac App Store) / ncz-screensavers 0.8.31 (2026-12-20)
+
+- Every option has a plain-English label and description, grouped into
+  Scene, Camera, Look, Jets, Sky, Image, Physics, Geometry, Overlay and
+  System. The settings windows on every platform read them.
+- New option `data-screen` (default on) turns the data screen on other
+  displays off. `flightplan` is a list of the real encounters.
+- macOS: one native Settings window (Command-comma in the app; Options... >
+  Open Settings in System Settings > Screen Saver), with Reset to Defaults.
+  It replaces the separate NCZ Black Hole Settings app, which the installer
+  now removes. Settings refuses mass and nebula values the renderer would
+  not start with.
+- macOS app: full screen and window (Control-Command-F, View menu); Esc
+  leaves full screen and no longer quits; data screens follow full screen;
+  restarts keep the window mode; Help menu with support and privacy links.
+- Mac App Store edition (NCZ Black Hole): the same app, sandboxed, with its
+  own screen saver mode that starts it after an idle time you choose.
+- Minimum hardware is a mid-range GPU or iGPU (operator decision, 2026-12-13).
+  Low-end integrated graphics such as Intel Iris Xe can render it but are
+  slow and are not a supported target.
+- Windows: the first run of each scene compiles shaders for about 10 to 14
+  minutes. The result is cached afterwards, per scene.
+- Lock-screen saver: when no `NCZ_SAVER_RENDER_DIV` or `lock-render-divisor` is
+  set, the feed picks the smallest render divisor (1-8) that keeps heavy scenes
+  under a per-scene pixel budget (1080 lines at the panel aspect, the Black
+  Hole scene cap for the GPU score, or 1.3 megapixels for the four heaviest
+  scenes on GPUs that are not strong), never below 960x540. When no scene
+  is pinned the rotation is active and the budget follows the heaviest scene
+  the rotation can show instead of the plain default. The startup log
+  names the divisor, render size, and why. Explicit settings still win.
+- Known issue: the 0.8.31 Linux packages were built without running the
+  test suite. One test (`blackhole-round2-capture`) needs re-measured
+  reference values; all other tests pass.
+
 ## Black Hole 0.1.11 (macOS and Windows installers, Linux package) / ncz-screensavers 0.8.30 (2026-12-18)
 
 - During a flight encounter the disk is drawn in the camera's frame in every
@@ -143,6 +473,22 @@ form, plus every release before 0.8.10.
 
 ## Unreleased
 
+- Black Hole: restore the telemetry overlay pieces a stacked-line carry had
+  dropped from `src/blackhole_overlay.c`: the ANGLE device-name parser, the
+  plain-unit readout formatters, the scene-size glyph scaling, the marquee and
+  the caption layout above the promo/fact stack (with its accuracy tag), the
+  promo-collision guard on the bottom corners, and the lifted-promo fit check.
+  The header still declared them and the engine's tests still called them, so
+  the carry broke the link and reverted the caption and marquee behaviour. The
+  instanced glyph pass and the R8 `.r` sampling the carry was meant to bring
+  are already in the restored file.
+- bh-verify: restore the repository check to `git rev-parse --resolve-git-dir`
+  (a linked worktree or submodule has `.git` as a file, which `[ ! -d ]`
+  refuses), the compare rule that excuses a test only when EVERY base round
+  failed it, the `setups_count_ok`/`setups_all_zero` guards on `verified`, and
+  globbing-safe word splitting in `normalize_path`. Four regression tests pin
+  each.
+
 - Black Hole: the EHT telescope blur is off by default for Sagittarius A* and
   M87* (both presets now ship `eht-beam=0`, keeping their palette and physics
   values). A new `eht-look` on/off toggle in the Look group turns the 20 µas
@@ -172,6 +518,148 @@ form, plus every release before 0.8.10.
 - Add opt-in mass-dependent tidal stretching, capture and debris in Black Hole.
   Use `--tidal=auto` or `--tidal=strong` to enable the model.
 - Add six named Black Hole objects with sourced estimates and optional captions.
+- Make the sky-object catalog generator build the notes it ships with.
+  `tools/bh_sky_catalog.py --check` exited 2 on eight of the thirty object
+  blocks: five on the Sources lines that say "Identifier not located in this
+  session" (now kept under a `not-located-` key, which states exactly what the
+  line is), two on caption numbers the notes state in their own prose but no
+  emitted column carries (the Crab's explosion year, the Vela remnant's age),
+  and one because the Coalsack is a dark nebula filed with the star clusters.
+  The two generated tables, `data/blackhole-sky-objects.tsv` and
+  `data/blackhole-sky-sources.tsv`, are now committed and the build writes
+  them.
+- Stop publishing a distance a note says must stay blank. The not-published
+  guard only fired when a bullet had no digits at all, so a bullet that said
+  "the row leaves distance blank" after mentioning a measurement still
+  published one: the Trifid got 0.24 pc, which is the SDSS-V paper's angular
+  *resolution*, and Centaurus A got 3,800,000 pc. The bullet's "Row:" clause
+  now decides the column, as the notes intend, so those rows and the Wild
+  Duck, Coalsack and G1 rows are empty and say why.
+- Let the "Row:" clause decide the angular-size and physical-size columns too,
+  the way it already decided the distance. The clause text lost its "Row:"
+  prefix before the value regex saw it, so the regex never matched and the
+  prose's first measurement won: the Veil published its 90-arcmin radius and
+  18-pc radius instead of the 180 arcmin and 36 pc its clause settles, Orion
+  published 85 arcmin instead of the 60 its bullet records, and Tycho's
+  distance ignored its "Row: 3600 pc" clause. The committed rows now carry
+  the clause's values, and `tools/tests/test_bh_sky_catalog.py` pins them.
+- Correct the Omega Centauri and Veil hero `caption_note`s: both outputs are
+  centre crops taken to the output's own aspect (2:1 and 1.5:1), not "square
+  centre crops". The crop and the downscale are stated separately so they are
+  not conflated: Omega Centauri's native 6310x3225 is already ~1.96:1, so the
+  2:1 crop trims only ~2% of the frame, and the Veil's 10681x7121 is already
+  ~1.5:1, so its 1.5:1 crop trims almost nothing; the large pixel reductions
+  (about 81% and 89% per axis) are the DOWNSCALE to 1200x600 and 1200x800, not
+  the crop. The provenance note in
+  `docs/research/sky-objects/hero-provenance.md` says the same.
+- Read an age from the value the note leads with, error term included.
+  "222 (+2/-3) +/- 15 Myr" is 222 Myr; the old rule read the systematic error
+  term's unit and published 15 Myr for the Wild Duck Cluster. The Butterfly
+  Nebula's age note is corrected from "0.0022 kyr" to "0.0022 Myr", which is
+  the 2,200-year event the same bullet describes.
+- Stop publishing a physical size or an age a note refuses to publish. The
+  physical-size and age parsers only skipped bullets matching "not published",
+  so a bullet that said "not derived", "the row does not derive it", "rather
+  than pretending it is a nebula size", or "so blank" still published the
+  prose's first measurement: the Helix, Pleiades and Vela got their DISTANCE
+  as a size, the Galactic Centre and Crab published numbers their notes call
+  "not read from a primary source" or "so blank", Carina published a half-mass
+  radius, and ten rows published a derived size despite "not derived". Five
+  rows published an age their notes mark blank (47 Tucanae, Cygnus X, G1, the
+  Galactic Centre field, the Pleiades). A bullet that refuses to publish now
+  stays blank, while a "Row:" clause that settles the column still publishes.
+- Keep a distance method's citation whole and consistent with its distance.
+  The method cell split at the period in "et al. <year>", truncating 19 of 30
+  cells mid-citation with an unclosed parenthesis ("(Woodley et al"); the
+  sentence split now ignores a ". " inside an open parenthesis. Tycho's method
+  also led with "4.0 kpc" while the row keeps 3600 pc; when a bullet designates
+  its method outright (`method "..."`) and the prose measurement contradicts the
+  settled distance, that designation is published instead.
+- Round 2 of the same review: no cell is ever cut mid-word, no column ever
+  shifts, and the two placeholder citations are completed. The 160-character
+  cap on a method cell was a hard slice, which cut the Rho Ophiuchi cell to
+  "a 4% measurem"; the cap now ends at the last word boundary at or before it.
+  The "Row:" clause scanner split at any "." or ";", which cut the Rosette
+  clause mid-word ("(Zhao et al. as read)"); the clause now ends only at a
+  sentence-ending ". " outside any open parenthesis. The Rosette and Carina
+  distance notes carry the placeholder "et al. as read" for a paper whose year
+  the sources line states; both now carry the year (Zhao et al. 2018, from
+  arXiv:1802.01069). A new test pins the committed table's shape: every row
+  has exactly the header's 20 tab-separated fields, so an edit that drops or
+  shifts a field (as round 1 did to tycho-snr, helix-nebula, g1-m31 and
+  galactic-centre-field) fails the suite instead of shipping.
+- Round 2 (second review): numeric cells are plain decimal, never scientific
+  notation. The Virgo cluster core's distance shipped as "1.607e+07", which
+  reads as a removed or corrupted value to anyone skimming the table; the
+  value was present all along (16.07 Mpc = 16,070,000 pc, the note's own Row
+  clause) and now ships as "16070000". `_fmt_num()` emits plain decimal for
+  every numeric cell, a test rejects an exponent in any committed cell, and a
+  per-row test pins the five rows the review named: Tycho's 3600 pc, the
+  Virgo core's 16,070,000 pc, and the Veil's 725 pc distance / 180 arcmin /
+  36 pc are all in their own columns. No column was ever deleted: the schema
+  is a fixed 20 columns, and a value a note refuses to publish is an empty
+  cell in that value's own column, with the distance_method column carrying
+  "not published in the sources read" so the emptiness is explained. The
+  g1-m31 star count was never 45 and its distance never 12000 in any shipped
+  version of the table (45 is the refused physical size, 12000 the refused
+  age in Myr); both are pinned empty with the note wording that refuses them.
+- Round 2 (third review): the numeric formatter and the cap are hardened, and
+  the schema test distinguishes a refused empty from a shift. `_fmt_num()`
+  keeps the catalog's 6 significant digits at every magnitude and falls back
+  to more fixed decimals for a value below the fixed-decimal range instead of
+  stripping it to "0". `cap_method()` documents and pins the rfind boundary:
+  a space exactly at the cap is not a cut point, and a phrase with no space
+  within the cap falls back to the hard slice. `_method_contradicts_distance`
+  catches IndexError as well, so a future regex-group edit cannot crash the
+  build. The Pleiades caption's "about 390 light-years" is the rounded
+  light-year equivalent of the 120.3 pc column (392.4 ly), which
+  `check_caption` allows by design; the row is pinned as consistent. The
+  schema test now allowlists the value columns whose emptiness is legitimate
+  (a refused value) and fails on an empty identity/morphology/confidence/
+  sources/caption cell or a value column holding the wrong kind of content,
+  so a shift cannot pass and a valid refusal cannot fail.
+- Round 2 (fourth review): the parenthesis fix closes every open parenthesis,
+  and the schema test has one source of truth. The dangling-parenthesis fix
+  appended a single ")" when a cut left a "(" open, which left a nested
+  citation like "(Woodley (2007)" with its inner parenthesis dangling; it now
+  appends one ")" per open parenthesis, so the cell is balanced at any depth.
+  The schema test now fails a blank line with a clear message instead of a
+  confusing identity-shift error, and cross-checks the committed file against
+  the generator's own rendered text (render_objects), so the row count and
+  the fields are validated against the build rather than two different reads.
+- Round 2 (fifth review): the Pillars' quoted agency distance is reconciled
+  with the precise value in a test. The review read distance_pc 2146.21 and
+  the method text "7,000 light-years, that is 2,150 pc" as a discrepancy;
+  they are the same distance two ways -- 2146.21 is 7,000 light-years
+  converted at 0.306601 pc/ly (the precise value the row records), "2,150 pc"
+  is the agency page's own rounded figure quoted verbatim, and the caveats
+  carry the reconciliation ("the agency page rounding, not a parallax"). A
+  new test pins that 2146.21 equals 7000 ly in pc, that the method quotes the
+  agency's 2,150 pc, and that the caveats explain the rounding, so the two
+  figures cannot drift apart silently. The other data-integrity claims
+  (g1-m31, galactic-centre-field, helix-nebula, tycho-snr, virgo-cluster-core
+  "removed values") were re-verified: every row carries 20 fields, tycho-snr
+  keeps 3600 in distance_pc with the designated method in distance_method,
+  and virgo-cluster-core is present with 16070000 in plain decimal. No TSV
+  change was needed.
+- bh-verify: match the unpadded tmpfs magic again. A rewrite dropped
+  `0x1021994` and `01021994` from the `stat -f -c %T` tmpfs case, so a system
+  whose stat prints `%#x` without leading zero-padding would miss the tmpfs
+  scratch guard. All four spellings of TMPFS_MAGIC map to tmpfs again, and a
+  regression test pins each.
+- Validate the hero table the way its own rows are built. A centre crop only
+  removes pixels, so it cannot stretch an image: the rule that rejected a 1:1
+  trim of a 0.96:1 native was wrong, and the schema's fixed 1:1/2:1 aspect
+  labels could not describe the committed table at all. The aspect column now
+  states the aspect the output really has (Carina 2.06:1, Veil 1.5:1), a crop
+  that removes most of the frame must say so in `caption_note`, and
+  `data/blackhole-sky-hero.tsv` passes `check_heroes` for all six rows.
+- Add `tools/tests/test_bh_sky_catalog.py`, registered as the `bh-sky-catalog`
+  meson test when `pytest` is on PATH. Nothing in the tree ran the generator,
+  which is how a tool that exits 2 on its own inputs and a hero table that
+  fails its own validator both shipped green. The test builds every block in
+  the research notes, pins the blank-distance and age rules, and validates the
+  committed hero table.
 
 - Add a CPU-baked Kerr shadow and thin-disk lensing for spinning single black holes.
   The new `--kerr=off|auto|on` option (default `auto`) ray-traces the shadow and

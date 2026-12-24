@@ -184,11 +184,14 @@ int bho_contrast_tick(int *init, double *last, double bt, float *dt_out);
 typedef struct {
     int font;                 /* BHO_FONT_*, zero selects HUD */
     double mass, rs_km, tg;
+    /* Several holes on screen (0 or 1 = one): mass is their total, rs_km and
+     * tg belong to the heaviest; holes_equal when the two heaviest match. */
+    int holes, holes_equal;
     float shadow_deg, lens_boost;
     char obj_class[16];        /* "single", "binary", ... (empty = unknown) */
     char obj_name[48];         /* catalog object shown (empty = none) */
     char mass_basis[16];       /* catalog confidence of the mass, or "illustrative" */
-    char spin_basis[8];        /* "set", "est" (catalog) or "drawn" (seeded); empty = none */
+    char spin_basis[8];        /* "set", "est" (catalog) or "drawn" (seeded), "model" (fallback) */
     double obj_distance_pc;    /* 0 = unknown */
     double obj_redshift;       /* used when the distance is unknown; 0 = unknown */
     double sim_s;              /* physical time the disk motion has covered; < 0 = not shown */
@@ -210,6 +213,7 @@ typedef struct {
     float lapse, redshift, horizon_px, shadow_px, shadow_height_px;
     int has_spin;
     float spin;                /* dimensionless a/M */
+    char heat[24], render_style[24];
     char gpu_class[16];        /* "weak", "mid", "strong" */
     char renderer[96];         /* GL_RENDERER, shortened on display */
     int render_w, render_h;
@@ -240,17 +244,6 @@ typedef struct {
     bho_block b[BHO_QINKS];
 } bho_layout;
 
-/* Declare the size of the frame the scene was rendered at when the overlay is
- * laid out and drawn on a larger surface (the harness upscaled the scene to the
- * drawable and the text is drawn after that, 1:1 with the drawable). The glyph
- * scale of every layout call below is then the scene frame's scale times the
- * surface/scene size ratio, rounded to a whole number, so the text has the
- * on-screen size it has inside the scene frame and only its texels get finer.
- * Margins and positions follow the surface. Persists until the next call;
- * scene_w or scene_h <= 0 (or a scene the size of the surface) restores the
- * plain rule. Pure state, no GL. */
-void bho_set_scene_size(int scene_w, int scene_h);
-
 /* Compose and place the corners for a render of w x h pixels. Returns 0 on
  * success, -1 (and a layout with n = 0) for a frame that cannot hold text. */
 int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h);
@@ -261,9 +254,13 @@ void bho_caption_layout(bho_layout *layout, const bho_layout *corners,
  * pitch above anchor_top, the top y of the lowest block already drawn above the
  * bottom margin (promo, or the facts block when no promo). anchor_top <= 0
  * means nothing is drawn there and the bottom margin is the anchor. The corner
- * blocks are an extra bound. layout->n == 0 when the caption does not fit. */
+ * blocks are an extra bound. layout->n == 0 when the caption does not fit.
+ * accuracy_tag (optional, NULL or "") is appended to the caption text when
+ * non-empty, e.g. " [ray-traced Kerr]". NULL leaves non-Kerr metrics
+ * (including Schwarzschild) unqualified. */
 void bho_caption_layout_above(bho_layout *layout, const bho_layout *corners,
-                              float anchor_top, const bh_object *object, int w, int h);
+                              float anchor_top, const bh_object *object, int w, int h,
+                              const char *accuracy_tag);
 /* Top y of the stack of promo/fact blocks that bh_draw_promo draws for this
  * frame (0 when neither is drawn), computed from the same layout calls. */
 float bho_caption_anchor(int w, int h, int promo, int facts);
@@ -278,6 +275,13 @@ int bho_promo_build_lift(bho_layout *l, int w, int h, float lift);
 
 /* Pixels the promo line is raised to leave room for a two-line fact block. */
 float bho_fact_lift(int w, int h);
+
+/* Blank characters between a bottom corner block and the fact lines. */
+#define BHO_BAND_GAP 2
+/* Width in pixels, centred, that is free for the fact lines between the bottom
+ * corner blocks, with BHO_BAND_GAP characters of air on each side at the glyph
+ * scale of this frame. <= 0 when nothing is free or there is no bottom block. */
+float bho_bottom_band(const bho_layout *corners, int w, int h);
 
 /* Wrap one fact into at most two centred lines at the bottom margin. Returns
  * 0 on success, -1 (n = 0) when the text does not fit two lines of avail_w
@@ -300,12 +304,16 @@ int bho_marquee_layout(bho_layout *l, const char *label, const char *text, int w
  * text is stable. */
 int bho_refresh_slot(double t);
 
+/* Whole-number glyph scale of the readouts for a frame whose short side is this. */
+int bho_glyph_scale(int shortside, int gh, int round_nearest);
+
 /* "m:ss" of a non-negative number of seconds (mm:ss beyond an hour, minutes
  * are not wrapped); a negative value clamps to 0:00. */
 void bho_format_mmss(char *out, size_t n, double seconds);
 
-/* Shorten "Mesa Intel(R) UHD Graphics 630 (CFL GT2)" to something that fits a
- * corner line. Pure string work, exposed for the layout test. */
+/* Shorten "Mesa Intel(R) UHD Graphics 630 (CFL GT2)" to the name of the GPU,
+ * without driver details, and to something that fits a corner line. Pure
+ * string work, exposed for the layout test. */
 void bho_short_renderer(char *out, size_t n, const char *renderer, int max_chars);
 
 /* Draw a laid-out overlay into the CURRENT framebuffer, at frame size
@@ -319,6 +327,12 @@ void bho_draw(const bho_layout *l, int w, int h);
  * ink, zero draws it in amber. NULL is the same as all-amber (bho_draw).
  * The alpha and the blend-state save/restore are unchanged. */
 void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]);
+
+/* Limit the following draws to the columns x0 to x1 (frame pixels) until
+ * bho_clip_none(). The draw calls ignore a scissor box left by the caller, so
+ * this is the only way to clip text. */
+void bho_clip(float x0, float x1);
+void bho_clip_none(void);
 
 /* Release the GL objects bho_draw created (safe to call at any time). */
 void bho_release(void);

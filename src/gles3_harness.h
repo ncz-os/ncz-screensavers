@@ -56,8 +56,11 @@ static inline double ncz_harness_clamp_camera(double r_rs, double fov_deg,
     return r_rs <= limit ? r_rs : limit;
 }
 
+#ifndef NCZ_HOOK_WEAK
+#define NCZ_HOOK_WEAK __attribute__((weak))
+#endif
 /* The saver's own readout, if it opts in. Weak: absent for every other hack. */
-extern double ncz_hack_shadow_height_frac(double *deg_out) __attribute__((weak));
+extern double ncz_hack_shadow_height_frac(double *deg_out) NCZ_HOOK_WEAK;
 
 /* Frame 1: the opening camera, once per process, in the [diag] stream the
  * frame dump and the stats use. */

@@ -13,7 +13,7 @@ asserts every option and uniform name in this doc exists in the source.
 
 ## Runtime versus compile-time
 
-- **Runtime** (this doc): all 163 options below. Set via command line,
+- **Runtime** (this doc): all 173 options below. Set via command line,
   `NCZ_BLACKHOLE_*` environment, the saved config file, presets, or the
   chooser plugin (TSV + env column). Parsed once per launch in
   `ncz_hack_preinit` (`src/gles3_blackhole.c`), resolved in `bh_resolve`;
@@ -33,169 +33,179 @@ asserts every option and uniform name in this doc exists in the source.
 
 | name | type | default | range / choices | unit | env | group | meaning |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `preset` | string | `` |  |  | `NCZ_BLACKHOLE_PRESET` | Look | Named bundle of options (see --list-presets): applied above the saved config file and below environment and command line. |
-| `catalog-object` | enum | `auto` | auto,off |  | `NCZ_BLACKHOLE_CATALOG_OBJECT` | Look | Catalog object a scene depicts when no preset is chosen. Auto picks a real object of the scene's type by the launch seed and uses its measured mass, spin, viewing angle and mass ratio for options left automatic; the telemetry names it. Off keeps the earlier random draws. |
-| `randomize` | enum | `off` | off,look,everything |  | `NCZ_BLACKHOLE_RANDOMIZE` | Look | Re-roll the look on each start. |
-| `palette` | enum | `stylized` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_PALETTE` | Look | stylized: original art-directed palette. kipthorne: symmetric amber blackbody (Interstellar). thermal: shifted Planck colour mapped to the display at one chosen exposure (faithful is an alias). singularity: strict monochrome white on black (Singularity desktop). slingshot: rust disk with a gold-white beamed arc. whitehole: icy teal and steel blue. eht: Event Horizon Telescope false colour by design (orange crescent). psychedelic: flowing rainbow bands that cycle through the spectrum. synthwave: indigo, magenta and hot pink with a cyan-white core. cygnus: the NCZ-OS 26.10 magenta and cyan on violet-black. ember: Warm blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. frost: Cool blackbody hybrid with reduced Doppler and redshift, a black shadow, and visible foreground disk emission. Lilac is a cool violet hybrid. Holiday palettes are available by name. |
-| `seasonal` | enum | `off` | auto,off,stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_SEASONAL` | Look | Auto uses the launch-day holiday palette in half of seeded cycles when palette is unset and a window is active; with no active window it stays in the configured sequence. Off disables automatic selection. A palette name pins it. |
-| `eht-look` | bool | `false` |  |  | `NCZ_BLACKHOLE_EHT_LOOK` | Look | Blurs the image like the Event Horizon Telescope saw it (20 µas beam). Off keeps the sharp ray-traced image. Applies to single holes with a known mass and distance (Sgr A*, M87*). |
-| `eht-beam` | float | `0` | 0..60 | µas | `NCZ_BLACKHOLE_EHT_BEAM` | Look | Telescope resolution effect. Gaussian full width at half maximum in microarcseconds, using the scene mass and source distance. Zero disables it. An explicit value overrides the EHT look toggle. |
-| `eht-distance` | float | `0` | 0..1000 | Mpc | `NCZ_BLACKHOLE_EHT_DISTANCE` | Look | Physical source distance for the telescope beam. Zero requires a preset with a source distance. |
-| `palette-transition` | float | `8` | 0..120 | s | `NCZ_BLACKHOLE_PALETTE_TRANSITION` | Look | Seconds to cross-fade when the palette changes (palette cycling). |
-| `cycle-palettes` | string | `` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_CYCLE_PALETTES` | Look | Comma separated palettes to cycle through after the first one. Empty disables cycling. |
-| `cycle-interval` | float | `90` | 5..3600 | s | `NCZ_BLACKHOLE_CYCLE_INTERVAL` | Look | Seconds each palette stays before cross-fading to the next one in the cycle list. |
-| `exposure` | float | `1` | 0.2..4 | x | `NCZ_BLACKHOLE_EXPOSURE` | Look | Overall brightness multiplier applied before tone mapping. |
-| `disk-brightness` | float | `1` | 0.2..3 |  | `NCZ_BLACKHOLE_DISK_BRIGHTNESS` | Look | Surface brightness of the accretion disk relative to the per-launch value. |
-| `disk-emission` | float | `1` | 0..1 | x | `NCZ_BLACKHOLE_DISK_EMISSION` | Look | Multiplier for accretion-flow emission and disk-plane attenuation. |
-| `turbulence` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_TURBULENCE` | Look | Procedural, time-varying structure in accretion-flow emission; 0 disables its shader work. |
-| `baked-noise` | enum | `on` | on,off |  | `NCZ_BLACKHOLE_BAKED_NOISE` | Look | on: the disk's noise field is sampled from a tileable texture baked once at startup instead of being computed per pixel; the look is the same. off: keep the per-pixel procedural noise. If the texture cannot be baked the per-pixel path is used either way. |
-| `flow` | enum | `disk` | disk,torus,riaf,spherical |  | `NCZ_BLACKHOLE_FLOW` | Physics | disk: original plane emission. |
-| `folded-disk` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_FOLDED_DISK` | Look | on: the thin disks of the single, binary, merger, three-body, quasar and galaxy-zoom scenes wear the folded, flared look of a late tidal-disruption disk (drifting filaments, gas colours that whiten toward the hole; on weak GPUs the binary, merger and three-body scenes skip the filaments, keep the colours and torn rim, and shade overlapping minidisks only once). off: the plain thin disk. Ignored by torus, riaf and spherical flows. Deprecated spelling: `disk-style` (`tde` = `on`, `classic` = `off`). |
-| `flow-extent` | float | `0.5` | 0..1 |  | `NCZ_BLACKHOLE_FLOW_EXTENT` | Physics | Scale height / radial thickness control for torus, riaf and spherical flows; ignored by disk. |
-| `bloom` | float | `1` | 0..3 |  | `NCZ_BLACKHOLE_BLOOM` | Look | Strength of the halo around the shadow, as a multiple of the palette's own halo (stylized, kipthorne and thermal have none). |
-| `fringe` | float | `0.15` | 0..1 |  | `NCZ_BLACKHOLE_FRINGE` | Look | Cyan and magenta color fringing at the bright disk edges (whitehole palette). |
-| `beaming` | float | `1` | 0..2 | x | `NCZ_BLACKHOLE_BEAMING` | Look | Artistic colour response in selected palettes. The local thermal frequency shift uses the orbital velocity. |
-| `doppler` | enum | `on` | on,off,cinematic |  | `NCZ_BLACKHOLE_DOPPLER` | Look | on uses the orbital Doppler shift for colour. off suppresses its colour contribution. cinematic uses quarter strength. The bolometric transport of artistic palettes still uses the local velocity. |
-| `adapt` | bool | `false` |  | | `NCZ_BLACKHOLE_ADAPT` | Camera | Meter 16 points on the live frame twice per second. Gain approaches middle grey over two seconds. |
-| `shutter` | float | `0` | 0..360 | | `NCZ_BLACKHOLE_SHUTTER` | Camera | Screen-space motion blur in degrees of a frame, when temporal AA is active. 0 disables blur. |
-| `disk-streaks` | float | `0` | 0..1 | | `NCZ_BLACKHOLE_DISK_STREAKS` | Look | Artistic orbital texture stretch. 0 keeps the original texture. 1 gives a 6:1 radial-to-azimuthal frequency multiplier. |
-| `disk-shear` | float | `0` | 0..1 | | `NCZ_BLACKHOLE_DISK_SHEAR` | Look | Advect turbulence with the local orbital angular speed. 0 keeps the original texture. |
-| `disk-swirl` | float | `0` | 0..1 | | `NCZ_BLACKHOLE_DISK_SWIRL` | Look | Galactic-swirl disk texture: a logarithmic-spiral phase wind shears the orbital noise into spiral filaments, opens radial dust lanes, and lowers the brightness floor. 0 keeps the original flat-disk texture bit-identical; 1 is the full swirl (`swirl` preset). |
-| `disk-blackbody` | enum | `off` | off,on |  | `NCZ_BLACKHOLE_DISK_BLACKBODY` | Look | on: colour each disk crossing with the Planck spectrum at the observed temperature g*T (orbital Doppler plus gravitational shift) from a 512-entry table baked at startup, so the approaching side is bluer and brighter and the inner edge hotter. off: the palette's own colour (bit-identical). |
-| `disk-core` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_DISK_CORE` | Look | Extra emissivity in the innermost region of the flow plus a steeper radial temperature profile near the ISCO (a Page-Thorne-like flux shape raised toward the rim), for a white-hot core fading through yellow and orange to red. 0 keeps the current profile (default). |
-| `photon-ring-glow` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_PHOTON_RING_GLOW` | Look | Brightens the n>=2 lensed disk images and narrows their bright band toward the inner edge, so the ring reads as a narrow emissive glow instead of an outline. It multiplies real lensed emission; no overlay is drawn. 0 keeps physical images (default). |
-| `disk-noise-mode` | enum | `single` | single,dual |  | `NCZ_BLACKHOLE_DISK_NOISE_MODE` | Look | single: one sheared noise field (default). dual: a second cross-faded layer on the same restart clock with its own radial band and drift, averaged by variance, so the pattern cannot wind into thin rings over a long run. Composes with disk-swirl and disk-shear. |
-| `disk-thickness-floor` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_DISK_THICKNESS_FLOOR` | Look | At grazing view angles gives the thin slab a finite path length and a density floor, so edge-on shots do not show hard-edged holes. 0 keeps the zero-thickness plane (default). |
-| `light-travel-time` | bool | `false` |  | | `NCZ_BLACKHOLE_LIGHT_TRAVEL_TIME` | Physics | Delay disk patterns along single-hole table rays in Schwarzschild coordinate time. |
-| `synchrotron` | bool | `false` |  | | `NCZ_BLACKHOLE_SYNCHROTRON` | Physics | Single-hole optically thin radio flow with approximate absorption and EHT false colour. |
-| `hardening` | float | `1` | 1..3 | | `NCZ_BLACKHOLE_HARDENING` | Look | Thermal colour temperature multiplier with inverse fourth-power dilution. 1 disables hardening. |
-| `doppler-shift` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_DOPPLER_SHIFT` | Look | Scales Doppler colour shift. At 1 the thermal spectrum uses the physical shift with Doppler on. Above 1 exaggerates the shift. |
-| `stars` | enum | `spectral` | off,spectral | | `NCZ_BLACKHOLE_STARS` | Look | Two seeded spectral star tiers sampled along the escaped trajectory; off skips star shading. |
-| `temperature-profile` | enum | `page-thorne` | page-thorne,legacy | | `NCZ_BLACKHOLE_TEMPERATURE_PROFILE` | Physics | Schwarzschild zero-torque thin disk; legacy restores the radial power law. |
-| `disk-detail` | enum | `filaments` | filaments,legacy | | `NCZ_BLACKHOLE_DISK_DETAIL` | Look | Differentially rotating orbital filaments; legacy restores isotropic detail. |
-| `flight-glare` | float | `0.12` | 0..1 |  | `NCZ_BLACKHOLE_FLIGHT_GLARE` | Look | Flight-only bright-source diffusion; 0 disables the optical bloom taps. |
-| `anamorphic` | float | `0.03` | 0..1 |  | `NCZ_BLACKHOLE_ANAMORPHIC` | Look | Flight-only horizontal bright-source streak; 0 disables. |
-| `edge-ca` | float | `0.35` | 0..2 |  | `NCZ_BLACKHOLE_EDGE_CA` | Look | Flight-only subpixel edge colour separation; 0 disables. |
-| `flightcam` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_FLIGHTCAM` | Camera | Integrated cinematic camera for single-hole auto/director paths. off preserves the legacy camera; explicit flyby values remain available. |
-| `flightplan` | string | `auto` |  |  | `NCZ_BLACKHOLE_FLIGHTPLAN` | Camera | auto sequences the compiled mission-inspired library; a catalogue id pins a plan; off selects legacy paths. Mission eccentricities are not verified ephemerides. |
-| `flight-shot` | enum | `auto` | auto,dread,edge,wall,look-up,plunge,reveal,flyby |  | `NCZ_BLACKHOLE_FLIGHT_SHOT` | Camera | Pin a cinematic shot for capture or sequence all seven with auto. |
-| `orbit-e` | float | `0` | 0..5 |  | `NCZ_BLACKHOLE_ORBIT_E` | Camera | 0 uses the seeded conic; positive values override eccentricity. Flight uses powered conic tracking, not a geodesic. |
-| `periapsis` | float | `0` | 0..60 |  | `NCZ_BLACKHOLE_PERIAPSIS` | Camera | Conic periapsis in Schwarzschild radii; 0 uses the plan. Flight floor is 3.4 rs. |
-| `flight-aberration` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_FLIGHT_ABERRATION` | Camera | Lorentz sightline transform and sky Doppler for the flight observer velocity. |
-| `flight-dust` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_FLIGHT_DUST` | Look | Sparse local particles with velocity-scaled streaks; zero contribution at rest. |
-| `auto-exposure` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_AUTO_EXPOSURE` | Look | Flight iris uses distance as a brightness proxy: 1.5 s darkening and 7 s recovery. |
-| `vignette` | float | `0.12` | 0..1 |  | `NCZ_BLACKHOLE_VIGNETTE` | Look | Flight-only optical edge attenuation; 0 disables. |
-| `film-grain` | float | `0.001` | 0..0.01 |  | `NCZ_BLACKHOLE_FILM_GRAIN` | Look | Flight-only deterministic multiplicative grain; 0 disables and black remains black. |
-| `framing` | enum | `close` | close,legacy | | `NCZ_BLACKHOLE_FRAMING` | Camera | close holds the default single-hole camera near ten degrees elevation with a large shadow; legacy retains the random path. |
-| `taa` | enum | `auto` | auto,on,off | | `NCZ_BLACKHOLE_TAA` | System | One history buffer with image-motion reprojection and YCoCg variance clipping. auto enables on mid/weak GPUs. Captures bypass it. |
-| `star-density` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_STAR_DENSITY` | Look | Multiplier on the number of background stars. |
-| `mass` | string | `auto` | auto, off, 5..1e11 | — | `NCZ_BLACKHOLE_MASS` | Look | auto draws 5..1e10 Msun logarithmically; off preserves legacy framing and speed; numeric pins mass from 5 to 1e11 Msun. Artistic observer-distance law. |
-| `lens-boost` | float | `1` | 1..2 | — | `NCZ_BLACKHOLE_LENS_BOOST` | Look | Artistic background-only deflection gain. 1 preserves GR; unpinned mass=auto uses 1.25. |
-| `ejecta` | enum | `on` | off,on,rich | — | `NCZ_BLACKHOLE_EJECTA` | Look | Analytic jet knots and broad disk wind on the existing bent ray samples; off restores the previous jet. |
-| `ejecta-rate` | float | `1` | 0..4 | — | `NCZ_BLACKHOLE_EJECTA_RATE` | Look | Outward wind animation rate; zero disables the added emission. |
-| `galaxy-object` | enum | `auto` | auto,m87,sgra,random,off | — | `NCZ_BLACKHOLE_GALAXY_OBJECT` | Look | Artistic galaxy family: m87 elliptical or sgra barred spiral pins mass; auto and random vary seeded types each cycle; off hides the galaxy. |
-| `galaxy-type` | enum | `auto` | auto,spiral,flocculent,barred,lenticular,elliptical,irregular,ring,edge-on,interacting | — | `NCZ_BLACKHOLE_GALAXY_TYPE` | Look | Seeded artistic morphology, or pin one of nine families. Real object choice takes precedence. |
-| `nebula` | string | `auto` | auto, off, 0..2 | x | `NCZ_BLACKHOLE_NEBULA` | Look | Seeded cloud amount, baked once per launch. |
-| `sky-extras` | enum | `on` | off,on | — | `NCZ_BLACKHOLE_SKY_EXTRAS` | Look | Artistic distant galaxies, clusters and absorbing dust. |
-| `background-detail` | enum | `auto` | auto,off,low,rich | — | `NCZ_BLACKHOLE_BACKGROUND_DETAIL` | Look | Detail of the interstellar background and far-off galaxies: off, low or rich. auto = low on weak GPUs, rich otherwise; the far-field layer also scales with the scene-quality tier. |
-| `galaxies` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_GALAXIES` | Look | Density of the far-off galaxies, galaxy groups and globular-like clusters in the background (0 turns them off). |
-| `nebulae` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_NEBULAE` | Look | Density of the distant nebula and star-forming regions in the far background. |
-| `nebula-kinds` | list | `` | ha,oiii,reflection,dark,cygnus | — | `NCZ_BLACKHOLE_NEBULA_KINDS` | Look | Interstellar background colour scheme: ha (H-alpha red), oiii (OIII teal), reflection (blue), dark (molecular), cygnus (magenta/cyan on violet). Empty = auto from the launch's decorrelation scheme. |
-| `debris` | enum | `auto` | auto,off,low,rich | — | `NCZ_BLACKHOLE_DEBRIS` | Look | Debris in the accretion ring: destroyed planetoids (rock chunks and glowing fragments), tidal streams from torn stars, whole disrupted systems and infalling gas filaments. auto = off on weak GPUs, low otherwise, scaling with the scene-quality tier. |
-| `debris-infall-rate` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_DEBRIS_INFALL_RATE` | Look | How strongly debris brightens (heats) as it spirals toward the ISCO; 0 = uniform brightness. |
-| `nebula-palette` | enum | `auto` | auto,cool,warm,mixed | — | `NCZ_BLACKHOLE_NEBULA_PALETTE` | Look | Seeded or pinned cloud emission colour family. |
-| `jet` | float | `1` | 0..2 | x | `NCZ_BLACKHOLE_JET` | Look | Multiplier on the polar jets. |
-| `jet-axis` | enum | `spin` | spin,disk |  | `NCZ_BLACKHOLE_JET_AXIS` | Look | spin follows the black hole spin axis; disk follows the disk normal. |
-| `jet-opening` | float | `8` | 0..45 | deg | `NCZ_BLACKHOLE_JET_OPENING` | Look | Half-angle of the straight-ray conical jet approximation. |
-| `jet-asymmetry` | float | `0.5` | 0..1 |  | `NCZ_BLACKHOLE_JET_ASYMMETRY` | Look | Brightness difference between the approaching and receding jet; 0 is symmetric. |
-| `jet-beaming` | float | `0.5` | 0..1.5 |  | `NCZ_BLACKHOLE_JET_BEAMING` | Look | Doppler-beaming asymmetry of the twin jets: 0 = identical lobes, higher = the lobe pointing toward the camera brighter and the receding lobe dimmer. Both lobes are always drawn. |
-| `jet-precession` | float | `1` | 0..4 |  | `NCZ_BLACKHOLE_JET_PRECESSION` | Look | Slow precession (wobble) of the jet axis around the disk normal: 0 = fixed axis, 1 = the default 5-degree wobble. |
-| `jet-width` | float | `1` | 0.3..3 |  | `NCZ_BLACKHOLE_JET_WIDTH` | Look | Multiplier on the collimation (width) of both jets. |
-| `jet-color` | enum | `auto` | auto,palette,blue,white,orange,cyan |  | `NCZ_BLACKHOLE_JET_COLOR` | Look | Colour of the jets: auto and palette track the disk palette; blue, white, orange, cyan are fixed non-thermal colours, consistent across palettes. |
-| `quasar-glare` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_QUASAR_GLARE` | Look | Quasar-scene-only luminosity gain: disk-core and jet-base radiance rise steeply (about inverse-square) as the camera approaches, at a fixed exposure, so near shots saturate toward white while far shots keep the disk luminous and the jet visible. 0 = the pre-option look (default 1, maximum 2). The gain is rate-limited (a few percent per second) and ramps in over several seconds: no flashing or strobing. Every other scene is unaffected. |
-| `hot-sector` | float | `0.22` | 0..1 |  | `NCZ_BLACKHOLE_HOT_SECTOR` | Look | Amplitude of the rotating bright sector in the stylized palette. |
-| `scene` | enum | `random` | single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,random |  | `NCZ_BLACKHOLE_SCENE` | Scene | random: pick a scene at launch and move on to another every scene-rotate seconds, skipping scenes this GPU cannot hold at a playable frame rate (default). single: one black hole. |
-| `scene-quality` | enum | `auto` | auto,light,rich |  | `NCZ_BLACKHOLE_SCENE_QUALITY` | Scene | light: thin-lens approximation for integrated GPUs; rich: every ray is integrated through the field of all holes. |
-| `mass-ratio` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_MASS_RATIO` | Scene | Mass of the lighter hole divided by the heavier one (binary and merger); 0 = random per launch or per merger. |
-| `separation` | float | `0` | 0..40 | Rs | `NCZ_BLACKHOLE_SEPARATION` | Scene | Orbital separation in Schwarzschild radii of the heavier hole (binary, merger start, three-body size); 0 = scene default. |
-| `scene-cycle` | float | `0` | 0..3600 | s | `NCZ_BLACKHOLE_SCENE_CYCLE` | Scene | Seconds per cycle of the repeating scenes (merger, tidal-disruption, galaxy-zoom); 0 = scene default (75, 110, 80). |
-| `scene-rotate` | float | `300` | 0..3600 | s | `NCZ_BLACKHOLE_SCENE_ROTATE` | Scene | With scene random: seconds before the saver moves on to another scene; 0 = keep the first pick. A scene that cannot hold the frame rate on this GPU is dropped and remembered. |
-| `ripples` | float | `1` | 0..2 | x | `NCZ_BLACKHOLE_RIPPLES` | Scene | Strength of the artistic gravitational-wave ripples (binary and merger). |
-| `lens` | float | `0` | 0..6 | deg | `NCZ_BLACKHOLE_LENS` | Camera | Zoom factor of the view: vertical field of view is about 2 atan(1/lens) (1 = 90 degrees, immersive; 2.5 to 3.5 = a compressed, telephoto... |
-| `frame-x` | float | `0` | -1..1 |  | `NCZ_BLACKHOLE_FRAME_X` | Camera | Shifts the composition sideways (negative puts the hole right of center, 0.55 is about a third of a 16:9 frame). |
-| `frame-y` | float | `0` | -1..1 |  | `NCZ_BLACKHOLE_FRAME_Y` | Camera | Shifts the composition vertically (positive puts the hole lower). |
-| `flyby` | enum | `auto` | auto,orbit,slow-orbit,equatorial,polar,plunge,slingshot,drift,sweep,random,director,legacy,probe |  | `NCZ_BLACKHOLE_FLYBY` | Camera | auto: the original per-launch path for the single hole in the classic style, the director for the scenes and the enhanced style (the gala... |
-| `speed` | float | `1` | 0.1..4 |  | `NCZ_BLACKHOLE_SPEED` | Camera | Time scale of the whole animation (camera, disk rotation, palette drift). |
-| `distance-min` | float | `0` | 0..60 | Rs | `NCZ_BLACKHOLE_DISTANCE_MIN` | Camera | Closest camera distance in units of the Schwarzschild radius; 0 = per-path default. |
-| `distance-max` | float | `0` | 0..120 |  | `NCZ_BLACKHOLE_DISTANCE_MAX` | Camera | Farthest camera distance; 0 = per-path default. |
-| `inclination` | float | `-1` | -1..90 | deg | `NCZ_BLACKHOLE_INCLINATION` | Camera | Elevation of the view above the disk plane in degrees; -1 = automatic. |
-| `plan-jitter` | float | `0.3` | 0..1 | deg | `NCZ_BLACKHOLE_PLAN_JITTER` | Camera | How far each five-minute re-roll may wander from a pinned flight plan. |
-| `disk-inclination` | float | `-1` | -1..90 | deg | `NCZ_BLACKHOLE_DISK_INCLINATION` | Geometry | Observer inclination from the disk normal: 0 views the disk face-on as a round ring, 90 edge-on as a thin line, and in between the lensed far side of the disk arches over the shadow. Negative uses the automatic geometry. In Kerr mode this angle sets the sightline to the equatorial disk and spin axis. |
-| `disk-position-angle` | float | `-1` | -1..360 | deg | `NCZ_BLACKHOLE_DISK_POSITION_ANGLE` | Geometry | Position angle of the image on the sky, measured east from north (up on the screen): rotates the disk, its lensed images and its lensed f... |
-| `disk-tilt` | float | `-1` | -1..90 | deg | `NCZ_BLACKHOLE_DISK_TILT` | Geometry | Geometric tilt of one flat disk relative to the spin axis; use an explicit value for a misaligned disk. The selected jet axis controls the jet. Tilted disks use the Schwarzschild path. 0 = coplanar, 90 = the disk contains the spin axis. Negative = automatic: a small seeded tilt slowly precesses. |
-| `spin-axis-inclination` | float | `-1` | -1..180 | deg | `NCZ_BLACKHOLE_SPIN_AXIS_INCLINATION` | Geometry | Inclination of the spin axis to the line of sight, in degrees: 0 points the axis (and so the jets) at the viewer, 90 puts it in the plane... |
-| `spin-axis-position-angle` | float | `-1` | -1..360 | deg | `NCZ_BLACKHOLE_SPIN_AXIS_POSITION_ANGLE` | Geometry | Position angle of the spin axis on the sky, measured east from north (up on the screen). It sets which way the projected spin axis points where the axis is visible. It orients the jets and, with Kerr enabled, the frame-dragged shadow. Negative = automatic: the per-launch value follows the drawn spin axis. |
-| `duration` | float | `0` | 0..3600 | s | `NCZ_BLACKHOLE_DURATION` | Camera | Seconds per flyby before it restarts with a new variation (with a short fade); 0 = the path's natural length. |
-| `spin` | float | `0` | 0..0.998 |  | `NCZ_BLACKHOLE_SPIN` | Physics | Dimensionless spin sets the equatorial Kerr ISCO. With Kerr enabled it also changes the shadow and bending. Zero uses the Schwarzschild atlas. Left unset, a generic hole draws a seeded spin from its mass class (shown as drawn on the display); a catalog object uses its record (est). |
-| `spin-direction` | enum | `auto` | auto,prograde,retrograde |  | `NCZ_BLACKHOLE_SPIN_DIRECTION` | Physics | Prograde or retrograde disk rotation relative to the spin axis. Auto picks a seeded direction. This changes the disk Doppler shift, ISCO and camera orbit direction. |
-| `kerr` | enum | `auto` | off,auto,on |  | `NCZ_BLACKHOLE_KERR` | Physics | Auto uses Kerr for supported spinning thin-disk views on mid and strong GPU classes. On also allows weak GPUs. Off uses Schwarzschild bending and the spin-dependent disk edge. |
-| `rotation-speed` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_ROTATION_SPEED` | Physics | Multiplier on the disk rotation rate. |
-| `precession` | float | `1` | 0..4 | x | `NCZ_BLACKHOLE_PRECESSION` | Physics | Multiplier on the disk's slow precession (auto camera path only). |
-| `temperature` | float | `1` | 0.3..1.6 | x | `NCZ_BLACKHOLE_TEMPERATURE` | Physics | Multiplier on the disk heat, which shifts colors toward the hot end. |
-| `disk-outer` | float | `12` | 6..80 | Rs | `NCZ_BLACKHOLE_DISK_OUTER` | Physics | Outer radius of the accretion disk in Schwarzschild radii. |
-| `jet-length` | float | `22.2` | 5..250 | Rs | `NCZ_BLACKHOLE_JET_LENGTH` | Physics | Length scale of the polar jets in Schwarzschild radii (brightness falls off exponentially). |
-| `torus` | enum | `auto` | off,auto,light,rich |  | `NCZ_BLACKHOLE_TORUS` | Physics | Artistic clumpy dust in supermassive nuclei. Auto uses light on weak GPUs and rich otherwise. |
-| `torus-opening` | float | `-1` | -1..90 | degrees | `NCZ_BLACKHOLE_TORUS_OPENING` | Physics | Angular extent above and below the disk plane in degrees. Negative selects a seeded 30 to 60 degrees. Artistic. |
-| `torus-density` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_TORUS_DENSITY` | Physics | Artistic extinction and scattering strength. Zero removes the torus. |
-| `clouds` | enum | `normal` | off,light,normal,rich |  | `NCZ_BLACKHOLE_CLOUDS` | Physics | Artistic red, teal and mixed ionised clouds in supermassive nuclei. Bound cloud motion uses Schwarzschild test-particle orbits. |
-| `infall` | enum | `normal` | off,light,normal,rich |  | `NCZ_BLACKHOLE_INFALL` | Physics | Seeded bodies in single-hole scenes. Test-particle orbits use Schwarzschild gravity. Appearance and population are artistic. Heating and tides are approximate. The weak tier defaults to light. Off disables the environment. |
-| `tidal` | enum | `off` | auto,off,strong | x | `NCZ_BLACKHOLE_TIDAL` | Physics | Auto scales tides with mass. Off restores legacy visuals. Strong multiplies tidal strain above onset and debris yield by 1.5. |
-| `debris-level` | enum | `auto` | auto,low,medium,high | x | `NCZ_BLACKHOLE_DEBRIS_LEVEL` | Physics | Caps new tidal debris sprites at 8, 24 or 48. Auto uses the GPU tier cap. The GPU tier can lower any setting. |
-| `infall-rate` | float | `1` | 0..4 | x | `NCZ_BLACKHOLE_INFALL_RATE` | Physics | Multiplier for randomized replacement arrivals. Zero disables replacements. |
-| `infall-classes` | string | `all` | all,stars,clouds,debris,comets,streams |  | `NCZ_BLACKHOLE_INFALL_CLASSES` | Physics | Comma-separated classes. All uses the environment mix. |
-| `infall-time-scale` | float | `1` | 0..8 | x | `NCZ_BLACKHOLE_INFALL_TIME_SCALE` | Physics | Scales the compressed orbit clock. Zero stops the bodies. |
-| `infall-max` | int | `0` | 0..64 |  | `NCZ_BLACKHOLE_INFALL_MAX` | Physics | Limits the number of orbiting and plunging bodies. Zero uses the tier and environment cap. |
-| `scale-bodies` | enum | `auto` | auto,off |  | `NCZ_BLACKHOLE_SCALE_BODIES` | Physics | Auto scales body sizes, brightness and tidal debris with the hole's mass: heavy holes show fine specks and thin long streams, light holes large clumpy bodies. Off keeps the legacy tier sizes exactly. |
-| `environment` | enum | `auto` | auto,stellar,intermediate,supermassive,off |  | `NCZ_BLACKHOLE_ENVIRONMENT` | Physics | Auto selects by black hole mass. Stellar adds a feeding companion. Intermediate models a globular cluster. Supermassive models a galactic nucleus. Distances and populations are artistically compressed. Off disables infall. |
-| `companion` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_COMPANION` | Physics | Strength of the blue supergiant companion and feeding stream. Stellar environments enable it by default. The star and stream follow the bent light rays and can be hidden by the disk or shadow. Artistic. |
-| `style` | enum | `classic` | classic,enhanced |  | `NCZ_BLACKHOLE_STYLE` | Look | classic: the original Black Hole look (default). enhanced: thermal disk material by default (an explicit palette wins), plus the director camera for flyby=auto, luminance tone map, disk hot spots and spiral wave, photon ring, bright star layer, jet precession and occlusion, jet duty 0.75 and burn-in drift. Options set explicitly always win. |
-| `jet-duty` | float | `1` | 0..1 | x | `NCZ_BLACKHOLE_JET_DUTY` | Look | Fraction of the time the jets are on; they fade in and out over a slow cycle (about 3 minutes). |
-| `drift` | bool | `false` |  | px | `NCZ_BLACKHOLE_DRIFT` | Look | Slowly drift the composition (about 8 percent of the frame over several minutes) and add occasional dim passages, so no bright region sta... |
-| `photon-ring` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_PHOTON_RING` | Look | Additional gain on integrated disk images after at least two plane crossings: gain = 1 + photon-ring + 0.25*images. Zero keeps physical images; no outline is drawn. Enhanced and thermal defaults remain 1. |
-| `bright-stars` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_BRIGHT_STARS` | Look | Brightness of a sparse layer of bright stars that makes the lensing easy to follow (enhanced default: 1). |
-| `tonemap` | enum | `classic` | classic,luminance,aces,agx |  | `NCZ_BLACKHOLE_TONEMAP` | Look | classic: the original per-channel curve (default). luminance: compresses brightness and keeps the hue, so hot saturated regions stay colored with a pale core (enhanced default). aces: a film-like ACES shoulder, so the photon ring and the beamed approach keep their colour instead of clipping to a flat white cap. agx: an AgX-style filmic curve that rolls hot highlights off while desaturating them (needs the post chain; off by default). |
-| `disk-structure` | float | `0` | 0..2 | x | `NCZ_BLACKHOLE_DISK_STRUCTURE` | Look | Strength of the orbiting hot spots and the spiral density wave in the disk. |
-| `lensing` | bool | `true` |  |  | `NCZ_BLACKHOLE_LENSING` | Physics | Turn off to draw straight rays (debugging). |
-| `caption` | enum | `auto` | auto,off,always |  | `NCZ_BLACKHOLE_CAPTION` | Look | Named object caption. Auto shows it for the first 12 seconds. Off hides it. Always keeps it visible. |
-| `telemetry-font` | enum | `hud` | hud,classic |  | `NCZ_BLACKHOLE_TELEMETRY_FONT` | Look | Telemetry bitmap font: hud uses squared 7x11 cells; classic preserves the original 5x8 face. Integer nearest sampling, tabular figures, no blur. Applied at next start. |
-| `telemetry` | bool | `true` |  |  | `NCZ_BLACKHOLE_TELEMETRY` | Look | Four-corner telemetry readout (encounter, geometry, render, clock), drawn by the engine as the final pass. On by default; the cygnus and enhanced presets turn it on. |
-| `telemetry-contrast` | bool | `true` |  |  | `NCZ_BLACKHOLE_TELEMETRY_CONTRAST` | Look | Automatic per-corner text colour for the telemetry overlay: each corner samples the brightness behind it about twice a second and picks the dim amber or a near-black ink, whichever reaches the 4.5:1 contrast target (with hysteresis and smoothing). On by default; off keeps the dim amber everywhere. |
-| `promo` | bool | `true` |  |  | `NCZ_BLACKHOLE_PROMO` | Look | A larger line at the bottom centre of the frame showing www.ncz-os.com, drawn by the engine as the last pass and kept legible by the same automatic ink choice as the telemetry overlay. On by default; set promo=false to hide it. Re-read at the next start: the option set is resolved once per process. |
-| `facts` | bool | `true` |  |  | `NCZ_BLACKHOLE_FACTS` | Look | A short black hole fact under the project link, changing about every 12 seconds. Facts come from the sourced object catalog and a list of well-known physics and history; none is shown when the frame is too small to hold two lines of text. |
-| `capture` | string | `` |  |  | `NCZ_BLACKHOLE_CAPTURE` | Capture | Capture-quality mode: write frames as 16-bit PNG to this printf pattern (for example shots/bh-%04d.png) and exit. |
-| `capture-at` | float | `0` | 0..36000 | s | `NCZ_BLACKHOLE_CAPTURE_AT` | Capture | Scene time of the first captured frame (the animation clock is driven by the capture, not the wall clock). |
+| `preset` | string | `` |  |  | `NCZ_BLACKHOLE_PRESET` | Look | A named bundle of settings. Settings you change here still apply on top of it. Empty: none. |
+| `catalog-object` | enum | `auto` | auto,off |  | `NCZ_BLACKHOLE_CATALOG_OBJECT` | Scene | auto: show real black holes with their measured mass, spin and angle, named on screen. off: invented black holes. |
+| `randomize` | enum | `off` | off,look,everything |  | `NCZ_BLACKHOLE_RANDOMIZE` | Look | Pick new values on every start. off: keep your settings. look: new palette and look settings within safe ranges. everything: also a random scene this computer can run. Set Random seed to repeat a roll. |
+| `palette` | enum | `kipthorne` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_PALETTE` | Look | Color scheme of the disk and glow. stylized: the original look. kipthorne: warm amber, as in Interstellar. thermal: true blackbody colors. singularity: white on black. eht: false color for radio brightness (EHT). Other palettes: slingshot, whitehole, psychedelic, synthwave, cygnus, ember, frost, lilac, and holiday palettes. |
+| `seasonal` | enum | `off` | auto,off,stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_SEASONAL` | Look | auto: on a holiday, sometimes use that holiday's palette when no palette is set. off: never. A palette name always uses that palette. |
+| `eht-look` | bool | `false` |  |  | `NCZ_BLACKHOLE_EHT_LOOK` | Look | Blur the image the way the Event Horizon Telescope saw it. Applies to real objects with a known mass and distance (Sgr A*, M87*). |
+| `eht-beam` | float | `0` | 0..60 | µas | `NCZ_BLACKHOLE_EHT_BEAM` | Look | Blur size in microarcseconds. 0 turns it off. A value here overrides Telescope blur. |
+| `eht-distance` | float | `0` | 0..1000 | Mpc | `NCZ_BLACKHOLE_EHT_DISTANCE` | Look | Distance to the object for the telescope blur, in megaparsecs. 0 uses the preset's distance. |
+| `palette-transition` | float | `8` | 0..120 | s | `NCZ_BLACKHOLE_PALETTE_TRANSITION` | Look | Seconds to fade from one palette to the next. 0 switches at once. |
+| `cycle-palettes` | string | `` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas |  | `NCZ_BLACKHOLE_CYCLE_PALETTES` | Look | Palettes to rotate through, separated by commas. Empty: no rotation. |
+| `cycle-interval` | float | `90` | 5..3600 | s | `NCZ_BLACKHOLE_CYCLE_INTERVAL` | Look | Seconds each palette stays on screen before fading to the next. |
+| `exposure` | float | `1` | 0.2..4 | x | `NCZ_BLACKHOLE_EXPOSURE` | Image | Overall brightness. |
+| `disk-brightness` | float | `1` | 0.2..3 |  | `NCZ_BLACKHOLE_DISK_BRIGHTNESS` | Look | Brightness of the glowing disk. |
+| `accretion-rate` | float | `1` | 0..4 | x | `NCZ_BLACKHOLE_ACCRETION_RATE` | Physics | Relative gas supply at fixed Eddington scaling. Larger values raise brightness, thickness and temperature. |
+| `disk-emission` | float | `1` | 0..1 | x | `NCZ_BLACKHOLE_DISK_EMISSION` | Look | How much light the disk gives off. 0 removes the disk and leaves the black shadow and the bent starlight. |
+| `turbulence` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_TURBULENCE` | Look | Moving, churning structure in the glowing gas. 0 turns it off. |
+| `baked-noise` | enum | `on` | on,off |  | `NCZ_BLACKHOLE_BAKED_NOISE` | System | Compute the disk texture once at start instead of every frame. Same look, less GPU work. |
+| `layers` | enum | `auto` | auto,basic,none |  | `NCZ_BLACKHOLE_LAYERS` | Look | Auto uses the scene defaults. Basic hides jets, nebulae, and backdrop galaxies. None also simplifies disk folds, companions, ambient volumes, and tidal bodies. |
+| `flow` | enum | `disk` | disk,torus,riaf,spherical |  | `NCZ_BLACKHOLE_FLOW` | Physics | disk: a thin flat disk. torus: a thick ring of gas. riaf: a thick, dim, puffed-up flow. spherical: gas falling in from all sides. |
+| `folded-disk` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_FOLDED_DISK` | Look | Give the thin disk the folded, flared look of a disk made from a torn-apart star: drifting filaments and gas that whitens toward the black hole. Off: a plain flat disk. |
+| `flow-extent` | float | `0.5` | 0..1 |  | `NCZ_BLACKHOLE_FLOW_EXTENT` | Physics | Thickness of the torus, riaf and spherical gas shapes. Has no effect on a flat disk. |
+| `bloom` | float | `1` | 0..3 |  | `NCZ_BLACKHOLE_BLOOM` | Image | Strength of the glow around the black hole, relative to the palette's own glow. The stylized, kipthorne and thermal palettes have none. |
+| `fringe` | float | `0.15` | 0..1 |  | `NCZ_BLACKHOLE_FRINGE` | Look | Cyan and magenta fringe on the bright disk edges (whitehole palette). |
+| `beaming` | float | `1` | 0..2 | x | `NCZ_BLACKHOLE_BEAMING` | Look | How much the side of the disk moving toward you brightens, in the palettes that show it. |
+| `doppler` | enum | `on` | on,off,cinematic |  | `NCZ_BLACKHOLE_DOPPLER` | Look | Color shift from the disk's motion: the side moving toward you looks bluer. off: no shift. cinematic: a quarter of the real shift. |
+| `adapt` | bool | `false` |  |  | `NCZ_BLACKHOLE_ADAPT` | Image | Measure the brightness of the finished picture twice a second and ease it toward a mid gray over two seconds. |
+| `shutter` | float | `0` | 0..360 |  | `NCZ_BLACKHOLE_SHUTTER` | Image | Motion blur, as a camera shutter angle in degrees. Needs smoothing (anti-aliasing) on. 0 turns it off. |
+| `disk-streaks` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_DISK_STREAKS` | Look | Stretch the disk texture along its orbit into streaks. 0: no streaks. |
+| `disk-shear` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_DISK_SHEAR` | Look | Let the turbulence wind up with the disk's rotation. 0: no shear. |
+| `disk-swirl` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_DISK_SWIRL` | Look | Wind the disk texture into spiral arms with dark dust lanes, like a galaxy. 0: no swirl. |
+| `disk-blackbody` | enum | `off` | off,on |  | `NCZ_BLACKHOLE_DISK_BLACKBODY` | Look | Color the disk by its real temperature as seen by you, so the side moving toward you is bluer and brighter and the inner edge hotter. Off: the palette's colors. |
+| `disk-core` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_DISK_CORE` | Look | Make the inner disk hotter: white at the center, fading through yellow and orange to red. 0: no change. |
+| `photon-ring-glow` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_PHOTON_RING_GLOW` | Look | Make the photon ring a thin, bright glow. 0: physically correct. |
+| `disk-noise-mode` | enum | `single` | single,dual |  | `NCZ_BLACKHOLE_DISK_NOISE_MODE` | Look | single: one texture layer. dual: two blended layers, so the pattern never winds into thin rings on long runs. |
+| `disk-thickness-floor` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_DISK_THICKNESS_FLOOR` | Look | Give the disk some thickness, so edge-on views show no hard-edged gaps. 0: infinitely thin. |
+| `light-travel-time` | bool | `false` |  |  | `NCZ_BLACKHOLE_LIGHT_TRAVEL_TIME` | Physics | Account for the time light takes to cross the scene, so far parts of the disk appear as they were slightly earlier. Single black hole only. |
+| `synchrotron` | bool | `false` |  |  | `NCZ_BLACKHOLE_SYNCHROTRON` | Physics | Show the faint radio-wave glow of the gas, colored like an Event Horizon Telescope image. Single black hole only. |
+| `hardening` | float | `1` | 1..3 |  | `NCZ_BLACKHOLE_HARDENING` | Look | Make the disk's colors hotter and bluer than its temperature alone. 1: no change. |
+| `doppler-shift` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_DOPPLER_SHIFT` | Look | Strength of the Doppler color shift. 1 is physically correct; above 1 exaggerates it. |
+| `stars` | enum | `spectral` | off,spectral |  | `NCZ_BLACKHOLE_STARS` | Sky | Background stars. off: no stars. |
+| `temperature-profile` | enum | `page-thorne` | page-thorne,legacy |  | `NCZ_BLACKHOLE_TEMPERATURE_PROFILE` | Physics | page-thorne: the standard physical model of how disk temperature falls with distance. legacy: the original simpler model. |
+| `disk-detail` | enum | `filaments` | filaments,legacy |  | `NCZ_BLACKHOLE_DISK_DETAIL` | Look | filaments: fine streams that orbit at different speeds. legacy: the original uniform texture. |
+| `flight-glare` | float | `0.12` | 0..1 |  | `NCZ_BLACKHOLE_FLIGHT_GLARE` | Image | Soft glow around bright light sources, like a real lens. Flight camera only. 0 turns it off. |
+| `anamorphic` | float | `0.03` | 0..1 |  | `NCZ_BLACKHOLE_ANAMORPHIC` | Image | Horizontal light streak across bright sources, like a widescreen film lens. Flight camera only. 0 turns it off. |
+| `edge-ca` | float | `0.35` | 0..2 |  | `NCZ_BLACKHOLE_EDGE_CA` | Image | Slight red and blue separation at high-contrast edges, like a real lens. Flight camera only. 0 turns it off. |
+| `flightcam` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_FLIGHTCAM` | Camera | Cinematic camera that flies real-looking orbits past a single black hole. Off uses the classic camera paths (see Camera path). |
+| `flightplan` | enum | `auto` | auto,off,voyager2-jupiter,voyager2-saturn,voyager2-uranus,voyager2-neptune,voyager1-jupiter,voyager1-saturn,new-horizons-pluto,cassini-soi,juno-perijove,parker-perihelion |  | `NCZ_BLACKHOLE_FLIGHTPLAN` | Camera | Which flight the flight camera follows. auto: cycle through all flights. A mission name pins that flight; each is modeled on a real spacecraft encounter, scaled to a black hole. off: classic camera paths. |
+| `flight-shot` | enum | `auto` | auto,dread,edge,wall,look-up,plunge,reveal,flyby |  | `NCZ_BLACKHOLE_FLIGHT_SHOT` | Camera | Pin one of the seven cinematic shots, or let auto move through all of them. |
+| `orbit-e` | float | `0` | 0..5 |  | `NCZ_BLACKHOLE_ORBIT_E` | Camera | Shape of the flight orbit: 0 uses the flight plan's own value, higher values stretch the orbit. Flight camera only. |
+| `periapsis` | float | `0` | 0..60 |  | `NCZ_BLACKHOLE_PERIAPSIS` | Camera | Closest distance of the flight orbit, in black hole radii (Schwarzschild radii). 0 uses the flight plan's value. The camera never goes closer than 3.4. |
+| `flight-aberration` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_FLIGHT_ABERRATION` | Camera | Show what a fast-moving observer sees: the sky crowds toward the direction of travel and shifts in color. Flight camera only. |
+| `flight-dust` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_FLIGHT_DUST` | Image | Sparse dust particles that streak past at speed. Invisible when the camera is still. Flight camera only. |
+| `auto-exposure` | enum | `on` | off,on |  | `NCZ_BLACKHOLE_AUTO_EXPOSURE` | Image | Flight camera adjusts brightness like an eye: darkens over 1.5 s as it nears the black hole and recovers over 7 s. |
+| `vignette` | float | `0.12` | 0..1 |  | `NCZ_BLACKHOLE_VIGNETTE` | Image | Darkens the corners of the frame. Flight camera only. 0 turns it off. |
+| `film-grain` | float | `0.001` | 0..0.01 |  | `NCZ_BLACKHOLE_FILM_GRAIN` | Image | Subtle film grain. Flight camera only. 0 turns it off; black stays black. |
+| `framing` | enum | `close` | close,legacy |  | `NCZ_BLACKHOLE_FRAMING` | Camera | close: keep the single black hole large in frame, seen from slightly above the disk. legacy: the original random camera path. |
+| `taa` | enum | `auto` | auto,on,off |  | `NCZ_BLACKHOLE_TAA` | System | Smooth jagged edges by blending frames over time. auto: on for less powerful GPUs. |
+| `star-density` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_STAR_DENSITY` | Sky | Number of background stars. |
+| `mass` | string | `auto` | auto, off, 5..1e11 | — | `NCZ_BLACKHOLE_MASS` | Physics | auto: a random mass from 5 to 10 billion suns. A number pins the mass in suns (5 to 100 billion). off: the original scale and speed. |
+| `lens-boost` | float | `1` | 1..2 | — | `NCZ_BLACKHOLE_LENS_BOOST` | Physics | Exaggerate how strongly the black hole bends the background sky. 1 is physically correct. |
+| `ejecta` | enum | `on` | off,on,rich | — | `NCZ_BLACKHOLE_EJECTA` | Jets | Bright knots along the jets and a wind blowing off the disk. rich: more of both. off: the plain jets. |
+| `ejecta-rate` | float | `1` | 0..4 | — | `NCZ_BLACKHOLE_EJECTA_RATE` | Jets | How fast the knots and wind move outward. 0 turns them off. |
+| `galaxy-object` | enum | `auto` | auto,m87,sgra,cygnus-a,3c-273,centaurus-a,ton-618,random,off | — | `NCZ_BLACKHOLE_GALAXY_OBJECT` | Sky | Choose a nucleus for the galaxy zoom. Auto follows the preset, random cycles through shapes and off hides the host. |
+| `galaxy-type` | enum | `auto` | auto,spiral,flocculent,barred,lenticular,elliptical,irregular,ring,edge-on,interacting,multi-arm,weak-bar,ringed-bar,starburst,e0,e1,e2,e3,e4,e5,e6,e7 | — | `NCZ_BLACKHOLE_GALAXY_TYPE` | Sky | Force a morphology, including ellipticals from round e0 to flat e7. Auto follows the catalog host or cycles through shapes. |
+| `nebula` | string | `auto` | auto, off, 0..2 | x | `NCZ_BLACKHOLE_NEBULA` | Sky | Gas clouds in the sky. auto: a random amount. off or 0: none. A number from 0 to 2 sets the amount. |
+| `sky-extras` | enum | `on` | off,on | — | `NCZ_BLACKHOLE_SKY_EXTRAS` | Sky | Distant galaxies, star clusters and dark dust lanes in the sky. |
+| `background-detail` | enum | `auto` | auto,off,low,rich | — | `NCZ_BLACKHOLE_BACKGROUND_DETAIL` | Sky | Detail of the distant sky. auto: low on less powerful GPUs, rich otherwise. |
+| `galaxies` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_GALAXIES` | Sky | Number of distant galaxies and star clusters. 0 turns them off. |
+| `nebulae` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_NEBULAE` | Sky | Number of distant nebulae and star-forming regions. |
+| `nebula-kinds` | string | `` | ha,oiii,reflection,dark,cygnus | — | `NCZ_BLACKHOLE_NEBULA_KINDS` | Sky | Which kinds of nebula appear, separated by commas: ha (red), oiii (teal), reflection (blue), dark (dust), cygnus (magenta and cyan). Empty: automatic. |
+| `debris` | enum | `auto` | auto,off,low,rich | — | `NCZ_BLACKHOLE_DEBRIS` | Look | Debris in the disk: broken planetoids, streams from torn-apart stars and falling gas. auto: off on less powerful GPUs, low otherwise. |
+| `debris-infall-rate` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_DEBRIS_INFALL_RATE` | Look | How much debris brightens as it spirals in. 0: no change in brightness. |
+| `nebula-palette` | enum | `auto` | auto,cool,warm,mixed | — | `NCZ_BLACKHOLE_NEBULA_PALETTE` | Sky | Color family of the gas clouds. auto: random. |
+| `jet` | float | `1` | 0..2 | x | `NCZ_BLACKHOLE_JET` | Jets | Brightness of the jets. 0 turns them off. |
+| `jet-axis` | enum | `spin` | spin,disk |  | `NCZ_BLACKHOLE_JET_AXIS` | Jets | spin: along the black hole's spin axis. disk: straight out of the disk. |
+| `jet-opening` | float | `8` | 0..45 | deg | `NCZ_BLACKHOLE_JET_OPENING` | Jets | How wide the jets spread, in degrees. |
+| `jet-asymmetry` | float | `0.5` | 0..1 |  | `NCZ_BLACKHOLE_JET_ASYMMETRY` | Jets | Make one jet brighter than the other. 0: equal. |
+| `jet-beaming` | float | `0.5` | 0..1.5 |  | `NCZ_BLACKHOLE_JET_BEAMING` | Jets | Make the jet pointing toward you brighter and the other dimmer. Both jets are always drawn. 0: equal. |
+| `jet-precession` | float | `1` | 0..4 |  | `NCZ_BLACKHOLE_JET_PRECESSION` | Jets | Slow wobble of the jets. 0: still; 1: a 5-degree wobble. |
+| `jet-width` | float | `1` | 0.3..3 |  | `NCZ_BLACKHOLE_JET_WIDTH` | Jets | Width of both jets. |
+| `jet-color` | enum | `auto` | auto,palette,blue,white,orange,cyan |  | `NCZ_BLACKHOLE_JET_COLOR` | Jets | auto and palette: match the disk palette. blue, white, orange, cyan: a fixed color. |
+| `quasar-glare` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_QUASAR_GLARE` | Jets | In the quasar scene, how much the core and jets brighten as the camera nears them, up to white. Changes slowly, with no flashing. 0 turns it off. |
+| `hot-sector` | float | `0.22` | 0..1 |  | `NCZ_BLACKHOLE_HOT_SECTOR` | Look | Brightness of the bright patch that rotates with the disk (stylized palette). |
+| `scene` | enum | `random` | single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,random |  | `NCZ_BLACKHOLE_SCENE` | Scene | random: a new scene every Scene rotation seconds, skipping scenes this computer cannot run smoothly. single: one black hole. binary: two orbiting black holes. merger: two black holes spiral in and merge. tidal-disruption: a star is torn apart. galaxy-zoom: a dive from a galaxy down to its black hole. three-body: three black holes in a figure eight. quasar: a bright galaxy core with twin jets. |
+| `scene-quality` | enum | `auto` | auto,light,rich |  | `NCZ_BLACKHOLE_SCENE_QUALITY` | Scene | For the binary, merger and three-body scenes. light: faster, approximate light bending. rich: full light bending. auto: light on less powerful GPUs. |
+| `mass-ratio` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_MASS_RATIO` | Scene | Mass of the smaller black hole divided by the larger (binary and merger). 0: random. |
+| `separation` | float | `0` | 0..40 | Rs | `NCZ_BLACKHOLE_SEPARATION` | Scene | Distance between the black holes, in black hole radii (binary, merger, three-body). 0: scene default. |
+| `scene-cycle` | float | `0` | 0..3600 | s | `NCZ_BLACKHOLE_SCENE_CYCLE` | Scene | Seconds before the merger, tidal-disruption and galaxy-zoom scenes repeat. 0: scene default. At least 30. |
+| `scene-rotate` | float | `300` | 0..3600 | s | `NCZ_BLACKHOLE_SCENE_ROTATE` | Scene | With scene random: seconds before moving on to another scene. 0: keep the first scene. |
+| `ripples` | float | `1` | 0..2 | x | `NCZ_BLACKHOLE_RIPPLES` | Scene | Subtle background distortion in binary and merger. 0 turns it off. |
+| `lens` | float | `0` | 0..6 | deg | `NCZ_BLACKHOLE_LENS` | Camera | 1: wide, immersive view (90 degrees). 2.5 to 3.5: telephoto. 0: a random zoom on each start. |
+| `frame-x` | float | `0` | -1..1 |  | `NCZ_BLACKHOLE_FRAME_X` | Camera | Move the black hole off center sideways (negative: right of center). Limited so it stays in frame. |
+| `frame-y` | float | `0` | -1..1 |  | `NCZ_BLACKHOLE_FRAME_Y` | Camera | Move the black hole off center vertically (positive: lower). Limited so it stays in frame. |
+| `flyby` | enum | `auto` | auto,orbit,slow-orbit,equatorial,polar,plunge,slingshot,drift,sweep,random,director,legacy,probe |  | `NCZ_BLACKHOLE_FLYBY` | Camera | How the classic camera moves. auto: picks per scene. director: slow cinematic chapters. orbit, slow-orbit: circle the black hole. equatorial: along the disk. polar: over the poles. plunge: dive in and out. slingshot: swing close past. drift: slow wander. sweep: tilt from edge-on to face-on and back. probe: a fast flyby. random: a new path each cycle. legacy: the original random path. |
+| `speed` | float | `1` | 0.1..4 |  | `NCZ_BLACKHOLE_SPEED` | Camera | Speed of the whole animation: camera, disk rotation and color drift. |
+| `distance-min` | float | `0` | 0..60 | Rs | `NCZ_BLACKHOLE_DISTANCE_MIN` | Camera | Closest camera distance, in black hole radii. 0: path default. Never closer than 3.2. |
+| `distance-max` | float | `0` | 0..120 |  | `NCZ_BLACKHOLE_DISTANCE_MAX` | Camera | Farthest camera distance, in black hole radii. 0: path default. |
+| `inclination` | float | `-1` | -1..90 | deg | `NCZ_BLACKHOLE_INCLINATION` | Camera | Angle of the camera above the disk, in degrees. -1: automatic. |
+| `plan-jitter` | float | `0.3` | 0..1 | deg | `NCZ_BLACKHOLE_PLAN_JITTER` | Camera | How much each pass of a pinned flight plan varies. 0: the same pass every time. |
+| `disk-inclination` | float | `-1` | -1..90 | deg | `NCZ_BLACKHOLE_DISK_INCLINATION` | Geometry | 0: the disk seen face-on as a ring. 90: edge-on as a line. In between, the far side of the disk arches over the shadow. -1: automatic. |
+| `disk-position-angle` | float | `-1` | -1..360 | deg | `NCZ_BLACKHOLE_DISK_POSITION_ANGLE` | Geometry | Rotate the whole image on screen, measured from straight up. -1: automatic. |
+| `disk-tilt` | float | `-1` | -1..90 | deg | `NCZ_BLACKHOLE_DISK_TILT` | Geometry | Tilt of the disk against the black hole's spin axis. 0: aligned. 90: at right angles. -1: seeded tilt. In multiple systems this sets the inner disk tilt to the orbit. 0 keeps minidisks coplanar. |
+| `spin-axis-inclination` | float | `-1` | -1..180 | deg | `NCZ_BLACKHOLE_SPIN_AXIS_INCLINATION` | Geometry | 0: the spin axis (and the jets) points at you. 90: across the screen. 180: away. -1: random. |
+| `spin-axis-position-angle` | float | `-1` | -1..360 | deg | `NCZ_BLACKHOLE_SPIN_AXIS_POSITION_ANGLE` | Geometry | Direction the spin axis points on screen, measured from straight up. -1: automatic. |
+| `duration` | float | `0` | 0..3600 | s | `NCZ_BLACKHOLE_DURATION` | Camera | Seconds before the camera path starts over with a new variation. 0: the path's natural length. |
+| `spin` | float | `0` | 0..0.998 |  | `NCZ_BLACKHOLE_SPIN` | Physics | How fast the black hole spins, from 0 (not spinning) to 0.998 (near the maximum). Spin changes the disk's inner edge and, with spinning-hole light enabled, the shadow's shape. Unset: random, or the real value for a known object. |
+| `spin-direction` | enum | `auto` | auto,prograde,retrograde |  | `NCZ_BLACKHOLE_SPIN_DIRECTION` | Physics | prograde: the disk turns with the spin. retrograde: against it. auto: random. |
+| `kerr` | enum | `auto` | off,auto,on |  | `NCZ_BLACKHOLE_KERR` | Physics | Bend light the way a spinning black hole does (Kerr), which makes the shadow lopsided. auto: on for capable GPUs. on: also on less powerful GPUs. |
+| `rotation-speed` | float | `1` | 0..3 | x | `NCZ_BLACKHOLE_ROTATION_SPEED` | Physics | How fast the disk turns. |
+| `precession` | float | `1` | 0..4 | x | `NCZ_BLACKHOLE_PRECESSION` | Physics | How fast the disk slowly wobbles (auto camera path only). |
+| `temperature` | float | `1` | 0.3..1.6 | x | `NCZ_BLACKHOLE_TEMPERATURE` | Physics | How hot the disk is; hotter shifts colors toward white and blue. |
+| `disk-outer` | float | `12` | 6..80 | Rs | `NCZ_BLACKHOLE_DISK_OUTER` | Physics | Outer edge of the disk, in black hole radii. |
+| `jet-length` | float | `22.2` | 5..250 | Rs | `NCZ_BLACKHOLE_JET_LENGTH` | Jets | Length of the jets, in black hole radii. |
+| `torus` | enum | `auto` | off,auto,light,rich |  | `NCZ_BLACKHOLE_TORUS` | Physics | A clumpy ring of dust around a supermassive black hole. auto: light on less powerful GPUs, rich otherwise. |
+| `torus-opening` | float | `-1` | -1..90 | degrees | `NCZ_BLACKHOLE_TORUS_OPENING` | Physics | How far the dust ring reaches above and below the disk, in degrees. -1: random, 30 to 60. |
+| `torus-density` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_TORUS_DENSITY` | Physics | How thick the dust is. 0 removes the ring. |
+| `clouds` | enum | `normal` | off,light,normal,rich |  | `NCZ_BLACKHOLE_CLOUDS` | Physics | Red and teal gas clouds orbiting a supermassive black hole. |
+| `infall` | enum | `normal` | off,light,normal,rich |  | `NCZ_BLACKHOLE_INFALL` | Physics | Stars, clouds and debris that orbit and fall in (single black hole). off: none. |
+| `tidal` | enum | `off` | auto,off,strong | x | `NCZ_BLACKHOLE_TIDAL` | Physics | How objects stretch and tear as they fall in. auto: depends on mass. strong: more stretching and debris. off: none. |
+| `debris-level` | enum | `auto` | auto,low,medium,high | x | `NCZ_BLACKHOLE_DEBRIS_LEVEL` | Physics | Most debris pieces at once: low 8, medium 24, high 48. auto: by GPU. Less powerful GPUs may use fewer. |
+| `infall-rate` | float | `1` | 0..4 | x | `NCZ_BLACKHOLE_INFALL_RATE` | Physics | How often new objects arrive. 0: none. |
+| `infall-classes` | string | `all` | all,stars,clouds,debris,comets,streams |  | `NCZ_BLACKHOLE_INFALL_CLASSES` | Physics | Which objects fall in, separated by commas: stars, clouds, debris, comets, streams. all: the usual mix. |
+| `infall-time-scale` | float | `1` | 0..8 | x | `NCZ_BLACKHOLE_INFALL_TIME_SCALE` | Physics | Speed of the falling objects. 0 stops them. |
+| `infall-max` | int | `0` | 0..64 |  | `NCZ_BLACKHOLE_INFALL_MAX` | Physics | Most falling objects at once. 0: automatic. |
+| `scale-bodies` | enum | `auto` | auto,off |  | `NCZ_BLACKHOLE_SCALE_BODIES` | Physics | auto: objects look small next to heavy black holes and large next to light ones. off: fixed sizes. |
+| `environment` | enum | `auto` | auto,stellar,intermediate,supermassive,off |  | `NCZ_BLACKHOLE_ENVIRONMENT` | Physics | auto: by black hole mass. stellar: a companion star feeding the disk. intermediate: a star cluster. supermassive: a galaxy core. off: no falling objects. |
+| `companion` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_COMPANION` | Physics | Brightness of a blue giant companion star and the stream of gas it feeds into the disk. On by default for stellar surroundings. |
+| `style` | enum | `classic` | classic,enhanced |  | `NCZ_BLACKHOLE_STYLE` | Look | classic: the original look. enhanced: realistic disk colors, cinematic camera, bright photon ring, spiral waves and hot spots. Settings you change still apply. |
+| `jet-duty` | float | `1` | 0..1 | x | `NCZ_BLACKHOLE_JET_DUTY` | Jets | Share of the time the jets are on; they fade in and out over about 3 minutes. 1: always on. |
+| `drift` | bool | `false` |  | px | `NCZ_BLACKHOLE_DRIFT` | System | Slowly drift the picture and add occasional dim passages so no bright spot stays on the same pixels. Recommended for OLED displays. |
+| `photon-ring` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_PHOTON_RING` | Look | Brighten the thin ring of light that has circled the black hole. 0: physically correct. |
+| `bright-stars` | float | `1` | 0..2 |  | `NCZ_BLACKHOLE_BRIGHT_STARS` | Sky | Brightness of a few bright stars that make the bending of light easy to follow. |
+| `tonemap` | enum | `classic` | classic,luminance,aces,agx |  | `NCZ_BLACKHOLE_TONEMAP` | Image | How bright colors are fitted to the screen. classic: the original. luminance: keeps colors in bright areas. aces: film-like. agx: film-like, softer highlights. |
+| `disk-structure` | float | `0` | 0..2 | x | `NCZ_BLACKHOLE_DISK_STRUCTURE` | Look | Strength of the orbiting hot spots and spiral waves. 0: none. |
+| `lensing` | bool | `true` |  |  | `NCZ_BLACKHOLE_LENSING` | System | Turn off the bending of light by gravity. For testing only. |
+| `caption` | enum | `auto` | auto,off,always |  | `NCZ_BLACKHOLE_CAPTION` | Overlay | Name of the object shown. auto: for the first 12 seconds. always: stays on. off: hidden. |
+| `telemetry-font` | enum | `hud` | hud,classic |  | `NCZ_BLACKHOLE_TELEMETRY_FONT` | Overlay | hud: square display font. classic: the original small font. |
+| `telemetry` | bool | `true` |  |  | `NCZ_BLACKHOLE_TELEMETRY` | Overlay | Small amber readouts in the four corners: the object, the view, the renderer and the clock. |
+| `telemetry-contrast` | bool | `true` |  |  | `NCZ_BLACKHOLE_TELEMETRY_CONTRAST` | Overlay | Switch readout text between amber and dark ink so it stays readable over bright areas. |
+| `scale-reference` | bool | `true` |  |  | `NCZ_BLACKHOLE_SCALE_REFERENCE` | Overlay | Draw something familiar at its true size against the black hole: a city, the Moon, the Earth, the Sun or a planet's orbit, whichever suits the mass. |
+| `promo` | bool | `true` |  |  | `NCZ_BLACKHOLE_PROMO` | Overlay | Show www.ncz-os.com at the bottom of the screen. |
+| `facts` | bool | `true` |  |  | `NCZ_BLACKHOLE_FACTS` | Overlay | A short fact about black holes under the link, changing about every 12 seconds. |
+| `data-screen` | bool | `true` |  |  | `NCZ_BLACKHOLE_DATA_SCREEN` | Overlay | Show a data panel about the black hole on your other displays while the main display shows the scene. Off: only the main display is used. Applies when running full screen with more than one display. |
+| `render` | enum | `auto` | auto,alternate,raymarch,voxel,voxel-lensed |  | `NCZ_BLACKHOLE_RENDER` | Render | Auto: on a fast system the ray marcher and the voxel engine take turns, changing with the scene. Other systems use the ray marcher, moving to the lighter voxel engine when it cannot hold its frame rate or the machine runs hot, and back when it has cooled. On weak integrated, software and virtual graphics: always voxel. With kerr on: as Raymarch. Alternate: take turns on any system. Raymarch: always trace bent light rays; heat can still move it to voxel while thermal control is on. Voxel: always draw fine lensed cells, at lower cost. Voxel-lensed traces light through the tidal-disruption voxel grid for experimental captures. |
+| `thermal-control` | bool | `true` | true,false |  | `NCZ_BLACKHOLE_THERMAL_CONTROL` | Render | Reduce resolution and effects as the system warms. Limit frame rate when hot. |
+| `thermal-voxel` | bool | `true` | true,false |  | `NCZ_BLACKHOLE_THERMAL_VOXEL` | Render | Move to the voxel engine after sustained heat or on a known hot model, and back once the machine has cooled. |
+| `voxel-quality` | enum | `auto` | auto,low,medium,high |  | `NCZ_BLACKHOLE_VOXEL_QUALITY` | Render | How many cells the voxel engine draws. Auto: follows the speed of the system. Low, medium and high use about a quarter, half and all of the cells; heat can still lower them while thermal control is on. |
+| `voxel-fps` | enum | `auto` | auto,30,60 |  | `NCZ_BLACKHOLE_VOXEL_FPS` | Render | Frames per second the voxel engine aims for. Auto: 60, or a steady 30 where 60 would cost too much detail. |
+| `voxel-resolution` | enum | `auto` | auto,50,75,100 |  | `NCZ_BLACKHOLE_VOXEL_RESOLUTION` | Render | Picture size of the voxel engine per side, in percent of the screen. Auto: lowered only when fewer cells are not enough. Text stays sharp. |
+| `capture` | string | `` |  |  | `NCZ_BLACKHOLE_CAPTURE` | Capture | Render frames to 16-bit PNG files and exit, instead of running as a screen saver. A file name, or one %d (or %0Nd) for the frame number; %% writes a percent sign. Empty: normal screen saver. |
+| `capture-at` | float | `0` | 0..36000 | s | `NCZ_BLACKHOLE_CAPTURE_AT` | Capture | Scene time of the first captured frame. |
 | `capture-frames` | int | `1` | 1..100000 |  | `NCZ_BLACKHOLE_CAPTURE_FRAMES` | Capture | Number of frames to capture. |
-| `capture-fps` | float | `30` | 0.001..240 |  | `NCZ_BLACKHOLE_CAPTURE_FPS` | Capture | Scene-time step between captured frames is 1 / capture-fps. |
-| `capture-size` | string | `3840x2160` |  |  | `NCZ_BLACKHOLE_CAPTURE_SIZE` | Capture | Output size WIDTHxHEIGHT, rendered natively (for example 3840x2160, 5120x2160, 2160x3840). |
-| `capture-supersample` | int | `3` | 1..8 |  | `NCZ_BLACKHOLE_CAPTURE_SUPERSAMPLE` | Capture | N: each frame averages N x N jittered sub-pixel passes. |
-| `capture-steps` | int | `700` | 80..4000 |  | `NCZ_BLACKHOLE_CAPTURE_STEPS` | Capture | Ray-step budget per pixel in capture mode (the screensaver adapts between 80 and 260). |
-| `adaptive` | bool | `true` |  |  | `NCZ_BLACKHOLE_ADAPTIVE` | System | Measure frame times and lower the ray-step budget when frames miss the display refresh, with hysteresis (only when quality is auto). |
-| `quality` | enum | `auto` | auto,low,medium,high,ultra |  | `NCZ_BLACKHOLE_QUALITY` | System | Ray-march step budget tier. |
-| `corona` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_CORONA` | Look | Strength of the hot, optically thin halo around the inner flow (procedural Comptonisation stand-in, not the disk). 0 disables it and keeps the pre-corona image. |
-| `corona-extent` | float | `0.6` | 0..4 |  | `NCZ_BLACKHOLE_CORONA_EXTENT` | Look | Radial extent of the corona halo in units of the innermost stable orbit. |
-| `corona-temperature` | float | `1.6` | 1..3 |  | `NCZ_BLACKHOLE_CORONA_TEMPERATURE` | Look | Colour temperature multiplier of the corona halo; higher shifts it toward blue-white. Independent of the disk temperature and the disk-emission gate. |
-| `images` | float | `0` | 0..3 |  | `NCZ_BLACKHOLE_IMAGES` | Physics | Schwarzschild higher-order image gain, 0 to 3: adds 0.25*images to the same integrated radiance after two plane crossings. Zero preserves all images. Single-hole light quality uses the same tables; approximate multi-hole light scenes cap this control at zero. |
-| `sweep-range` | float | `60` | 0..90 |  | `NCZ_BLACKHOLE_SWEEP_RANGE` | Camera | Half-amplitude of the inclination sweep (flyby=sweep): the camera moves between the base inclination minus this and plus this. 0 holds the camera at the base inclination. |
-| `sweep-phase` | float | `0` | 0..360 |  | `NCZ_BLACKHOLE_SWEEP_PHASE` | Camera | Starting phase of the inclination sweep (flyby=sweep): 0 starts at the base inclination moving toward face-on. Only the sweep direction still comes from the seed. |
-| `seed` | int | `0` | 0..4.29497e+09 |  | `NCZ_BLACKHOLE_SEED` | System | Fixes the per-launch randomness so a run can be reproduced; 0 = random. |
-| `screen-role` | enum | `scene` | scene,data |  | `NCZ_BLACKHOLE_SCREEN_ROLE` | System | scene: render the black hole scene (default). data: draw a live data panel for the object the scene screen shows, a cheap 2D sheet that never ray marches. Set by the launcher on every screen but the one rendering the scene. Command line or environment only; the role is read before the config file. See `docs/BLACKHOLE-DATA-SCREEN.md`. |
-| `session` | string | `` |  |  | `NCZ_BLACKHOLE_SESSION` | System | Names the pair of processes that share one scene. A scene process with a session id writes its resolved state (object, seed, mass, spin, view angle, shot, rates) to a small file about once a second; a data process with the same id reads it. 1 to 48 characters of A-Z a-z 0-9 _ . - ; empty = no sharing. |
-| `fact-layout` | enum | `single` | single,dual |  | `NCZ_BLACKHOLE_FACT_LAYOUT` | System | single: this screen shows short rotating facts; dual: the data screen carries the facts and this screen keeps its caption only (set by the launcher when a data screen runs). |
-| `data-fps` | int | `15` | 1..60 |  | `NCZ_BLACKHOLE_DATA_FPS` | System | Redraws per second of the data panel (screen-role=data). The panel is cheap; a low rate keeps the GPU near idle. |
-| `hdr` | enum | `off` | off,on |  | `NCZ_BLACKHOLE_HDR` | Look | on: render the scene into a half-float target and tone map at the end, so disk and ring values above 1.0 survive to the curve. A GPU without a renderable float target falls back to the off path. off: the original single-pass display transform (bit-identical). |
-| `bloom-mode` | enum | `legacy` | legacy,karis |  | `NCZ_BLACKHOLE_BLOOM_MODE` | Look | legacy: the palette halo inside the scene shader (default). karis: a 6-level screen-space downsample/upsample chain fed by the linear buffer, with a luma-weighted Karis average on the first level so single bright pixels do not sparkle; the bloom option sets its strength. |
-| `auto-exposure-mode` | enum | `flight` | flight,histogram |  | `NCZ_BLACKHOLE_AUTO_EXPOSURE_MODE` | Look | flight: the camera iris that reads distance (default). histogram: read back a small level of the linear buffer one frame late, build a log-luminance histogram, and hold the median at a fixed key while the brightest 0.5 percent stays in range, smoothed over time. No readback happens when off. |
-| `grade` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_GRADE` | Look | Cinematic finish in the final pass only: a slight vignette plus deterministic per-frame film grain that is weaker in the blacks. 0 keeps the frame unchanged (default). |
+| `capture-fps` | float | `30` | 0.001..240 |  | `NCZ_BLACKHOLE_CAPTURE_FPS` | Capture | Frames per second of scene time between captured frames. |
+| `capture-size` | string | `3840x2160` |  |  | `NCZ_BLACKHOLE_CAPTURE_SIZE` | Capture | Size of each frame, WIDTHxHEIGHT, from 16 to 32768 per side and within the GPU's limit. |
+| `capture-supersample` | int | `3` | 1..8 |  | `NCZ_BLACKHOLE_CAPTURE_SUPERSAMPLE` | Capture | Average N x N slightly shifted passes per frame for smoother edges. |
+| `capture-steps` | int | `700` | 80..4000 |  | `NCZ_BLACKHOLE_CAPTURE_STEPS` | Capture | Detail of each captured frame (the screen saver itself uses 80 to 260). |
+| `adaptive` | bool | `true` |  |  | `NCZ_BLACKHOLE_ADAPTIVE` | System | Lower detail when frames fall behind the display, and raise it again when there is room (with Quality auto). |
+| `quality` | enum | `auto` | auto,low,medium,high,ultra |  | `NCZ_BLACKHOLE_QUALITY` | System | Rendering detail. auto: chosen for your GPU and adjusted while running. |
+| `corona` | float | `0` | 0..2 |  | `NCZ_BLACKHOLE_CORONA` | Look | Strength of the hot, faint halo around the inner disk. 0 turns it off. |
+| `corona-extent` | float | `0.6` | 0..4 |  | `NCZ_BLACKHOLE_CORONA_EXTENT` | Look | How far the corona reaches, in units of the disk's inner edge. |
+| `corona-temperature` | float | `1.6` | 1..3 |  | `NCZ_BLACKHOLE_CORONA_TEMPERATURE` | Look | Higher values make the corona bluer and whiter. |
+| `images` | float | `0` | 0..3 |  | `NCZ_BLACKHOLE_IMAGES` | Physics | Brighten the faint extra images of the disk made by light circling the black hole (a gain in the Schwarzschild model). 0: physically correct. No effect in multi-hole scenes at light scene quality. |
+| `sweep-range` | float | `60` | 0..90 |  | `NCZ_BLACKHOLE_SWEEP_RANGE` | Camera | With Camera path sweep: how far the camera tilts each way, in degrees. |
+| `sweep-phase` | float | `0` | 0..360 |  | `NCZ_BLACKHOLE_SWEEP_PHASE` | Camera | With Camera path sweep: where in the tilt cycle to start, in degrees. |
+| `seed` | int | `0` | 0..4.29497e+09 |  | `NCZ_BLACKHOLE_SEED` | System | Fix the random choices so a run can be repeated. 0: different every time. |
+| `screen-role` | enum | `scene` | scene,data |  | `NCZ_BLACKHOLE_SCREEN_ROLE` | System | scene: render the black hole. data: show a live data panel for the object on the main screen. Set by the launcher on extra screens; command line or environment only. |
+| `session` | string | `` |  |  | `NCZ_BLACKHOLE_SESSION` | System | Links a scene screen with its data panel screens. Set by the launcher. 1 to 48 characters of A-Z a-z 0-9 _ . - ; empty: none. |
+| `fact-layout` | enum | `single` | single,dual |  | `NCZ_BLACKHOLE_FACT_LAYOUT` | System | single: this screen shows the rotating facts. dual: a second screen shows the full data panel and this one shows only the object name. Set by the launcher. |
+| `data-fps` | int | `15` | 1..60 |  | `NCZ_BLACKHOLE_DATA_FPS` | System | Redraws per second of the data panel screen. |
+| `hdr` | enum | `off` | off,on |  | `NCZ_BLACKHOLE_HDR` | Image | Render in high precision so very bright areas keep their detail before tone mapping. Falls back to off on GPUs that cannot. |
+| `bloom-mode` | enum | `legacy` | legacy,karis |  | `NCZ_BLACKHOLE_BLOOM_MODE` | Image | legacy: the palette's own glow. karis: a soft, wide glow from all bright areas, without sparkle; Bloom sets its strength. |
+| `auto-exposure-mode` | enum | `flight` | flight,histogram |  | `NCZ_BLACKHOLE_AUTO_EXPOSURE_MODE` | Image | flight: brightness follows the camera's distance. histogram: brightness follows the picture itself. |
+| `grade` | float | `0` | 0..1 |  | `NCZ_BLACKHOLE_GRADE` | Image | A slight vignette and film grain on the final picture. 0: none. |
 
 ### Disk swirl (galactic swirl preset)
 
@@ -212,6 +222,11 @@ the azimuthal variance of disk luminance at fixed annulus radius: the
 baseline (`disk-swirl=0`) must stay below `0.08` CV and the swirl case must
 exceed `1.4` times that baseline at normalized radius `0.5`.
 
+The shared ring in binary and merger scenes fades at its inner and outer
+edges. Low-density spiral lanes can reduce its local contribution to a
+quarter of the unmodulated value. Setting `disk-emission=0` turns off
+both the shared ring and the minidisks.
+
 ## Cinematic post
 
 The post chain is opt-in and dormant at the defaults: no program is compiled,
@@ -227,7 +242,7 @@ runs: scene into an RGBA16F target as linear radiance (the shader's existing
 levels with a luma-weighted Karis average on the first -> six additive tent
 upsamples -> one composite pass (exposure, bloom, tone map by mode, gamma,
 contrast toe, varnish grade, dither, fade). Capability: the internal format is
-half float, or fp32 where 16F is not colour-renderable; a driver without
+half float, or fp32 where 16F is not color-renderable; a driver without
 `EXT_color_buffer_float`/`EXT_color_buffer_half_float`, or an incomplete
 framebuffer, leaves the whole launch on the legacy path and logs once.
 Temporal anti-aliasing runs on the float target when the post chain is active
@@ -330,6 +345,16 @@ once in `init_blackhole` with the `L` / `LS` binding macros). Uniforms are
 
 ### Scene (computed per frame from scene state)
 
+Each entry of `u_disk_model[3]` carries the local ISCO, spin, compressed
+clock and temperature scale. `u_disk_exposure` carries the physical orbital
+rate factors and `accretion-rate`. The latter defaults to one reference
+supply for the system. Zero switches off the thin disk. `u_fold` carries
+the fold strength, pericenter, signed phase and seed. For each minidisk,
+`u_tide[9]` supplies the inner and outer normals, spin alignment radius,
+tidal strength and two planar harmonics. Both detail levels trace the
+bent ray through the tilted rings. After coalescence the remnant uses
+the single-hole trajectory atlas in its own Schwarzschild radii.
+
 `u_holes`, `u_scn`, `u_gw`, `u_gw2`, `u_fx`, `u_tde`, `u_tde2`, `u_tde3`, `u_tidal`,
 `u_gal`, `u_gal2`, `u_zoom` — driven by `scene`, `scene-quality`,
 `mass-ratio`, `separation`, `scene-cycle`, `ripples` via the scene fields
@@ -383,7 +408,7 @@ evaluations per texel (one warp plus three octaves) and twelve bounded object
 profiles. No per-frame cloud noise remains. The galactic-band normal matches
 the star shader. `nebula=off sky-extras=off` disables the entire new sky.
 
-Emission/reflection colour families, dust, small galaxies, clusters and an
+Emission/reflection color families, dust, small galaxies, clusters and an
 optional remnant shell are artistic. The bake does not animate or track the
 disk palette. `NCZ_BH_SKY_HASH=1` prints a base-level FNV-1a hash and synchronized
 bake time including shader compilation/readback for verification; normal runs
@@ -420,18 +445,18 @@ seeded bursts inside the existing jet quadrature (16 light / 32 rich samples).
 sprites or extra ray samples. These are analytic artistic winds, not ballistic
 particle simulations. The jet switch still gates the entire outflow.
 
-`galaxy-object=auto|m87|sgra|random|off` and
-`galaxy-type=auto|spiral|flocculent|barred|lenticular|elliptical|irregular|ring|edge-on|interacting`
-select an artistic morphology. The real-object choices force an elliptical
-M87-like profile or barred Milky-Way-like disk and the corresponding mass.
-Sgr A* suppresses the strong jet. Auto/random selects nine seeded families;
-successive cycles advance to another type. Galaxy albedo/dust is baked into a
-2048-square mipmapped linear RGBA8 texture at each cycle boundary (about
-21.3 MiB with mipmaps). The black hole now uses the shared single-hole
+`galaxy-object=auto|m87|sgra|cygnus-a|3c-273|centaurus-a|ton-618|random|off` and
+`galaxy-type=auto|spiral|flocculent|barred|lenticular|elliptical|irregular|ring|edge-on|interacting|multi-arm|weak-bar|ringed-bar|starburst|e0|e1|e2|e3|e4|e5|e6|e7`
+select the nucleus and shape. An explicit type overrides the catalog shape.
+Auto uses the catalog host when known. Random cycles through all 21 shapes.
+Sgr A* suppresses the jet. Two 2048-square mipmapped RGBA8 textures store
+the galaxy and nuclear light and a smaller texture stores resolved stars. The black hole now uses the shared single-hole
 trajectory atlas; the galaxy ray retains the actual observer as its origin and smoothly
 blends its direction toward the escaped geodesic direction near the nucleus. The initial
-distance is 26,000 rs and the closing distance follows the mass law. Galaxy
-length scales and timing remain artistic, enormously compressed from reality.
+distance is 26,000 rs. The camera holds the opening for 16% of the cycle
+and reaches the nucleus at 38%. The mass law sets the arrival distance,
+capped at 8 rs. The opening accounts for the extent of each radio source.
+Galaxy length scales and timing are compressed for display.
 
 For local performance diagnosis, `NCZ_BH_FRAME_TIMING=1` prints synchronized
 draw wall time, including uniform uploads and driver work but excluding
@@ -446,8 +471,10 @@ camera distance exceeds 600 rs. The leading omitted deflection term is below
 This galaxy-only level of detail is approximate; the single-hole identity
 path at lens gain 1 is unchanged.
 
-Real-object closing views use roughly 17 degrees from the axis for elliptical
-(M87-like) scenes and 30 degrees for barred (Sgr A*-like) scenes. M87's jet
-is artistically dimmed during the closing shot to retain the dark ring centre.
-Sgr A* uses a dim, seeded flaring disk, but this pass does not implement a
-resolved GRMHD/RIAF flow or orbiting S-stars.
+M87 uses a sightline roughly 17 degrees from the axis and a short knotty
+jet. Cygnus A has two extended lobes and terminal hot spots. 3C 273 has
+an outward-brightening jet, Centaurus A has diffuse inner lobes, and the
+TON 618 illustration keeps the emission compact. The zoom hands off to
+the ray-integrated jet near the black hole. The default dust shell is
+thinner for the dive. An explicit `torus-density` still wins. Sgr A* has a
+dim flaring flow and eight illustrative orbiting S-stars.

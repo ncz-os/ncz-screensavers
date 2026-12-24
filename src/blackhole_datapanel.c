@@ -111,10 +111,20 @@ static void copy_str(char *dst, size_t n, const char *src)
 /* state                                                               */
 /* ------------------------------------------------------------------ */
 
+const char *bhd_rendered_flow_label(float flow)
+{
+    static const char *const names[] = {"thin disk", "torus", "hot flow", "spherical"};
+    for (unsigned i = 0; i < sizeof names / sizeof names[0]; i++)
+        if (flow == (float)i)
+            return names[i];
+    return "unknown";
+}
+
 void bhd_state_init(bhd_state *st)
 {
     memset(st, 0, sizeof *st);
     st->jet = -1;
+    st->rendered_jet = -1;
     st->sim_s = -1.0;
 }
 
@@ -130,7 +140,7 @@ static void clean_value(char *dst, size_t n, const char *src)
 
 size_t bhd_state_format(const bhd_state *st, char *out, size_t n)
 {
-    char pre[48], sc[24], sh[48], en[48], pal[16], gc[16], rd[64], sb[8], ac[8];
+    char pre[48], sc[24], sh[48], en[48], pal[16], gc[16], rd[64], sb[8], ac[8], flow[12];
     clean_value(pre, sizeof pre, st->preset);
     clean_value(sc, sizeof sc, st->scene);
     clean_value(sh, sizeof sh, st->shot);
@@ -140,6 +150,7 @@ size_t bhd_state_format(const bhd_state *st, char *out, size_t n)
     clean_value(rd, sizeof rd, st->renderer);
     clean_value(sb, sizeof sb, st->spin_basis);
     clean_value(ac, sizeof ac, st->accretion);
+    clean_value(flow, sizeof flow, st->rendered_flow);
     int k = snprintf(out, n,
         "ncz-bh-state %d\n"
         "preset=%s\nscene=%s\nseed=%lu\nmass=%.9g\nmass_illustrative=%d\n"
@@ -147,12 +158,12 @@ size_t bhd_state_format(const bhd_state *st, char *out, size_t n)
         "accretion=%s\njet=%d\nshot=%s\nencounter=%s\ntraj_e=%.6g\ntraj_rp=%.6g\npalette=%s\n"
         "sim_s=%.9g\ntime_rate=%.9g\nhas_fps=%d\nfps=%.4g\n"
         "render_w=%d\nrender_h=%d\nrender_scale=%.4g\ngpu_class=%s\nrenderer=%s\n"
-        "scene_time=%.4f\nwall_ms=%lld\npid=%ld\nend\n",
+        "scene_time=%.4f\nwall_ms=%lld\npid=%ld\nrendered_flow=%s\nrendered_jet=%d\nend\n",
         BHD_STATE_VERSION, pre, sc, st->seed, st->mass_msun, st->mass_illustrative,
         st->has_spin, (double)st->spin, sb, st->has_view, (double)st->view_deg,
         ac, st->jet, sh, en, st->traj_e, st->traj_rp_rs, pal, st->sim_s, st->time_rate, st->has_fps, (double)st->fps,
         st->render_w, st->render_h, (double)st->render_scale, gc, rd,
-        st->scene_time_s, st->wall_ms, st->writer_pid);
+        st->scene_time_s, st->wall_ms, st->writer_pid, flow, st->rendered_jet);
     return (k > 0 && (size_t)k < n) ? (size_t)k : 0;
 }
 
@@ -190,6 +201,8 @@ int bhd_state_parse(bhd_state *st, const char *text)
         else if (!strcmp(k, "view")) s.view_deg = (float)atof(v);
         else if (!strcmp(k, "accretion")) copy_str(s.accretion, sizeof s.accretion, v);
         else if (!strcmp(k, "jet")) s.jet = atoi(v);
+        else if (!strcmp(k, "rendered_flow")) copy_str(s.rendered_flow, sizeof s.rendered_flow, v);
+        else if (!strcmp(k, "rendered_jet") && (!strcmp(v, "0") || !strcmp(v, "1"))) s.rendered_jet = v[0] - '0';
         else if (!strcmp(k, "shot")) copy_str(s.shot, sizeof s.shot, v);
         else if (!strcmp(k, "encounter")) copy_str(s.encounter, sizeof s.encounter, v);
         else if (!strcmp(k, "traj_e")) s.traj_e = atof(v);
@@ -380,16 +393,16 @@ static void add_system_rows(bhd_view *v, const bh_object *o, const bh_object_dat
         strncat(b, " [catalog]", sizeof b - strlen(b) - 1);
         add_row(v, BHD_GROUP_OBJECT, "LOCATION", b);
     }
-    if (o->distance_pc > 0) {
+    if (bh_object_local_distance(o)) {
         double ly = o->distance_pc * 3.26156;
         fmt_years(t, sizeof t, ly);
-        if (ly >= 1e6) snprintf(b, sizeof b, "%.3g million light-years; its light takes %s to reach Earth", ly / 1e6, t);
+        if (ly >= 1e6) snprintf(b, sizeof b, "%.3g million light-years; its light takes about %s to reach Earth", ly / 1e6, t);
         else {
             char n[32];
             long long w = (long long)(ly + 0.5);
             if (w >= 1000) snprintf(n, sizeof n, "%lld,%03lld", w / 1000, w % 1000);
             else snprintf(n, sizeof n, "%lld", w);
-            snprintf(b, sizeof b, "%s light-years; its light takes %s to reach Earth", n, t);
+            snprintf(b, sizeof b, "%s light-years; its light takes about %s to reach Earth", n, t);
         }
         strncat(b, " [derived]", sizeof b - strlen(b) - 1);
         add_row(v, BHD_GROUP_OBJECT, "LIGHT TRAVEL", b);
@@ -412,7 +425,7 @@ static const char *accretion_words(const char *a)
 {
     if (!strcmp(a, "disk")) return "luminous thin disk";
     if (!strcmp(a, "riaf")) return "hot, thick, dim flow (quiescent nucleus)";
-    if (!strcmp(a, "none")) return "dormant, no flow";
+    if (!strcmp(a, "none")) return "no luminous disk";
     return "";
 }
 
@@ -519,6 +532,9 @@ void bhd_compose_ex(const bhd_state *st, double age_s, double uptime_s, double t
 
     /* live telemetry */
     add_row(v, BHD_GROUP_LIVE, "SCENE", scene_words(st->scene));
+    if (st->rendered_flow[0]) add_row(v, BHD_GROUP_LIVE, "RENDERED FLOW", st->rendered_flow);
+    if (st->rendered_jet >= 0)
+        add_row(v, BHD_GROUP_LIVE, "JET LAYER", st->rendered_jet ? "enabled" : "off");
     if (st->shot[0]) add_row(v, BHD_GROUP_LIVE, "SHOT", st->shot);
     else if (st->encounter[0] && st->traj_e <= 1.0) add_row(v, BHD_GROUP_LIVE, "SHOT", st->encounter);
     bhkep_orbit kp;
@@ -550,7 +566,10 @@ void bhd_compose_ex(const bhd_state *st, double age_s, double uptime_s, double t
     if (st->sim_s >= 0 && st->time_rate > 0) {
         bhd_fmt_duration(b1, sizeof b1, st->sim_s + age * st->time_rate);
         add_row(v, BHD_GROUP_LIVE, "PHYSICAL TIME", b1);
-        snprintf(b2, sizeof b2, "%.3g physical s per real s", st->time_rate);
+        if (v->nrows && !strcmp(v->rows[v->nrows - 1].label, "PHYSICAL TIME"))
+            copy_str(v->rows[v->nrows - 1].detail, sizeof v->rows[0].detail,
+                     "from the model disk rotation");
+        snprintf(b2, sizeof b2, "%.3g x real time", st->time_rate);
         add_row(v, BHD_GROUP_LIVE, "TIME RATE", b2);
     }
     if (st->has_fps) { snprintf(b1, sizeof b1, "%.0f fps", (double)st->fps); add_row(v, BHD_GROUP_LIVE, "FRAME RATE", b1); }
@@ -655,10 +674,16 @@ static int wrap_text(const char *text, int max_chars, char lines[][240], int max
             take = (size_t)max_chars;
             size_t sp = take;
             while (sp > 0 && p[sp] != ' ') sp--;
-            if (sp > (size_t)max_chars / 3) take = sp;
+            if (sp) take = sp;           /* split a word only when it alone overflows */
         }
         if (nl == maxlines - 1 && take < rem) {
-            take = take > 3 ? take - 3 : take;
+            /* make room for "..." without splitting a word */
+            if (take > (size_t)max_chars - 3) {
+                size_t sp = (size_t)max_chars - 3;
+                while (sp > 0 && p[sp] != ' ') sp--;
+                take = sp ? sp : (size_t)max_chars - 3;
+            }
+            while (take && (p[take - 1] == ' ' || p[take - 1] == ',' || p[take - 1] == ';')) take--;
             memcpy(lines[nl], p, take);
             memcpy(lines[nl] + take, "...", 4);
             nl++;
@@ -734,6 +759,10 @@ typedef struct { const bhd_view *v; int w, h, u, b, bb, nshow, det; int ox, oy; 
 static int draw_rows(canvas *c, const ctx *x, int group, int x0, int colw, int y, int bs, int dry, int maxlines)
 {
     int label_chars = 14;
+    for (int i = 0; i < x->v->nrows; i++) {   /* a long label must not run into its value */
+        int n = (int)strlen(x->v->rows[i].label) + 1;
+        if (x->v->rows[i].group == group && n > label_chars) label_chars = n;
+    }
     int lab_w = label_chars * ADV(bs);
     int val_chars = (colw - lab_w) / ADV(bs);
     if (val_chars < 8) val_chars = 8;
@@ -936,9 +965,11 @@ int bhd_render(const bhd_view *v, int w, int h, double t, unsigned char *rgba)
     ctx x = { v, w, h, u, u + 2, u + 2, v->nblocks, 1, 0, 0, t };
     x.ox = (int)lround(4.0 * u * sin(2.0 * M_PI * t / 89.0));
     x.oy = (int)lround(4.0 * u * sin(2.0 * M_PI * t / 127.0 + 1.1));
-    /* A small canvas cannot always hold every row. When no layout fits, the system rows added for catalog objects
-     * are dropped one at a time, least important first, on a local copy of the view, until one fits. */
-    static const char *const droppable[] = { "LIGHT TRAVEL", "LOCATION", "ORBIT", "SYSTEM", "COMPANION" };
+    /* Fit the essentials first when the canvas cannot hold every row. */
+    static const char *const droppable[] = {
+        "LIGHT TRAVEL", "LOCATION", "ORBIT", "EMISSION EPOCH", "OBSERVED EMISSION",
+        "SYSTEM", "COMPANION", "JET LAYER", "RENDERED FLOW"
+    };
     bhd_view lv = *v;
     x.v = &lv;
     int best_bs, best_bb, best_n, best_det, best_score;

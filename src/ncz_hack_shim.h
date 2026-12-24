@@ -817,4 +817,13 @@ extern int   g_harness_height;
 extern void *g_harness_xscreen;       /* Display* stub for hacks to round-trip */
 extern int   g_harness_initialized;   /* 1 once the harness has set the others */
 
+#ifndef NCZ_HOOK_WEAK
+#define NCZ_HOOK_WEAK __attribute__((weak))
+#endif
+/* Optional host policy. Scale is a ceiling in [0,1]. FPS 0 leaves cadence alone. */
+extern void ncz_hack_thermal_limits(double *scale, int *fps) NCZ_HOOK_WEAK;
+/* 1 while the scene still runs on a slow form of its shader and a faster one is
+ * being built and tried. A harness may draw it small until then. */
+extern int ncz_hack_warming_up(void) NCZ_HOOK_WEAK;
+
 #endif /* NCZ_HACK_SHIM_H */

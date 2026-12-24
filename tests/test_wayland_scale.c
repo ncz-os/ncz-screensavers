@@ -100,7 +100,39 @@ static void test_render_size_scaled(void) {
     CHECKF(rw == 2 && rh == 2, "got %dx%d", rw, rh);
 }
 
+/* Buffer and destination for a logical surface at an output scale. */
+static void present(int lw, int lh, double scale, int viewporter, int *rw, int *rh, int *bs, int *fit) {
+    ncz_wayland_render_size(lw, lh, 1.0, 0, scale, rw, rh);
+    *fit = ncz_wayland_present(lw, lh, scale, viewporter, rw, rh, bs);
+}
+
+static void test_present(void) {
+    int rw, rh, bs, fit;
+    /* THE REGRESSION: a native-size buffer on a 2x output got no viewport
+     * destination and was shown at twice the size (MacBookPro16,1). */
+    present(1536, 960, 2.0, 1, &rw, &rh, &bs, &fit);
+    CHECKF(rw == 3072 && rh == 1920 && fit == 1 && bs == 1, "2x got %dx%d fit %d bs %d", rw, rh, fit, bs);
+    /* 1.5x keeps its physical buffer and has a destination too. */
+    present(2560, 1440, 1.5, 1, &rw, &rh, &bs, &fit);
+    CHECKF(rw == 3840 && rh == 2160 && fit == 1 && bs == 1, "1.5x got %dx%d fit %d bs %d", rw, rh, fit, bs);
+    /* 1x native needs nothing; 1x reduced needs a destination. */
+    present(1920, 1080, 1.0, 1, &rw, &rh, &bs, &fit);
+    CHECK(rw == 1920 && rh == 1080 && fit == 0 && bs == 1);
+    rw = 960; rh = 540;
+    CHECK(ncz_wayland_present(1920, 1080, 1.0, 1, &rw, &rh, &bs) == 1 && rw == 960 && rh == 540);
+
+    /* No wp_viewporter: a whole scale uses the core buffer scale (the buffer
+     * must be an exact multiple), a fractional one the logical size. */
+    present(1537, 961, 2.0, 0, &rw, &rh, &bs, &fit);
+    CHECKF(rw == 3074 && rh == 1922 && fit == 0 && bs == 2, "got %dx%d fit %d bs %d", rw, rh, fit, bs);
+    present(2560, 1440, 1.5, 0, &rw, &rh, &bs, &fit);
+    CHECKF(rw == 2560 && rh == 1440 && fit == 0 && bs == 1, "got %dx%d fit %d bs %d", rw, rh, fit, bs);
+    present(1920, 1080, 1.0, 0, &rw, &rh, &bs, &fit);
+    CHECK(rw == 1920 && rh == 1080 && fit == 0 && bs == 1);
+}
+
 int main(void) {
+    test_present();
     test_effective_scale();
     test_render_size_unscaled();
     test_render_size_scaled();

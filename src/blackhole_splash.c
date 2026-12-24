@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <stdlib.h>
 #include "ncz_gl.h"
 #include "blackhole_overlay.h"
 #include "blackhole_splash.h"
@@ -75,7 +76,9 @@ void bhs_draw(const bhs_info *in, double el, int w, int h)
     int n = 0;
     char b[100];
     int sec = (int)el;
-    add(it, &n, "NCZ-OS BLACK HOLE SCREENSAVER", 2, 0, 0);
+    /* The Mac App Store edition (sandboxed) is an app, not a system screen saver. */
+    int store = getenv("APP_SANDBOX_CONTAINER_ID") != NULL;
+    add(it, &n, store ? "NCZ BLACK HOLE" : "NCZ-OS BLACK HOLE SCREENSAVER", 2, 0, 0);
     if (in->phase == 1) {
         add(it, &n, "OPTIMIZING THE RAY TRACER FOR THIS SCENE", 1, 1, 0);
         add(it, &n, "THE ENGINE WATCHES A FEW FRAMES, THEN BUILDS A SHADER WITH THIS SCENE'S FIXED", 1, 1, 0);
@@ -85,7 +88,8 @@ void bhs_draw(const bhs_info *in, double el, int w, int h)
     } else {
         add(it, &n, "FIRST RUN: BUILDING THE RAY TRACER FOR YOUR GPU", 1, 1, 0);
         add(it, &n, "THIS HAPPENS ONCE. YOUR GRAPHICS DRIVER SAVES THE RESULT, SO LATER STARTS TAKE", 1, 1, 0);
-        add(it, &n, "ABOUT TWO SECONDS. YOU CAN LEAVE THIS RUNNING OR PRESS ESC.", 1, 0, 0);
+        add(it, &n, store ? "ABOUT TWO SECONDS. YOU CAN LEAVE THIS RUNNING."
+                          : "ABOUT TWO SECONDS. YOU CAN LEAVE THIS RUNNING OR PRESS ESC.", 1, 0, 0);
     }
     int bar_at = n;
     add(it, &n, "", 1, 2, 0);

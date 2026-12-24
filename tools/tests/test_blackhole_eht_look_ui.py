@@ -47,9 +47,8 @@ WINDOWS_SETTINGS = (ROOT / "ports/settings/settings_main.cpp").read_text()
 MAC_SAVER = (ROOT / "ports/macos/saver/NCZBlackHoleSaverView.m").read_text()
 
 DESCRIPTION = (
-    "Blurs the image like the Event Horizon Telescope saw it (20 uas beam). "
-    "Off keeps the sharp ray-traced image. Applies to single holes with a "
-    "known mass and distance (Sgr A*, M87*)."
+    "Blur the image the way the Event Horizon Telescope saw it. Applies to "
+    "real objects with a known mass and distance (Sgr A*, M87*)."
 )
 
 
@@ -88,7 +87,7 @@ def document(launcher):
 def test_engine_row_is_an_off_by_default_bool():
     match = re.search(
         r'\{"eht-look",\s*NCZ_OPT_BOOL,\s*"false",\s*0,\s*0,\s*"",\s*"",\s*NULL,'
-        r'\s*"EHT look \(telescope blur\)",\s*"'
+        r'\s*"Telescope blur",\s*"'
         + re.escape(DESCRIPTION)
         + r'",\s*"Look"\}',
         HEADER,
@@ -99,7 +98,7 @@ def test_engine_row_is_an_off_by_default_bool():
 def test_tsv_row_matches_the_engine():
     row = next(l.split("\t") for l in TSV.splitlines() if l.startswith("eht-look\t"))
     assert row[1:6] == ["bool", "false", "", "", ""]
-    assert row[6] == "EHT look (telescope blur)"
+    assert row[6] == "Telescope blur"
     assert row[7] == DESCRIPTION
     assert row[8] == "Look"
     assert row[9] == "NCZ_BLACKHOLE_EHT_LOOK"
@@ -115,7 +114,7 @@ def test_options_document_lists_the_toggle_as_a_basic_bool(document):
     assert row["type"] == "bool"
     assert row["default"] == "false"
     assert row["value"] == "false", "the shipped default is off"
-    assert row["label"] == "EHT look (telescope blur)"
+    assert row["label"] == "Telescope blur"
     assert row["description"] == DESCRIPTION
     assert row["group"] == "Look"
     # It must be offered in the Look group rather than buried under Advanced;

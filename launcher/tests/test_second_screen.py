@@ -120,6 +120,8 @@ class Supervisor(unittest.TestCase):
         sup = ns.Supervisor.__new__(ns.Supervisor)
         sup.settings = {"second-screen": mode, "primary-output": ""}
         sup.overrides = {}
+        sup.hive_guard = mock.Mock()
+        sup.hive_guard.restricted.return_value = False
         sup.extras = []
         sup.rt = Path(tempfile.mkdtemp())
         return sup

@@ -225,6 +225,8 @@ public interface ScreensaverBackend : Object {
     public abstract string[] color_ids { owned get; }
     public abstract string[] color_labels { owned get; }
     public abstract string color_mode { owned get; set; }
+    // Back to the shipped color mode.
+    public abstract void reset_color_mode ();
     public abstract bool gpu_offload_supported { get; }
     public abstract string gpu_offload { owned get; set; }
     // Shared audio/beat layer (docs/AUDIO-REACTIVITY.md): the source ("off",

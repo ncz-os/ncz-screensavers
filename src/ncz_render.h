@@ -40,6 +40,19 @@ double ncz_wayland_effective_scale(uint32_t scale_120, int preferred_buffer_scal
 int ncz_wayland_render_size(int logical_w, int logical_h, double scale, int max_h,
                             double out_scale, int *rw, int *rh);
 
+/* How the surface must present a rw x rh buffer so that it covers exactly
+ * logical_w x logical_h. A buffer at the native physical size of a scaled
+ * output needs this as much as an upscaled one: without it the compositor
+ * reads the buffer as logical pixels and shows it oversized.
+ *
+ * With wp_viewporter: returns 1 when the buffer differs from the logical size
+ * and so needs a viewport destination; the size is left alone and
+ * *buffer_scale is 1. Without it: returns 0, and chooses a size the core
+ * protocol can present: the physical size with *buffer_scale = out_scale when
+ * that is a whole number, else the logical size with *buffer_scale = 1. */
+int ncz_wayland_present(int logical_w, int logical_h, double out_scale, int have_viewporter,
+                        int *rw, int *rh, int *buffer_scale);
+
 /* GPU class for default quality: "weak", "mid" or "strong". NCZ_GPU_CLASS
  * (set by the launcher from its calibration) wins when valid; otherwise it is
  * inferred from GL_RENDERER: Intel and CPU renderers are weak, Mali is mid,
@@ -126,6 +139,11 @@ typedef struct {
     unsigned long warmup_frames;      /* frames ignored at the start      */
     int overload_streak; /* consecutive frames over twice the target        */
     double scale_before; /* scale left by the last shrink; 0 if none       */
+    double comfort;      /* below this scale reserve_ms is the target; 0: off */
+    double reserve_ms;   /* frame time worth going below comfort for        */
+    double full_max;     /* max_scale without a ceiling                     */
+    double unlimited;    /* scale left by a ceiling; 0 if none              */
+    double recent_ms;    /* recent frame time at this scale, warm-up included */
 } NczRenderScale;
 
 /* Initialise the controller. `scale` is the configured scale (the starting
@@ -146,6 +164,28 @@ double ncz_render_scale_value(const NczRenderScale *c);
 /* Start the controller from this scale (clamped to its limits), dropping the samples taken so far. Returns 1 when
  * the applied scale changed. */
 int ncz_render_scale_restart(NczRenderScale *c, double scale);
+
+/* Two targets. Down to `comfort` the controller holds its normal target. Below
+ * it, sharpness is given up only to hold `reserve_ms`, the slowest frame that
+ * is still acceptable. min_scale has to be below comfort for this to matter. */
+void ncz_render_scale_reserve(NczRenderScale *c, double comfort, double reserve_ms);
+
+/* Put a ceiling on the scale (heat), or lift it with 1.0; the scale in force
+ * before the ceiling comes back, or the largest one below it that the recent
+ * frame times leave room for. Returns 1 when the applied scale changed. */
+int ncz_render_scale_limit(NczRenderScale *c, double ceiling);
+
+/* What a frame cost, for the controller. busy_ms is the time the frame was
+ * worked on, without waits for its turn or for the display. Alone it misses
+ * frames that come late for another reason, such as another program on the
+ * GPU, so an interval that keeps missing late_ms counts as load too. One
+ * late frame does not. late is the caller's state, 0 at the start. */
+double ncz_render_frame_load(int *late, double busy_ms, double interval_ms, double late_ms);
+
+/* Idle time a frame owes the window server when its work ran past free_ms:
+ * half of the work at most, and never more than max_ms. It grows from zero at
+ * free_ms, so a frame just over it is not made much longer. */
+double ncz_render_rest_ms(double busy_ms, double free_ms, double max_ms);
 
 /* The smoothed frame time the controller is acting on (ms). */
 double ncz_render_scale_smoothed_ms(const NczRenderScale *c);

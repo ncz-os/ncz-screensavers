@@ -42,7 +42,9 @@ typedef struct {
     int has_spin; float spin; char spin_basis[8];
     int has_view; float view_deg;   /* camera elevation above the disk plane */
     char accretion[8];          /* "disk", "riaf", "none" or "" */
-    int jet;                    /* 1 jets on, 0 off, -1 unknown */
+    int jet;                    /* catalog jet model flag, -1 unknown */
+    char rendered_flow[12];     /* resolved flow uniform, empty for old state files */
+    int rendered_jet;           /* resolved jet layer, -1 unknown */
     char shot[48];              /* current shot / phase text */
     char encounter[48];         /* flight plan name */
     double traj_e, traj_rp_rs;   /* flight camera Kepler hyperbola: eccentricity and periapsis in R_s; 0 = none */
@@ -84,6 +86,7 @@ void bhd_fmt_distance(char *out, size_t n, double pc);      /* "8,277 pc (27,000
 void bhd_fmt_duration(char *out, size_t n, double s);       /* "2.4 ms", "3.1 s", "1.2 h" */
 
 /* --- state --- */
+const char *bhd_rendered_flow_label(float flow);
 void bhd_state_init(bhd_state *st);
 /* key=value text; returns bytes written or 0 when n is too small. */
 size_t bhd_state_format(const bhd_state *st, char *out, size_t n);

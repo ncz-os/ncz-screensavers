@@ -189,6 +189,9 @@ int ncz_relay_capture(void)
         glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
         glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo[slot]);
         glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, 0);
+        /* Submit this frame before waiting for the last one. Otherwise ANGLE keeps both in one
+         * Metal command buffer, the map below waits for both, and the rate drops to about half. */
+        glFlush();
         slot ^= 1;
         t1 = now_ns();
         if (primed) {

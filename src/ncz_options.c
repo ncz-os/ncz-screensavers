@@ -418,6 +418,23 @@ int ncz_opts_set_default(ncz_opts *o, const char *name, const char *value) {
     return 1;
 }
 
+int ncz_opts_adopt(ncz_opts *o, const ncz_opts *from, const char *name) {
+    int i = find(o, name, strlen(name));
+    if (i < 0 || o->set[i] || !ncz_opts_is_set(from, name)) return 0;
+    snprintf(o->val[i], NCZ_OPT_VALMAX, "%s", ncz_opts_get(from, name));
+    o->set[i] = 1;
+    o->src[i] = NCZ_SRC_PRESET;
+    return 1;
+}
+
+void ncz_opts_clear(ncz_opts *o, const char *name) {
+    int i = find(o, name, strlen(name));
+    if (i < 0) return;
+    snprintf(o->val[i], NCZ_OPT_VALMAX, "%s", o->defs[i].def ? o->defs[i].def : "");
+    o->set[i] = 0;
+    o->src[i] = NCZ_SRC_DEFAULT;
+}
+
 int ncz_opts_is_set(const ncz_opts *o, const char *name) {
     int i = find(o, name, strlen(name));
     return i >= 0 && o->set[i];

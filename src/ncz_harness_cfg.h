@@ -29,22 +29,38 @@ extern void *(*ncz_harness_cfg_calloc_hook)(size_t, size_t);
 /* The merged, resolved option set (generic plus the hack's own). */
 const ncz_opts *ncz_harness_opts(void);
 
+/* Read preset `id` of this hack by itself: the option defaults plus the values of its key file.
+ * Returns 0, or -1 when the preset does not exist or memory ran out. Free with ncz_opts_free. */
+int ncz_cfg_load_preset(const char *id, ncz_opts *out);
+
 /* Effective generic render configuration. */
 double ncz_cfg_render_scale(void);
 int    ncz_cfg_max_render_height(int *explicit_set);
 int    ncz_cfg_scale_auto(void);
 int    ncz_cfg_render_scale_is_set(void);
 
+/* A definition that follows one of these declarations is weak too. In a Windows
+ * executable several weak copies of one name resolve by link order, so a hack
+ * built there defines NCZ_HOOK_WEAK as empty before its first include. */
+#ifndef NCZ_HOOK_WEAK
+#define NCZ_HOOK_WEAK __attribute__((weak))
+#endif
+
 /* Hack hook (weak): return the hack's option table. prefix is the environment
  * prefix, group the config-file group / file name. */
 extern const ncz_opt_def *ncz_hack_options(size_t *n, const char **prefix, const char **group)
-    __attribute__((weak));
+    NCZ_HOOK_WEAK;
 
 /* Hack hook (weak): return nonzero when the hack draws its sharp geometry at
  * the output resolution and scales only its own soft layers, so the weak-GPU
  * default of half resolution would only blur its edges. The user's own
  * render-scale setting still applies. */
-extern int ncz_hack_native_scale(void) __attribute__((weak));
+extern int ncz_hack_native_scale(void) NCZ_HOOK_WEAK;
+
+/* Hack hook (weak): return nonzero while the hack picks its own picture size
+ * and frame rate from the load. The harness then draws at the full configured
+ * size and leaves the scale alone; it goes back to its own scale after. */
+extern int ncz_hack_sizes_itself(void) NCZ_HOOK_WEAK;
 
 /* Hack hook (weak): return nonzero when the hack wants the shared audio layer
  * to run its engine bus (docs/AUDIO-REACTIVITY.md, "How a saver opts in").
@@ -54,7 +70,7 @@ extern int ncz_hack_native_scale(void) __attribute__((weak));
  * meson variable) if it wants system/mic to hear anything, and a hack with
  * its own beat engine must not define this hook: two buses would mean two
  * capture children in one process. */
-extern int ncz_hack_audio_optin(void) __attribute__((weak));
+extern int ncz_hack_audio_optin(void) NCZ_HOOK_WEAK;
 
 /* Hack hook (weak): the audio phase slots this saver needs. The harness
  * calls it before it configures the audio layer, so the layer can
@@ -66,5 +82,5 @@ extern int ncz_hack_audio_optin(void) __attribute__((weak));
  * registration", which leaves the layer on the compatibility path (the
  * four canonical slots). The names must not repeat. */
 extern int ncz_hack_audio_phase_slots(const char **names, int max)
-    __attribute__((weak));
+    NCZ_HOOK_WEAK;
 #endif

@@ -5,3 +5,9 @@ debhelper-build-stamp
 files
 ncz-screensavers/
 .debhelper/
+cargo-home/
+cargo-target/
+ncz-bh-console/
+ncz-console-saver/
+hacks.check.tsv
+presets.tsv

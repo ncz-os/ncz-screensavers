@@ -115,8 +115,12 @@ Unit tests run the transform on small shaders - including a matrix uniform
 array, a false `#if` with a trailing comment, a directive inside a block
 comment, a top-level `#define`/`#undef` seen by a later `#if`, precision
 qualifiers on locals and parameters, a vertex shader, and the CLI's stage
-inference. The integration test converts the real assembled shaders for
-single, binary, TDE and Kerr-enabled through SPIR-V, and through MSL when
+inference. The integration test covers single, binary, TDE, Kerr and all
+four primary galaxy-zoom combinations from `tools/bh_zoom_variants.py`.
+It checks that `BH_ZOOM_BAKED_NOISE` removes the `u_noise_on` uniform and
+`BH_ZOOM_NO_JET` removes the outflow call. Both flags are presence tests,
+so omit each inactive flag. The test converts each variant through SPIR-V
+when glslangValidator is installed, and through MSL when
 spirv-cross is installed. glslang/spirv-tools/spirv-cross come from the
 distro; when they are absent the integration tests skip with a clear message.
 The engine's `--dump-shaders` directory creation is covered by

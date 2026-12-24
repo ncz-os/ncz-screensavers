@@ -26,6 +26,7 @@
 #include "blackhole_overlay.h"
 #include "blackhole_scenes.h"
 #include <math.h>
+#include <stdlib.h>
 
 static int fails;
 
@@ -383,8 +384,44 @@ static void test_observer_readouts(void) {
         if(b){ok(strstr(b->lines[0],"0.0526")!=NULL,"redshift readable");
               ok(strstr(b->lines[1],"0.9500")!=NULL,"lapse readable");
               ok(strstr(b->lines[2],"63.5")!=NULL,"geometric horizon radius readable");
-              ok(strstr(b->lines[3],"165.2")!=NULL,"shadow radius readable");}
+              ok(strstr(b->lines[3],"shadow r 165.2 px")!=NULL,"shadow radius readable");}
     }
+    f.mass=10.;f.rs_km=29.53;f.shadow_deg=12.34f;
+    f.spin=.998f;
+    bho_layout l;bho_layout_build(&l,&f,1920,1080);
+    char buf[512];joined(corner(&l,BHO_Q_TR),buf,sizeof buf);
+    ok(strstr(buf,"R_s ") && !strstr(buf,"horizon"),"spin-independent scale is Schwarzschild radius");
+    ok(strstr(buf,"shadow diam 12.3 deg")!=NULL,"angular shadow is a diameter");
+    ok(strstr(buf,"10 solar masses")&&!strstr(buf,"total"),"one hole: the mass is not called a total");
+    /* Several holes: the mass is the total, the radius is one hole's. */
+    f.shadow_deg=0;f.mass=5.26e6;f.rs_km=5.17e6;f.holes=3;f.holes_equal=1;
+    bho_layout_build(&l,&f,1920,1080);joined(corner(&l,BHO_Q_TR),buf,sizeof buf);
+    ok(strstr(buf,"5.26M solar masses total")!=NULL,"several holes: total mass is labelled");
+    ok(strstr(buf,"R_s 5.17M km each")!=NULL,"equal holes: R_s of each");
+    f.holes=2;f.holes_equal=0;
+    bho_layout_build(&l,&f,1920,1080);joined(corner(&l,BHO_Q_TR),buf,sizeof buf);
+    ok(strstr(buf,"R_s 5.17M km largest")!=NULL,"unequal holes: R_s of the largest");
+    /* The spin line keeps the edge value and its unit at every length. */
+    {static const char*const basis[]={"set","est","drawn","model",""};
+     static const float spins[]={0.f,.9f,-.9f,.837f,-.837f,.998f,-.998f};
+     static const float edges[]={3.f,1.16f,4.36f,1.5f,4.23f,1.001f,4.5f};
+     for(int k=0;k<5;k++)for(int i=0;i<7;i++){
+      bho_fields g;sample(&g);g.mass=10.;g.rs_km=29.53;g.tg=4.9e-5;g.sim_s=-1.;g.has_spin=1;
+      g.spin=spins[i];g.isco_rs=edges[i];snprintf(g.spin_basis,sizeof g.spin_basis,"%s",basis[k]);
+      bho_layout_build(&l,&g,1920,1080);joined(corner(&l,BHO_Q_BR),buf,sizeof buf);
+      const char*e=strstr(buf,"edge ");
+      ok(e&&strstr(e,"Rs")!=NULL,"edge keeps its unit");
+      double shown=e?strtod(e+5,NULL):0.;
+      ok(fabs(shown-edges[i])<=.06,"edge value is not cut short");
+      ok(!strstr(buf,"spin 1.0")&&!strstr(buf,"spin -1.0"),"a shortened spin is not rounded up to 1");
+     }}
+    f.mass=6.6e10;f.rs_km=1.949e11;
+    bho_layout_build(&l,&f,1920,1080);joined(corner(&l,BHO_Q_TR),buf,sizeof buf);
+    ok(strstr(buf,"R_s 1.3K AU")!=NULL,"a radius above 1,000 AU is not printed in exponent form");
+    f.mass=6.6e10;f.rs_km=1.2e11;
+    bho_layout_build(&l,&f,1920,1080);
+    {const bho_block*b=corner(&l,BHO_Q_TR);
+     for(int i=0;b&&i<b->line_count;i++)ok(strlen(b->lines[i])<=BHO_MAX_CHARS,"several-hole lines fit");}
 }
 static void test_digit_shape(void) {
     /* A slashed zero, independent of the atlas storage representation. */
@@ -650,6 +687,17 @@ static void test_trajectory_label(void) {
         ok(strstr(buf, "traj Voyager 2 / Neptune") != NULL, "label without elements");
         ok(strstr(buf, "e 1.80") == NULL, "no invented elements");
     }
+    f.encounter[0] = 0;
+    snprintf(f.render_style, sizeof f.render_style, "voxel");
+    snprintf(f.phase, sizeof f.phase, "fallback 0.2 model");
+    bho_layout_build(&l, &f, 1920, 1080);
+    tl = corner(&l, BHO_Q_TL);
+    ok(tl != NULL, "the voxel encounter corner is drawn");
+    if (tl) {
+        joined(tl, buf, sizeof buf);
+        ok(strstr(buf, "fallback 0.2 model") != NULL, "voxel phase without a flight plan");
+        ok(strstr(buf, "fly ") == NULL, "no unrelated flyby on the voxel phase");
+    }
 }
 
 int main(void) {
@@ -670,6 +718,31 @@ int main(void) {
         ok(strstr(o, "Intel") && !strstr(o, "Mesa"), "a native renderer string is shortened as before");
         bho_short_renderer(o, sizeof o, "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)", 8);
         ok(strlen(o) <= 8, "the GPU name is still cut to the block width");
+        static const struct { const char *raw, *name; int max; } gpu[] = {
+            {"AMD Radeon 780M (radeonsi, phoenix, ACO, DRM 3.64, 7.3.10)", "AMD Radeon 780M", 26},
+            {"AMD Radeon 780M Graphics (radeonsi, phoenix, ACO, DRM 3.64, 7.3.10)", "AMD Radeon 780M", 26},
+            {"AMD Radeon Pro 5500M (radeonsi, navi14, ACO, DRM 3.64, 7.3.10)", "AMD Radeon Pro 5500M", 26},
+            {"AMD Radeon RX 7900 XTX (radeonsi, navi31, LLVM 21.1, DRM 3.64)", "Radeon RX 7900 XTX", 19},
+            {"Mesa Intel(R) UHD Graphics 630 (CFL GT2)", "Intel UHD 630", 26},
+            {"Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)", "Intel Iris Xe", 26},
+            {"Mesa Intel(R) Arc(tm) A770 Graphics (DG2)", "Intel Arc A770", 26},
+            {"NVIDIA GeForce RTX 4070 Laptop GPU/PCIe/SSE2", "NVIDIA GeForce RTX 4070", 26},
+            {"NVIDIA RTX PRO 6000 Blackwell Workstation Edition/PCIe/SSE2", "NVIDIA RTX PRO 6000", 26},
+            {"Mali-G720-Immortalis", "Mali-G720-Immortalis", 26},
+            {"Mali-G720-Immortalis MC10 (Panfrost)", "Mali-G720-Immortalis MC10", 26},
+            {"Adreno (TM) 740", "Adreno 740", 26},
+            {"Apple M2 (G14G B0)", "Apple M2", 26},
+            {"zink Vulkan 1.4(AMD Radeon 780M (RADV PHOENIX) (MESA_RADV))", "AMD Radeon 780M", 26},
+            {"D3D12 (NVIDIA GeForce RTX 4070)", "NVIDIA GeForce RTX 4070", 26},
+            {"llvmpipe (LLVM 22.1.8, 256 bits)", "llvmpipe", 26},
+            {"AMD Radeon 780M (radeonsi, phoe", "AMD Radeon 780M", 26}, /* cut by a short buffer */
+        };
+        for (size_t i = 0; i < sizeof gpu / sizeof gpu[0]; i++) {
+            bho_short_renderer(o, sizeof o, gpu[i].raw, gpu[i].max);
+            ok(!strcmp(o, gpu[i].name), gpu[i].raw);
+        }
+        bho_short_renderer(o, sizeof o, "(unknown)", 26);
+        ok(o[0] != 0, "a name that is all brackets still yields something");
         bho_short_renderer(o, sizeof o, "ANGLE (", 40);
         ok(o[0] != 0, "a truncated ANGLE string still yields something");
     }
@@ -684,6 +757,54 @@ int main(void) {
             for(int q=0;q<layout.n;q++)for(int line=0;line<layout.b[q].line_count;line++)
                 ok(!strstr(layout.b[q].lines[line],"#version"),"GLSL rejected from every textual field");
         }
+    }
+    /* The ticker and the facts keep two characters of air to both bottom corner
+     * blocks at every size and scale. The gap was a fixed 20 pixels, less than
+     * one character from 1440p up, so the ticker ran into the clock block. */
+    {
+        static const int size[][2] = {
+            {640, 480}, {800, 600}, {1080, 1920}, {1440, 2560}, {1024, 768}, {1280, 720}, {1366, 768}, {1920, 1080}, {1920, 1200}, {2560, 1440}, {2880, 1620},
+            {2880, 1800}, {3072, 1920}, {3440, 1440}, {3840, 2160}, {5120, 2880}, {6016, 3384}, {7680, 4320},
+        };
+        static const float scene[] = {1.f, .7f, .5f};
+        bho_fields f = {0};
+        snprintf(f.renderer, sizeof f.renderer, "AMD Radeon 780M (radeonsi, phoenix, ACO, DRM 3.64, 7.3.10)");
+        f.mass = 5.28; f.rs_km = 15.6; f.tg = 2.6e-5; f.sim_s = -1; f.scene_time_s = 45; f.isco_rs = 3;
+        snprintf(f.spin_basis, sizeof f.spin_basis, "model");
+        f.has_fps = 1; f.fps = 60;
+        for (size_t i = 0; i < sizeof size / sizeof size[0]; i++)
+            for (size_t j = 0; j < sizeof scene / sizeof scene[0]; j++) {
+                int w = size[i][0], h = size[i][1];
+                f.render_w = (int)(w * scene[j]); f.render_h = (int)(h * scene[j]);
+                bho_layout c, m, t; float x0 = 0, x1 = 0, bl = 0, br = (float)w; long cyc = 0;
+                ok(bho_layout_build(&c, &f, w, h) == 0, "corners fit");
+                for (int q = 0; q < c.n; q++) {
+                    if (c.b[q].q == BHO_Q_BL) bl = c.b[q].x + c.b[q].w;
+                    if (c.b[q].q == BHO_Q_BR) br = c.b[q].x;
+                }
+                float band = bho_bottom_band(&c, w, h);
+                if (band <= 0.f) { /* no room: the engine draws no fact line */
+                    ok(w < 1280 || w < h, "a wide frame has room for the ticker");
+                    continue;
+                }
+                float cell = (float)((bho_font_width(BHO_FONT_HUD) + 2) *
+                                     bho_glyph_scale(w < h ? w : h, bho_font_height(BHO_FONT_HUD), 1));
+                char what[96];
+                snprintf(what, sizeof what, "ticker clear of the corners at %dx%d scene %.1f", w, h, (double)scene[j]);
+                for (double at = 0; at < 80; at += 7.3) {
+                    if (bho_marquee_layout(&m, "4U 1755-338", "orbital period 4.4 hours, a long record that scrolls",
+                                           w, h, band, at, &x0, &x1, &cyc) != 0) {
+                        ok(w < 1280 || w < h, what); /* only a small or portrait frame may have no room */
+                        break;
+                    }
+                    ok(m.b[0].x >= bl + 2.f * cell && x0 >= bl + 2.f * cell && x1 <= br - 2.f * cell, what);
+                }
+                if (bho_fact_layout(&t, "Gravity bends light from the background.", w, h, band) == 0)
+                    for (int k = 0; k < t.n; k++)
+                        ok(t.b[k].x >= bl + cell && t.b[k].x + t.b[k].w <= br - cell, what);
+            }
+        bho_layout none = {0};
+        ok(bho_bottom_band(&none, 1920, 1080) <= 0.f, "no corner blocks, no band");
     }
     /* Every scene reaches the actual production lookup; quasar was OOB. */
     const char *expected[] = {"", "binary", "merger", "tde", "galaxy", "three-body", "quasar"};

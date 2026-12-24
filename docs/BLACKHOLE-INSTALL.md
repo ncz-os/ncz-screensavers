@@ -1,54 +1,64 @@
-# Black Hole screensaver 0.1.11: install
+# Black Hole: install
 
-A real-time black hole you can leave running: ray-traced lensing, an accretion disk, jets, and seven scenes
-(single, binary, merger, tidal disruption, galaxy zoom, three-body, quasar) plus named presets for M87* and
-Sagittarius A*. Default scene is `random`; it changes every 5 minutes.
+A real-time black hole you can leave running, in seven scenes (single, binary, merger, tidal disruption, galaxy
+zoom, three-body, quasar), with presets for real objects such as M87*, Sagittarius A* and TON 618. The default scene is
+`random`; it changes every 5 minutes.
 
-How close to real it is, where it is artistic, and where the data comes from: [BLACKHOLE-FIDELITY.md](BLACKHOLE-FIDELITY.md).
+What is real, what is artistic, and where the data comes from: [BLACKHOLE-FIDELITY.md](BLACKHOLE-FIDELITY.md).
 
 ![single](screenshots/blackhole/black-hole-single.jpg)
 
-## macOS (Apple silicon)
+`<version>` stands for the version in the file name. Each release lists the SHA-256 sums of its files in `SHA256SUMS`.
 
-1. Download `NCZ-BlackHole-0.1.11.dmg` from the release page and open it.
-2. Double-click **Install NCZ Black Hole.pkg** and follow the prompts. It installs the app and the settings app into
-   Applications, installs the screensaver, selects it as your screensaver and sets a 5 minute idle timeout.
-3. Some Macs need one more step: if System Settings > Screen Saver does not show NCZ Black Hole selected, scroll to "Other",
-   click **NCZ Black Hole**, and check the start time.
+## macOS 26 or later (Apple silicon)
 
-The installer is signed with a Developer ID certificate and notarized by Apple, so it opens normally. If macOS still asks, choose Open.
+1. Download the disk image (`NCZ-BlackHole-<version>.dmg`) from the release page and open it.
+2. Double-click **Install NCZ Black Hole.pkg** and follow the steps. It installs NCZ Black Hole and NCZ Black Hole Settings
+   into Applications, and starts a small helper with an icon in the menu bar.
+3. Black Hole opens full screen after 5 minutes without input. A key, a click or a mouse movement closes it. The menu bar
+   icon starts it at once, pauses it, and opens Settings, where you can change the time or turn the idle start off.
 
-To remove it all, open the disk image again and double-click **Uninstall NCZ Black Hole**. It removes both apps, the saver and
-the settings and shader cache, and restores your previous screensaver choice.
+It runs as its own app. It does not appear in System Settings > Screen Saver, and it does not lock your Mac. To lock
+the Mac, use the lock settings of macOS.
 
-More detail (multiple displays, making it the default saver): [BLACKHOLE-MACOS.md](BLACKHOLE-MACOS.md).
+The installer is signed with a Developer ID certificate and notarized by Apple.
+
+To remove it, open the disk image again and double-click **Uninstall NCZ Black Hole**.
 
 ## Windows 10 and 11 (x64)
 
-1. Download `NCZ-BlackHole-Setup-0.1.11.exe` and run it. Choose **Just me** (no administrator rights, the default) or
+1. Download `NCZ-BlackHole-Setup-<version>.exe` and run it. Choose **Just me** (no administrator rights, the default) or
    **All users** (needs administrator rights).
 2. Just me installs under `%LOCALAPPDATA%\Programs\NCZ-OS\BlackHole`; All users installs to
    `C:\Program Files\NCZ-OS\BlackHole` and adds `NCZ-BlackHole.scr` to `System32`. Either way it creates Start menu
    shortcuts for a preview and for Settings and makes Black Hole your screen saver unless you clear that choice.
 3. Open Settings > Personalization > Lock screen > Screen saver to check that **NCZ Black Hole** is selected.
 
-Silent install: `NCZ-BlackHole-Setup-0.1.11.exe /S` (add `/ALLUSERS` from an elevated prompt for all users; add `/SETDEFAULT=0` to keep your current screen saver). Uninstall from
-Apps > Installed apps. Details: [WINDOWS-INSTALL.md](WINDOWS-INSTALL.md).
+Silent install: `NCZ-BlackHole-Setup-<version>.exe /S` (add `/ALLUSERS` from an elevated prompt for all users; add
+`/SETDEFAULT=0` to keep your current screen saver). Uninstall from Apps > Installed apps. Details:
+[WINDOWS-INSTALL.md](WINDOWS-INSTALL.md).
 
-The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time. Click **More info**, then **Run anyway**. On a work or school PC an administrator policy may block unsigned installers.
-The first run compiles its shaders: about 4 minutes on Intel integrated graphics, where only the default scene is used, and expected to be shorter on a discrete card (not measured). Later runs start from a cache.
-It uses OpenGL ES through ANGLE (Direct3D 11).
+The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time. Click **More
+info**, then **Run anyway**. On a work or school PC an administrator policy may block unsigned installers.
+The first run of a scene compiles its shaders, which takes several minutes on Intel integrated graphics. Later runs start
+from a cache. It uses OpenGL ES through ANGLE (Direct3D 11).
 
 ## Linux
 
-Debian and Ubuntu: install `ncz-screensavers_0.8.30_amd64.deb` or `ncz-screensavers_0.8.30_arm64.deb` from the release page
-(`sudo apt install ./ncz-screensavers_0.8.30_amd64.deb`). The package carries the engine, shader, presets and catalog.
-To build from source, see [BUILDING.md](BUILDING.md). The default scene runs at about 9 ms per frame on an RTX 2060,
-13 ms on a Radeon RX 5500M and about 100 ms on Intel UHD 630 (1536x960).
+Most distributions: download the archive for your processor (`NCZ-BlackHole-<version>-linux-x86_64.tar.gz` or
+`NCZ-BlackHole-<version>-linux-aarch64.tar.gz`), unpack it and run `./install.sh` in its folder. It installs Black Hole and
+its settings app for your user, without administrator rights; `./uninstall.sh` removes them. It needs glibc 2.36 or later
+(for example Debian 12). The `README.txt` inside says how to start it when the computer is idle.
+
+NCZ-OS: Black Hole is part of the `ncz-screensavers` package in the NCZ apt repository. The release page has the same
+packages (`ncz-screensavers_<version>_amd64.deb`, `ncz-screensavers_<version>_arm64.deb`) with the whole screensaver
+collection. They need glibc 2.43 or later, so they do not install on Debian 13 and older.
+
+To build from source, see [BUILDING.md](BUILDING.md).
 
 ## Options
 
-Everything is a setting: [BLACKHOLE_OPTIONS.md](BLACKHOLE_OPTIONS.md). Settings apps ship for macOS and Windows.
+Everything is a setting: [BLACKHOLE_OPTIONS.md](BLACKHOLE_OPTIONS.md). Settings apps ship for macOS, Windows and Linux.
 Known problems, with measurements: [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
 ## Gallery

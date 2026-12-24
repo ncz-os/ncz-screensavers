@@ -264,7 +264,13 @@ def audit(
 
     catalogued = set(by_pid)
     uncatalogued = sorted(set(confs) - catalogued)
-    with_mass = [pid for pid, v in confs.items() if conf_float(v, "mass") is not None]
+    # Below the manual input floor, auto takes the mass from the object record.
+    with_mass = [
+        pid for pid, v in confs.items()
+        if conf_float(v, "mass") is not None
+        or (v.get(("blackhole", "mass")) == "auto" and pid in by_pid
+            and gen.engine_mass(by_pid[pid]) > 0)
+    ]
     massless_rows = sorted(r["id"] for r in rows if not gen.engine_mass(r))
     return {
         "counts": {

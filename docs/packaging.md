@@ -44,20 +44,50 @@ to the new CLI.
 | Another GTK/libadwaita distribution | The same `debian/` build also produces `ncz-screensavers-gtk4-reference` (architecture `all`, PyGObject, GTK4 + libadwaita, no Singularity code). |
 | Another desktop | `meson setup build && ninja -C build`. Write a front end against [`cli-reference.md`](cli-reference.md); everything the engine does is exposed through that contract. |
 
-`debian/control` declares the two binary packages the source package
-builds. Architectures: `amd64` and `arm64` for the engine,
-`all` for the reference front end. The source package is `3.0 (native)`
-and the build uses `dh $@` with these overrides:
+`debian/control` declares the binary packages the source package builds:
+`ncz-screensavers` and `ncz-screensavers-gtk4-reference` (the engine and the
+reference front end), plus the two Rust console packages `ncz-bh-console`
+and `ncz-console-saver` built from `tools/bh-console/rust` and
+`tools/bh-console/saver` with cargo (`--locked`, the committed `Cargo.lock`,
+the Debian system registry, no network). Architectures: `amd64` and `arm64`
+for the engine and the console packages, `all` for the reference front end.
+The source package is `3.0 (native)` and the build uses `dh $@` with these
+overrides:
 
 - `override_dh_auto_configure`: `-Dinstall-extras=false -Dgtk4-reference-app=true`.
+- `override_dh_auto_build`: the meson build plus both cargo builds, against
+  the Debian system registry `/usr/share/cargo/registry` (Build-Depends:
+  `cargo`, `librust-libc-dev`). `debian/rules` writes a `CARGO_HOME` config
+  into `debian/cargo-home` that replaces crates.io with that directory, so
+  the build needs no crate cache, no `~/.cargo` and no network. The
+  `Cargo.lock` pins libc `0.2.186`, the version the Debian package ships.
 - `override_dh_auto_install`: install everything into the engine package,
-  then move `ncz-screensaver-settings` and its desktop entry into the GTK4
-  reference package.
-- `override_dh_auto_test`: regenerate the catalogue with
+  move `ncz-screensaver-settings` and its desktop entry into the GTK4
+  reference package, and install the console binaries into
+  `/usr/bin/ncz-bh-console` and `/usr/bin/ncz-console-saver`, the unit
+  `ncz-console-saver.service` (ExecStart `/usr/bin/ncz-console-saver`,
+  `Nice=10`, `CPUQuota=20%`) into `/lib/systemd/system` and
+  `/etc/ncz/console-saver.conf` as a conffile of `ncz-console-saver`.
+  `debian/ncz-console-saver.preinst`/`postinst` clean up a hand-installed
+  console saver: an unowned `/etc/systemd/system/ncz-console-saver.service`
+  whose ExecStart points at `/usr/local/bin/ncz-console-saver` is moved
+  aside to `ncz-console-saver.service.dpkg-stray` (an `/etc` unit would
+  override the packaged one), and the unowned `/usr/local/bin` binary it
+  pointed at is removed. A unit with any other ExecStart, or a file a
+  package owns, is left untouched. `postinst` daemon-reloads, enables and
+  restarts the packaged unit and `prerm` stops it; the maintscripts honor
+  `NCZ_SAVER_ROOT` (default `/`) as a root prefix for their tests.
+- `override_dh_auto_test`: regenerate the catalog with
   `tools/generate-catalog.py`, diff it against `assets/screensaver-chooser/hacks.tsv`
-  and `presets.tsv`, then run the test suite. The screensavers need a live
-  Wayland compositor and a GPU, so the packaging gate is that the ship set
-  links, installs and keeps its catalogue in sync.
+  and `presets.tsv`, run the test suite, then `cargo test` on the console
+  saver. The screensavers need a live Wayland compositor and a GPU, so the
+  packaging gate is that the ship set links, installs and keeps its catalog
+  in sync.
+
+`tools/build-console-saver-deb.sh OUT_DIR [ARCH]` builds the two console
+`.deb` files out of tree with `dpkg-deb` (no debhelper needed, e.g. in the
+test run); `tools/tests/test_console_saver_deb.py` checks their contents,
+the unit and the maintscripts.
 
 On a distribution with `apt`, installing the engine is:
 

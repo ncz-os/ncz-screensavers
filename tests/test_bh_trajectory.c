@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <stdio.h>
+#include <string.h>
 #include "bh_trajectory.h"
 #define CHECK(c) do { if (!(c)) {fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#c);return 1;} } while(0)
 static int fate(double b, double h, double coefficient, double *end) {
@@ -99,6 +100,15 @@ int main(void) {
     free(dense);
     printf("4000 off-grid disk samples: max phase error %.9g rad, max relative radius error %.9g\n",max_phase,max_radius);
     CHECK(max_phase<5e-5 && max_radius<2e-4);
+    /* Threads share the table by rows: any split gives the same bytes. */
+    BhtTable split;
+    CHECK(bht_alloc(&split));
+    for(int i=2;i>=0;i--)CHECK(bht_rows(&split,i,3));
+    size_t bytes=(size_t)2*BHT_NB*BHT_NS*sizeof(float);
+    CHECK(!memcmp(t.forward,split.forward,bytes));
+    CHECK(!memcmp(t.inverse,split.inverse,bytes));
+    CHECK(!memcmp(t.ends,split.ends,4*BHT_NB*sizeof(float)));
+    bht_free(&split);
     bht_free(&t);
     puts("trajectory gates pass");return 0;
 }

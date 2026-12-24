@@ -110,9 +110,9 @@ def test_options_doc_lists_the_rows_and_counts_them():
 def test_prose_options_doc_covers_the_rows():
     for name, (typ, default, _lo, _hi, _choices, _env) in NEW.items():
         assert f"| `--{name}` | {typ} | `{default}` |" in DOC_DASH, f"{name}: row"
-    look = DOC_DASH.split("## Look\n", 1)[1].split("\n## ", 1)[0]
+    image = DOC_DASH.split("## Image\n", 1)[1].split("\n## ", 1)[0]
     for name in NEW:
-        assert f"| `--{name}` |" in look, f"{name}: must be in the Look section"
+        assert f"| `--{name}` |" in image, f"{name}: must be in the Image section"
 
 
 def test_cinematic_preset_turns_the_chain_on_together():

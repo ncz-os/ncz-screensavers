@@ -1,12 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* ncz_feed_render_fps.c - cadence helper, separated from ncz_feed_render.c so
  * the unit test can link it without dragging the entire EGL/GLES/GBM stack in.
- * Keep this file header-only-equivalent: no static state, no GL calls, no
- * includes beyond stdint.h / math.h.
+ * Keep these helpers independent of GL and static state.
  */
 #include "ncz_feed_render.h"
-
-#include <math.h>
 
 int ncz_feed_effective_fps(int fps, int warm_fps, int level) {
     int v = (level == 1 && warm_fps < fps) ? warm_fps : fps;
@@ -32,9 +29,11 @@ void ncz_feed_adapt_classify(double dt_ms, double panel_period_ms,
 }
 
 void ncz_feed_render_size(unsigned int bw, unsigned int bh, int div, int max_h,
+                          double thermal_scale,
                           unsigned int *rw, unsigned int *rh)
 {
     double s = 1.0 / (double)(div < 1 ? 1 : div);
+    if (thermal_scale > 0.0 && thermal_scale < s) s = thermal_scale;
     if (max_h > 0 && (double)bh * s > (double)max_h)
         s = (double)max_h / (double)bh;
     unsigned int w = (unsigned int)((double)bw * s + 0.5);

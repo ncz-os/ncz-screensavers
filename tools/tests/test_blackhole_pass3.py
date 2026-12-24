@@ -151,3 +151,43 @@ def test_jet_knots_advect_outward(gpu):
         motion=(int(np.argmin(scores))-20)*.05
         print('palette',palette,'knot displacement in one time unit',motion)
         assert abs(motion-.65)<.16
+
+
+@pytest.mark.parametrize('scene', [3, 6])
+def test_marched_disk_photon_projection(gpu, scene):
+    # R=10, local sin(angle)=0.3. At r=4 the projected photon is
+    # opposite the tracing direction. It flips across the disk.
+    p = program(gpu, '''
+    vec3 cam=vec3(0,-10,0);
+    vec3 ray=vec3(.3,sqrt(.91),0.);
+    vec3 L=marchImpact(cam,ray);
+    float a=marchPhotonTangent(L,vec3(4,0,0)).y;
+    float b=marchPhotonTangent(L,vec3(-4,0,0)).y;
+    fragColor=vec4(g_observer,length(L),a,b);
+    ''', defines=f'#define BH_SCENE {scene}\n')
+    try:
+        for lens in [0, 1]:
+            uniforms(gpu, p, {'u_lensing': lens})
+            metric = 1 - lens / 10
+            impact = 3 / np.sqrt(metric)
+            tangent = impact * np.sqrt(1 - lens / 4) / 4
+            np.testing.assert_allclose(gpu.draw()[0, 0], [metric, impact, -tangent, tangent], rtol=1e-5)
+    finally:
+        gpu.g.glDeleteProgram(p)
+
+
+def test_straight_jet_beams_toward_observer(gpu):
+    # Trace matched points on either pole, then move to the other hemisphere.
+    p = program(gpu, """
+    float s=gl_FragCoord.x<128.?-1.:1.;
+    float z=gl_FragCoord.y<128.?-15.:15.;
+    vec3 cam=vec3(20.,0.,z);
+    vec3 ray=normalize(vec3(.01,0.,10.*s)-cam);
+    fragColor=vec4(jet_lobes(cam,ray,vec3(0.,0.,1.)),1.);
+    """)
+    uniforms(gpu, p, {"u_jet_color": 3, "u_jet_len": 80, "u_jet_width": 1,
+                      "u_jet_opening": 5, "u_jet_beaming": 1})
+    frame = gpu.draw()
+    gpu.g.glDeleteProgram(p)
+    for y, near, far in [(64, 64, 192), (192, 192, 64)]:
+        assert frame[y, near, 0] > 1.5 * frame[y, far, 0] > 0

@@ -246,7 +246,8 @@ static void ramps(void)
         const BhPalette *p = bh_new_palette(id);
         float data[BH_PALETTE_PARAMS][4];
         bh_palette_uniforms(p,data);
-        assert(data[8][3] == 1.f);
+        /* The voxel engine paints its disk with these stops. */
+        for (int stop = 0; stop < 5; ++stop) assert(stop_luma(data[stop]) > 0.f);
         assert(data[5][3] > 0.f);
         assert(bh_new_palette_id(p->name) == id);
         if (id == BH_PALETTE_LILAC) {

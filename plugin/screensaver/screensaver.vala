@@ -380,6 +380,22 @@ public class SwatchRow : Gtk.ListBoxRow {
         case "psychedelic": return { "#ff2d95", "#2dff6a", "#2d9bff" };
         case "synthwave": return { "#2b1b6b", "#ff2bd6", "#7df9ff" };
         case "cygnus": return { "#14061f", "#ff2bd6", "#35e0ff" };
+        case "thermal": return { "#ff8c42", "#ffe8c0", "#9fc3ff" };
+        case "ember": return { "#3a0a02", "#e0501a", "#ffc27a" };
+        case "frost": return { "#1a3a66", "#7fc4ff", "#f0faff" };
+        case "lilac": return { "#3a2460", "#b48ae0", "#f3e2ff" };
+        case "halloween": return { "#1f0633", "#8c2138", "#ff9436" };
+        case "winter": return { "#0d1a47", "#abdbff", "#fff0c7" };
+        case "valentine": return { "#2b0524", "#a81c5c", "#ffd1e8" };
+        case "stpatrick": return { "#052117", "#1a7d36", "#ffdb69" };
+        case "independence": return { "#172ea8", "#f0f5ff", "#ff5c57" };
+        case "pride": return { "#4a0fc7", "#1cc761", "#ff3b4a" };
+        case "lunarnew": return { "#290509", "#b8140f", "#ffd959" };
+        case "diwali": return { "#331109", "#c94a0b", "#ffe066" };
+        case "thanksgiving": return { "#240708", "#872e12", "#f2a645" };
+        case "easter": return { "#33214f", "#6ebd9c", "#ffeba8" };
+        case "hanukkah": return { "#0a123d", "#265eb0", "#deedff" };
+        case "christmas": return { "#051f0d", "#9e0d0f", "#ffdb70" };
         default: return { "#404040", "#808080", "#c0c0c0" };
         }
     }
@@ -767,7 +783,7 @@ public class HackOptionsPanel : Gtk.Box {
                 labels += l;
                 tips += ids[i];
             }
-            pills = new PillRow ("Presets", "A named scene applied under your settings; sliders still adjust it", ids, labels, tips);
+            pills = new PillRow ("Presets", "A named object or look. It can set the scene; choosing another scene turns it off", ids, labels, tips);
             pills.chosen.connect ((value) => {
                 if (refreshing)
                     return;
@@ -1003,7 +1019,7 @@ public class HackOptionsPanel : Gtk.Box {
         reset.clicked.connect (() => {
             backend.reset_options (hack.id);
             if (backend.color_hack == hack.id)
-                backend.color_mode = "stylized";
+                backend.reset_color_mode ();
             schedule_still (300);
         });
         var preview = new Button.with_label ("Preview");

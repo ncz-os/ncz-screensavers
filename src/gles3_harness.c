@@ -142,7 +142,20 @@ static struct xscreensaver_function_table *hack = &HACK_TABLE;
 /* Application state                                                       */
 /* ----------------------------------------------------------------------- */
 
+/* Set for a preview from the settings page: no idle service watches the pointer,
+ * so the saver itself ends on a click, the wheel or a real movement. */
+#define PTR_EXIT_MOVE 12.   /* surface units; less is a bump of the desk */
+#define PTR_EXIT_GRACE 1.   /* s, for the click that started the preview */
 struct app {
+    /* Window buffer size when the hack draws its text after the upscale: the
+     * scene goes into scene_fbo at width x height, the window is out_w x out_h.
+     * 0 = the window buffer is width x height. */
+    int out_w, out_h;
+    int win_w, win_h;               /* size the EGL window was last given */
+    GLuint scene_fbo, scene_color;
+    int scene_w, scene_h;
+    double pointer_x, pointer_y, pointer_since;
+    int pointer_exit, pointer_seen;
     struct wl_display              *display;
     struct wl_registry             *registry;
     struct wl_compositor           *compositor;
@@ -167,7 +180,7 @@ struct app {
     int width, height;            /* render (buffer) size */
     int nat_w, nat_h;             /* surface (native) size */
     int logical_w, logical_h;     /* surface logical size from configure */
-    double rscale;
+    double rscale, thermal_scale;
     /* Wayland scale handling */
     int output_scale;             /* wl_output scale, default 1 */
     int preferred_buffer_scale;   /* wl_surface preferred_buffer_scale, default 1 */
@@ -203,6 +216,9 @@ static struct app *g_app = NULL;
 
 /* Forward declarations: the render-size helpers are called by listeners lower
  * in the file but defined further down (after ncz_render.h helpers). */
+/* Text drawn after the upscale (gles3_blackhole.c, blackhole_native_overlay.h). */
+extern void ncz_hack_overlay_native_target(int native_w, int native_h) __attribute__((weak));
+extern void ncz_hack_overlay_native_draw(void) __attribute__((weak));
 static void apply_render_size(struct app *a, int nw, int nh);
 static void commit_render_size(struct app *a);
 
@@ -463,22 +479,45 @@ static const struct wl_keyboard_listener kbd_listener = {
 };
 
 /* A screensaver shows no mouse pointer: give the compositor an empty cursor when the pointer enters. */
+static double ptr_now(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec + ts.tv_nsec * 1e-9;
+}
+/* True when pointer input may end this saver. */
+static int ptr_ends(const struct app *a) {
+    return a->pointer_exit && ptr_now() - a->pointer_since >= PTR_EXIT_GRACE;
+}
+static void ptr_moved(struct app *a, wl_fixed_t x, wl_fixed_t y) {
+    double px = wl_fixed_to_double(x), py = wl_fixed_to_double(y);
+    if (!a->pointer_seen || !ptr_ends(a)) {
+        a->pointer_x = px;
+        a->pointer_y = py;
+        a->pointer_seen = 1;
+    } else if (hypot(px - a->pointer_x, py - a->pointer_y) >= PTR_EXIT_MOVE) {
+        a->running = 0;
+    }
+}
 static void ptr_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *sf,
                       wl_fixed_t x, wl_fixed_t y) {
-    (void)d; (void)sf; (void)x; (void)y;
+    (void)sf;
+    ptr_moved(d, x, y);
     wl_pointer_set_cursor(p, serial, NULL, 0, 0);
 }
 static void ptr_leave(void *d, struct wl_pointer *p, uint32_t s, struct wl_surface *sf) {
     (void)d; (void)p; (void)s; (void)sf;
 }
 static void ptr_motion(void *d, struct wl_pointer *p, uint32_t t, wl_fixed_t x, wl_fixed_t y) {
-    (void)d; (void)p; (void)t; (void)x; (void)y;
+    (void)p; (void)t;
+    ptr_moved(d, x, y);
 }
 static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, uint32_t b, uint32_t st) {
-    (void)d; (void)p; (void)s; (void)t; (void)b; (void)st;
+    (void)p; (void)s; (void)t; (void)b;
+    if (st == WL_POINTER_BUTTON_STATE_PRESSED && ptr_ends(d)) ((struct app *)d)->running = 0;
 }
 static void ptr_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fixed_t v) {
-    (void)d; (void)p; (void)t; (void)a; (void)v;
+    (void)p; (void)t; (void)a; (void)v;
+    if (ptr_ends(d)) ((struct app *)d)->running = 0;
 }
 static void ptr_frame(void *d, struct wl_pointer *p) { (void)d; (void)p; }
 static void ptr_axis_source(void *d, struct wl_pointer *p, uint32_t s) { (void)d; (void)p; (void)s; }
@@ -518,6 +557,9 @@ static void seat_caps(void *d, struct wl_seat *s, enum wl_seat_capability c) {
             wl_keyboard_add_listener(a->keyboard, &kbd_listener, a);
     }
     if ((c & WL_SEAT_CAPABILITY_POINTER) && !a->pointer) {
+        const char *e = getenv("NCZ_SAVER_POINTER_EXIT");
+        a->pointer_exit = e && !strcmp(e, "1");
+        if (a->pointer_since <= 0.) a->pointer_since = ptr_now();
         a->pointer = wl_seat_get_pointer(a->seat);
         if (a->pointer)
             wl_pointer_add_listener(a->pointer, &ptr_listener, a);
@@ -571,8 +613,17 @@ static void set_opaque_region(struct app *a) {
  * upscales it in the compositor (no extra GPU pass). The render-height cap and
  * the render-scale ladder act in LOGICAL space and the result is multiplied by
  * the output scale, so a scaled output keeps its extra pixels -- see
- * ncz_wayland_render_size(). Without wp_viewporter, or when nothing needs
- * reducing, the buffer stays at the full physical size. */
+ * ncz_wayland_render_size(). When nothing needs reducing the buffer is the
+ * full physical size, and still needs the destination on a scaled output. */
+static int window_w(const struct app *a) { return a->out_w ? a->out_w : a->width; }
+static int window_h(const struct app *a) { return a->out_h ? a->out_h : a->height; }
+static void size_window(struct app *a) {
+    int w = window_w(a), h = window_h(a);
+    if (w == a->win_w && h == a->win_h) return;
+    a->win_w = w; a->win_h = h;
+    wl_egl_window_resize(a->egl_window, w, h, 0, 0);
+}
+
 static void apply_render_size(struct app *a, int nw, int nh) {
     if (nw < 2 || nh < 2) return;
     int expl = 0;
@@ -602,34 +653,53 @@ static void apply_render_size(struct app *a, int nw, int nh) {
     int scaled = ncz_wayland_render_size(test_logical_w, test_logical_h, a->rscale, cap, out_scale, &rw, &rh);
     if (ncz_hack_fixed_render_size && ncz_hack_fixed_render_size(phys_w, phys_h, &rw, &rh))
         scaled = rw != phys_w || rh != phys_h;
+    if (a->thermal_scale > 0.0 && a->thermal_scale < 1.0) {
+        int tw, th;
+        ncz_wayland_render_size(test_logical_w, test_logical_h, a->thermal_scale,
+                                cap, out_scale, &tw, &th);
+        if (th < rh || tw < rw) { rw = tw; rh = th; scaled = 1; }
+    }
     /* Like-for-like: the render size was computed from the TEST logical size,
      * so compare against that, never against the real configure size. */
     if (virt && (rw != phys_w || rh != phys_h)) scaled = 1;
-    if (scaled && !a->viewporter) {
-        fprintf(stderr, "[diag] gles3_harness: wp_viewporter unavailable; rendering at physical %dx%d (logical %dx%d)\n",
-                phys_w, phys_h, nw, nh);
-        scaled = 0; rw = phys_w; rh = phys_h;
+    /* The buffer must cover the logical size, native or not (ncz_render.h). */
+    int buffer_scale;
+    int fit = ncz_wayland_present(nw, nh, out_scale, a->viewporter != NULL, &rw, &rh, &buffer_scale);
+    if (!a->viewporter) {
+        if (wl_surface_get_version(a->surface) >= WL_SURFACE_SET_BUFFER_SCALE_SINCE_VERSION)
+            wl_surface_set_buffer_scale(a->surface, buffer_scale);
+        else
+            rw = nw, rh = nh, buffer_scale = 1;
+        if (scaled)
+            fprintf(stderr, "[diag] gles3_harness: wp_viewporter unavailable; rendering %dx%d at buffer scale %d (logical %dx%d)\n",
+                    rw, rh, buffer_scale, nw, nh);
+        scaled = 0;
+    } else if (fit && !a->viewport) {
+        a->viewport = wp_viewporter_get_viewport(a->viewporter, a->surface);
     }
-    if (scaled) {
-        if (!a->viewport)
-            a->viewport = wp_viewporter_get_viewport(a->viewporter, a->surface);
+    if (a->viewport)
         wp_viewport_set_destination(a->viewport, nw, nh);
-    } else if (a->viewport) {
-        wp_viewport_set_destination(a->viewport, nw, nh);
-    }
     if (rw != a->width || rh != a->height || a->nat_w != nw || a->nat_h != nh) {
         fprintf(stderr, "[diag] gles3_harness: render size %dx%d physical, logical %dx%d, effective scale %.3f, cap %d, %s\n",
                 rw, rh, nw, nh, out_scale, cap, scaled ? "wp_viewport upscale" : "native");
     }
     a->nat_w = nw; a->nat_h = nh;
     a->width = rw; a->height = rh;
+    /* A small scene buffer would carry its text with it, and a glyph cannot be
+     * smaller than its pixels: the compositor would blow it up over the picture.
+     * A hack that can draw its text last gets a full-size window instead. */
+    bool full = scaled && !virt && a->viewport && ncz_hack_overlay_native_target &&
+                ncz_hack_overlay_native_draw && (phys_w > rw || phys_h > rh);
+    a->out_w = full ? phys_w : 0;
+    a->out_h = full ? phys_h : 0;
+    if (a->egl_window) size_window(a);
     if (a->live) set_opaque_region(a);
 }
 
 /* After apply_render_size on a live window: resize the buffer, publish the
  * new size to the hack and tell it to reshape. */
 static void commit_render_size(struct app *a) {
-    wl_egl_window_resize(a->egl_window, a->width, a->height, 0, 0);
+    size_window(a);
     g_harness_width = a->width;
     g_harness_height = a->height;
     a->mi.xgwa.width = a->width;
@@ -721,7 +791,8 @@ static void surface_configured(struct app *a, uint32_t w, uint32_t h) {
             a->rctrl.min_scale=floor_scale;
         a->rctrl_ready = 1;
         apply_render_size(a, (int)w, (int)h);
-        a->egl_window = wl_egl_window_create(a->surface, a->width, a->height);
+        a->win_w = window_w(a); a->win_h = window_h(a);
+        a->egl_window = wl_egl_window_create(a->surface, a->win_w, a->win_h);
         if (!a->egl_window) {
             fprintf(stderr, "gles3_harness: wl_egl_window_create failed\n");
             ncz_harness_die(1);
@@ -860,7 +931,8 @@ static const struct xdg_toplevel_listener xdg_top_listener = {
  * iteration, the same shape as any other GL-on-EGL app.
  */
 static void report_framebuffer(struct app *a, unsigned long frame) {
-    size_t npixels = (size_t)a->width * (size_t)a->height;
+    const int width = window_w(a), height = window_h(a);
+    size_t npixels = (size_t)width * (size_t)height;
     unsigned char *pixels = malloc(npixels * 4);
     if (!pixels) {
         fprintf(stderr, "gles3_harness: framebuffer sample allocation failed\n");
@@ -868,7 +940,7 @@ static void report_framebuffer(struct app *a, unsigned long frame) {
         return;
     }
 
-    glReadPixels(0, 0, a->width, a->height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     GLenum error = glGetError();
     size_t nonblack = 0;
     /* Alpha is read back and recorded (the PNG/raw dump already carries it):
@@ -905,8 +977,8 @@ static void report_framebuffer(struct app *a, unsigned long frame) {
          * position is the upper-left quadrant (top of the rendered
          * image; since glReadPixels returns rows bottom-to-top, this
          * corresponds to the upper half of `pixels`). */
-        size_t y = i / (size_t)a->width;
-        if (y >= (size_t)a->height - (size_t)a->height / 2 && (i % (size_t)a->width) < (size_t)a->width / 2) {
+        size_t y = i / (size_t)width;
+        if (y >= (size_t)height - (size_t)height / 2 && (i % (size_t)width) < (size_t)width / 2) {
             if (p[0] < min_dark_r) min_dark_r = p[0];
             if (p[1] < min_dark_g) min_dark_g = p[1];
             if (p[2] < min_dark_b) min_dark_b = p[2];
@@ -976,10 +1048,10 @@ static void report_framebuffer(struct app *a, unsigned long frame) {
             free(pixels);
             return;
         }
-        for (size_t y = 0; y < (size_t)a->height; y++) {
-            memcpy(flipped + y * (size_t)a->width * 4,
-                   pixels + ((size_t)a->height - 1 - y) * (size_t)a->width * 4,
-                   (size_t)a->width * 4);
+        for (size_t y = 0; y < (size_t)height; y++) {
+            memcpy(flipped + y * (size_t)width * 4,
+                   pixels + ((size_t)height - 1 - y) * (size_t)width * 4,
+                   (size_t)width * 4);
         }
         char path[1024];
         snprintf(path, sizeof path, "%s/frame_%08lx.png",
@@ -988,10 +1060,10 @@ static void report_framebuffer(struct app *a, unsigned long frame) {
          * bytes with a .png suffix, which produced files nobody could
          * open. The PNG is now genuinely decodable. */
         if (ncz_write_png_rgba(path, flipped,
-                               (unsigned int)a->width,
-                               (unsigned int)a->height) == 0) {
+                               (unsigned int)width,
+                               (unsigned int)height) == 0) {
             fprintf(stderr, "[dump] wrote %s (%zux%zu RGBA)\n",
-                    path, (size_t)a->width, (size_t)a->height);
+                    path, (size_t)width, (size_t)height);
         } else {
             fprintf(stderr, "[dump] failed to write %s\n", path);
         }
@@ -1035,6 +1107,39 @@ static int report_wanted(unsigned long idx) {
     return ncz_diag_sample_frame(idx, 60);
 }
 
+/* Bind the frame's scene target. True when that is scene_fbo, to be upscaled to
+ * the window; false when the scene is drawn into the window as usual. */
+static bool scene_target(struct app *a) {
+    if (!a->out_w) {
+        if (a->scene_fbo) {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glDeleteFramebuffers(1, &a->scene_fbo);
+            glDeleteRenderbuffers(1, &a->scene_color);
+            a->scene_fbo = a->scene_color = 0;
+            a->scene_w = a->scene_h = 0;
+        }
+        return false;
+    }
+    if (!a->scene_fbo) {
+        glGenFramebuffers(1, &a->scene_fbo);
+        glGenRenderbuffers(1, &a->scene_color);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, a->scene_fbo);
+    if (a->scene_w != a->width || a->scene_h != a->height) {
+        a->scene_w = a->width; a->scene_h = a->height;
+        glBindRenderbuffer(GL_RENDERBUFFER, a->scene_color);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, a->width, a->height);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                  GL_RENDERBUFFER, a->scene_color);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            fprintf(stderr, "gles3_harness: cannot allocate a %dx%d scene target\n", a->width, a->height);
+            ncz_harness_die(1);
+        }
+    }
+    return true;
+}
+
 static void draw_and_swap(struct app *a, unsigned long frame, unsigned long report_idx) {
     ncz_harness_attach_frame_size(a->width, a->height);
     /* Shared audio/beat layer: advance the bus once per frame before the saver
@@ -1042,7 +1147,17 @@ static void draw_and_swap(struct app *a, unsigned long frame, unsigned long repo
      * or audio-reactive off, the default) or when the saver advances it
      * itself, so the frame is unchanged and the bus never advances twice. */
     ncz_audio_layer_tick();
+    bool own = scene_target(a);
+    if (own) ncz_hack_overlay_native_target(a->out_w, a->out_h);
     hack->draw_cb(&a->mi);
+    if (own) {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, a->scene_fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glBlitFramebuffer(0, 0, a->width, a->height, 0, 0, a->out_w, a->out_h,
+                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        ncz_hack_overlay_native_draw();
+    }
     /* The opening camera: ask the saver how much of frame 1 the hole's shadow
      * covers (src/gles3_harness.h). Frame 1 is the judged frame: a saver that
      * reports a shadow under the floor fails the rule, so the failure is
@@ -1070,7 +1185,7 @@ static void draw_and_swap(struct app *a, unsigned long frame, unsigned long repo
     {
         extern int ncz_hack_cover_native_draw(int w, int h) __attribute__((weak));
         if (ncz_hack_cover_native_draw)
-            ncz_hack_cover_native_draw(a->width, a->height);
+            ncz_hack_cover_native_draw(window_w(a), window_h(a));
     }
     if (report_wanted(report_idx))
         report_framebuffer(a, report_idx);
@@ -1333,6 +1448,23 @@ static void adapt_render(struct app *a, unsigned long frame) {
     }
 }
 
+/* While the hack sizes its own picture, draw at the configured size. */
+static bool hack_sizes_itself(struct app *a) {
+    static bool own;
+    static double before;
+    bool now = ncz_hack_sizes_itself && ncz_hack_sizes_itself();
+    if (now == own || (now && !ncz_cfg_scale_auto()) || !a->viewporter || !a->configured || !a->rctrl_ready) return now;
+    own = now;
+    if (now) before = a->rscale;
+    if (ncz_render_scale_restart(&a->rctrl, now ? 1.0 : before)) {
+        int ow = a->width, oh = a->height;
+        a->rscale = ncz_render_scale_value(&a->rctrl);
+        apply_render_size(a, a->nat_w, a->nat_h);
+        if (a->width != ow || a->height != oh) commit_render_size(a);
+    }
+    return now;
+}
+
 static volatile sig_atomic_t g_stats_req;
 static void on_usr1(int sig) { (void)sig; g_stats_req = 1; }
 
@@ -1348,11 +1480,8 @@ static char **g_relaunch_env;
 static size_t g_last_slot;
 int ncz_harness_relaunch(void) {
     if (!g_relaunch_env || getenv("NCZ_FEED_SOCKET")) return 0;
-    const char *last = getenv("NCZ_BLACKHOLE_SCENE_LAST");
-    char scene[128];
-    if (last && snprintf(scene, sizeof scene, "NCZ_BLACKHOLE_SCENE_LAST=%s", last) >= (int)sizeof scene)
-        return 0;
-    g_relaunch_env[g_last_slot] = last ? scene : NULL;
+    char values[3][128];
+    if (!ncz_relaunch_update(g_relaunch_env + g_last_slot, values)) return 0;
     execve("/proc/self/exe", g_relaunch_argv, g_relaunch_env);
     g_relaunch_env[g_last_slot] = NULL;
     perror("gles3_harness: relaunch");
@@ -1435,6 +1564,7 @@ int main(int argc, char **argv, char **envp) {
     ncz_stats_start();
     static struct app app;
     memset(&app, 0, sizeof app);
+    app.thermal_scale = 1.0;
     app.egl_display = EGL_NO_DISPLAY;
     app.egl_surface = EGL_NO_SURFACE;
     app.egl_context = EGL_NO_CONTEXT;
@@ -1707,6 +1837,15 @@ shell_ready:
 
     /* Draw + swap once BEFORE asking for a frame callback. See the
      * long comment in glmatrix_harness.c — the same applies here. */
+    if (ncz_hack_thermal_limits) {
+        int fps;
+        ncz_hack_thermal_limits(&app.thermal_scale, &fps);
+        if (app.thermal_scale < 1.) {
+            int old_w = app.width, old_h = app.height;
+            apply_render_size(&app, app.nat_w, app.nat_h);
+            if (app.width != old_w || app.height != old_h) commit_render_size(&app);
+        }
+    }
     fprintf(stderr, "[diag] initial draw: %dx%d configured=%d\n",
             app.width, app.height, (int)app.configured);
     hack->draw_cb(&app.mi);
@@ -1728,6 +1867,19 @@ shell_ready:
                 app.running = 0;
                 break;
             }
+            int thermal_fps = 0;
+            struct timespec thermal_start;
+            if (ncz_hack_thermal_limits) {
+                double ceiling;
+                ncz_hack_thermal_limits(&ceiling, &thermal_fps);
+                if (app.thermal_scale != ceiling) {
+                    int old_w = app.width, old_h = app.height;
+                    app.thermal_scale = ceiling;
+                    apply_render_size(&app, app.nat_w, app.nat_h);
+                    if (app.width != old_w || app.height != old_h) commit_render_size(&app);
+                }
+                if (thermal_fps) clock_gettime(CLOCK_MONOTONIC, &thermal_start);
+            }
             _nframes++;
             /* Print "frame #N" for the first 5 frames and every 60th.
              * The "N" printed is the call number of the upcoming draw_and_swap
@@ -1748,7 +1900,18 @@ shell_ready:
             draw_and_swap(&app, _nframes, _report_idx);
             ncz_stats_frame();
             if (g_stats_req) { g_stats_req = 0; ncz_stats_print(); }
-            adapt_render(&app, _nframes);
+            if (!hack_sizes_itself(&app) && !thermal_fps && app.thermal_scale >= 1.) adapt_render(&app, _nframes);
+            if (thermal_fps) {
+                struct timespec end;
+                clock_gettime(CLOCK_MONOTONIC, &end);
+                long long remain = 1000000000LL / thermal_fps -
+                    ((end.tv_sec - thermal_start.tv_sec) * 1000000000LL +
+                     end.tv_nsec - thermal_start.tv_nsec);
+                if (remain > 0) {
+                    const struct timespec rest = {0, (long)remain};
+                    nanosleep(&rest, NULL);
+                }
+            }
         }
     }
     if (app.display) wl_display_roundtrip(app.display);

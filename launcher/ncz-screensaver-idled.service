@@ -21,6 +21,8 @@ StartLimitIntervalSec=0
 [Service]
 Type=simple
 ExecStartPre=-/usr/bin/ncz-screensaver ensure-plugin
+# Drops the options that the flight plan timer of releases before 0.8.40 wrote.
+ExecStartPre=-/usr/bin/ncz-bh-flightplan-rotate --clean
 ExecStart=/usr/libexec/ncz-screensaver-idled
 # Bound the savers with the daemon: they are its children, so this cgroup
 # limit contains a leak instead of letting it reach the OOM killer. The

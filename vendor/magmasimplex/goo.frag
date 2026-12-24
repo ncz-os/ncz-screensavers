@@ -224,13 +224,18 @@ void field(int l, vec2 p, out float F, out vec2 G, out float T, out float H, out
         float bb = max(dot(ba, ba), 1e-6);
         float h = clamp(dot(pa, ba) / bb, 0.0, 1.0);
         vec2 dv = pa - ba * h;
+        // Even at peak beading, R <= 1.8 * r0 * (1 + abs(B.z) * (.26 + .08)).
+        // Leave some slack and skip the phase and noise work outside that radius.
+        float r0 = max(mix(B.x, B.y, h), 0.004);
+        float bound = r0 * (1.8 + 0.65 * abs(B.z));
+        float d2 = dot(dv, dv);
+        if (d2 > bound * bound) continue;
         float len = sqrt(bb);
         // Beads on thinning threads; stacked, irregular knuckles on towers
         // (two incommensurate harmonics so the lobes are not a regular chain).
         // About one lobe per diameter, so knuckles stay round on a thick
         // column and become fine beads on a thin thread (a fixed wavelength
         // made thick columns serrated).
-        float r0 = max(mix(B.x, B.y, h), 0.004);
         float ph = h * len / (3.5 * r0) * 6.2831 + float(k) * 2.1;
         // Uneven spacing and size (a regular chain of beads read as a string
         // of pearls, not wax: operator photo IMG_8240).
@@ -238,7 +243,7 @@ void field(int l, vec2 p, out float F, out vec2 G, out float T, out float H, out
         float amp = 0.14 + 0.12 * hash12(vec2(floor(ph / 6.2831), float(k) + 0.5));
         float lobe = B.z * smoothstep(0.012, 0.035, r0);
         float R = r0 * (1.0 + lobe * (amp * sin(ph) + 0.08 * sin(ph * 1.7 + 1.3))) * 1.8;
-        float x2 = dot(dv, dv) / max(R * R, 1e-6);
+        float x2 = d2 / max(R * R, 1e-6);
         if (x2 >= 1.0) continue;
         float o = 1.0 - x2;
         float kk = o * o * o;

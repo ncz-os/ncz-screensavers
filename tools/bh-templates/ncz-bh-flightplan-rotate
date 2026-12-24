@@ -8,12 +8,18 @@ perijove, Parker perihelion) mapped onto the camera options the engine exposes. 
 explicit cinematic approximations, not ephemerides:
 flyby type, closest/farthest distance, inclination and speed.
 
-This writes one plan into the saver's options, so the next launch (every
-`duration` seconds) flies it. With --next it advances to the following plan and
-records the position, so a timer steps through the whole set: every five-minute
-re-roll becomes a different real encounter.
+This writes one plan into the saver's options, so the next launch flies it.
+With --next it advances to the following plan and records the position.
+
+It writes only camera options, and with --next only those that are unset or
+that it wrote itself. The look, the scene and every other setting stay as the
+user chose them, and so do the settings of the other savers. No timer runs it.
+
+Releases before 0.8.40 ran it every five minutes and replaced all options.
+--clean removes what such a run left behind; the idle service calls it once at
+login.
 """
-import argparse, json, os, pathlib, subprocess, sys
+import argparse, ast, contextlib, fcntl, json, os, pathlib, re, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 # The plan table lives next to the script in the repo, but on an installed host
@@ -34,8 +40,10 @@ def _plans_path():
 PLANS = None  # resolved in main()
 STATE = pathlib.Path(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache"))) / "ncz-bh-plan"
 SCHEMA = "dev.ncz.screensaver"
-PALETTES = ["kipthorne", "faithful", "eht", "stylized", "slingshot", "whitehole",
-            "synthwave", "singularity", "psychedelic", "cygnus"]
+HACK = "blackhole_gles3"
+# The palettes the old timer dealt, by the index its state file holds.
+OLD_PALETTES = ["kipthorne", "faithful", "eht", "stylized", "slingshot", "whitehole",
+                "synthwave", "singularity", "psychedelic", "cygnus"]
 
 
 def gsettings_env():
@@ -45,24 +53,66 @@ def gsettings_env():
     return e
 
 
-def current_options():
+def _gsettings(*args, defaults=False):
+    env = gsettings_env()
+    if defaults:
+        env["GSETTINGS_BACKEND"] = "memory"
+    r = subprocess.run(["gsettings", *args], capture_output=True, text=True, timeout=10, env=env)
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip() or f"gsettings exited with status {r.returncode}")
+    return r.stdout.strip()
+
+
+# A quoted text, or the type in front of an empty value: @a{ss} {}
+_TEXT_OR_TYPE = re.compile(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|@[a-z{}()]+ """)
+
+
+def read_options(defaults=False):
+    """All savers' options, {saver: {option: value}}. Raises when they cannot
+    be read: writing after a failed read would erase them."""
+    text = _gsettings("get", SCHEMA, "hack-options", defaults=defaults)
+    value = ast.literal_eval(_TEXT_OR_TYPE.sub(lambda m: m[1] or "", text))
+    if not isinstance(value, dict) or not all(isinstance(v, dict) for v in value.values()):
+        raise ValueError("unexpected value of hack-options")
+    return value
+
+
+def _quote(s):
+    return "'" + s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + "'"
+
+
+def write_options(options):
+    body = ", ".join(
+        _quote(saver) + ": {" + ", ".join(f"{_quote(k)}: {_quote(v)}" for k, v in o.items()) + "}"
+        for saver, o in options.items())
+    _gsettings("set", SCHEMA, "hack-options", "{" + body + "}")
+
+
+def commit(options, st, before):
+    """Save the state, then the options. A value without a record would count as
+    the user's, so the record goes first and comes back when the write fails."""
+    _save_state(st)
     try:
-        out = subprocess.run(["gsettings", "get", SCHEMA, "hack-options"],
-                             capture_output=True, text=True, timeout=10,
-                             env=gsettings_env()).stdout
-        for line in out.splitlines():
-            if line.startswith("{'blackhole_gles3'"):
-                return line.strip()
-    except Exception:
-        pass
-    return "{'blackhole_gles3': {'randomize': 'look', 'duration': '300'}}"
+        write_options(options)
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        _save_state(before)
+        raise
 
 
-def apply(plan, palette, duration):
+@contextlib.contextmanager
+def locked():
+    """One run at a time: two would leave the options of one and the record of
+    the other."""
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    with open(STATE.with_name(STATE.name + ".lock"), "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def camera_options(plan):
     rp = plan.get("flight_periapsis_rs", max(3.4, min(40., 3.4*plan["periapsis_body_radii"])))
     eccentricity = plan.get("flight_e", .8 if plan["id"] == "parker-perihelion" else 1.2+.4*plan["speed"])
-    opts = {
-        "randomize": "look", "duration": str(duration),
+    return {
         "flyby": plan["flyby"],
         "flightplan": plan["id"], "flightcam": "on",
         "distance-min": str(rp),
@@ -70,35 +120,82 @@ def apply(plan, palette, duration):
         "distance-max": str(max(rp+1, plan["distance_max"])),
         "inclination": str(plan["inclination"]),
         "speed": str(plan["speed"]),
-        "palette": palette,
     }
-    body = ", ".join(f"'{k}': '{v}'" for k, v in opts.items())
-    subprocess.run(["gsettings", "set", SCHEMA, "hack-options",
-                    "{'blackhole_gles3': {" + body + "}}"],
-                   capture_output=True, timeout=10, env=gsettings_env())
-    return opts
+
+
+def apply(plan, st, replace):
+    """Write the camera of a plan. Without replace, an option that holds a value
+    this tool did not write belongs to the user and stays."""
+    options = read_options()
+    mine = dict(options.get(HACK, {}))
+    wrote = st.get("wrote", {})
+    written = {}
+    for k, v in camera_options(plan).items():
+        if replace or k not in mine or mine[k] == wrote.get(k):
+            mine[k] = written[k] = v
+    options[HACK] = mine
+    before = dict(st, wrote=wrote)
+    st["wrote"] = written
+    commit(options, st, before)
+
+
+def clean(plans, st):
+    """Undo the last run of a release before 0.8.40. Those replaced every option
+    with randomize, duration, a palette and the camera of a plan. An option that
+    has changed since then is the user's."""
+    if st.get("cleaned"):
+        return False
+    options = read_options()
+    mine = dict(options.get(HACK, {}))
+    ids = (st.get("last"), mine.get("flightplan"))
+    plan = next((p for i in ids for p in plans if p["id"] == i), None)
+    before = dict(st)
+    st["cleaned"] = True
+    if not plan:
+        return False
+    old = {**camera_options(plan), "randomize": "look", "duration": "300"}
+    # This tool itself never writes randomize.
+    if mine.get("randomize") != "look" or sum(mine.get(k) == v for k, v in old.items()) \
+            < len(old) - 3:
+        return False  # not written by the timer
+    # Its palette is one it has dealt. The settings page stores a chosen palette
+    # in the color mode as well, so an equal color mode marks a choice.
+    left = {OLD_PALETTES[i] for i in st.get("pal", []) if 0 <= i < len(OLD_PALETTES)}
+    chosen = _gsettings("get", SCHEMA, "blackhole-color-mode").strip("'")
+    if mine.get("palette") in set(OLD_PALETTES) - left - {chosen}:
+        del mine["palette"]
+    for k, v in old.items():
+        if mine.get(k) == v:
+            del mine[k]
+    # What the user had before is lost; the shipped options are the base.
+    options[HACK] = {**read_options(defaults=True).get(HACK, {}), **mine}
+    if not options[HACK]:
+        del options[HACK]
+    commit(options, st, before)
+    return True
 
 
 def _load_state(n_plans):
-    """State is {deck:[idx...], pal:[idx...], last:id}. A legacy bare integer
+    """State is {deck:[idx...], last:id, wrote:{option:value}}. A legacy bare integer
     (the old modular stepper) is upgraded in place so an installed host keeps
     working after the update."""
     if not STATE.exists():
-        return {"deck": [], "pal": [], "last": None}
+        return {"deck": [], "last": None}
     raw = STATE.read_text().strip()
     if raw.isdigit():
-        return {"deck": [], "pal": [], "last": None, "legacy": int(raw)}
+        return {"deck": [], "last": None}
     try:
         d = json.loads(raw)
         if isinstance(d, dict) and "deck" in d:
             return d
     except (ValueError, TypeError):
         pass
-    return {"deck": [], "pal": [], "last": None}
+    return {"deck": [], "last": None}
 
 
 def _save_state(st):
-    st.pop("legacy", None)
+    if st.get("cleaned"):
+        st.pop("pal", None)
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(st))
 
@@ -110,7 +207,7 @@ def _shuffled(n, rng):
 
 
 def _deal(plans, st):
-    """Deal the next (plan, palette). Refills are shuffled; a refill never
+    """Deal the next plan. Refills are shuffled; a refill never
     starts with the plan that was just shown, so a deck boundary cannot produce
     the same encounter twice in a row."""
     import random
@@ -123,44 +220,48 @@ def _deal(plans, st):
             # move the repeat off the front rather than redraw: a redraw can
             # loop on a two-element deck
             st["deck"][0], st["deck"][n // 2] = st["deck"][n // 2], st["deck"][0]
-    if not st.get("pal"):
-        st["pal"] = _shuffled(len(PALETTES), rng)
     idx = st["deck"].pop(0)
-    pidx = st["pal"].pop(0) % len(PALETTES)
     p = plans[idx]
     st["last"] = p["id"]
-    return p, PALETTES[pidx], st
+    return p
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--next", action="store_true", help="advance to the next plan")
     ap.add_argument("--id", default=None, help="apply one plan by id")
-    ap.add_argument("--duration", default="300")
+    ap.add_argument("--clean", action="store_true",
+                    help="remove the options that the timer of an older release wrote")
+    ap.add_argument("--duration", help="ignored; older units pass it")
     ap.add_argument("--show", action="store_true", help="print the current plan, do not change anything")
     a = ap.parse_args()
     plans = json.load(open(_plans_path()))["plans"]
-    # Deck dealing, not modular stepping (review, 2026-10-29): stepping through
-    # the table in order repeats the same plan-to-palette pairing every cycle and
-    # can deal two visually similar encounters back to back. A shuffled deck
-    # deals every plan once before any plan repeats, and the palette deck does
-    # the same, so one pass covers all ten plans in ten different palettes.
-    st = _load_state(len(plans))
     if a.show:
+        st = _load_state(len(plans))
         p = next((x for x in plans if x["id"] == st.get("last")), None)
         print(p["id"] if p else "none")
         return 0
-    if a.id:
-        p = next((x for x in plans if x["id"] == a.id), None)
-        if not p:
-            print("unknown plan", a.id, file=sys.stderr); return 2
-        pal = PALETTES[plans.index(p) % len(PALETTES)]
-        st["last"] = p["id"]
-        _save_state(st)
-    else:
-        p, pal, st = _deal(plans, st)
-        _save_state(st)
-    opts = apply(p, pal, a.duration)
+    try:
+        with locked():
+            # A shuffled deck deals every plan once before any plan repeats.
+            st = _load_state(len(plans))
+            # Also before a plan is written: its values would hide the old ones.
+            if clean(plans, st):
+                print("removed the options written by the flight plan timer")
+            _save_state(st)
+            if a.clean:
+                return 0
+            if a.id:
+                p = next((x for x in plans if x["id"] == a.id), None)
+                if not p:
+                    print("unknown plan", a.id, file=sys.stderr); return 2
+                st["last"] = p["id"]
+            else:
+                p = _deal(plans, st)
+            apply(p, st, replace=bool(a.id))
+    except (OSError, RuntimeError, ValueError, SyntaxError, subprocess.SubprocessError) as e:
+        print("ncz-bh-flightplan-rotate: options left unchanged:", e, file=sys.stderr)
+        return 1
     print(f"{p['id']:22} flyby={p['flyby']:<11} d={p['distance_min']}-{p['distance_max']} "
           f"inc={p['inclination']} speed={p['speed']}  ({len(plans)} plans in rotation)")
     return 0

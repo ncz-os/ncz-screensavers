@@ -491,6 +491,8 @@ public class NczScreensaverBackend : Object, ScreensaverBackend {
     private Gee.HashMap<string, Gee.List<ScreensaverOption>> option_cache = new Gee.HashMap<string, Gee.List<ScreensaverOption>> ();
     private Gee.HashMap<string, Gee.HashMap<string, string>> scene_title_to_id = new Gee.HashMap<string, Gee.HashMap<string, string>> ();
     private Gee.HashMap<string, Gee.HashMap<string, string>> scene_id_to_title = new Gee.HashMap<string, Gee.HashMap<string, string>> ();
+    // The scene each preset shows, "" when it leaves the scene alone
+    private Gee.HashMap<string, Gee.HashMap<string, string>> preset_scene = new Gee.HashMap<string, Gee.HashMap<string, string>> ();
     private const string NO_SCENE = "No scene (my own settings)";
 
     private static string member_str (Json.Object o, string name) {
@@ -530,6 +532,7 @@ public class NczScreensaverBackend : Object, ScreensaverBackend {
 
         var by_title = new Gee.HashMap<string, string> ();
         var by_id = new Gee.HashMap<string, string> ();
+        var scenes = new Gee.HashMap<string, string> ();
         var titles = new Gee.ArrayList<string> ();
         titles.add (NO_SCENE);
         by_title[NO_SCENE] = "";
@@ -551,10 +554,12 @@ public class NczScreensaverBackend : Object, ScreensaverBackend {
                 titles.add (title);
                 by_title[title] = id;
                 by_id[id] = title;
+                scenes[id] = member_str (po, "scene");
             });
         }
         scene_title_to_id[hack_id] = by_title;
         scene_id_to_title[hack_id] = by_id;
+        preset_scene[hack_id] = scenes;
 
         if (!doc.has_member ("options") || doc.get_member ("options").get_node_type () != Json.NodeType.ARRAY)
             return;
@@ -626,7 +631,19 @@ public class NczScreensaverBackend : Object, ScreensaverBackend {
         string v = raw_option_value (hack_id, name);
         if (name == "preset" && scene_id_to_title.has_key (hack_id))
             return scene_id_to_title[hack_id].has_key (v) ? scene_id_to_title[hack_id][v] : NO_SCENE;
+        // A preset brings its own scene unless a named one is stored: show what runs.
+        if (name == "scene" && (v == "random" || !option_is_stored (hack_id, "scene"))) {
+            string theirs = scene_of_preset (hack_id, raw_option_value (hack_id, "preset"));
+            if (theirs != "")
+                return theirs;
+        }
         return v;
+    }
+
+    private string scene_of_preset (string hack_id, string preset) {
+        if (!preset_scene.has_key (hack_id) || !preset_scene[hack_id].has_key (preset))
+            return "";
+        return preset_scene[hack_id][preset];
     }
 
     private string raw_option_value (string hack_id, string name) {
@@ -636,6 +653,8 @@ public class NczScreensaverBackend : Object, ScreensaverBackend {
             if (inner.lookup (name, "s", out value) && value != null)
                 return value;
         }
+        if (hack_id == color_hack && name == "palette")
+            return color_mode;
         foreach (var option in options_for (hack_id))
             if (option.name == name)
                 return option.default_value;
@@ -669,7 +688,17 @@ public class NczScreensaverBackend : Object, ScreensaverBackend {
         }
         if (values.is_empty)
             return;
-        write_options (hack_id, values, new Gee.HashSet<string> ());
+        // The last choice between a scene and a preset with another scene wins.
+        var drop = new Gee.HashSet<string> ();
+        if (values.has_key ("preset")) {
+            if (!values.has_key ("scene") && scene_of_preset (hack_id, values["preset"]) != "")
+                drop.add ("scene");
+        } else if (values.has_key ("scene")) {
+            string theirs = scene_of_preset (hack_id, raw_option_value (hack_id, "preset"));
+            if (theirs != "" && theirs != values["scene"])
+                drop.add ("preset");
+        }
+        write_options (hack_id, values, drop);
     }
 
     public void unset_options (string hack_id, Gee.Collection<string> names) {
@@ -735,6 +764,11 @@ public class NczScreensaverBackend : Object, ScreensaverBackend {
             if (entry.get_child_value (0).get_string () != hack_id)
                 outer.add ("{s@a{ss}}", entry.get_child_value (0).get_string (), entry.get_child_value (1));
         }
+        // The shipped options of this screensaver, when it has some.
+        Variant? shipped = settings.get_default_value ("hack-options");
+        Variant? own = shipped != null ? shipped.lookup_value (hack_id, new VariantType ("a{ss}")) : null;
+        if (own != null)
+            outer.add ("{s@a{ss}}", hack_id, own);
         settings.set_value ("hack-options", outer.end ());
     }
 
@@ -938,6 +972,10 @@ public class NczScreensaverBackend : Object, ScreensaverBackend {
     public string color_mode {
         owned get { return settings.get_string ("blackhole-color-mode"); }
         set { settings.set_string ("blackhole-color-mode", value); }
+    }
+
+    public void reset_color_mode () {
+        settings.reset ("blackhole-color-mode");
     }
 
     public bool gpu_offload_supported {

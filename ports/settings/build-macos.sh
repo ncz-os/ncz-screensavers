@@ -1,15 +1,16 @@
 #!/bin/bash
 # usage: ports/settings/build-macos.sh <imgui-dir> <out-dir> [version] [icon.png]
 # Builds "NCZ Black Hole Settings.app" (SDL3 + Dear ImGui, native OpenGL), ad-hoc signed.
-# Needs SDL3 from Homebrew (bundled into the app). The settings app starts the
+# Needs SDL3 from ports/macos/build-deps.sh (bundled into the app). The settings app starts the
 # separately installed "NCZ Black Hole.app" for its Preview button.
 set -eu
 imgui="$1"; out="$2"; ver="${3:-0.1.0}"; icon="${4:-}"
 here="$(cd "$(dirname "$0")" && pwd)"; root="$here/../.."
 app="$out/NCZ Black Hole Settings.app"
+min="$(cat "$root/ports/macos/min-macos")"
 sdlp="$(pkg-config --variable=prefix sdl3)"
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
-clang++ -arch arm64 -std=c++17 -O2 -mmacosx-version-min=12.0 \
+clang++ -arch arm64 -std=c++17 -O2 -mmacosx-version-min="$min" \
   -I"$imgui" -I"$imgui/backends" $(pkg-config --cflags sdl3) \
   "$here/settings_main.cpp" "$imgui"/imgui.cpp "$imgui"/imgui_draw.cpp "$imgui"/imgui_tables.cpp "$imgui"/imgui_widgets.cpp \
   "$imgui"/backends/imgui_impl_sdl3.cpp "$imgui"/backends/imgui_impl_opengl3.cpp \
@@ -43,11 +44,12 @@ cat > "$app/Contents/Info.plist" <<PL
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$ver</string>
 <key>CFBundleVersion</key><string>$ver</string>
-<key>LSMinimumSystemVersion</key><string>12.0</string>
+<key>LSMinimumSystemVersion</key><string>$min</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 $iconkey
 </dict></plist>
 PL
 codesign --force --deep --sign - "$app"; codesign --verify --deep --strict "$app"
+"$root/ports/macos/check-min-macos.sh" "$app"
 echo "$app"

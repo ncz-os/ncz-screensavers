@@ -130,18 +130,47 @@ static int bho_angle_device(const char *in, char *out, size_t n) {
     return 1;
 }
 
+/* A layered driver names the device inside its brackets: "zink Vulkan 1.4(AMD
+ * Radeon 780M (RADV PHOENIX) (MESA_RADV))", "virgl (...)", "D3D12 (...)". Every
+ * other driver puts its own details there: "AMD Radeon 780M (radeonsi, phoenix,
+ * ACO, DRM 3.64, 7.3.10)". Keep the device, drop all brackets and the
+ * "/PCIe/SSE2" tail, in place. */
+static void bho_strip_details(char *s) {
+    char *open = strchr(s, '(');
+    if (open && (!strncmp(s, "zink ", 5) || !strncmp(s, "virgl ", 6) || !strncmp(s, "D3D12 ", 6)) &&
+        open[1] && open[1] != ')')
+        memmove(s, open + 1, strlen(open + 1) + 1);
+    char *tail = strstr(s, "/PCIe");
+    if (!tail) tail = strstr(s, "/AGP");
+    if (tail) *tail = 0;
+    char *o = s;
+    int depth = 0;
+    for (const char *c = s; *c; c++) {
+        if (*c == '(') depth++;
+        else if (*c == ')') { if (depth > 0) depth--; }
+        else if (!depth) *o++ = *c;
+    }
+    *o = 0;
+}
+
+static int bho_is_vendor(const char *w) {
+    return !strcmp(w, "AMD") || !strcmp(w, "ATI") || !strcmp(w, "NVIDIA") || !strcmp(w, "Intel");
+}
+
 void bho_short_renderer(char *out, size_t n, const char *renderer, int max_chars) {
     if (!out || n == 0) return;
     out[0] = 0;
     if (!renderer || !*renderer || max_chars < 3) return;
     char tmp[256];
     if (!bho_angle_device(renderer, tmp, sizeof tmp)) snprintf(tmp, sizeof tmp, "%s", renderer);
+    bho_strip_details(tmp);
     char words[24][40];
     int nw = 0;
-    /* Split on spaces without strtok(): strtok keeps hidden global state and
-     * is not thread-safe, and a renderer string is exactly the kind of input
-     * two threads could format at once. Walk the buffer with an explicit
-     * cursor; runs of spaces collapse to one separator, as strtok did. */
+    /* Split on spaces without the C library tokeniser: strtok keeps hidden
+     * global state and is not thread-safe, and a renderer string is exactly
+     * the kind of input two threads could format at once. Walk the buffer
+     * with an explicit cursor; runs of spaces collapse to one separator, as
+     * the tokeniser did. */
     char *cursor = tmp;
     while (*cursor && nw < 24) {
         while (*cursor == ' ') cursor++;      /* skip separators */
@@ -159,9 +188,16 @@ void bho_short_renderer(char *out, size_t n, const char *renderer, int max_chars
         snprintf(out, n, "%.*s", max_chars, renderer);
         return;
     }
+    /* A name that only just does not fit gives up its vendor, not its model:
+     * "Radeon RX 7900 XTX" rather than "AMD Radeon RX 7900". */
+    int first = 0, total = nw - 1;
+    for (int i = 0; i < nw; i++) total += (int)strlen(words[i]);
+    if (total > max_chars && nw > 2 && bho_is_vendor(words[0]) &&
+        total - (int)strlen(words[0]) - 1 <= max_chars)
+        first = 1;
     /* Keep as many leading words as fit, dropping the tail. */
     char cur[256] = "";
-    for (int i = 0; i < nw; i++) {
+    for (int i = first; i < nw; i++) {
         char next[256];
         snprintf(next, sizeof next, "%s%s%s", cur, cur[0] ? " " : "", words[i]);
         if ((int)strlen(next) > max_chars) break;
@@ -207,7 +243,8 @@ static void bho_fmt_count(char *out, size_t n, double v, const char *unit) {
     else snprintf(out, n, "%.3g %s", v, unit);
 }
 static void bho_fmt_km(char *out, size_t n, double km) {
-    if (km >= 1.496e8) snprintf(out, n, "%.3g AU", km / 1.496e8);
+    /* Through the count formatter: 1,303 AU reads "1.3K AU", not "1.3e+03 AU". */
+    if (km >= 1.496e8) bho_fmt_count(out, n, km / 1.496e8, "AU");
     else bho_fmt_count(out, n, km, "km");
 }
 static void bho_fmt_secs(char *out, size_t n, double s) {
@@ -231,10 +268,31 @@ static void bho_fmt_rate(char *out, size_t n, double r) {
     while (l && out[l - 1] == ' ') out[--l] = 0;
 }
 
+/* Spin, its basis and the disk's inner edge on one line. A line is cut at
+ * BHO_MAX_CHARS, which used to drop the last digit and the unit of the edge
+ * ("edge 4.3" for 4.36 Rs), so shorter forms are tried until one fits: the
+ * spin loses decimals first, the edge value and its unit are kept. A
+ * shortened spin is cut, not rounded, so 0.998 never reads as 1.00. */
+static void bho_fmt_spin_edge(char *line, size_t n, const bho_fields *f) {
+    static const struct { const char *form; int digits; } forms[] = {
+        {"spin %.3f%s%s edge %.3g Rs", 3}, {"spin %.2f%s%s edge %.3g Rs", 2}, {"spin %.2f%s%s edge %.3gRs", 2},
+        {"spin %.2f%s%s edge %.2gRs", 2},  {"spin %.1f%s%s edge %.2gRs", 1},
+    };
+    const char *basis = f->spin_basis;
+    for (size_t i = 0; i < sizeof forms / sizeof forms[0]; i++) {
+        double unit = forms[i].digits == 3 ? 1000. : forms[i].digits == 2 ? 100. : 10.;
+        double spin = forms[i].digits == 3 ? (double)f->spin : trunc((double)f->spin * unit + (f->spin < 0 ? -1e-6 : 1e-6)) / unit;
+        snprintf(line, n, forms[i].form, spin, basis[0] ? " " : "", basis, (double)f->isco_rs);
+        if (strlen(line) <= BHO_MAX_CHARS) return;
+    }
+}
+
 /* TOP-LEFT: encounter. With a catalog object: name, class, distance, flight.
  * Without one: class, seed (hex), flyby, palette. */
 static void bho_block_tl(bho_block *b, const bho_fields *f) {
     char line[64];
+    bho_line(b, f->render_style);
+    bho_line(b, f->heat);
     /* The object's name, distance and data are on the marquee line. */
     if (f->obj_class[0]) {
         snprintf(line, sizeof line, "%s", f->obj_class);
@@ -256,6 +314,9 @@ static void bho_block_tl(bho_block *b, const bho_fields *f) {
         }
         bho_line(b,f->phase);
     }
+    else if (f->phase[0]) {
+        bho_line(b, f->phase);
+    }
     else if (f->flyby[0]) {
         snprintf(line, sizeof line, "fly %s", f->flyby);
         bho_line(b, line);
@@ -276,14 +337,15 @@ static void bho_block_tr(bho_block *b, const bho_fields *f) {
     char line[64];
     if(f->mass>0.) {
         {char v[48];
-         bho_fmt_count(v,sizeof v,f->mass,"solar masses");bho_line(b,v);
+         bho_fmt_count(v,sizeof v,f->mass,f->holes>1?"solar masses total":"solar masses");bho_line(b,v);
          if(f->mass_basis[0]){snprintf(line,sizeof line,"mass %s",f->mass_basis);bho_line(b,line);}
          char d[48];bho_fmt_km(d,sizeof d,f->rs_km);
-         snprintf(line,sizeof line,"horizon %s",d);bho_line(b,line);}
-        if(f->shadow_deg>0){snprintf(line,sizeof line,"shadow %.1f deg",f->shadow_deg);bho_line(b,line);}
+         /* With several holes the radius is one hole's, never the total's. */
+         snprintf(line,sizeof line,"R_s %s%s",d,f->holes<2?"":f->holes_equal?" each":" largest");bho_line(b,line);}
+        if(f->shadow_deg>0){snprintf(line,sizeof line,"shadow diam %.1f deg",f->shadow_deg);bho_line(b,line);}
         snprintf(line,sizeof line,"lens %.2f art",(double)f->lens_boost);bho_line(b,line);
-        /* Colour is physical only for the thermal palette (shifted Planck colour); every other palette is art. */
-        bho_line(b,!strncmp(f->palette,"thermal",7)?"colour physical":"colour art");
+        bho_line(b,!strcmp(f->palette,"radio")?"radio model":
+                   !strncmp(f->palette,"thermal",7)?"thermal model":"color art");
         return;
     }
     if (f->has_observer) {
@@ -293,7 +355,7 @@ static void bho_block_tr(bho_block *b, const bho_fields *f) {
         if(f->shadow_height_px>0.)
             snprintf(line,sizeof line,"Kerr %.1f x %.1f px",f->shadow_px,f->shadow_height_px);
         else
-            snprintf(line,sizeof line,"shadow %.1f px",(double)f->shadow_px);
+            snprintf(line,sizeof line,"shadow r %.1f px",(double)f->shadow_px);
         bho_line(b,line);
         return;
     }
@@ -326,12 +388,14 @@ static void bho_block_bl(bho_block *b, const bho_fields *f, int max_chars) {
         snprintf(line, sizeof line, "%.0f fps", (double)f->fps);
         bho_line(b, line);
     }
-    if (f->gpu_class[0]) {
-        snprintf(line, sizeof line, "%s %.2f", f->gpu_class, (double)f->pace_level);
-    } else {
-        snprintf(line, sizeof line, "pace %.2f", (double)f->pace_level);
+    if (f->pace_level >= 0.f) {
+        if (f->gpu_class[0]) {
+            snprintf(line, sizeof line, "%s %.2f", f->gpu_class, (double)f->pace_level);
+        } else {
+            snprintf(line, sizeof line, "pace %.2f", (double)f->pace_level);
+        }
+        bho_line(b, line);
     }
-    bho_line(b, line);
 }
 
 /* BOTTOM-RIGHT: clock. scene time mm:ss, time to the next re-roll, camera. */
@@ -350,8 +414,7 @@ static void bho_block_br(bho_block *b, const bho_fields *f) {
          }else{
           bho_fmt_secs(v,sizeof v,f->tg);snprintf(line,sizeof line,"1 tg = %s",v);bho_line(b,line);
          }
-         if(f->spin_basis[0])snprintf(line,sizeof line,"spin %.3f %s edge %.3g Rs",(double)f->spin,f->spin_basis,(double)f->isco_rs);
-         else snprintf(line,sizeof line,"spin %.3f edge %.3g Rs",(double)f->spin,(double)f->isco_rs);
+         bho_fmt_spin_edge(line,sizeof line,f);
          bho_line(b,line);
          if(f->sim_s<0){bho_fmt_secs(v,sizeof v,2.*f->tg);snprintf(line,sizeof line,"light across rs %s",v);bho_line(b,line);}}
         return;
@@ -372,34 +435,15 @@ static void bho_block_br(bho_block *b, const bho_fields *f) {
 static int bho_scale(int px, int font) { int s = px / bho_font_height(font); return s > 0 ? s : 1; }
 static int bho_advance(int px, int font) { return (bho_font_width(font) + (font == BHO_FONT_CLASSIC ? 1 : 2)) * bho_scale(px, font); }
 
-/* Short side of the frame the scene was rendered at, when the overlay is laid
- * out on a larger surface (bho_set_scene_size); 0 = the overlay frame is the
- * scene frame. */
-static int bho_ref_short;
-
-void bho_set_scene_size(int scene_w, int scene_h) {
-    bho_ref_short = scene_w > 0 && scene_h > 0 ? (scene_w < scene_h ? scene_w : scene_h) : 0;
-}
-
-/* Integer glyph scale for a frame whose short side is shortside. Alone it is
- * the rule above: the cell height is 16/1080 of the short side, rounded to a
- * whole number of font cells (HUD rounds to nearest, classic rounds down).
- * With a scene size set, the scale is the one the scene frame gets, multiplied
- * by the surface/scene ratio and rounded to a whole number, so the text keeps
- * the on-screen size it has when drawn into the scene frame and only its
- * texels get finer. Equal sizes give the same answer as no scene size. */
-static int bho_glyph_scale(int shortside, int gh, int round_nearest) {
+/* Integer glyph scale for a surface whose short side is shortside: the cell
+ * height is 16/1080 of it, rounded to a whole number of font cells (HUD rounds
+ * to nearest, classic rounds down). It depends on the surface the text is drawn
+ * on and never on the size the scene was rendered at, so lowering the render
+ * resolution does not enlarge the text. */
+int bho_glyph_scale(int shortside, int gh, int round_nearest) {
     int target = (int)(shortside * 16.f / 1080.f + .5f);
     int scale = (target + (round_nearest ? gh / 2 : 0)) / gh;
-    if (scale < 1) scale = 1;
-    if (bho_ref_short > 0 && bho_ref_short != shortside) {
-        int ref_target = (int)(bho_ref_short * 16.f / 1080.f + .5f);
-        int ref_scale = (ref_target + (round_nearest ? gh / 2 : 0)) / gh;
-        if (ref_scale < 1) ref_scale = 1;
-        scale = (int)((double)ref_scale * (double)shortside / (double)bho_ref_short + .5);
-        if (scale < 1) scale = 1;
-    }
-    return scale;
+    return scale < 1 ? 1 : scale;
 }
 
 int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
@@ -513,6 +557,18 @@ int bho_promo_build_lift(bho_layout *l, int w, int h, float lift) {
     return 0;
 }
 
+/* Columns the text draws are limited to (bho_clip). */
+static int bho_clip_on;
+static float bho_clip_x0, bho_clip_x1;
+
+void bho_clip(float x0, float x1) {
+    bho_clip_on = 1;
+    bho_clip_x0 = x0 > 0.f ? x0 : 0.f;
+    bho_clip_x1 = x1 > bho_clip_x0 ? x1 : bho_clip_x0;
+}
+
+void bho_clip_none(void) { bho_clip_on = 0; }
+
 static int bho_fact_scale(int w, int h) {
     int shortside = w < h ? w : h;
     return bho_glyph_scale(shortside, bho_font_height(BHO_FONT_HUD), 1);
@@ -526,6 +582,19 @@ float bho_fact_lift(int w, int h) {
     if (w < 64 || h < 64) return 0.f;
     int scale = bho_fact_scale(w, h);
     return 2.f * bho_fact_pitch(scale) + (float)(bho_font_height(BHO_FONT_HUD) * scale);
+}
+
+float bho_bottom_band(const bho_layout *corners, int w, int h) {
+    if (!corners || w < 64 || h < 64) return 0.f;
+    float ext = 0.f;
+    for (int i = 0; i < corners->n; i++) {
+        const bho_block *b = &corners->b[i];
+        float e = b->q == BHO_Q_BL ? b->x + b->w : b->q == BHO_Q_BR ? (float)w - b->x : 0.f;
+        if (e > ext) ext = e;
+    }
+    if (ext <= 0.f) return 0.f;
+    int px = bho_font_height(BHO_FONT_HUD) * bho_fact_scale(w, h);
+    return (float)w - 2.f * (ext + (float)(BHO_BAND_GAP * bho_advance(px, BHO_FONT_HUD)));
 }
 
 int bho_fact_layout(bho_layout *l, const char *text, int w, int h, float avail_w) {
@@ -679,11 +748,12 @@ float bho_caption_anchor(int w, int h, int promo, int facts) {
 void bho_caption_layout(bho_layout *layout, const bho_layout *corners,
                         const bh_object *object, int w, int h)
 {
-    bho_caption_layout_above(layout, corners, 0.f, object, w, h);
+    bho_caption_layout_above(layout, corners, 0.f, object, w, h, NULL);
 }
 
 void bho_caption_layout_above(bho_layout *layout, const bho_layout *corners,
-                              float anchor_top, const bh_object *object, int w, int h)
+                              float anchor_top, const bh_object *object, int w, int h,
+                              const char *accuracy_tag)
 {
     /* Clear the block storage immediately: the caption block lives at
      * layout->b[0], and on every early return below layout->n is 0 while
@@ -718,6 +788,16 @@ void bho_caption_layout_above(bho_layout *layout, const bho_layout *corners,
      * time so the NUL write b.lines[i][length] (length <= BH_CAPTION_MAX) can
      * never land one byte past the end. */
     assert(BH_CAPTION_MAX < (int)sizeof(b.lines[0]));
+    /* Build the caption text with optional accuracy tag appended. The buffer must
+     * accommodate the original caption (up to BH_CAPTION_MAX) plus the tag
+     * (" [" + tag + "]") plus a NUL terminator. We use BH_CAPTION_MAX + 64 to
+     * leave ample room for any reasonable tag length without truncation. */
+    char caption_with_tag[BH_CAPTION_MAX + 64];
+    if (accuracy_tag && *accuracy_tag) {
+        snprintf(caption_with_tag, sizeof caption_with_tag, "%s [%s]", object->caption, accuracy_tag);
+    } else {
+        snprintf(caption_with_tag, sizeof caption_with_tag, "%s", object->caption);
+    }
     /* The name is wrapped like the description, so a name longer than the
      * frame is shown whole on several lines instead of dropping the caption.
      * `src` always points at the start of the next word. Every copied fragment
@@ -726,7 +806,7 @@ void bho_caption_layout_above(bho_layout *layout, const bho_layout *corners,
      * its remainder skipped. `length` is always >= 1 and `src` advances by at
      * least one character per iteration, so the loop terminates. Every early
      * return leaves layout->n == 0 and layout->b[0] cleared. */
-    const char *parts[2] = {object->name, object->caption};
+    const char *parts[2] = {object->name, caption_with_tag};
     const char *src = parts[0];
     for (int part = 0; part < 2; part++) {
         src = parts[part];
@@ -999,7 +1079,7 @@ static GLuint bho_shader(GLenum type, const char *src) {
 
 /* One instanced pass with the given ink colour. The caller holds the saved
  * GL state and the bound VAO/program; this only uploads and draws. */
-static void bho_draw_pass(bho_inst *inst, size_t n, float cr, float cg, float cb) {
+static void bho_draw_pass(bho_inst *inst, size_t n, int h, float cr, float cg, float cb) {
     if (!n) return;
     glBindBuffer(GL_ARRAY_BUFFER, bho_instances);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(n * sizeof *inst), inst, GL_STREAM_DRAW);
@@ -1014,7 +1094,13 @@ static void bho_draw_pass(bho_inst *inst, size_t n, float cr, float cg, float cb
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     glBlendEquation(GL_FUNC_ADD);
     glDisable(GL_DEPTH_TEST);
-    glDisable(GL_SCISSOR_TEST);
+    if (bho_clip_on) {
+        int x0 = (int)ceilf(bho_clip_x0), x1 = (int)floorf(bho_clip_x1);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(x0, 0, x1 > x0 ? x1 - x0 : 0, h);
+    } else {
+        glDisable(GL_SCISSOR_TEST);
+    }
     glDrawArraysInstanced(GL_TRIANGLES, 0, 6, (GLsizei)n);
     glVertexAttribDivisor(1, 0);
     glVertexAttribDivisor(2, 0);
@@ -1178,6 +1264,8 @@ void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]) 
 
     GLboolean prev_cull = glIsEnabled(GL_CULL_FACE);
     GLboolean prev_scissor = glIsEnabled(GL_SCISSOR_TEST);
+    GLint prev_box[4] = {0, 0, 0, 0};
+    glGetIntegerv(GL_SCISSOR_BOX, prev_box);
 
     if (!bho_init()) goto restore;
 
@@ -1193,8 +1281,8 @@ void bho_draw_ink(const bho_layout *l, int w, int h, const int dark[BHO_QINKS]) 
     glUniform4f(bho_u_xf, (float)(BHO_GLYPH_W + BHO_ATLAS_PAD),
                 (float)BHO_ATLAS_COLS, (float)(BHO_GLYPH_H + BHO_ATLAS_PAD),
                 (float)BHO_NGLYPHS);
-    bho_draw_pass(inst, counts[0], BHO_COLOR_R, BHO_COLOR_G, BHO_COLOR_B);
-    bho_draw_pass(inst + off_dark, counts[1], BHO_DARK_R, BHO_DARK_G, BHO_DARK_B);
+    bho_draw_pass(inst, counts[0], h, BHO_COLOR_R, BHO_COLOR_G, BHO_COLOR_B);
+    bho_draw_pass(inst + off_dark, counts[1], h, BHO_DARK_R, BHO_DARK_G, BHO_DARK_B);
 
     /* Restore. */
 restore:
@@ -1204,6 +1292,8 @@ restore:
     glActiveTexture((GLenum)prev_active);
     if (prev_cull) glEnable(GL_CULL_FACE);
     if (prev_scissor) glEnable(GL_SCISSOR_TEST);
+    else glDisable(GL_SCISSOR_TEST);
+    glScissor(prev_box[0], prev_box[1], prev_box[2], prev_box[3]);
     glUseProgram((GLuint)prev_prog);
     glBlendEquationSeparate((GLenum)prev_eq, (GLenum)prev_eq_a);
     glBlendFuncSeparate((GLenum)prev_src, (GLenum)prev_dst, (GLenum)prev_src_a, (GLenum)prev_dst_a);

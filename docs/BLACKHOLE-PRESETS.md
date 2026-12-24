@@ -4,6 +4,8 @@ A preset is a named bundle of Black Hole options. Run one with `blackhole_gles3 
 
 Precedence, lowest to highest: built-in defaults, `blackhole.conf`, **the preset**, `NCZ_BLACKHOLE_<OPTION>` environment, command line. An explicit preset beats the saved defaults, and anything you set on the command line or in the environment still wins (`--preset=kerr --spin=0.7` is Kerr with spin 0.7). An unknown preset id is reported and ignored.
 
+The scene is the exception. A preset that shows another scene than the one you chose is left out as a whole, because its mass, camera and colors belong to its own scene: with `scene=binary` and `preset=ton-618` in `blackhole.conf` you get the binary. The settings windows keep whichever of the two you picked last, so choosing a scene turns such a preset off and choosing the preset brings its scene. With nothing chosen the scene is random and no preset is used.
+
 ## Files
 
 * Sources of truth: `assets/screensaver-chooser/options/presets/blackhole/<id>.conf`, installed to `/usr/share/ncz-screensavers/presets/blackhole/`. Also searched: `$NCZ_PRESET_DIR`, `~/.local/share/ncz-screensavers/presets/blackhole/`, so users can add their own.
@@ -27,12 +29,12 @@ Preset accuracy covers the whole scene. Radio false colour, procedural structure
 |---|---|---|---|
 | sagittarius-a-star | artistic | orange crescent from approximate radio emission, nominally 30 degrees from the pole | 4.297e6 solar masses at 8,277 pc in the preset, shadow about 52 microarcseconds in EHT 2022, mass and distance from GRAVITY 2022 |
 | m87-star | artistic | approximate radio crescent and jet, nominally 17 degrees from the disk normal | 6.5e9 solar masses, 16.8 Mpc and emission-ring diameter about 42 microarcseconds (EHT 2019). Spin 0.94 and nominal jet inclination 17° follow the model library and viewing geometry in [EHT Paper V](https://doi.org/10.3847/2041-8213/ab0f43). |
-| ton-618 | artistic | hyperluminous quasar: enormous disk, twin jets, dusty torus | published mass and luminosity estimates motivate the display scale. The preset uses the estimated published mass |
+| ton-618 | artistic | hyperluminous quasar: feeding disk, two bright jets, infalling gas and giant stars torn apart (a Sun-like star is swallowed whole at this mass), the Solar System to scale | published mass and luminosity estimates motivate the display scale. The preset uses the estimated published mass |
 | cygnus-x-1 | artistic | hot disk and faint jet around a stellar black hole | black hole mass and orbital inclination from Miller-Jones et al. 2021 |
 | phoenix-a | artistic | quasar scene inspired by the active nucleus of the Phoenix cluster | McDonald et al. 2012 |
 | gw150914 | artistic | inspiral, merger and ringdown | remnant mass 63.1, remnant spin 0.69 and progenitor mass ratio 30.6/35.6 from GWTC-1 (2019); the detection itself from the 2016 paper |
-| quasar | artistic | bright disk and twin jets, viewed above the disk plane | unified model (Antonucci 1993, Urry and Padovani 1995) |
-| quasar-edge-on | artistic | the same nucleus seen through the torus plane: disk hidden, jets to the sides | same |
+| quasar | artistic | gas spiraling into a bright disk, bodies torn apart, two jets, seen from just above the disk plane | unified model (Antonucci 1993, Urry and Padovani 1995) |
+| quasar-edge-on | artistic | the same nucleus almost edge-on from farther away: two jets ending in hot spots and lobes | same |
 | blazar | artistic | jet pointing at us, strong beaming, disk face-on | Urry and Padovani 1995 |
 | microquasar | artistic | stellar-mass hole, small hot disk, faint jet; the blue supergiant companion and its gas stream are opt-in with `--companion=1` | Cygnus X-1: 21.2 and 40.6 solar masses, inclination 27 degrees, 2.2 kpc, period 5.6 d (Miller-Jones 2021); the real system is wind fed, so the stream is drawn for effect; with `--companion=1` the star and stream are traced along the same bent rays as the disk |
 | kerr | artistic | Faithful thin-disk ray geometry and shadow with Kerr enabled. Flux and composition stay artistic. | Prograde ISCO at 0.619 rs. Weak auto mode uses the Schwarzschild shadow and a 1.001 rs edge. |
@@ -95,17 +97,17 @@ preset with no catalog mass leaves the mass off.
 | ngc-4889 | artistic | NGC 4889 in the Coma cluster hides a quiet black hole of roughly 20 billion suns, with a wide error bar. | 21000000000 solar masses in the preset |
 | ngc-1277 | artistic | NGC 1277's black hole was once called overweight; later measurements disagree, from about 1 to 17 billion suns. | no catalog mass; mass off |
 | holm-15a | artistic | Holm 15A's black hole was weighed by its stars at about 40 billion suns, among the heaviest measured. | 40000000000 solar masses in the preset |
-| s5-0014-81 | artistic | S5 0014+81, a distant blazar; a disk-model fit suggests about 40 billion suns, but the method is indirect. | 40000000000 solar masses in the preset |
+| s5-0014-81 | artistic | S5 0014+81 is a distant blazar. A revised disk model suggests about 7.5 billion solar masses. | 7500000000 solar masses in the preset |
 | oj-287 | artistic | OJ 287 flares about every 12 years; one model sees two black holes in orbit, but their masses are disputed. | no catalog mass; mass off |
-| 3c-273 | artistic | 3C 273, the first quasar found: GRAVITY watched its gas disk rotate and weighed the black hole at about 300 million suns. | 260000000 solar masses in the preset |
+| 3c-273 | artistic | 3C 273 was the first quasar identified. Its broad-line gas suggests a mass of about 260 million suns. | 260000000 solar masses in the preset |
 | centaurus-a | artistic | Centaurus A, about 12 million light-years away, holds a black hole of roughly 55 million suns behind its dust lane. | 55000000 solar masses in the preset |
-| ngc-1068 | artistic | NGC 1068's black hole, about 10 million suns, is hidden behind a thick dusty ring imaged in infrared. | 8000000 solar masses in the preset |
+| ngc-1068 | artistic | NGC 1068's black hole, about 8 million suns, is hidden behind a thick dusty ring imaged in infrared. | 8000000 solar masses in the preset |
 | cygnus-a | artistic | Cygnus A, a famous radio galaxy, blows two giant lobes from a black hole of about 2.5 billion suns. | 2500000000 solar masses in the preset |
 | m31-star | artistic | Andromeda's black hole, about 140 million suns, is ringed by a tiny disk of young blue stars. | 140000000 solar masses in the preset |
 | m104 | artistic | The Sombrero Galaxy's bright bulge hides a black hole of about 660 million suns, weighed by its stars. | 660000000 solar masses in the preset |
 | uhz1 | artistic | UHZ1, seen about 470 million years after the Big Bang, may hold an early black hole; the X-ray detection is disputed. | no catalog mass; mass off |
 | ghz9 | artistic | GHZ9, seen about 470 million years after the Big Bang, may host a black hole estimated at tens of millions of suns. | 48000000 solar masses in the preset |
-| j0529-4351 | artistic | J0529-4351, the brightest quasar known: a black hole of about 17 billion suns, estimated to gain about a sun per day. | 17378008287 solar masses in the preset |
+| j0529-4351 | artistic | J0529-4351, the brightest quasar known: a black hole of about 17 billion suns, estimated to gain about a sun per day. | 17400000000 solar masses in the preset |
 | poniuaena | artistic | Poniua'ena: a quasar seen 700 million years after the Big Bang, with a black hole of about 1.5 billion suns. | 1500000000 solar masses in the preset |
 | apm-08279 | artistic | APM 08279+5255, a lensed quasar 12 billion years back; light echoes suggest about 10 billion suns. | 10000000000 solar masses in the preset |
 | 4c-37-11 | artistic | 4C +37.11 holds two black hole cores about 24 light-years apart, slowly orbiting over an estimated 30,000 years. | no catalog mass; mass off |
@@ -114,7 +116,7 @@ preset with no catalog mass leaves the mass off.
 | ansky | artistic | Ansky woke up in 2019 and now flashes in X-rays every few days; its black hole is estimated at about a million suns. | 1000000 solar masses in the preset |
 | mrk-421 | artistic | Markarian 421 aims its jet almost at Earth; its black hole is estimated at a few hundred million suns. | no catalog mass; mass off |
 | ngc-1275 | artistic | Perseus A's black hole, very roughly a billion suns, blows bubbles in the hot gas of its cluster. | 800000000 solar masses in the preset |
-| hercules-a | artistic | Hercules A's jets drove a shock through its cluster; the black hole behind them has no published mass here. | no catalog mass; mass off |
+| hercules-a | artistic | Hercules A's jets drove a shock through its cluster; the black hole behind them has not been weighed. | no catalog mass; mass off |
 | ms0735 | artistic | MS 0735 holds bubbles each about 650,000 light-years wide, carved by its black hole's jets. | no catalog mass; mass off |
 | ngc-3842 | artistic | NGC 3842's black hole, about 10 billion suns, outweighs what its galaxy's stars predict. | 9700000000 solar masses in the preset |
 | ic-1101 | artistic | IC 1101 is one of the largest galaxies known; its black hole has never been weighed, only inferred. | no catalog mass; mass off |
@@ -127,35 +129,35 @@ preset with no catalog mass leaves the mass off.
 | ngc-6240 | artistic | NGC 6240 is two galaxies merging, with two active black holes less than a few thousand light-years apart. | no catalog mass; mass off |
 | m32 | artistic | M32, Andromeda's small companion, holds a black hole of about 2.5 million suns, weighed by its stars. | 2500000 solar masses in the preset |
 | v404-cyg | artistic | V404 Cygni: a black hole of about 9 Suns whose 2015 outburst sent jets swinging in new directions within minutes. | 9 solar masses in the preset |
-| grs-1915 | artistic | GRS 1915+105: a black hole of about 12 Suns, 28,000 light-years away, that fires blobs which seem to outrun light. | 10.1 solar masses in the preset |
+| grs-1915 | artistic | GRS 1915+105: a black hole of about 12 Suns, 28,000 light-years away, that fires blobs which seem to outrun light. | 12.4 solar masses in the preset |
 | gx-339-4 | artistic | GX 339-4: a black hole of uncertain mass (about 2 to 10 Suns) that cycles through outbursts every few years. | no catalog mass; mass off |
 | a0620-00 | artistic | A0620-00: a black hole of about 6.6 Suns roughly 3,457 light-years away, among the closest known. | 6.6 solar masses in the preset |
 | xte-j1118 | artistic | XTE J1118+480: a black hole of roughly 7 to 8.5 Suns circled by a small star every 4 hours. | no catalog mass; mass off |
 | gro-j1655 | artistic | GRO J1655-40: a black hole of about 6 Suns whose 1994 jets may or may not have looked faster than light, depending on its distance. | 6.3 solar masses in the preset |
-| lmc-x1 | artistic | LMC X-1: a black hole of about 11 Suns in a neighbouring galaxy, feeding on a giant star every 3.9 days. | 10.91 solar masses in the preset |
+| lmc-x1 | artistic | LMC X-1: a black hole of about 11 Suns in a neighboring galaxy, feeding on a giant star every 3.9 days. | 10.91 solar masses in the preset |
 | m33-x7 | artistic | M33 X-7: an eclipsing black hole in another galaxy, recently re-estimated at about 11 Suns instead of 16. | no catalog mass; mass off |
 | ic10-x1 | artistic | IC 10 X-1: a black hole orbiting a Wolf-Rayet star; its once-famous 30-solar-mass estimate is no longer trusted. | no catalog mass; mass off |
 | ss-433 | artistic | SS 433: a probable black hole firing twin jets at about a quarter of light speed, wobbling in a 162-day corkscrew. | no catalog mass; mass off |
 | maxi-j1820 | artistic | MAXI J1820+070: a black hole of about 6 to 9 Suns that flared brightly in 2018, roughly 9,700 light-years away. | no catalog mass; mass off |
 | gaia-bh1 | artistic | Gaia BH1: a quiet black hole of about 8.7 Suns, 1,560 light-years away, betrayed only by the Sun-like star circling it. | 8.69 solar masses in the preset |
 | gaia-bh2 | artistic | Gaia BH2: an unseen black hole of about 9 Suns tugging a red giant around a 3.5-year orbit. | 8.9 solar masses in the preset |
-| gaia-bh3 | artistic | Gaia BH3: a dormant black hole of about 31 Suns, 1,900 light-years away, with an ancient star on an 11.6-year orbit. | 31.11 solar masses in the preset |
+| gaia-bh3 | artistic | Gaia BH3: a dormant black hole of about 31 Suns, 1,900 light-years away, with an ancient star on a 12-year orbit. | 31.11 solar masses in the preset |
 | xte-j1550 | artistic | XTE J1550-564: a black hole of about 9 Suns with a small companion on a 37-hour orbit. | 9.1 solar masses in the preset |
 | grs-1124 | artistic | Nova Muscae 1991: a black hole of about 11 Suns whose 1991 outburst lasted eight months. | 11 solar masses in the preset |
-| cyg-x3 | artistic | Cygnus X-3: a compact object, black hole or neutron star, buried in the wind of a Wolf-Rayet star. | 5 solar masses in the preset |
+| cyg-x3 | artistic | Cygnus X-3: a compact object, black hole or neutron star, buried in the wind of a Wolf-Rayet star. | 2.4 solar masses in the preset |
 | gs-2000 | artistic | GS 2000+25: a black hole of roughly 5.5 to 9 Suns stripping a small orange star. | no catalog mass; mass off |
-| 1e-1740 | artistic | 1E 1740.7-2942: a probable black hole near the Galaxy's centre with twin radio jets. | no catalog mass; mass off |
+| 1e-1740 | artistic | 1E 1740.7-2942: a probable black hole near the Galaxy's center with twin radio jets. | no catalog mass; mass off |
 | gro-j0422 | artistic | GRO J0422+32: possibly one of the lightest black holes known, about 3 to 4 Suns, though estimates vary. | no catalog mass; mass off |
-| ogle-2011-blg-0462 | artistic | OGLE-2011-BLG-0462: a lone black hole of about 6 to 8 Suns, found only by how it bent a distant star's light. | no catalog mass; mass off |
+| ogle-2011-blg-0462 | artistic | OGLE-2011-BLG-0462: a lone black hole of about 6 to 8 Suns, found only by how it bent a distant star's light. | 7.15 solar masses in the preset |
 | xte-j1650 | artistic | XTE J1650-500: a black hole of perhaps 4 to 7 Suns with a companion on a 7.7-hour orbit. | no catalog mass; mass off |
-| 4u-1543 | artistic | 4U 1543-47: a black hole of several solar masses orbiting a hot A-type star about every 27 hours. | no catalog mass; mass off |
+| 4u-1543 | artistic | 4U 1543-47: a black hole of about 8 to 10 Suns orbiting a hot A-type star about every 27 hours. | no catalog mass; mass off |
 | v4641-sgr | artistic | V4641 Sgr: a black hole of about 6.4 Suns paired with a hot blue giant star. | 6.4 solar masses in the preset |
 | igr-j17091 | artistic | IGR J17091-3624: a likely black hole whose X-rays pulse in a steady 'heartbeat' rhythm. | no catalog mass; mass off |
 | sn-1997d | artistic | SN 1997D: a faint supernova that may have left a black hole behind; none has been seen directly. | no catalog mass; mass off |
 | w49b | artistic | W49B: a young supernova remnant that may hide a black hole, or may have come from a white dwarf explosion. | no catalog mass; mass off |
 | cxou-j132527 | artistic | In Centaurus A, a brief X-ray flare that may mark a black hole feeding on a hidden companion. | no catalog mass; mass off |
-| gro-j1719 | artistic | GRO J1719-24: a black hole of about 6 Suns, its orbit recently measured at 6.7 hours. | 5 solar masses in the preset |
-| lb-1 | artistic | LB-1 was announced as a 70-solar-mass black hole; later studies found two ordinary stars instead. | no catalog mass; mass off |
+| gro-j1719 | artistic | GRO J1719-24: a black hole of about 6 Suns, its orbit recently measured at 6.7 hours. | 6.4 solar masses in the preset |
+| lb-1 | artistic | LB-1 appears to pair a stripped star with a Be star. The black hole shown is hypothetical. | no catalog mass; mass off |
 | lmc-x3 | artistic | LMC X-3: a black hole of about 7 Suns in the Large Magellanic Cloud, spinning slowly by current estimates. | 6.98 solar masses in the preset |
 | ngc300-x1 | artistic | NGC 300 X-1: a black hole of perhaps 17 Suns orbiting a Wolf-Rayet star in another galaxy; mass still uncertain. | 17 solar masses in the preset |
 | maxi-j1659 | artistic | MAXI J1659-152: a black hole of roughly 3 to 7.5 Suns with a companion whipping around every 2.4 hours. | no catalog mass; mass off |
@@ -163,13 +165,13 @@ preset with no catalog mass leaves the mass off.
 | gw151226 | artistic | A lighter pair, about 14 and 8 suns, whose signal chirped for about a second and hinted that at least one hole was spinning. | 20.5 solar masses in the preset |
 | gw170104 | artistic | Two black holes of about 31 and 20 suns merged about a gigaparsec away; their spins were probably not both aligned. | 48.9 solar masses in the preset |
 | gw170608 | artistic | One of the lightest black hole pairs seen merging, about 11 and 8 suns, similar to black holes found in our own galaxy. | 17.8 solar masses in the preset |
-| gw170814 | artistic | First black hole merger caught by three detectors at once, which pinned its sky position about 20 times more tightly. | 53.2 solar masses in the preset |
+| gw170814 | artistic | Black holes of about 30.5 and 25.3 suns merged in the first such event seen by three detectors. | 53.2 solar masses in the preset |
 | gw190412 | artistic | A lopsided pair: a black hole of about 30 suns swallowed one of about 8, and the signal carried extra higher harmonics. | 37.3 solar masses in the preset |
 | gw190521 | artistic | A brief burst from black holes of an estimated 85 and 66 suns that formed a hole of about 140 suns; the masses depend on the model used. | 142 solar masses in the preset |
-| gw190814 | artistic | A 23-sun black hole merged with a 2.6-sun object that is either the heaviest neutron star or lightest black hole known. | 25.6 solar masses in the preset |
-| gw230529 | artistic | A compact object of about 3.6 suns, likely a light black hole, merged with what was probably a neutron star. | no catalog mass; mass off |
-| gw231123 | artistic | The heaviest black hole pair yet heard, an estimated 190-265 suns in total, with both holes spinning fast. | 222 solar masses in the preset |
-| gw250114 | artistic | The clearest black hole merger yet recorded; it showed the final horizon's area was larger than the two original ones combined. | 62.7 solar masses in the preset |
+| gw190814 | artistic | Objects of about 23.2 and 2.59 suns merged. The lighter one could be a neutron star or a black hole. | 25.6 solar masses in the preset |
+| gw230529 | artistic | Objects of about 3.6 and 1.4 suns merged, probably a low-mass black hole and a neutron star. | no catalog mass; mass off |
+| gw231123 | artistic | Two likely fast-spinning black holes of about 137 and 101 suns merged. The masses depend on the waveform model. | 222 solar masses in the preset |
+| gw250114 | artistic | Black holes of about 34 and 32 suns merged. The signal let researchers test Hawking's horizon area law. | 62.7 solar masses in the preset |
 | hlx-1 | artistic | A flaring X-ray source in another galaxy, likely a black hole of thousands of suns, though its mass is still uncertain. | no catalog mass; mass off |
 | omega-cen-imbh | artistic | Seven stars racing near the heart of Omega Centauri suggest a black hole of at least 8,200 suns sits there unseen. | no catalog mass; mass off |
 | m82-x1 | artistic | X-ray flickers from a source in galaxy M82 suggest a black hole of about 400 suns, if the timing scales as assumed. | no catalog mass; mass off |
@@ -177,7 +179,7 @@ preset with no catalog mass leaves the mass off.
 | g1-imbh | artistic | A giant star cluster in Andromeda might hide a black hole of about 20,000 suns, but other studies dispute it. | no catalog mass; mass off |
 | at2022cmc | artistic | A star torn apart by a distant giant black hole launched a jet pointed nearly at Earth, seen from redshift about 1.2. | no catalog mass; mass off |
 | tde-first-context | artistic | In 1988 Martin Rees predicted that stars wandering too close to giant black holes would be torn apart and briefly light up. | no catalog mass; mass off |
-| sdss-j1201-30 | artistic | A star shredded in a quiet galaxy produced a flare with odd dips, possibly a second black hole interrupting the feast. | no catalog mass; mass off |
+| sdss-j1201-30 | artistic | A flare in a quiet galaxy is consistent with a star torn apart. Dips may indicate a second black hole. | no catalog mass; mass off |
 | pg1302-102 | artistic | A quasar that seemed to brighten every five years, possibly two giant black holes in a tight orbit; newer data cast doubt. | no catalog mass; mass off |
 | sdss-j1502-1115 | artistic | Two merging galaxies each host an active black hole; a claimed third, very close companion may be just jet hotspots. | no catalog mass; mass off |
 | gaia-bh4 | artistic | Gaia BH4: a dormant black hole of about 8.9 Suns, 2,460 light-years away, orbited by a Sun-like star every 1.9 days. | 8.89 solar masses in the preset |
@@ -185,29 +187,29 @@ preset with no catalog mass leaves the mass off.
 | gaia-bh6 | artistic | Gaia BH6: a dormant black hole of about 9.8 Suns, 2,610 light-years away, orbited by a hot subdwarf every 8.1 years. | 9.8 solar masses in the preset |
 | gaia-bh7 | artistic | Gaia BH7: a dormant black hole of about 14.3 Suns, 6,910 light-years away, orbited by a Sun-like star every 5.0 years. | 14.3 solar masses in the preset |
 | gaia-bh8 | artistic | Gaia BH8: a dormant black hole of about 11.0 Suns, 4,970 light-years away, orbited by a Sun-like star every 5.0 years. | 11.01 solar masses in the preset |
-| gaia-bh9 | artistic | Gaia BH9: a dormant black hole of about 10.2 Suns, 8,580 light-years away, orbited by a orange dwarf every 3.7 years. | 10.23 solar masses in the preset |
+| gaia-bh9 | artistic | Gaia BH9: a dormant black hole of about 10.2 Suns, 8,580 light-years away, orbited by an orange dwarf every 3.7 years. | 10.23 solar masses in the preset |
 | gaia-bh10 | artistic | Gaia BH10: a dormant black hole of about 8.9 Suns, 7,430 light-years away, orbited by a hot subdwarf every 5.0 years. | 8.88 solar masses in the preset |
-| gaia-bh11 | artistic | Gaia BH11: a dormant black hole of about 7.9 Suns, 3,720 light-years away, orbited by a orange dwarf every 164.1 days. | 7.87 solar masses in the preset |
+| gaia-bh11 | artistic | Gaia BH11: a dormant black hole of about 7.9 Suns, 3,720 light-years away, orbited by an orange dwarf every 164.1 days. | 7.87 solar masses in the preset |
 | gaia-bh12 | artistic | Gaia BH12: a dormant black hole of about 9.4 Suns, 1,790 light-years away, orbited by a Sun-like star every 4.9 years. | 9.4 solar masses in the preset |
-| gaia-bh13 | artistic | Gaia BH13: a dormant black hole of about 6.0 Suns, 7,030 light-years away, orbited by a orange dwarf every 3.1 years. | 6.03 solar masses in the preset |
-| gaia-bh14 | artistic | Gaia BH14: a dormant black hole of about 9.7 Suns, 5,880 light-years away, orbited by a Sun-like star every 3.4 years. | 9.74 solar masses in the preset |
+| gaia-bh13 | artistic | Gaia BH13: a dormant black hole of about 6.0 Suns, 7,030 light-years away, orbited by a star every 3.1 years. | 6.03 solar masses in the preset |
+| gaia-bh14 | artistic | Gaia BH14: a dormant black hole of about 9.7 Suns, 5,880 light-years away, orbited by a star every 3.4 years. | 9.74 solar masses in the preset |
 | gaia-bh15 | artistic | Gaia BH15: a dormant black hole of about 37.4 Suns, 8,840 light-years away, orbited by a red giant every 7.2 years. | 37.4 solar masses in the preset |
-| gaia-bh16 | artistic | Gaia BH16: a dormant black hole of about 7.6 Suns, 2,640 light-years away, orbited by a orange dwarf every 2.5 years. | 7.59 solar masses in the preset |
-| gaia-bh17 | artistic | Gaia BH17: a dormant black hole of about 7.8 Suns, 2,550 light-years away, orbited by a Sun-like star every 21.6 days. | 7.82 solar masses in the preset |
+| gaia-bh16 | artistic | Gaia BH16: a dormant black hole of about 7.6 Suns, 2,640 light-years away, orbited by an orange dwarf every 2.5 years. | 7.59 solar masses in the preset |
+| gaia-bh17 | artistic | Gaia BH17: a dormant black hole of about 7.8 Suns, 2,550 light-years away, orbited by a star every 21.6 days. | 7.82 solar masses in the preset |
 | gaia-bh18 | artistic | Gaia BH18: a dormant black hole of about 17.2 Suns, 3,620 light-years away, orbited by a Sun-like star every 5.2 years. | 17.23 solar masses in the preset |
-| gaia-bh19 | artistic | Gaia BH19: a dormant black hole of about 7.0 Suns, 3,970 light-years away, orbited by a orange dwarf every 622.0 days. | 7.05 solar masses in the preset |
-| gaia-bh20 | artistic | Gaia BH20: a dormant black hole of about 7.8 Suns, 3,920 light-years away, orbited by a orange dwarf every 586.0 days. | 7.82 solar masses in the preset |
+| gaia-bh19 | artistic | Gaia BH19: a dormant black hole of about 7.0 Suns, 3,970 light-years away, orbited by an orange dwarf every 622.0 days. | 7.05 solar masses in the preset |
+| gaia-bh20 | artistic | Gaia BH20: a dormant black hole of about 7.8 Suns, 3,920 light-years away, orbited by an orange dwarf every 586.0 days. | 7.82 solar masses in the preset |
 | gaia-bh21 | artistic | Gaia BH21: a dormant black hole of about 10.2 Suns, 649 light-years away, orbited by a white dwarf every 172.8 days. | 10.24 solar masses in the preset |
-| gaia-bh22 | artistic | Gaia BH22: a dormant black hole of about 12.1 Suns, 3,120 light-years away, orbited by a orange dwarf every 104.2 days. | 12.14 solar masses in the preset |
-| gaia-bh23 | artistic | Gaia BH23: a dormant black hole of about 7.5 Suns, 4,470 light-years away, orbited by a orange dwarf every 5.9 years. | 7.49 solar masses in the preset |
+| gaia-bh22 | artistic | Gaia BH22: a dormant black hole of about 12.1 Suns, 3,120 light-years away, orbited by an orange dwarf every 104.2 days. | 12.14 solar masses in the preset |
+| gaia-bh23 | artistic | Gaia BH23: a dormant black hole of about 7.5 Suns, 4,470 light-years away, orbited by an orange dwarf every 5.9 years. | 7.49 solar masses in the preset |
 | gaia-bh24 | artistic | Gaia BH24: a dormant black hole of about 9.2 Suns, 4,910 light-years away, orbited by a Sun-like star every 5.8 years. | 9.16 solar masses in the preset |
-| gaia-bh25 | artistic | Gaia BH25: a dormant black hole of about 7.4 Suns, 4,730 light-years away, orbited by a orange dwarf every 3.8 years. | 7.37 solar masses in the preset |
-| gaia-bh26 | artistic | Gaia BH26: a dormant black hole of about 8.1 Suns, 960 light-years away, orbited by a orange dwarf every 5.4 years. | 8.13 solar masses in the preset |
+| gaia-bh25 | artistic | Gaia BH25: a dormant black hole of about 7.4 Suns, 4,730 light-years away, orbited by an orange dwarf every 3.8 years. | 7.37 solar masses in the preset |
+| gaia-bh26 | artistic | Gaia BH26: a dormant black hole of about 8.1 Suns, 960 light-years away, orbited by an orange dwarf every 5.4 years. | 8.13 solar masses in the preset |
 | maxi-j1305 | artistic | MAXI J1305-704: a black hole of about 9 Suns, 24,000 light-years away, circled by an early K star every 9.5 hours. | 8.9 solar masses in the preset |
 | xte-j1859 | artistic | XTE J1859+226: a black hole of about 8 Suns, 41,000 light-years away, circled by a K dwarf every 6.6 hours. | 7.8 solar masses in the preset |
 | grs-1009 | artistic | GRS 1009-45: a black hole of at least 4 Suns, 12,000 light-years away, circled by a K dwarf every 6.8 hours. | no catalog mass; mass off |
 | h1705-250 | artistic | H 1705-250: a black hole of roughly 5 to 8 Suns, 28,000 light-years away, circled by a K dwarf every 12.5 hours. | no catalog mass; mass off |
-| gaia-bh27 | artistic | Gaia BH27: the nearest known black hole, 421 light-years away, orbited by a white dwarf. UNVERIFIED. | 8.9 solar masses in the preset |
+| gaia-bh27 | artistic | Gaia BH27: a candidate of about 9 suns, 425 light-years away, with a white dwarf. | 9.19 solar masses in the preset |
 | maxi-j1744-294 | artistic | MAXI J1744-294: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | swift-j151857-0-572147 | artistic | Swift J151857.0-572147: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | swift-j1727-8-1613 | artistic | Swift J1727.8-1613: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
@@ -267,7 +269,7 @@ preset with no catalog mass leaves the mass off.
 | maxi-j1848-015 | artistic | MAXI J1848-015: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | igr-j18539-0727 | artistic | IGR J18539+0727: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | 4u-1957-115 | artistic | 4U 1957+115: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
-| mwc-656 | artistic | MWC 656: a likely black hole of about 5 Suns on a 60-day orbit with a hot Be star. | 5.35 solar masses in the preset |
+| mwc-656 | artistic | MWC 656 was called the first Be star with a black hole; newer spectra point to a hot star of about 1.5 Suns instead. | no catalog mass; mass off |
 | cl-cam | artistic | Cl Cam: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | igr-j11321-5311 | artistic | IGR J11321-5311: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | xte-j1637-498 | artistic | XTE J1637-498: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
@@ -279,7 +281,7 @@ preset with no catalog mass leaves the mass off.
 | ks-1739-304 | artistic | KS 1739-304: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | 1a-1742-289 | artistic | 1A 1742-289: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | cxou-j174805-0-244643 | artistic | CXOU J174805.0-244643: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
-| gaia18ajz | artistic | Gaia18ajz: a candidate lone black hole of about 5 Suns, 1.14 kpc (3,718 light-years) away, found only by microlensing. | 5 solar masses in the preset |
+| gaia18ajz | artistic | Gaia18ajz: a candidate lone black hole of about 5 Suns, 1.14 kpc (3,718 light-years) away, found only by microlensing. | 4.9 solar masses in the preset |
 <!-- bh_objects_gen:end -->
 
 ## Screenshots

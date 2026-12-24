@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "bh_capture.h"
 
@@ -52,9 +53,14 @@ void glUniform1fv(GLint l, GLsizei c, const GLfloat *v) { g_fwd_1fv++; (void)l; 
 void glUniform2fv(GLint l, GLsizei c, const GLfloat *v) { g_fwd_2fv++; (void)l; (void)c; (void)v; }
 void glUniform3fv(GLint l, GLsizei c, const GLfloat *v) { g_fwd_3fv++; (void)l; (void)c; (void)v; }
 void glUniform4fv(GLint l, GLsizei c, const GLfloat *v) {
-    g_fwd_4fv++; g_last_4fv_count = c;
-    if (v && c >= 1) { g_last_4fv[0] = v[0]; g_last_4fv[1] = v[1]; g_last_4fv[2] = v[2]; g_last_4fv[3] = v[3]; }
-    (void)l;
+    g_fwd_4fv++; (void)l; (void)c; (void)v; g_last_4fv_count = c;
+    /* count is the number of 4-component vec4 elements (4 * count floats),
+     * so a single upload copies all four components of the first vec4. */
+    if (v && c >= 1) {
+        for (GLsizei i = 0; i < 4; i++) {
+            g_last_4fv[i] = v[i];
+        }
+    }
 }
 void glUniform1iv(GLint l, GLsizei c, const GLint *v) { g_fwd_1iv++; (void)l; (void)c; (void)v; }
 void glUniform2iv(GLint l, GLsizei c, const GLint *v) { g_fwd_2iv++; (void)l; (void)c; (void)v; }
@@ -151,6 +157,26 @@ static void test_dump_format(void) {
     CHECK(bhsp_table_set(&t, "u_v4", BHSP_F32, v4, 4));
     CHECK(bhsp_table_set(&t, "u_i", BHSP_I32, vi, 1));
     FILE *fp = tmpfile();
+    char tmppath[256] = "";
+    /* Fleet /tmp can be out of inodes while TMPDIR (or the cwd) still works;
+     * fall back there instead of failing on a full shared /tmp. */
+    if (!fp) {
+        const char *dir = getenv("TMPDIR");
+        int n = snprintf(tmppath, sizeof tmppath, "%s/bh-cap-dump-XXXXXX",
+                 dir && dir[0] ? dir : ".");
+        /* Truncation would cut off the trailing XXXXXX mkstemp template. */
+        if (n < 0 || (size_t)n >= sizeof tmppath) {
+            tmppath[0] = 0;
+        } else {
+            int fd = mkstemp(tmppath);
+            if (fd >= 0) {
+                fp = fdopen(fd, "w+");
+                if (!fp) { close(fd); unlink(tmppath); tmppath[0] = 0; }
+            } else {
+                tmppath[0] = 0;
+            }
+        }
+    }
     CHECK(fp);
     CHECK(bhc_dump_reference(&t, fp) == 4);
     fflush(fp);
@@ -166,6 +192,7 @@ static void test_dump_format(void) {
     CHECK(!strcmp(line, "u_i 0x1404 1 7\n"));
     CHECK(!fgets(line, sizeof line, fp));
     fclose(fp);
+    if (tmppath[0]) unlink(tmppath);
     bhsp_table_free(&t);
 }
 
@@ -236,6 +263,7 @@ static void test_wrappers(void) {
     CHECK(g_fwd_1fv == 1 && g_fwd_2fv == 1 && g_fwd_3fv == 1 && g_fwd_4fv == 1);
     CHECK(g_fwd_1iv == 1 && g_fwd_2iv == 1 && g_fwd_3iv == 1 && g_fwd_4iv == 1);
     CHECK(g_last_4fv_count == 1);
+    /* The stub forwards all four components of the first vec4 element. */
     CHECK(g_last_4fv[0] == 1 && g_last_4fv[3] == 4);
     /* The last upload to each location wins: l1 ("u_spin") ends with the
      * 3iv (1,2,3), l2 ("u_x") with the 4iv (1,2,3,4). */

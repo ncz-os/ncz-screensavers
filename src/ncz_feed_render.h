@@ -56,13 +56,12 @@ void ncz_feed_adapt_classify(double dt_ms, double panel_period_ms,
                              long long effective_budget_ns,
                              int *out_miss, int *out_near);
 
-/* Render size for a lock buffer of bw x bh: the buffer divided by `div`,
- * reduced further (same aspect) so the height never exceeds max_h when
- * max_h > 0. This is how the off-screen child honours the saver's
- * max-render-height (NCZ_MAX_RENDER_HEIGHT), which the on-screen harness
- * applies itself: without it a 2x-scaled 4388x2468 lock rendered every
- * pixel (O6N, 2026-10-28: ~5 fps). Never below 2 x 2. */
+/* Render size for a lock buffer of bw x bh. Use the smallest scale implied
+ * by `div`, the thermal scale ceiling, and the positive max_h height cap
+ * (NCZ_MAX_RENDER_HEIGHT). Preserve the aspect ratio before rounding and
+ * keep both dimensions at least 2. */
 void ncz_feed_render_size(unsigned int bw, unsigned int bh, int div, int max_h,
+                          double thermal_scale,
                           unsigned int *rw, unsigned int *rh);
 
 #endif /* NCZ_FEED_RENDER_H */

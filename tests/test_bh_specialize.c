@@ -215,7 +215,7 @@ static void test_rewrite_real_shader(void) {
     /* A plausible snapshot: every float/vec uniform the engine uploads. */
     const char *names[] = {
         "u_nucleus", "u_dust_seed", "u_cluster_dust", "u_frost_exposure", "u_ember_exposure",
-        "u_kerr_ray", "u_observer_probe", "u_close_distance", "u_stars", "u_temperature_profile",
+        "u_observer_probe", "u_close_distance", "u_stars", "u_temperature_profile",
         "u_disk_detail", "u_framing", "u_time", "u_seed", "u_radius", "u_temperature", "u_density",
         "u_rotation", "u_inclination", "u_orbit_rate", "u_jet", "u_star_density", "u_camera_mode",
         "u_palette", "u_approach", "u_periapsis", "u_palette_phase", "u_palette_rate",
@@ -243,7 +243,7 @@ static void test_rewrite_real_shader(void) {
         "u_linear", "u_companion", "u_clock", "u_phase", "u_count", "u_nucleus_offset",
         "u_cluster_points", "u_cloud_light",
     };
-    int counts[] = {                    4, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    int counts[] = {                    4, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                     1, 1, 1, 1, 1, 4, 3, 3, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                     1, 1, 4, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -256,6 +256,9 @@ static void test_rewrite_real_shader(void) {
         for (int c = 0; c < 4; c++) v[c] = (float)(i * 7 + c) * 0.125f;
         CHECK(bhsp_table_set(&t, names[i], BHSP_F32, v, counts[i]));
     }
+    float disk[4] = {1.f, 4.f, 40.f, 42.f};
+    set_v(&t, "u_fold", BHSP_F32, disk, 4);
+    set_v(&t, "u_disk_exposure", BHSP_F32, disk, 4);
     int ndyn = 0;
     const char *const *dyn = bhsp_dynamic_set("tidal-disruption", &ndyn);
     CHECK(ndyn > 0 && dyn);
@@ -269,6 +272,12 @@ static void test_rewrite_real_shader(void) {
     for (const char *q = r.out; (q = strstr(q, "const ")) != NULL; q += 6) {
         const char *e = strchr(q, ';');
         CHECK(e);
+        /* Ignore constants already in the shader, such as its octave matrix. */
+        const char *original = src;
+        size_t len = (size_t)(e - q) + 1;
+        while ((original = strstr(original, "const ")) && strncmp(original, q, len))
+            original += 6;
+        if (original) continue;
         /* the type after "const " must be a bakeable type */
         char ty[16];
         sscanf(q + 6, "%15s", ty);
@@ -282,7 +291,11 @@ static void test_rewrite_real_shader(void) {
     CHECK(strstr(r.out, "uniform vec2 u_resolution;") != NULL);
     CHECK(strstr(r.out, "uniform vec4 u_tde;") != NULL);
     CHECK(strstr(r.out, "uniform vec4 u_camo;") != NULL);
+    CHECK(strstr(r.out, "uniform vec4 u_fold;") != NULL);
+    CHECK(strstr(r.out, "uniform vec4 u_disk_exposure;") != NULL);
     /* Arrays stay. */
+    CHECK(strstr(r.out, "uniform vec4 u_disk_model[3];") != NULL);
+    CHECK(strstr(r.out, "uniform vec4 u_tide[9];") != NULL);
     CHECK(strstr(r.out, "uniform vec4 u_holes[3];") != NULL);
     CHECK(strstr(r.out, "uniform vec4 u_shear_phase[16];") != NULL);
     CHECK(strstr(r.out, "uniform vec4 u_palette_data[18];") != NULL);
@@ -307,9 +320,12 @@ static void test_dynamic_set(void) {
     d = bhsp_dynamic_set("single", &n);
     CHECK(d && n == 1 && !strcmp(d[0], "u_radius"));
     d = bhsp_dynamic_set("galaxy", &n);
-    CHECK(d && n == 1 && !strcmp(d[0], "u_zoom"));
+    CHECK(d && n == 15 && !strcmp(d[0], "u_zoom") && !strcmp(d[3], "u_galaxy_kind"));
+    CHECK(!strcmp(d[4], "u_star_density") && !strcmp(d[5], "u_nebula_amt") &&
+          !strcmp(d[6], "u_disk_emission") && !strcmp(d[7], "u_seed"));
+    const char *const *galaxy = d;
     d = bhsp_dynamic_set("galaxy-zoom", &n);
-    CHECK(d && n == 1 && !strcmp(d[0], "u_zoom"));
+    CHECK(d == galaxy && n == 15);
     d = bhsp_dynamic_set("binary", &n);
     CHECK(d && n == 5);
     d = bhsp_dynamic_set("merger", &n);
@@ -576,6 +592,21 @@ static void test_gate(void) {
     double xs[] = {115., 116., 114.};
     CHECK(fabs(bhsp_mean(xs, 3) - 115.) < 1e-9);
     CHECK(bhsp_mean(xs, 0) == 0. && bhsp_mean(xs, -2) == 0.);
+
+    /* The trial: a variant four times as fast with one long stall in its
+     * frames. The mean finds no gain and would drop it; the median does. */
+    CHECK(bhsp_median(NULL, 3) == 0. && bhsp_median(xs, 0) == 0.);
+    double gen[BHSP_TRIAL_N], var[BHSP_TRIAL_N];
+    for (int i = 0; i < BHSP_TRIAL_N; i++) { gen[i] = 88. + i % 5; var[i] = 21. + i % 3; }
+    var[4] = 2470.;
+    CHECK(!bhsp_gate_pass(bhsp_mean(gen, BHSP_TRIAL_N), bhsp_mean(var, BHSP_TRIAL_N), .15));
+    CHECK(bhsp_gate_pass(bhsp_median(gen, BHSP_TRIAL_N), bhsp_median(var, BHSP_TRIAL_N), .15));
+    /* A true gain of 13 percent misses the first bar and passes a retry. */
+    CHECK(!bhsp_gate_pass(28.26, 24.60, bhsp_trial_gain(.15, 0)));
+    CHECK(bhsp_gate_pass(28.26, 24.60, bhsp_trial_gain(.15, 1)));
+    CHECK(!bhsp_gate_pass(28.26, 28.0, bhsp_trial_gain(.15, 2)));
+    double odd[3] = {9., 1., 5.}, even[4] = {4., 1., 3., 2.};
+    CHECK(bhsp_median(odd, 3) == 5. && bhsp_median(even, 4) == 2.5);
     /* Env override, restored afterwards. */
     const char *old = getenv("NCZ_BH_SPEC_MIN_GAIN");
     char saved[64] = {0};

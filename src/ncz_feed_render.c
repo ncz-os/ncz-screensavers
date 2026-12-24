@@ -818,13 +818,21 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
     /* Render resolution is reduced (base_div) on every frame; it may be reduced
      * further under thermal load. The memfd the lock receives is always the full
      * lock buffer (bw x bh). */
+    /* Black Hole has limits of its own, the ones its windows use; they always
+     * apply. The feed governor runs for other engines, and beside them when a
+     * feed policy is set: each frame takes the stricter of the two, so a
+     * policy can slow the saver further but never lift its limits. */
+    int thermal_hook = ncz_hack_thermal_limits != NULL;
+    int feed_governor = !thermal_hook || getenv("NCZ_FEED_TEMP_MC") ||
+        getenv("NCZ_FEED_THERMAL_ROOT") || getenv("NCZ_FEED_TEMP_WARM_MC") ||
+        getenv("NCZ_FEED_TEMP_HOT_MC") || getenv("NCZ_FEED_RENDER_DIV_WARM") ||
+        getenv("NCZ_FEED_FPS_WARM");
+    double scale = 1.;
+    int thermal_fps = 0;
+    if (thermal_hook) ncz_hack_thermal_limits(&scale, &thermal_fps);
     int level = 0;                 /* 0 normal, 1 warm, 2 hot (paused)   */
-    int div = base_div;            /* current render divisor             */
     uint32_t rw = bw, rh = bh;     /* current render size                */
-    ncz_feed_render_size(bw, bh, div, max_h, &rw, &rh);
-    if (rh < bh / (uint32_t)div)   /* the height cap made it smaller than bh / div */
-        fprintf(stderr, "ncz-feed-render: max render height %d -> render %ux%u\n",
-                max_h, rw, rh);
+    ncz_feed_render_size(bw, bh, base_div, max_h, scale, &rw, &rh);
     GLuint color = 0, zbuf = 0;
     GLuint fbo = make_fbo((int)rw, (int)rh, &color, &zbuf);
     if (!fbo) { close(fd); return 4; }
@@ -934,6 +942,7 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
         }
 
         /* ---- thermal governor: re-evaluate at most once a second ---- */
+        if (thermal_hook) ncz_hack_thermal_limits(&scale, &thermal_fps);
         {
             struct timespec now;
             clock_gettime(CLOCK_MONOTONIC, &now);
@@ -941,7 +950,7 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
                            (now.tv_nsec - therm_at.tv_nsec) / 1e9;
             if (since >= 1.0) {
                 therm_at = now;
-                int mc = fr_temp_mc_from("/sys/class/hwmon");
+                int mc = feed_governor ? fr_temp_mc_from("/sys/class/hwmon") : FR_TEMP_NONE;
                 int nlevel = level;
                 if (mc != FR_TEMP_NONE) {
                     if (level == 2)
@@ -959,35 +968,37 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
                     fprintf(stderr, "ncz-feed-render: thermal %d mC -> level %d\n",
                             mc, level);
                     fflush(stderr);
-                    int ndiv = (level == 0) ? base_div : div_warm;
-                    if (ndiv != div) {
-                        div = ndiv;
-                        ncz_feed_render_size(bw, bh, div, max_h, &rw, &rh);
-                        glDeleteFramebuffers(1, &fbo);
-                        glDeleteTextures(1, &color);
-                        glDeleteRenderbuffers(1, &zbuf);
-                        fbo = make_fbo((int)rw, (int)rh, &color, &zbuf);
-                        if (!fbo) { fr_log("FBO recreate failed"); rc = 4; g_run = 0; continue; }
-                        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-                        ncz_screen_fbo = fbo;
-                        /* Allocate the new readback BEFORE freeing the old one,
-                         * so a failed allocation leaves tmp valid and there is
-                         * no window where tmp is freed but still used. */
-                        size_t nrs = 0, nrsz = 0;
-                        unsigned char *ntmp = fr_alloc_readback(rw, rh, &nrs, &nrsz);
-                        if (!ntmp) { fr_log("readback allocation failed"); rc = 4; g_run = 0; continue; }
-                        free(tmp);
-                        tmp = ntmp; rstride = nrs; rsize = nrsz;
-                        g_harness_width = (int)rw;
-                        g_harness_height = (int)rh;
-                        /* The hacks size their viewport from mi.xgwa every frame, so it
-                         * has to follow the new FBO. Left at the old size, a hack keeps
-                         * drawing full size into the smaller FBO and the lock shows one
-                         * magnified corner of the picture. */
-                        mi.xgwa.width = (int)rw;
-                        mi.xgwa.height = (int)rh;
-                        if (hack->reshape_cb) hack->reshape_cb(&mi, (int)rw, (int)rh);
-                    }
+                }
+                int div = level == 0 ? base_div : div_warm;
+                uint32_t next_w, next_h;
+                ncz_feed_render_size(bw, bh, div, max_h, scale, &next_w, &next_h);
+                if (next_w != rw || next_h != rh) {
+                    rw = next_w;
+                    rh = next_h;
+                    glDeleteFramebuffers(1, &fbo);
+                    glDeleteTextures(1, &color);
+                    glDeleteRenderbuffers(1, &zbuf);
+                    fbo = make_fbo((int)rw, (int)rh, &color, &zbuf);
+                    if (!fbo) { fr_log("FBO recreate failed"); rc = 4; g_run = 0; continue; }
+                    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+                    ncz_screen_fbo = fbo;
+                    /* Allocate the new readback BEFORE freeing the old one,
+                     * so a failed allocation leaves tmp valid and there is
+                     * no window where tmp is freed but still used. */
+                    size_t nrs = 0, nrsz = 0;
+                    unsigned char *ntmp = fr_alloc_readback(rw, rh, &nrs, &nrsz);
+                    if (!ntmp) { fr_log("readback allocation failed"); rc = 4; g_run = 0; continue; }
+                    free(tmp);
+                    tmp = ntmp; rstride = nrs; rsize = nrsz;
+                    g_harness_width = (int)rw;
+                    g_harness_height = (int)rh;
+                    /* The hacks size their viewport from mi.xgwa every frame, so it
+                     * has to follow the new FBO. Left at the old size, a hack keeps
+                     * drawing full size into the smaller FBO and the lock shows one
+                     * magnified corner of the picture. */
+                    mi.xgwa.width = (int)rw;
+                    mi.xgwa.height = (int)rh;
+                    if (hack->reshape_cb) hack->reshape_cb(&mi, (int)rw, (int)rh);
                 }
             }
         }
@@ -1003,6 +1014,7 @@ int ncz_feed_render_main(struct xscreensaver_function_table *hack,
          * returns >= 1, so the cadence budget below cannot divide by zero even
          * if a future change relaxes the NCZ_FEED_FPS_WARM clamp. */
         int fps_eff = fr_effective_fps(fps, warm_fps, level);
+        if (thermal_fps && thermal_fps < fps_eff) fps_eff = thermal_fps;
 
         ncz_time_offset_frame((long long)(1e9 / (double)fps_eff));
         ncz_harness_attach_frame_size((int)rw, (int)rh);

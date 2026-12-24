@@ -12,12 +12,16 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 ROOT = Path(os.environ.get("BH_AUDIT_ROOT", Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bh_zoom_variants import ZOOM_VARIANTS  # noqa: E402
+
 FRAG = (ROOT / "vendor/blackhole/blackhole.frag").read_text()
 C = (ROOT / "src/gles3_blackhole.c").read_text()
 
@@ -56,16 +60,12 @@ def test_scene_volume_uses_timeline_and_shared_ring():
 
 def test_tde_emission_is_not_squared():
     main = body(FRAG, "void main()")
-    crossing = main[
-        main.index("if(rd>u_isco-.2&&rd<70.)") : main.index(
-            "#else", main.index("if(rd>u_isco-.2&&rd<70.)")
-        )
-    ]
+    crossing = body(main, "if(rd>u_isco-.2&&rd<70.)")
     assert "e*=u_disk_emission" not in crossing
     assert "e+=u_disk_emission*sd*tdeStreamColor" in crossing
     assert "disk_color(x,diskN,closeFX)*u_tde3.w" in crossing
     assert "color+=trans*e;" in crossing
-    assert "u_disk_emission*turbulent" in body(FRAG, "vec3 disk_color(")
+    assert "u_disk_emission*(sheet+dsl.y)" in body(FRAG, "vec3 disk_color(")
 
 
 def test_frequency_extrapolation_cannot_reach_negative_pow_base():
@@ -221,13 +221,16 @@ def test_every_shader_specialization_compiles(tmp_path, scene, light, thermal):
         pytest.skip("glslangValidator unavailable")
     path = tmp_path / "blackhole.frag"
     first, rest = FRAG.split("\n", 1)
-    path.write_text(
-        f"{first}\n#define BH_SCENE {scene}\n#define BH_LIGHT {light}\n"
-        f"#define BH_THERMAL {thermal}\n{rest}"
-    )
-    subprocess.run(
-        [compiler, "-S", "frag", str(path)], check=True, capture_output=True, text=True
-    )
+    variants = ZOOM_VARIANTS.values() if scene == 4 else ((),)
+    for flags in variants:
+        extra = "".join(f"#define {flag} 1\n" for flag in flags)
+        path.write_text(
+            f"{first}\n#define BH_SCENE {scene}\n#define BH_LIGHT {light}\n"
+            f"#define BH_THERMAL {thermal}\n{extra}{rest}"
+        )
+        subprocess.run(
+            [compiler, "-S", "frag", str(path)], check=True, capture_output=True, text=True
+        )
 
 
 @pytest.fixture(scope="module")
@@ -374,7 +377,7 @@ def test_large_integer_is_rejected_without_crashing(launcher, monkeypatch):
 
 
 def test_light_flow_samples_the_escaped_leg():
-    light = FRAG[FRAG.index("#if BH_LIGHT") : FRAG.index("// Rich mode:")]
+    light = FRAG[FRAG.index("#if BH_LIGHT") : FRAG.index("// Rich mode and light sheets:")]
     tail = body(light, "if(!cap&&u_flow>.5)")
     assert "sceneFlow(x+d*" in tail and "color+=trans*emitted" in tail
 
@@ -387,13 +390,14 @@ def test_spherical_extent_reaches_emission():
 
 
 def test_multihole_lensing_switch_reaches_both_integrators():
-    light = FRAG[FRAG.index("#if BH_LIGHT") : FRAG.index("// Rich mode:")]
-    rich = FRAG[FRAG.index("// Rich mode:") : FRAG.index("#if BH_SCENE==3")]
+    light = FRAG[FRAG.index("#if BH_LIGHT") : FRAG.index("// Rich mode and light sheets:")]
+    rich = FRAG[FRAG.index("// Rich mode and light sheets:") : FRAG.index("#if BH_SCENE==3")]
     assert "float al=u_lensing*" in light
-    assert "v=normalize(v+u_lensing*acc*dt)" in rich
+    assert "v+=u_lensing*acc*(.5*(dt+prevStep))" in rich
     main = body(FRAG, "void main()")
-    assert "ray=normalize(ray+u_lensing*" in main
-    assert "ray=normalize(ray-u_lensing*w*" in main
+    assert "!captured&&u_lensing>.5&&u_gw.x>0." in main
+    assert "dsky=normalize(dsky+" in main
+    assert "gwGlow" not in main
 
 
 def test_documented_options_cover_the_whole_schema():

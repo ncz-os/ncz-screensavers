@@ -9,13 +9,17 @@
 int main(void)
 {
     BH_CHECK(BH_FACT_COUNT >= 100);
+    int shadow = 0, isco = 0;
     for (size_t i = 0; i < BH_FACT_COUNT; i++) {
         const char *t = bh_facts[i].text;
         BH_CHECK(bh_facts[i].id && *bh_facts[i].id);
+        if (!strcmp(bh_facts[i].id,"g-shadow-size")) shadow = strstr(t,"5.2 Schwarzschild radii") != NULL;
+        if (!strcmp(bh_facts[i].id,"g-isco")) isco = strstr(t,"three Schwarzschild radii") != NULL;
         BH_CHECK(t && strlen(t) >= 20 && strlen(t) <= 170);
         for (const char *c = t; *c; c++) BH_CHECK((unsigned char)*c >= 32 && (unsigned char)*c < 127);
         for (size_t j = i + 1; j < BH_FACT_COUNT; j++) BH_CHECK(strcmp(bh_facts[i].id, bh_facts[j].id));
     }
+    BH_CHECK(shadow && isco);
     bho_layout l;
     int fit = 0;
     for (size_t i = 0; i < BH_FACT_COUNT; i++)

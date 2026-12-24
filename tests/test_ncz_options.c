@@ -48,19 +48,37 @@ int main(void) {
 
     /* defaults */
     CHECK(ncz_opts_init(&o, BH_OPTS, BH_NOPTS) == 0);
-    CHECK(!strcmp(ncz_opts_get(&o, "palette"), "stylized"));
+    CHECK(!strcmp(ncz_opts_get(&o, "palette"), "kipthorne"));
+    CHECK(!strcmp(ncz_opts_get(&o, "render"), "auto"));
+    CHECK(!strcmp(ncz_opts_get(&o, "seasonal"), "off"));
+    CHECK(!strcmp(ncz_opts_get(&o, "cycle-palettes"), ""));
     CHECK(ncz_opts_get_float(&o, "spin") == 0.0);
     CHECK(ncz_opts_get_bool(&o, "lensing") == 1);
     CHECK(ncz_opts_get_int(&o, "seed") == 0);
     ncz_opts_free(&o);
 
+    /* Saved settings, environment, and CLI use the same engine names. */
+    char *engine_conf = write_conf("[blackhole]\nrender=voxel\n");
+    char *engine_args[] = {"bh", "--render=auto", NULL};
+    const char *expected[] = {"voxel", "raymarch", "auto", "voxel-lensed"};
+    for (int i = 0; i < 4; ++i) {
+        ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
+        g_nenv = 0;
+        if (i) setenv_fake("NCZ_BLACKHOLE_RENDER", "raymarch");
+        if (i == 3) engine_args[1] = "--render=voxel-lensed";
+        ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", engine_conf, i < 2 ? 1 : 2,
+                         engine_args, "bh", fake_getenv);
+        CHECK(!strcmp(ncz_opts_get(&o, "render"), expected[i]) && o.warnings == 0);
+        ncz_opts_free(&o);
+    }
+
     /* precedence: file < env < CLI */
-    char *conf = write_conf("[blackhole]\npalette=kipthorne\nspin = 0.5\nexposure=1.5\n[other]\nspin=0.9\n");
+    char *conf = write_conf("[blackhole]\npalette=stylized\nspin = 0.5\nexposure=1.5\n[other]\nspin=0.9\n");
     ncz_opts_init(&o, BH_OPTS, BH_NOPTS);
     g_nenv = 0; setenv_fake("NCZ_BLACKHOLE_SPIN", "0.7"); setenv_fake("NCZ_BLACKHOLE_EXPOSURE", "2");
     char *argv1[] = {"bh", "--exposure=3", NULL};
     ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", conf, 2, argv1, "bh", fake_getenv);
-    CHECK(!strcmp(ncz_opts_get(&o, "palette"), "kipthorne")); /* file only */
+    CHECK(!strcmp(ncz_opts_get(&o, "palette"), "stylized")); /* file only */
     CHECK(ncz_opts_get_float(&o, "spin") == 0.7);             /* env beats file; [other] ignored */
     CHECK(ncz_opts_get_float(&o, "exposure") == 3.0);         /* CLI beats env and file */
     CHECK(o.warnings == 0);
@@ -73,7 +91,7 @@ int main(void) {
                      "--flyby=sideways", "--cycle-palettes=stylized,nope", "--bogus=1", "stray", NULL};
     ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent/none.conf", 9, argv2, "bh", fake_getenv);
     CHECK(ncz_opts_get_float(&o, "spin") == 0.4);              /* CLI 1.5 out of range: env 0.4 stays */
-    CHECK(!strcmp(ncz_opts_get(&o, "palette"), "stylized"));   /* default */
+    CHECK(!strcmp(ncz_opts_get(&o, "palette"), "kipthorne"));   /* default */
     CHECK(ncz_opts_get_int(&o, "seed") == 0);
     CHECK(ncz_opts_get_bool(&o, "lensing") == 1);
     CHECK(!strcmp(ncz_opts_get(&o, "flyby"), "auto"));
@@ -126,7 +144,7 @@ int main(void) {
     g_nenv = 0;
     char *argv6[] = {"bh", "--palette=bogus", NULL};
     ncz_opts_resolve(&o, "NCZ_BLACKHOLE_", "blackhole", "/nonexistent", 2, argv6, "bh", fake_getenv);
-    CHECK(!strcmp(ncz_opts_get(&o, "palette"), "stylized"));   /* bogus is rejected: falls back to the default */
+    CHECK(!strcmp(ncz_opts_get(&o, "palette"), "kipthorne"));   /* bogus is rejected: falls back to the default */
     CHECK(o.warnings == 1);
     ncz_opts_free(&o);
 

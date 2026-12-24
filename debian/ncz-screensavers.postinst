@@ -12,6 +12,17 @@ case "$1" in
         ;;
 esac
 
+# Releases before 0.8.40 enabled a user timer that replaced the saver options
+# every five minutes. Drop its links and stop it in the sessions now open.
+if [ "$1" = configure ] && dpkg --compare-versions "$2" lt-nl 0.8.40; then
+    rm -f /etc/systemd/user/timers.target.wants/ncz-bh-flightplan.timer
+    deb-systemd-helper --user purge ncz-bh-flightplan.timer >/dev/null 2>&1 || true
+    if [ -d /run/systemd/system ]; then
+        timeout 30 deb-systemd-invoke --user stop ncz-bh-flightplan.timer \
+            ncz-bh-flightplan.service >/dev/null 2>&1 || true
+    fi
+fi
+
 #DEBHELPER#
 
 exit 0

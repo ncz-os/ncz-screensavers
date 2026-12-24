@@ -53,3 +53,11 @@ cp "$ANGLE_WIN/bin/d3dcompiler_47.dll" "$app/"
 ```
 
 Copy `blackhole_gles3.exe`, the runtime DLLs, `shaders/` and `presets/` together to the Windows machine. Launch the executable in a graphical session. Meson places the shader and presets beside the executable in both the build and install trees. `NCZ_ASSET_DIR` and `NCZ_PRESET_DIR` can override their locations.
+
+
+To configure the collection, add `-Dsdl-collection=true` to the SDL Meson
+setup command. The Black Hole executable is in the SDL build directory as
+usual. The other executables and their development assets are under
+`ports/sdl/collection` within the build directory. Meson installs all
+executables into its binary directory and the shaders into family-specific
+subdirectories beneath its `shaders` directory.

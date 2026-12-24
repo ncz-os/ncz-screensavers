@@ -288,13 +288,13 @@ def test_flow_shader_modes_and_legacy_default():
 
 def test_stage4_emission_gating_and_zero_turbulence_branch():
     shader = (ROOT / "vendor" / "blackhole" / "blackhole.frag").read_text()
-    assert "u_disk_emission*turbulent" in shader
+    assert "streak*turbulent,1.,g_smear" in shader
+    assert "u_disk_emission*(sheet+dsl.y)" in shader
     # Both volumetric and plane-crossing disk paths route their color through disk_color.
     assert "disk_color(p,vec3(0.,0.,1.),drama)*vertical*radial" in shader
-    assert "shadePlane(X,drama)" in shader
-    assert (
-        shader.count("u_disk_emission;") >= 3
-    )  # thin-lens + rich opacity and legacy crossing
+    assert "shadePlane(x+t*d,drama,slot)" in shader
+    assert shader.count("crossSheets(") == 2  # definition and shared march
+    assert "trans*=1.-.46*g_cov*u_disk_emission;" in shader
     assert "if(u_turbulence>0.)" in shader
     assert "float turbulent=1.;" in shader
     preset = parse_preset(PRESETS / "dark-lens.conf")
@@ -318,3 +318,17 @@ def test_new_presets_pin_the_inclination():
         assert "disk-inclination" in values, (
             f"{stem}.conf should pin disk-inclination, not rely on the auto draw"
         )
+
+
+def test_quiet_nuclei_use_the_volume_on_table_rays():
+    engine = (ROOT / "src/gles3_blackhole.c").read_text()
+    shader = (ROOT / "vendor/blackhole/blackhole.frag").read_text()
+    radio = engine.split("static int bh_radio_flow(void){")[1].split("}")[0]
+    assert 'ncz_opts_is_set(&g_o,"synchrotron")' in radio
+    assert "BH_SC_SINGLE" in radio and "BH_SC_GALAXY" in radio
+    assert "g_b.flow==2.f" in radio
+    assert "glUniform1f(s->radio,bh_radio_flow())" in engine
+    assert '(!strcmp(object,"sgra")||!strcmp(object,"m87"))&&!ncz_opts_is_set(&g_o,"flow")' in engine
+    single = shader.split("void traceSingle(")[1].split("void main()")[0]
+    assert "if(u_radio>.5||phi>=extent" in single
+    assert "radioSegment(density" in single

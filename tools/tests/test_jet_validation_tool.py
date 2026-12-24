@@ -37,6 +37,8 @@ def test_only_the_scene_main_is_renamed():
     out = tool.build_shader_source(FRAG)
     assert out.count("void main(") == 1  # exactly the appended diagnostic main
     assert "void bh_scene_main(" in out
+    assert "gl_InstanceID" not in out
+    assert tool.UNIFORMS["u_jet_width"] > 0
     assert out.rstrip().endswith("}")
 
 

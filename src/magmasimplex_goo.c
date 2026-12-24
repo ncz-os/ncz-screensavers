@@ -16,6 +16,9 @@
 #include <string.h>
 #include <time.h>
 #include "ncz_gl.h"
+#ifdef NCZ_SDL
+#include "ncz_platform.h"
+#endif
 
 #define LAYERS 3
 #define PERL 12 /* bodies per layer the shader takes */
@@ -75,9 +78,16 @@ static float urandf(uint32_t *s) {
 static float frandg(MsGoo *g, float a, float b) { return a + (b - a) * urandf(&g->rng); }
 
 static char *load_goo_shader(void) {
+#ifdef NCZ_SDL
+    char path[1024];
+    if (!ncz_asset_path("magmasimplex/goo.frag", path, sizeof path))
+        return NULL;
+    const char *p[] = {path};
+#else
     const char *p[] = {"vendor/magmasimplex/goo.frag", "../vendor/magmasimplex/goo.frag",
                        "../../vendor/magmasimplex/goo.frag",
                        "/usr/share/ncz-screensavers/shaders/magmasimplex/goo.frag"};
+#endif
     for (unsigned i = 0; i < sizeof p / sizeof p[0]; i++) {
         FILE *f = fopen(p[i], "rb");
         if (!f) continue;

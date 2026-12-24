@@ -77,10 +77,31 @@
       <summary>Display off delay</summary>
       <description>Seconds of inactivity before the displays are powered off (DPMS). 0 means never.</description>
     </key>
+    <key name="hive-saver-palette" type="s">
+      <choices>
+        <choice value="color"/>
+        <choice value="phosphor"/>
+        <choice value="amber"/>
+        <choice value="mono"/>
+      </choices>
+      <default>'color'</default>
+      <summary>Hive data screen palette</summary>
+      <description>The default color palette distinguishes labels, values, warnings and failures on black. Choose phosphor for green, amber for the Black Hole HUD palette or mono for white. Unknown values fall back to color.</description>
+    </key>
+    <key name="hive-saver-policy" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="always"/>
+        <choice value="off"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>Hive data screen policy</summary>
+      <description>auto: show Hive data while worker status prevents GL. always: prefer Hive data. off: show only a status message while worker status prevents GL. Worker protection applies to every setting.</description>
+    </key>
     <key name="blackhole-color-mode" enum="dev.ncz.screensaver.BlackholeColorMode">
       <default>'cygnus'</default>
       <summary>Black hole color mode</summary>
-      <description>Color model used by the black hole hack. The shipped default is cygnus (the NCZ-OS 26.10 magenta and cyan palette); stylized is the vendor default and is the value at which the randomize roll may pick the palette. Any value other than stylized is treated as a pin and is never overwritten by randomize. Passed to the hack as NCZ_BLACKHOLE_COLORS; stylized leaves the variable unset.</description>
+      <description>Color model used by the black hole hack. The shipped default is cygnus (the NCZ-OS 26.10 magenta and cyan palette); stylized selects the original look and allows the randomize roll to pick the palette. Any value other than stylized is treated as a pin and is never overwritten by randomize. The launcher passes the selected palette to the engine.</description>
     </key>
     <key name="blackhole-telemetry" type="b">
       <default>true</default>
@@ -143,9 +164,9 @@
       <description>Render the screensaver behind the lock at 1/N of the screen resolution and scale it up: 1 full, 2 half. 0 is Auto: full resolution, half on a weak GPU. NCZ_SAVER_RENDER_DIV in /etc/ncz/lock-renderer.env overrides it.</description>
     </key>
     <key name="hack-options" type="a{sa{ss}}">
-      <default>{'blackhole_gles3': {'scene': 'random', 'scene-rotate': '300', 'cycle-palettes': 'ember,frost,synthwave,thermal,lilac,eht', 'cycle-interval': '90', 'palette-transition': '8'}}</default>
+      <default>{'blackhole_gles3': {'scene': 'random', 'scene-rotate': '300', 'cycle-palettes': 'cygnus,ember,frost,synthwave,thermal,lilac,eht', 'cycle-interval': '36', 'palette-transition': '8'}}</default>
       <summary>Per-screensaver options</summary>
-      <description>Option values by screensaver id, validated against the schema in /usr/share/ncz-screensavers/options/ and passed to the screensaver process as environment variables. Absent means the screensaver's own defaults. The shipped default runs Black Hole with randomize=everything; a value here is pinned and is never overwritten by the randomize roll. The palette is pinned separately through blackhole-color-mode when that is not stylized.</description>
+      <description>Option values by screensaver id, validated against the schema in /usr/share/ncz-screensavers/options/ and passed to the screensaver process as environment variables. Absent means the screensaver's own defaults. Black Hole starts on Cygnus and rotates through seven palettes before the next scene. A value here is pinned and is never overwritten by the randomize roll. The palette is pinned separately through blackhole-color-mode when that is not stylized.</description>
     </key>
     <key name="dynamics-default" type="d">
       <range min="0.0" max="1.0"/>

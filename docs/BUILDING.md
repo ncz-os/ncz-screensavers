@@ -42,6 +42,7 @@ build`:
 | Option | Type | Default | Effect |
 |---|---|---|
 | `platform_backend` | combo | `wayland` | Select the Wayland suite or the [SDL3 Black Hole build](../ports/sdl/README.md) (`sdl`). |
+| `sdl-collection` | boolean | `false` | Build all 74 shipped screensaver executables when `platform_backend=sdl`. |
 | `install-extras` | boolean | `false` | Also install shaders of non-ship (development-only) hacks. |
 | `magma-audio` | boolean | `true` | Build optional audio capture (`NCZ_AUDIO_CAPTURE`) into the beats a saver reacts to. |
 | `gtk4-reference-app` | boolean | `false` | Also install the reference GTK4/libadwaita front end (`contrib/gtk4-reference-app`); the Debian packaging turns it on. |
@@ -75,7 +76,11 @@ and `launcher/meson.build` — the `ncz_options`, `blackhole-randomize-roll`,
 `tools/tests/test_building_doc.py` (registered as the `building-doc` meson
 test when `pytest` is on PATH, like the `audio-options` test) pins this
 doc against `meson.build`; the `blackhole-options-doc` meson test pins
-`docs/BLACKHOLE-OPTIONS.md` the same way.
+`docs/BLACKHOLE-OPTIONS.md` the same way. The sky-object catalog generator
+`tools/bh_sky_catalog.py` is gated by the `bh-sky-catalog` meson test
+(`tools/tests/test_bh_sky_catalog.py`), which builds the notes under
+`docs/research/sky-objects/` and validates `data/blackhole-sky-hero.tsv`
+against them.
 
 A large part of the suite needs a live GPU. GPU-bound tests (for example
 `xshadertoy-gl-clean`, `leviathan-randomize`, `blank-saver-*`,

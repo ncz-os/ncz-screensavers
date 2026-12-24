@@ -2,24 +2,81 @@
 
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
+# The Rust console pieces (ncz-bh-console, ncz-console-saver) depend only on
+# libc, shipped by the Debian librust-libc-dev package in the system registry
+# /usr/share/cargo/registry. Point cargo at that registry with a CARGO_HOME
+# config written into debian/cargo-home (never the build host's ~/.cargo), so
+# the build works on a clean build host or in sbuild with no crate cache and
+# never touches the network.
+CARGO_HOME_DIR = $(CURDIR)/debian/cargo-home
+export CARGO_HOME = $(CARGO_HOME_DIR)
+
 %:
 	dh $@
 
+define cargo_home_config
+	mkdir -p $(CARGO_HOME_DIR)
+	printf '%s\n' '[source.crates-io]' 'replace-with = "debian"' '' '[source.debian]' 'directory = "/usr/share/cargo/registry"' > $(CARGO_HOME_DIR)/config.toml
+endef
+
 override_dh_auto_configure:
-	dh_auto_configure -- \
+	$(cargo_home_config)
+	dh_auto_configure --builddirectory=debian/meson-build -- \
 		-Dinstall-extras=false \
 		-Dgtk4-reference-app=true
 
-# Two binary packages: install everything into the engine package, then move the
-# reference front end (script and desktop entry) into its own package.
+override_dh_auto_build:
+	dh_auto_build --builddirectory=debian/meson-build
+	$(cargo_home_config)
+	# The Rust console pieces (ncz-bh-console, ncz-console-saver) are built
+	# with cargo from the committed Cargo.lock against the Debian system
+	# registry (librust-libc-dev). CARGO_TARGET_DIR stays inside debian/ so
+	# the build output is never mistaken for source; dh_auto_clean removes it.
+	cd tools/bh-console/rust && \
+		CARGO_TARGET_DIR=$(CURDIR)/debian/cargo-target \
+		cargo build --release --locked
+	cd tools/bh-console/saver && \
+		CARGO_TARGET_DIR=$(CURDIR)/debian/cargo-target \
+		cargo build --release --locked
+
+# Three binary packages: install everything into the engine package, move the
+# reference front end (script and desktop entry) into its own package, and
+# install the two Rust binaries, the unit and the conffile into the
+# console-saver packages.
+# The console package manages its unit explicitly to migrate hand installs.
+override_dh_installsystemd:
+	dh_installsystemd -Nncz-console-saver
+
 override_dh_auto_install:
-	dh_auto_install --destdir=debian/ncz-screensavers
+	dh_auto_install --builddirectory=debian/meson-build --destdir=debian/ncz-screensavers
 	mkdir -p debian/ncz-screensavers-gtk4-reference/usr/bin \
 		debian/ncz-screensavers-gtk4-reference/usr/share/applications
 	mv debian/ncz-screensavers/usr/bin/ncz-screensaver-settings \
 		debian/ncz-screensavers-gtk4-reference/usr/bin/
 	mv debian/ncz-screensavers/usr/share/applications/dev.ncz.screensaver.desktop \
 		debian/ncz-screensavers-gtk4-reference/usr/share/applications/
+	mkdir -p debian/ncz-bh-console/usr/bin
+	install -m 0755 debian/cargo-target/release/ncz-bh-console \
+		debian/ncz-bh-console/usr/bin/ncz-bh-console
+	mkdir -p debian/ncz-console-saver/usr/bin \
+		debian/ncz-console-saver/usr/lib/systemd/system \
+		debian/ncz-console-saver/etc/ncz \
+		debian/ncz-console-saver/usr/share/doc/ncz-console-saver
+	install -m 0755 debian/meson-build/ncz-hive-console \
+		debian/ncz-console-saver/usr/bin/ncz-hive-console
+	install -m 0755 debian/cargo-target/release/ncz-console-saver \
+		debian/ncz-console-saver/usr/bin/ncz-console-saver
+	install -m 0644 tools/bh-console/saver/packaging/ncz-console-saver.service \
+		debian/ncz-console-saver/usr/lib/systemd/system/ncz-console-saver.service
+	install -m 0644 tools/bh-console/saver/packaging/console-saver.conf \
+		debian/ncz-console-saver/etc/ncz/console-saver.conf
+	install -m 0644 tools/bh-console/saver/README.md \
+		debian/ncz-console-saver/usr/share/doc/ncz-console-saver/README.md
+
+override_dh_auto_clean:
+	dh_auto_clean --builddirectory=debian/meson-build
+	rm -rf debian/cargo-target debian/cargo-home \
+		tools/bh-console/rust/target tools/bh-console/saver/target
 
 override_dh_auto_test:
 	# The screensavers need a live Wayland compositor and GPU; the build
@@ -29,7 +86,14 @@ override_dh_auto_test:
 	diff -u assets/screensaver-chooser/presets.tsv debian/presets.tsv
 	rm -f debian/presets.tsv
 	rm -f debian/hacks.check.tsv
-	dh_auto_test
+	dh_auto_test --builddirectory=debian/meson-build
+	$(cargo_home_config)
+	# The console saver's own tests: the idle state machine, the hotplug-aware
+	# evdev watch with socketpair fds, and the poll-rate regression test (a
+	# closed device must not spin the loop faster than ~15 polls/s).
+	cd tools/bh-console/saver && \
+		CARGO_TARGET_DIR=$(CURDIR)/debian/cargo-target \
+		cargo test --locked
 
 override_dh_strip:
 	dh_strip --no-automatic-dbgsym

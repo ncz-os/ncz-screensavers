@@ -808,14 +808,27 @@ static CGColorRef orange(CGFloat a) { return CGColorCreateGenericRGB(1.0, 0.62, 
 - (void)animateOneFrame {}
 - (BOOL)hasConfigureSheet { return YES; }
 
+/* Opens the same native Settings window as the app (NCZ Black Hole.app --settings)
+ * through Settings Launcher.app, bundled in this saver: the saver runs in the
+ * system's sandboxed host, where LaunchServices drops launch arguments, so the
+ * app cannot be opened with --settings from here. Falls back to the older
+ * separate Settings app. */
 - (void)openSettings:(id)sender
 {
-    NSArray *candidates = @[ @"/Applications/NCZ Black Hole Settings.app",
-                             [NSHomeDirectory() stringByAppendingPathComponent:@"Applications/NCZ Black Hole Settings.app"] ];
-    for (NSString *path in candidates) {
-        if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
-            [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:path]];
-            break;
+    NSBundle *bundle = [NSBundle bundleForClass:[NCZBlackHoleSaverView class]];
+    NSString *launcher = [bundle pathForResource:@"Settings Launcher" ofType:@"app"];
+    if (launcher) {
+        NSWorkspaceOpenConfiguration *cfg = [NSWorkspaceOpenConfiguration configuration];
+        cfg.createsNewApplicationInstance = YES;
+        [[NSWorkspace sharedWorkspace] openApplicationAtURL:[NSURL fileURLWithPath:launcher] configuration:cfg completionHandler:nil];
+    } else {
+        NSArray *candidates = @[ @"/Applications/NCZ Black Hole Settings.app",
+                                 [NSHomeDirectory() stringByAppendingPathComponent:@"Applications/NCZ Black Hole Settings.app"] ];
+        for (NSString *path in candidates) {
+            if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
+                [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:path]];
+                break;
+            }
         }
     }
     NSWindow *sheet = [(NSButton *)sender window];
@@ -832,7 +845,7 @@ static CGColorRef orange(CGFloat a) { return CGColorCreateGenericRGB(1.0, 0.62, 
 - (NSWindow *)configureSheet
 {
     NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 420, 130) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
-    NSTextField *label = [NSTextField labelWithString:@"Colours, scenes, camera and quality are set in the\nNCZ Black Hole Settings app (in Applications)."];
+    NSTextField *label = [NSTextField labelWithString:@"Scenes, colors, camera and quality are set in the\nNCZ Black Hole Settings window."];
     label.frame = NSMakeRect(20, 60, 380, 50);
     NSButton *open = [NSButton buttonWithTitle:@"Open Settings" target:self action:@selector(openSettings:)];
     open.frame = NSMakeRect(190, 14, 120, 32);

@@ -23,6 +23,7 @@ import random
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -45,16 +46,11 @@ DEFAULTS = {
     "blackhole-telemetry": True,
     "verify-render": True,
     "gpu-offload": "auto",
-    # duration: 300 = the black hole re-rolls its whole view (scene, palette,
-    # path, seed) every five minutes, so a long-running saver is never the same
-    # picture twice (operator, 2026-10-29: "the screensaver itself should
-    # randomize every 5 minutes so that the view is never the same").
-    # randomize=everything is what makes that a NEW view rather than the same
-    # one with a different palette.
+    # Return to Cygnus before the 300-second scene relaunch resets the clock.
     "hack-options": {"blackhole_gles3": {"scene": "random",
                                          "scene-rotate": "300",
-                                         "cycle-palettes": "ember,frost,synthwave,thermal,lilac,eht",
-                                         "cycle-interval": "90",
+                                         "cycle-palettes": "cygnus,ember,frost,synthwave,thermal,lilac,eht",
+                                         "cycle-interval": "36",
                                          "palette-transition": "8"}},
     "render-scale-mode": "auto",
     "render-scale": 1.0,
@@ -71,6 +67,8 @@ DEFAULTS = {
     # every screen (the old behaviour), off = the saver covers one screen only.
     "second-screen": "data",
     "primary-output": "",
+    "hive-saver-policy": "auto",
+    "hive-saver-palette": "color",
 }
 SECOND_SCREEN_MODES = ("data", "mirror", "scene", "off")
 OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9_.:+-]{0,64}$")
@@ -87,6 +85,7 @@ INT_RANGES = {
 ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 WORD_RE = re.compile(r"^[a-z0-9_-]+$")
 EARLY_EXIT_SECONDS = 3.0
+POINTER_EXIT = "NCZ_SAVER_POINTER_EXIT"  # set for a preview: a click or movement ends the hack
 COLOR_MODES = (
     "stylized",
     "kipthorne",
@@ -156,6 +155,7 @@ CLASS_WEAK_MS = 20.0  # reference micro-benchmark at or above this: weak
 CLASS_MID_MS = 8.0  # at or above this (and below weak): mid; below: strong
 LEGACY_TIERS = {"igpu": "weak", "discrete": "strong"}
 RENAMED_IDS = {
+    "hive_gles3": "hive_shm",
     "hyprsaver_matrix_gles3": "hyprsaver_digitalrain_gles3",
     "hyprsaver_stonks_gles3": "hyprsaver_ticker_gles3",
     "hyprsaver_tesla_gles3": "hyprsaver_arccoil_gles3",
@@ -435,6 +435,7 @@ def hack_dirs():
 
 
 def find_binary(hack_id):
+    hack_id = RENAMED_IDS.get(hack_id, hack_id)
     if not ID_RE.match(hack_id):
         return None
     for d in hack_dirs():
@@ -447,7 +448,7 @@ def find_binary(hack_id):
 def known_id(hack_id, catalog):
     if os.environ.get("NCZ_SCREENSAVER_ALLOW_UNLISTED") == "1":
         return bool(ID_RE.match(hack_id))
-    return any(r["id"] == hack_id for r in catalog)
+    return any(r["id"] == RENAMED_IDS.get(hack_id, hack_id) for r in catalog)
 
 
 # --------------------------------------------------------------------------
@@ -1230,12 +1231,12 @@ def _calibrator_json(args, env, timeout):
     if not binary:
         return None, None
     try:
-        proc = subprocess.run(
+        proc = guarded_gl_call(
             [binary, *args],
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             timeout=timeout,
-            check=False,
             env=env,
             stdin=subprocess.DEVNULL,
         )
@@ -1767,6 +1768,8 @@ def load_presets(hack_id):
                     "min_class": str(data.get("min_class", "")),
                 }
             )
+    for p in out:
+        p["scene"] = preset_scene(hack_id, p["id"])
     return out
 
 
@@ -1780,6 +1783,48 @@ def preset_values(hack_id, preset):
     except (OSError, ValueError, AttributeError):
         return {}
     return {str(k): str(v) for k, v in vals.items()} if isinstance(vals, dict) else {}
+
+
+def preset_scene(hack_id, preset):
+    """The scene a preset shows (its "scene" option), "" when it leaves the scene alone."""
+    if not preset or not ID_RE.match(preset):
+        return ""
+    scene = preset_values(hack_id, preset).get("scene", "")
+    if scene:
+        return scene
+    group = short_name(hack_id)
+    path = options_dir() / "presets" / group / f"{preset}.conf"
+    try:
+        lines = path.read_text().splitlines()
+    except (OSError, ValueError):
+        return ""
+    section = ""
+    for line in (raw.strip() for raw in lines):
+        if line.startswith("["):
+            section = line
+        elif section == f"[{group}]" and line.partition("=")[0].strip() == "scene":
+            return line.partition("=")[2].strip()
+    return ""
+
+
+def settle_scene(hack_id, stored, overrides):
+    """Stored options without the loser of a preset and a different scene.
+
+    The engine would draw the scene with the mass, camera and look of an object
+    that belongs to another one. What this run asks for beats what is stored.
+    Between two stored values a named scene wins; "random" is the shipped default
+    of the settings schema, so there the preset is the choice somebody made.
+    """
+    stored = dict(stored)
+    if "preset" in overrides:
+        if "scene" not in overrides and preset_scene(hack_id, overrides["preset"]):
+            stored.pop("scene", None)
+        return stored
+    theirs = preset_scene(hack_id, stored.get("preset"))
+    scene = overrides.get("scene") or stored.get("scene")
+    if theirs and scene and scene != theirs:
+        stored.pop("scene" if scene == "random" and "scene" not in overrides else "preset", None)
+    return stored
 
 
 @functools.lru_cache(maxsize=256)
@@ -1896,7 +1941,9 @@ def hack_option_env(hack_id, settings, overrides=None):
     schema = {r["name"]: r for r in load_option_schema(hack_id)}
     if not schema:
         return {}
-    stored = dict((settings.get("hack-options") or {}).get(hack_id, {}))
+    stored = settle_scene(
+        hack_id, (settings.get("hack-options") or {}).get(hack_id, {}), overrides or {}
+    )
     # precedence: JSON preset values < stored options < per-run overrides
     values = preset_values(
         hack_id, (overrides or {}).get("preset") or stored.get("preset")
@@ -1904,7 +1951,7 @@ def hack_option_env(hack_id, settings, overrides=None):
     values.update(stored)
     if "palette" in schema and "palette" not in values:
         legacy = str(settings.get("blackhole-color-mode", "stylized"))
-        if hack_id == "blackhole_gles3" and legacy != "stylized":
+        if hack_id == "blackhole_gles3" and "blackhole-color-mode" in settings:
             values["palette"] = legacy
     # The telemetry overlay toggle also has a schema-level key (the settings page
     # writes it, and a launcher may set it without touching hack-options). Like
@@ -1942,13 +1989,12 @@ def hack_option_env(hack_id, settings, overrides=None):
         except ValueError as exc:
             log(f"{hack_id}: ignoring option {name}={value!r}: {exc}")
     # Pinning (amendment 2026-10-05): a value the user stored per saver, an
-    # explicit per-run override, the legacy global colour mode when it is not
-    # the vendor default, or an option already in the environment is pinned;
+    # explicit per-run override, the legacy global color mode when it is not
+    # the unpin sentinel, or an option already in the environment is pinned;
     # an engine's randomize roll must never overwrite it (precedence
     # env/CLI > pinned stored > rolled > engine default). The engine also pins
-    # its own --option= flags. The reference is the literal "stylized" (the
-    # vendor default), not the compiled schema default, so shipping a Cygnus
-    # default still pins Cygnus.
+    # its own --option= flags. Stylized still permits an explicit randomize
+    # roll, but has to be sent now that the public engine defaults to Thorne.
     pinned = {n for n in stored if n in schema}
     pinned.update(n for n in (overrides or {}) if n in schema)
     if hack_id == "blackhole_gles3" and "palette" in schema and str(
@@ -2150,6 +2196,20 @@ def build_child_env(
         )
         if socks:
             env["WAYLAND_DISPLAY"] = "wayland-0" if "wayland-0" in socks else socks[0]
+    if hive_software(hack_id):
+        env.pop("NCZ_FEED_SOCKET", None)
+        env.pop("NCZ_HIVE_STATUS_ONLY", None)
+        if hack_id == HIVE_STATUS_ONLY:
+            env["NCZ_HIVE_STATUS_ONLY"] = "1"
+        env["NCZ_HIVE_PALETTE"] = hive_palette(settings)
+        if not env.get("NCZ_HIVE_URL"):
+            url = hive_bus_url()
+            if url:
+                env["NCZ_HIVE_URL"] = url
+        for name in list(env):
+            if any(w in name.lower() for w in SECRET_WORDS):
+                del env[name]
+        return env
     for name, val in find_compositor_environ(proc_root).items():
         if is_gpu_var(name) and name not in env:
             env[name] = val
@@ -2245,18 +2305,21 @@ def frame_is_black(ppm):
     return lit / total < 0.005
 
 
-def grab_frame_is_black(env):
+def grab_frame_is_black(env, guard):
     grim = shutil.which("grim")
     if not grim:
         return False
     try:
-        proc = subprocess.run(
+        proc = guarded_gl_call(
             [grim, "-t", "ppm", "-s", "0.05", "-"],
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             timeout=10,
-            check=False,
             env=env,
+            guard=guard,
         )
+    except HiveRestricted:
+        raise
     except (OSError, subprocess.TimeoutExpired):
         return False
     if proc.returncode != 0:
@@ -2439,6 +2502,214 @@ def set_pdeathsig():
 # --------------------------------------------------------------------------
 # Supervisor
 # --------------------------------------------------------------------------
+# --- Hive worker guard ----------------------------------------------------
+HIVE_SAVER = "hive_shm"
+HIVE_STATUS_ONLY = "hive-status"  # Internal selection, served by hive_shm without bus data
+HIVE_POLICY_VALUES = ("auto", "always", "off")
+HIVE_MARKERS = ("hive-build-busy", "hive-claimed-job", "hive-worker-busy")
+HIVE_WORKER_UNIT = "ncz-hive-worker.service"
+HIVE_PROBE_INTERVAL = 1.0
+HIVE_PROBE_TIMEOUT = 1.0
+
+
+def hive_policy(settings=None):
+    for value in (os.environ.get("NCZ_HIVE_SAVER_POLICY"),
+                  settings.get("hive-saver-policy") if settings is not None else None,
+                  os.environ.get("NCZ_SAVER_PREF")):
+        v = str(value or "").strip().lower()
+        if v in HIVE_POLICY_VALUES:
+            return v
+    return "auto"
+
+
+def hive_markers_clear():
+    # /run/ncz is shared by the worker and graphical users. The session
+    # directory also carries markers on single-user installations.
+    configured = os.environ.get("NCZ_HIVE_RUNTIME_DIR")
+    roots = {"/run/ncz", os.environ.get("XDG_RUNTIME_DIR"), configured}
+    for root in roots - {None, ""}:
+        try:
+            if not stat.S_ISDIR(Path(root).stat().st_mode):
+                return False
+        except FileNotFoundError:
+            if root == configured:
+                return False
+            continue
+        except OSError:
+            return False
+        for name in HIVE_MARKERS:
+            try:
+                (Path(root) / name).lstat()
+                return False
+            except FileNotFoundError:
+                continue
+            except OSError:
+                return False
+    return True
+
+
+def hive_worker_service_command():
+    if not os.environ.get("NCZ_HIVE_NO_SYSTEMCTL"):
+        return ["systemctl", "show", "--property=LoadState,ActiveState", HIVE_WORKER_UNIT]
+    return None
+
+
+class HiveGuard:
+    """Only a successful inactive/absent unit check can authorize GL.
+
+    An active service may be doing work before its marker is visible. Keep
+    the last answer while refreshing it. Markers are checked on every call.
+    """
+    def __init__(self):
+        self.probe = None
+        self.deadline = 0.0
+        self.check_at = 0.0
+        self.service_clear = False
+
+    def restricted(self):
+        now = time.monotonic()
+        clear = hive_markers_clear()
+        if not clear:
+            self.service_clear = False
+            self.check_at = 0.0
+        if self.probe is not None:
+            status = self.probe.poll()
+            if self.deadline and (not clear or now >= self.deadline):
+                # An observed marker invalidates any earlier probe. Back off
+                # for timeouts only, so the next clear check can probe again.
+                self.service_clear = False
+                if clear:
+                    self.check_at = now + HIVE_PROBE_INTERVAL
+                self.deadline = 0.0
+                if status is None:
+                    self.probe.kill()
+            if status is not None:
+                with self.probe.stdout as out:
+                    states = set(out.read().splitlines()) if self.deadline else set()
+                inactive = {b"ActiveState=inactive"}
+                known_inactive = any(states == inactive | {load} for load in
+                    (b"LoadState=loaded", b"LoadState=not-found", b"LoadState=masked"))
+                self.service_clear = status == 0 and now < self.deadline and known_inactive
+                self.probe = None
+        if clear and now >= self.check_at and self.probe is None:
+            command = hive_worker_service_command()
+            self.check_at = now + HIVE_PROBE_INTERVAL
+            try:
+                if command:
+                    self.probe = subprocess.Popen(command, stdin=subprocess.DEVNULL,
+                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                    self.deadline = now + HIVE_PROBE_TIMEOUT
+                else:
+                    self.service_clear = False
+            except OSError:
+                self.service_clear = False
+        return not clear or not self.service_clear
+
+    def wait_initial(self):
+        restricted = self.restricted()
+        while restricted and self.probe is not None and self.deadline:
+            time.sleep(0.02)
+            restricted = self.restricted()
+            if time.monotonic() >= self.deadline:
+                break
+        return restricted
+
+    def close(self):
+        if self.probe is not None:
+            self.probe.kill()
+            self.probe.wait()
+            self.probe.stdout.close()
+            self.probe = None
+
+
+def hive_software(hack_id):
+    return hack_id in (HIVE_SAVER, HIVE_STATUS_ONLY)
+
+
+def hive_prefer_saver(chosen, settings, restricted, explicit=False):
+    """Select a software fallback independently of the display preference."""
+    chosen = RENAMED_IDS.get(chosen, chosen)
+    policy = hive_policy(settings)
+    if restricted:
+        if hive_software(chosen):
+            return chosen
+        return HIVE_STATUS_ONLY if policy == "off" else HIVE_SAVER
+    if policy == "always" and not explicit:
+        return HIVE_SAVER
+    return chosen
+
+
+def guarded_gl_call(argv, *, timeout, guard=None, **kwargs):
+    """Run a bounded foreground GL task and stop it if the host starts work."""
+    own_guard = guard is None
+    guard = guard or HiveGuard()
+    proc = None
+    try:
+        restricted = guard.wait_initial() if own_guard else guard.restricted()
+        if restricted:
+            raise HiveRestricted("Hive worker status requires a software renderer")
+        proc = subprocess.Popen(argv, start_new_session=True, **kwargs)
+        end = time.monotonic() + timeout
+        while True:
+            if guard.restricted():
+                raise HiveRestricted("Hive worker status requires a software renderer")
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(argv, timeout)
+            try:
+                out, err = proc.communicate(timeout=min(remaining, 0.1))
+                return subprocess.CompletedProcess(argv, proc.returncode, out, err)
+            except subprocess.TimeoutExpired:
+                continue
+    finally:
+        if proc is not None and proc.poll() is None:
+            terminate_group(proc.pid, grace=0, child=proc)
+        if proc is not None:
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    stream.close()
+        if own_guard:
+            guard.close()
+
+
+HIVE_PALETTES = ("color", "phosphor", "amber", "mono")
+
+
+def hive_palette(settings=None):
+    """The resolved Hive data screen palette: NCZ_HIVE_PALETTE when set and
+    valid, else the dconf key dev.ncz.screensaver hive-saver-palette, else
+    color. An unknown value falls back to color so the screen is never
+    unreadable."""
+    v = (os.environ.get("NCZ_HIVE_PALETTE") or "").strip().lower()
+    if v in HIVE_PALETTES:
+        return v
+    if settings is not None:
+        v = str(settings.get("hive-saver-palette", "") or "").strip().lower()
+        if v in HIVE_PALETTES:
+            return v
+    return "color"
+
+
+def hive_bus_url(path=None):
+    """The fleet's bus address from the site file, or "" when none is set.
+    There is no built-in default."""
+    path = path or os.environ.get("NCZ_HIVE_CONF", "/etc/ncz/hive-saver.conf")
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                key, sep, value = line.strip().partition("=")
+                value = value.strip().strip("\"'")
+                if sep and key == "NCZ_HIVE_URL" and value:
+                    return value
+    except (OSError, UnicodeError):
+        pass
+    return ""
+
+
+class HiveRestricted(PermissionError):
+    """The last check before spawning a GL saver denied authorization."""
+
+
 class Supervisor:
     def __init__(self, args, settings, catalog):
         self.args = args
@@ -2449,6 +2720,7 @@ class Supervisor:
         self.child = None
         self.extras = []  # second-screen helpers: dicts name, role, proc, began, restarts
         self.child_hack = None
+        self.hive_guard = HiveGuard()
         self.stop_requested = False
         self.last_hack = None
         self.playlist_index = 0
@@ -2459,6 +2731,7 @@ class Supervisor:
         if args.hack and getattr(args, "option", None):
             self.overrides[args.hack] = parse_option_args(args.option)
         self.mode = "one" if args.hack else settings["mode"]
+        self.hive_fallback = False
         self.min_cycle = 1 if os.environ.get("NCZ_SCREENSAVER_MIN_CYCLE") else 5
 
     def write_state(self, rotates_at=None):
@@ -2479,8 +2752,17 @@ class Supervisor:
 
     def pick(self):
         s = self.settings
-        if self.args.hack:
-            return self.args.hack
+        restricted = self.hive_guard.restricted()
+        fallback = hive_prefer_saver(self.args.hack, s, restricted, explicit=bool(self.args.hack))
+        self.hive_fallback = (restricted and hive_software(fallback)
+            and not hive_software(RENAMED_IDS.get(self.args.hack, self.args.hack))
+            and hive_policy(s) != "always")
+        chosen = fallback or self._pick_mode(s)
+        return RENAMED_IDS.get(chosen, chosen)
+
+    def _pick_mode(self, s):
+        # pick() handles an explicit --hack before this; the mode is what the
+        # settings ask for.
         if self.mode == "one":
             return s["hack-id"]
         if self.mode == "playlist":
@@ -2527,7 +2809,8 @@ class Supervisor:
         return env
 
     def launch(self, hack_id, offload=None):
-        binary = find_binary(hack_id)
+        software = hive_software(hack_id)
+        binary = find_binary(HIVE_SAVER if software else hack_id)
         if not binary:
             log(f"{hack_id}: no executable found")
             return None
@@ -2544,11 +2827,15 @@ class Supervisor:
             mirror = self.settings.get("second-screen") == "mirror"
             dual = any(r == "data" for _, r in plan[1:])
             env = self.second_screen_env(hack_id, env, plan[0][0], "scene", session, seed, mirror, dual)
+        if not software and self.hive_guard.restricted():
+            raise HiveRestricted
         child = self.spawn(binary, env)
         self.stop_extras()
         for name, role in plan[1:]:
             xenv = build_child_env(hack_id, self.settings, offload=None, options=self.overrides.get(hack_id))
             xenv = self.second_screen_env(hack_id, xenv, name, role, session, seed, mirror)
+            if self.hive_guard.restricted():
+                break
             try:
                 proc = self.spawn(binary, xenv)
             except OSError as exc:
@@ -2578,9 +2865,18 @@ class Supervisor:
             if x["restarts"] >= 3:
                 x["proc"] = None
                 continue
+            if self.hive_guard.restricted():
+                break
             x["restarts"] += 1
             log(f"second screen {x['name']} exited with status {code}; restarting ({x['restarts']}/3)")
-            x["proc"] = self.spawn(x["binary"], x["env"])
+            try:
+                x["proc"] = self.spawn(x["binary"], x["env"])
+            except OSError as exc:
+                # Same as the first start: a helper that cannot be spawned is
+                # dropped, it never takes the supervisor down with it.
+                log(f"second screen {x['name']} could not restart: {exc}")
+                x["proc"] = None
+                continue
             x["began"] = now
         return False
 
@@ -2591,18 +2887,30 @@ class Supervisor:
             self.child = None
             self.child_hack = None
 
+    def kill_renderers(self):
+        # Signal every output before waiting for any child to reap.
+        for child in [self.child, *(x["proc"] for x in self.extras)]:
+            if child is not None:
+                with contextlib.suppress(OSError):
+                    os.killpg(child.pid, signal.SIGKILL)
+
     def run_one(self, hack_id, deadline):
         """Run one hack until it ends, rotation is due or a stop arrives.
 
         Returns "failed", "rotate", "ended" or "stop".
         """
-        plan = (
-            display_plan(self.settings)
-            if hack_id in self.no_offload
-            else plan_for(hack_id, self.settings)
-        )
-        offload = plan["offload"]
-        self.child = self.launch(hack_id, offload=plan)
+        software = hive_software(hack_id)
+        if software:
+            plan = None
+        elif hack_id in self.no_offload:
+            plan = display_plan(self.settings)
+        else:
+            plan = plan_for(hack_id, self.settings)
+        offload = plan and plan["offload"]
+        try:
+            self.child = self.launch(hack_id, offload=plan)
+        except HiveRestricted:
+            return "hive"
         if self.child is None:
             self.failures.fail(hack_id)
             return "failed"
@@ -2610,13 +2918,13 @@ class Supervisor:
         self.last_hack = hack_id
         began = time.monotonic()
         cycle = None
-        if not self.args.hack and self.mode in ("random", "playlist"):
+        if not self.hive_fallback and not self.args.hack and self.mode in ("random", "playlist"):
             cycle = max(self.min_cycle, int(self.settings["cycle-delay"]))
         rotates_at = time.time() + cycle if cycle else None
         self.write_state(rotates_at)
         verify_at = began + float(os.environ.get("NCZ_SCREENSAVER_VERIFY_DELAY", "4"))
         verified = (
-            not self.settings.get("verify-render", True) or hack_id in self.verified
+            software or not self.settings.get("verify-render", True) or hack_id in self.verified
         )
         cleared = False
         while True:
@@ -2626,10 +2934,17 @@ class Supervisor:
             if deadline is not None and now >= deadline:
                 self.stop_requested = True
                 return "stop"
+            restricted = self.hive_guard.restricted()
+            if restricted and not software:
+                self.kill_renderers()
+                return "hive"
+            if not restricted and self.hive_fallback:
+                return "hive"
             code = self.child.poll()
             if code is not None:
                 self.child = None
-                if code == 0 and now - began >= EARLY_EXIT_SECONDS:
+                early = 1.0 if os.environ.get(POINTER_EXIT) == "1" else EARLY_EXIT_SECONDS
+                if code == 0 and (software or now - began >= early):
                     return "ended"  # the hack quit by itself, e.g. a key press
                 if code == GUARD_EXIT:
                     log(
@@ -2654,7 +2969,13 @@ class Supervisor:
                 cleared = True
             if not verified and now >= verify_at:
                 verified = True
-                if grab_frame_is_black(build_child_env(hack_id, self.settings)):
+                try:
+                    black = grab_frame_is_black(
+                        build_child_env(hack_id, self.settings), self.hive_guard)
+                except HiveRestricted:
+                    self.kill_renderers()
+                    return "hive"
+                if black:
                     log(f"{hack_id} rendered an all-black frame")
                     self.failures.fail(hack_id)
                     self.stop_child()
@@ -2685,10 +3006,10 @@ class Supervisor:
         for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             signal.signal(sig, lambda *_: setattr(self, "stop_requested", True))
         try:
-            # state.json first, so that a stop during the calibration below is delivered
+            # state.json first, so a stop during the startup check is delivered.
             self.write_state(None)
-            if not self.args.hack:
-                self.calibrate()
+            self.hive_guard.wait_initial()
+            calibrated = False
             while not self.stop_requested:
                 hack = self.pick()
                 if not hack:
@@ -2702,6 +3023,9 @@ class Supervisor:
                 # <hack> --dump-schema probe).
                 self.child_hack = hack
                 self.write_state(None)
+                if not calibrated and not self.args.hack and not hive_software(hack):
+                    calibrated = True
+                    self.calibrate()
                 result = self.run_one(hack, deadline)
                 self.stop_child()
                 if result == "failed":
@@ -2716,6 +3040,7 @@ class Supervisor:
             return 0
         finally:
             self.stop_child()
+            self.hive_guard.close()
             with contextlib.suppress(OSError):
                 (self.rt / "state.json").unlink()
 
@@ -2741,6 +3066,7 @@ def cmd_start(args):
     settings, _ = load_settings()
     catalog = load_catalog()
     if args.hack:
+        args.hack = RENAMED_IDS.get(args.hack, args.hack)
         if not ID_RE.match(args.hack) or not known_id(args.hack, catalog):
             log(f"unknown hack {args.hack}")
             return 1
@@ -2920,6 +3246,8 @@ def cmd_preview(args):
     args.idle = False
     args.force = True
     args.foreground = False
+    # No idle service watches a preview, so the hack ends itself on pointer input.
+    os.environ[POINTER_EXIT] = "1"
     return cmd_start(args)
 
 
@@ -2997,14 +3325,13 @@ def render_still(
     # capture mode writes its own framebuffer, so nothing flashes or takes focus.
     env["NCZ_HARNESS_HEADLESS"] = size
     try:
-        proc = subprocess.run(
+        proc = guarded_gl_call(
             [binary],
             env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             timeout=timeout,
-            check=False,
         )
     except subprocess.TimeoutExpired:
         with contextlib.suppress(OSError):
@@ -3185,7 +3512,14 @@ def cmd_set_option(args):
         raise SystemExit(f"invalid value for {args.name}: {exc}") from None
     settings, _ = load_settings()
     stored = stored_options(settings)
-    stored.setdefault(args.hack, {})[args.name] = value
+    mine = stored.setdefault(args.hack, {})
+    mine[args.name] = value
+    # The last choice between a scene and a preset with another scene wins.
+    theirs = preset_scene(args.hack, mine.get("preset"))
+    if args.name == "preset" and theirs:
+        mine.pop("scene", None)
+    elif args.name == "scene" and theirs and theirs != value:
+        mine.pop("preset", None)
     return cmd_set("hack-options", stored)
 
 

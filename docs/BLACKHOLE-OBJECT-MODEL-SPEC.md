@@ -28,7 +28,7 @@ Audit of the current state (package line 708b8440):
    candidate, or artistic. A depiction detail that is chosen for display is labelled artistic.
 3. No number is invented. Values that cannot be traced to a primary source are omitted, not guessed.
 4. Physical limits are enforced in code, not left to the preset author.
-5. US spelling, plain wording, no exploit or marketing language.
+5. US spelling, plain wording, no marketing language.
 
 ## 3. Scale model
 

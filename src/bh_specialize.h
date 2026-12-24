@@ -155,6 +155,15 @@ double bhsp_min_gain(void);
 int bhsp_gate_pass(double gen_ms, double var_ms, double min_gain);
 /* Arithmetic mean of n samples (0 when n <= 0 or xs is NULL). */
 double bhsp_mean(const double *xs, int n);
+/* Median of n samples, at most BHSP_TRIAL_N (0 when n <= 0 or xs is NULL).
+ * The trial compares medians: one stall must not decide it. */
+#define BHSP_TRIAL_N 30
+double bhsp_median(const double *xs, int n);
+/* First trials a variant gets before the generic program is kept for good. */
+#define BHSP_TRIALS 3
+/* The gain asked of a first variant after `earlier` trials without one: a third
+ * of min_gain on a retry. A gain that several trials agree on is no noise. */
+double bhsp_trial_gain(double min_gain, int earlier);
 
 /* ---- the variant cache hash ----------------------------------------------- */
 

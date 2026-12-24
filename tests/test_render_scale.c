@@ -47,8 +47,98 @@ static int run(NczRenderScale *c, unsigned long frames, unsigned long *applied) 
     return changes;
 }
 
+/* Work time of a scene that costs `half` ms at scale 0.5, all of it by pixel. */
+static double settle(NczRenderScale *c, double half, unsigned long *f, int frames, int *changes) {
+    if (changes) *changes = 0;
+    for (int i = 0; i < frames; i++) {
+        double k = ncz_render_scale_value(c) / 0.5;
+        if (ncz_render_scale_update(c, half * k * k, ++*f) && changes) ++*changes;
+    }
+    double k = ncz_render_scale_value(c) / 0.5;
+    return half * k * k;
+}
+
+static void test_reserve(void) {
+    NczRenderScale c;
+    unsigned long f = 0;
+    int moved;
+    /* A Mac: 14.5 ms of work, comfort at half size, 26 ms in reserve. */
+#define MAC(at) do { ncz_render_scale_init(&c, at, NCZ_RENDER_SCALE_MIN, 1.0, 14.5, NCZ_RENDER_REALLOC_FRAMES, NCZ_RENDER_WARMUP_FRAMES); \
+        ncz_render_scale_reserve(&c, 0.5, 26.0); f = 0; } while (0)
+    /* Between the two targets: half size is kept, 60 a second is not worth more. */
+    MAC(1.0);
+    settle(&c, 20.0, &f, 2000, NULL);
+    CHECKF(fabs(ncz_render_scale_value(&c) - 0.5) < 1e-9, "20 ms at half size settled at %.4f", ncz_render_scale_value(&c));
+    /* Beyond the reserve: below half size, and 30 a second holds. */
+    MAC(1.0);
+    double ms = settle(&c, 40.0, &f, 2000, NULL);
+    CHECKF(ncz_render_scale_value(&c) < 0.5 && ms < 30.0, "40 ms scene: scale %.4f, %.1f ms", ncz_render_scale_value(&c), ms);
+    settle(&c, 40.0, &f, 1000, &moved);
+    CHECK(moved == 0);
+    /* The load goes away: back to half size and above. */
+    settle(&c, 8.0, &f, 2000, NULL);
+    CHECKF(ncz_render_scale_value(&c) > 0.55, "no recovery: %.4f", ncz_render_scale_value(&c));
+    /* A scene far too heavy stops at the floor. */
+    MAC(1.0);
+    settle(&c, 400.0, &f, 2000, NULL);
+    CHECK(fabs(ncz_render_scale_value(&c) - NCZ_RENDER_SCALE_MIN) < 1e-9);
+    /* Without a reserve nothing changes: the normal target goes to the floor. */
+    ncz_render_scale_init(&c, 1.0, NCZ_RENDER_SCALE_MIN, 1.0, 14.5, 30, 120);
+    f = 0;
+    settle(&c, 20.0, &f, 2000, NULL);
+    CHECK(ncz_render_scale_value(&c) < 0.47);
+
+    /* Heat: a ceiling at once, control below it, and the old size afterwards. */
+    MAC(0.9);
+    CHECK(ncz_render_scale_limit(&c, 0.7) == 1);
+    CHECK(ncz_render_scale_value(&c) <= 0.7 + 1.0 / 64.0);
+    CHECK(ncz_render_scale_limit(&c, 0.7) == 0);
+    CHECK(ncz_render_scale_limit(&c, 1.0) == 1);
+    CHECK(fabs(ncz_render_scale_value(&c) - 0.90625) < 1e-9);
+    CHECK(ncz_render_scale_limit(&c, 0.7) == 1);
+    settle(&c, 40.0, &f, 2000, NULL);
+    CHECKF(ncz_render_scale_value(&c) < 0.5, "a warm machine kept %.4f", ncz_render_scale_value(&c));
+    settle(&c, 1.0, &f, 3000, NULL);
+    CHECK(ncz_render_scale_value(&c) <= 0.7 + 1.0 / 64.0);
+    /* Held small while a shader is built, then let go: back to the size the
+     * frames leave room for, not to a start size the scene cannot hold. */
+    MAC(0.6);
+    CHECK(ncz_render_scale_limit(&c, 0.0) == 1);
+    CHECK(fabs(ncz_render_scale_value(&c) - NCZ_RENDER_SCALE_MIN) < 1e-9);
+    for (int i = 0; i < 60; i++) ncz_render_scale_update(&c, 12.4, ++f);
+    CHECK(ncz_render_scale_limit(&c, 1.0) == 1);
+    CHECKF(fabs(ncz_render_scale_value(&c) - 0.5) < 1e-9, "let go at %.4f", ncz_render_scale_value(&c));
+    MAC(0.6);
+    ncz_render_scale_limit(&c, 0.0);
+    for (int i = 0; i < 60; i++) ncz_render_scale_update(&c, 3.0, ++f);
+    ncz_render_scale_limit(&c, 1.0);
+    CHECKF(fabs(ncz_render_scale_value(&c) - 0.59375) < 1e-9, "let go at %.4f", ncz_render_scale_value(&c));
+#undef MAC
+
+    /* Late frames: one is a hitch, a run of them is load. */
+    int late = 0;
+    CHECK(ncz_render_frame_load(&late, 20.0, 33.3, 40.0) == 20.0);
+    CHECK(ncz_render_frame_load(&late, 20.0, 60.0, 40.0) == 20.0);
+    CHECK(fabs(ncz_render_frame_load(&late, 20.0, 50.0, 40.0) - 40.0) < 1e-9);
+    CHECK(ncz_render_frame_load(&late, 45.0, 50.0, 40.0) == 45.0);
+    for (int i = 0; i < 6; i++) CHECK(ncz_render_frame_load(&late, 20.0, 33.3, 40.0) == 20.0);
+    CHECK(late == 0);
+
+    /* The rest starts at nothing, never shrinks and is never above half. */
+    CHECK(ncz_render_rest_ms(33.0, 33.0, 100.0) == 0.0);
+    CHECK(fabs(ncz_render_rest_ms(34.0, 33.0, 100.0) - 2.0) < 1e-9);
+    double before = 0.0;
+    for (double b = 20.0; b < 400.0; b += 0.5) {
+        double r = ncz_render_rest_ms(b, 33.0, 100.0);
+        CHECK(r >= before && r <= 0.5 * b && r <= 100.0);
+        before = r;
+    }
+    CHECK(before == 100.0);
+}
+
 int main(void) {
     NczRenderScale c;
+    test_reserve();
 
     /* ---- 1. converges to the pacer target ---------------------------- */
     ncz_render_scale_init(&c, 1.0, NCZ_RENDER_SCALE_MIN, 1.0,

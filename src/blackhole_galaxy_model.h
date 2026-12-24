@@ -28,17 +28,17 @@ BH_GAL_LOCAL float bhg_random(float seed, float key) { \
     return bhg_hash(seed*.017, key+seed*.011); \
 } \
 BH_GAL_LOCAL int bhg_arms(int kind) { \
-    return kind==0 || kind==2 || kind==7 || kind==8 ? 2 : 0; \
+    return kind==9 ? 4 : kind==0 || kind==2 || kind==7 || kind==8 || kind==10 || kind==11 ? 2 : 0; \
 } \
 BH_GAL_LOCAL int bhg_segments(int kind) { return kind==1 ? 7 : 0; } \
-BH_GAL_LOCAL float bhg_start(int kind) { return kind==2 ? .93 : .55; } \
+BH_GAL_LOCAL float bhg_start(int kind) { return kind==2 || kind==11 ? 1.18 : kind==10 ? .78 : .55; } \
 BH_GAL_LOCAL float bhg_winding(float seed) { return bhg_random(seed, 4.) < .5 ? -1. : 1.; } \
 BH_GAL_LOCAL float bhg_log_radius(int kind, float r) { \
     return log(bhg_clamp(r,.35,6.)/bhg_start(kind)); \
 } \
 BH_GAL_LOCAL float bhg_slope(int kind, float seed) { \
     float t = bhg_random(seed, 2.); \
-    return kind==2 ? 3.65+.95*t : kind==8 || kind==1 ? 2.40+.47*t : 2.75+1.05*t; \
+    return kind==2 || kind==11 ? 3.08+.57*t : kind==8 || kind==1 ? 2.40+.47*t : kind==9 ? 3.35+.45*t : 2.28+.99*t; \
 } \
 BH_GAL_LOCAL float bhg_pitch(int kind, float seed, float r) { \
     return atan(1./(bhg_slope(kind,seed)+.16*bhg_log_radius(kind,r))); \
@@ -48,8 +48,9 @@ BH_GAL_LOCAL float bhg_wrap(float a) { \
 } \
 BH_GAL_LOCAL float bhg_angle(int kind, float seed, float r, int arm) { \
     float q = bhg_log_radius(kind,r); \
-    float phase = kind==2 ? 0. : 6.2831853*bhg_random(seed,7.); \
+    float phase = kind==2 || kind==10 || kind==11 ? 0. : 6.2831853*bhg_random(seed,7.); \
     float offset = arm==0 ? 0. : 3.14159265+(kind==2 ? 0. : .28*(bhg_random(seed,9.)-.5)); \
+    if(kind==9)offset=BH_GAL_FLOAT(arm)*1.5707963+.20*(bhg_random(seed,30.+BH_GAL_FLOAT(arm))-.5); \
     return phase+offset+bhg_winding(seed)*q*(bhg_slope(kind,seed)+.08*q); \
 } \
 BH_GAL_LOCAL float bhg_bell(float x) { return exp(-x*x); } \
@@ -60,8 +61,8 @@ BH_GAL_LOCAL float bhg_old_disk(float r, float arm) { \
 BH_GAL_LOCAL float bhg_young_ridge(float across, float width) { \
     return bhg_bell((across-.64*width)/(.76*width)); \
 } \
-BH_GAL_LOCAL float bhg_dust_ridge(float across, float width) { \
-    return bhg_bell((across+.49*width)/(.32*width)); \
+BH_GAL_LOCAL float bhg_dust_ridge(float across, float width, float compression) { \
+    return bhg_bell((across+.49*width)/(.39*width*compression)); \
 } \
 BH_GAL_LOCAL float bhg_mix(float a, float b, float t) { return a+(b-a)*t; } \
 BH_GAL_LOCAL float bhg_noise(float x, float y) { \
@@ -103,11 +104,13 @@ BH_GAL_LOCAL BhGalaxyPopulation bhg_add_arm(BhGalaxyPopulation p, float seed, fl
                bhg_smooth(.75,1.7,across/width)*(1.-bhg_smooth(2.,4.2,across/width))* \
                bhg_smooth(.65,.88,featherNoise)*bhg_smooth(.02,.16,run)*(1.-bhg_smooth(.84,.98,run)); \
     float ridge=bhg_young_ridge(across,width); \
-    float knots=1.35*bhg_knot(x*1.75+53.,y*.56+53.)+.9*pow(gas,9.); \
+    float knots=1.6*bhg_knot(x*1.75+53.,y*.56+53.)+1.1*pow(gas,9.); \
     p.oldDisk+=strength*bhg_bell(across/(2.25*width)); \
     p.young+=strength*((.045+1.1*pow(gas,1.45))*ridge*(.10+.90*gap)+.36*split+.25*feather); \
     p.hii+=strength*knots*(ridge*gap+.22*split+.17*feather); \
-    p.dust+=strength*(.13+.48*gas)*bhg_dust_ridge(across,width)*(.35+.65*gap); \
+    float compression=.56+.95*bhg_smooth(.21,.84,ripple); \
+    float lane=bhg_dust_ridge(across,width,compression); \
+    p.dust+=strength*(.18+.62*gas)*lane*(.21+.79*gap); \
     return p; \
 } \
 BH_GAL_LOCAL BhGalaxyPopulation bhg_population(int kind, float seed, float r, float a) { \
@@ -115,10 +118,10 @@ BH_GAL_LOCAL BhGalaxyPopulation bhg_population(int kind, float seed, float r, fl
     float start=bhg_start(kind); \
     if(r>start && bhg_arms(kind)>0){ \
         float normal=sin(bhg_pitch(kind,seed,r)); \
-        float mask=bhg_smooth(start,start+.31,r); \
-        for(int arm=0;arm<2;arm++){ \
+        float mask=bhg_smooth(start,start+(kind==2||kind==11?.11:.31),r); \
+        for(int arm=0;arm<bhg_arms(kind);arm++){ \
             float across=-bhg_winding(seed)*bhg_wrap(a-bhg_angle(kind,seed,r,arm))*r*normal; \
-            float width=.075+.035*r; \
+            float width=(.075+.035*r)*(kind==9?.70:1.); \
             float taper=1.-bhg_smooth(4.5,5.5,BH_GAL_ABS(across)/width); \
             if(taper>0.)p=bhg_add_arm(p,seed,across,r/normal,width,mask*taper*(arm==0?1.:.78),BH_GAL_FLOAT(arm+1)); \
         } \
@@ -140,7 +143,9 @@ BH_GAL_LOCAL BhGalaxyPopulation bhg_population(int kind, float seed, float r, fl
         float jitter=bhg_random(seed,13.)*75.; \
         float gas=bhg_cloud(r*cos(a)*4.+jitter,r*sin(a)*4.+jitter); \
         float ridge=kind==6?bhg_bell((r-1.64-.12*(gas-.5))/.16):bhg_smooth(.39,.72,gas); \
-        p.oldDisk=ridge*.68; p.young=ridge*gas*.33; p.hii=ridge*pow(gas,8.)*2.; p.dust=ridge*gas*.22; \
+        /* Ring (kind 6): HII knots doubled (x4 vs x2) so the star-forming ring */ \
+        /* shows pink knots and a bluer arm, lifting arm B/R toward the .83 target. */ \
+        p.oldDisk=ridge*.68; p.young=ridge*gas*.33; p.hii=ridge*pow(gas,8.)*(kind==6?4.:2.); p.dust=ridge*gas*.22; \
     } \
     float edge=bhg_edge(r), envelope=exp(-r*.82)*edge; \
     p.young*=envelope*.91; p.hii*=envelope*.49; p.dust*=exp(-r*.23)*edge; \
@@ -148,6 +153,8 @@ BH_GAL_LOCAL BhGalaxyPopulation bhg_population(int kind, float seed, float r, fl
     if(kind==3)p.oldDisk*=.78; \
     if(kind==4)p.oldDisk=0.; \
     if(kind==5)p.oldDisk*=.60; \
+    /* Ring (kind 6): dim the old disk to .70 so the blue ring, not a red bulge, dominates. */ \
+    if(kind==6)p.oldDisk*=.70; \
     return p; \
 } \
 BH_GAL_LOCAL float bhg_rgb(float oldDisk, float young, float hii, float bulge, \
@@ -155,13 +162,13 @@ BH_GAL_LOCAL float bhg_rgb(float oldDisk, float young, float hii, float bulge, \
     return oldDisk*oldColor+young*youngColor+hii*hiiColor+bulge*bulgeColor; \
 } \
 BH_GAL_LOCAL float bhg_red(BhGalaxyPopulation p, float bulge) { \
-    return bhg_rgb(p.oldDisk,p.young,p.hii,bulge,1.,.56,1.,1.); \
+    return bhg_rgb(p.oldDisk,p.young,p.hii,bulge,1.,.48,1.,1.); \
 } \
 BH_GAL_LOCAL float bhg_green(BhGalaxyPopulation p, float bulge) { \
-    return bhg_rgb(p.oldDisk,p.young,p.hii,bulge,.91,.74,.56,.72); \
+    return bhg_rgb(p.oldDisk,p.young,p.hii,bulge,.91,.70,.45,.68); \
 } \
 BH_GAL_LOCAL float bhg_blue(BhGalaxyPopulation p, float bulge) { \
-    return bhg_rgb(p.oldDisk,p.young,p.hii,bulge,.76,1.,.68,.43); \
+    return bhg_rgb(p.oldDisk,p.young,p.hii,bulge,.76,1.,.60,.38); \
 } \
 BH_GAL_LOCAL float bhg_extinction(float dust, float cosineInclination, float band) { \
     float path = 1./sqrt(.04+.96*cosineInclination*cosineInclination); \

@@ -105,6 +105,22 @@ double bhsp_mean(const double *xs, int n) {
     return s / (double)n;
 }
 
+double bhsp_trial_gain(double min_gain, int earlier) {
+    return earlier > 0 ? min_gain / 3. : min_gain;
+}
+
+double bhsp_median(const double *xs, int n) {
+    double v[BHSP_TRIAL_N];
+    if (!xs || n <= 0) return 0.;
+    if (n > BHSP_TRIAL_N) n = BHSP_TRIAL_N;
+    for (int i = 0; i < n; i++) {
+        int k = i;
+        for (; k > 0 && v[k - 1] > xs[i]; k--) v[k] = v[k - 1];
+        v[k] = xs[i];
+    }
+    return n & 1 ? v[n / 2] : .5 * (v[n / 2 - 1] + v[n / 2]);
+}
+
 /* ---- values ------------------------------------------------------------- */
 
 void bhsp_table_init(BhspTable *t) { memset(t, 0, sizeof *t); }
@@ -186,13 +202,14 @@ int bhsp_fmt_int(int32_t x, char out[32]) {
  * galaxy-zoom keeps the zoom. Arrays (u_holes, u_shear_phase,
  * u_palette_data), samplers and structs are never baked regardless. */
 static const char *const COMMON[] = {
+    "u_fold", "u_disk_exposure",
     "u_time", "u_resolution", "u_jitter", "u_dither",
     "u_fade", "u_fly_t", "u_camo", "u_drift",
-    "u_jet_duty", "u_ejecta", "u_ejecta_rate", "u_ejecta_burst",
+    "u_jet", "u_jet_duty", "u_ejecta", "u_ejecta_rate", "u_ejecta_burst",
     "u_lens_boost", "u_sky_ready", "u_observer_probe",
     "u_max_steps", "u_lite",
     "u_exposure", "u_frost_exposure", "u_ember_exposure", "u_thermal_exposure",
-    "u_noise_on", "u_delay_on", "u_kerr_ray",
+    "u_noise_on", "u_delay_on",
     "u_view_geom", "u_spin_axis", "u_disk_axis", "u_disk_precess",
     /* sprite pass (the infall program draws it; kept here so the main
      * program never bakes them either) */
@@ -204,8 +221,17 @@ static const char *const COMMON[] = {
  * its terminator). */
 static const char *const SET_SINGLE[] = {"u_radius", NULL};
 #define SET_SINGLE_N 1
-static const char *const SET_GALAXY[] = {"u_zoom", NULL};
-#define SET_GALAXY_N 1
+/* The opening hold outlasts observation. Avoid relearning and relinking
+ * mid-dive when the sky fades in or the Sgr A* emission changes. Keep
+ * the seed uniform so mod() in cache misses uses the same GPU arithmetic
+ * as the lattice bake even for large uint32 launch seeds. */
+static const char *const SET_GALAXY[] = {
+    "u_zoom", "u_gal", "u_gal2", "u_galaxy_kind",
+    "u_star_density", "u_nebula_amt", "u_disk_emission", "u_seed",
+    /* the settings of the nucleus fade in during the dive */
+    "u_closing", "u_radius", "u_bloom", "u_jet", "u_feed", "u_victim", "u_wind", NULL
+};
+#define SET_GALAXY_N 15
 static const char *const SET_TDE[] = {"u_tde", "u_tde2", "u_tde3", "u_gw2", NULL};
 #define SET_TDE_N 4
 static const char *const SET_ORBITAL[] = {"u_holes", "u_gw", "u_gw2", "u_scn", "u_fx", NULL};

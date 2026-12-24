@@ -47,7 +47,7 @@ static void check_one(const bh_object *o, int font, int w, int h, int promo, int
     else if (facts) BH_CHECK(anchor == flay.b[0].y);
     else BH_CHECK(anchor == 0.f);
 
-    bho_caption_layout_above(&cap, tele ? &corners : &empty, anchor, o, w, h);
+    bho_caption_layout_above(&cap, tele ? &corners : &empty, anchor, o, w, h, NULL);
     if (cap.n != 1) {
         printf("caption did not lay out: %s font %d %dx%d promo %d facts %d tele %d\n",
                o->preset, font, w, h, promo, facts, tele);
@@ -105,7 +105,7 @@ int main(void)
         check_object(&bh_objects[i]);
     for (size_t i = 0; i < BH_OBJECTS_GEN_COUNT; i++, n++)
         check_object(&bh_objects_gen[i]);
-    BH_CHECK(n == 193);
+    BH_CHECK(n == 194);
     printf("blackhole caption stack: %d objects, %d layouts checked\n", n, checked);
     return 0;
 }

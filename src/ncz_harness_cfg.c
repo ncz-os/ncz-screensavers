@@ -32,6 +32,7 @@ static const ncz_opt_def GEN_OPTS[] = {
 static ncz_opts g_o;
 static int g_ready;
 static const ncz_opt_def *g_merged;
+static const char *g_group = "render";
 
 const ncz_opts *ncz_harness_opts(void) { return g_ready ? &g_o : NULL; }
 double ncz_cfg_render_scale(void) { return g_ready ? ncz_opts_get_float(&g_o, "render-scale") : 1.0; }
@@ -82,17 +83,26 @@ static int preset_path(const char *group, const char *id, char *out, size_t sz) 
     return 0;
 }
 
-/* Value of `key` in the [preset] section of a key file (empty if absent). */
-static void preset_meta(const char *path, const char *key, char *out, size_t sz) {
+int ncz_cfg_load_preset(const char *id, ncz_opts *out) {
+    char path[1024];
+    if (!g_ready || !preset_id_ok(id) || !preset_path(g_group, id, path, sizeof path)) return -1;
+    if (ncz_opts_init(out, g_o.defs, g_o.n) != 0) return -1;
+    ncz_opts_apply_keyfile(out, path, g_group, "preset");
+    return 0;
+}
+
+/* Value of `key` in one section of a preset key file (empty if absent). */
+static void preset_value(const char *path, const char *section, const char *key, char *out, size_t sz) {
     out[0] = 0;
     FILE *f = ncz_fopen(path, "r");
     if (!f) return;
     char line[600];
     int in = 0;
+    size_t sl = strlen(section);
     while (fgets(line, sizeof line, f)) {
         size_t n = strlen(line);
         while (n && (line[n-1] == '\n' || line[n-1] == '\r' || line[n-1] == ' ')) line[--n] = 0;
-        if (line[0] == '[') { in = (strcmp(line, "[preset]") == 0); continue; }
+        if (line[0] == '[') { in = (strncmp(line + 1, section, sl) == 0 && strcmp(line + 1 + sl, "]") == 0); continue; }
         if (!in) continue;
         char *eq = strchr(line, '=');
         if (!eq) continue;
@@ -100,6 +110,22 @@ static void preset_meta(const char *path, const char *key, char *out, size_t sz)
         if (strcmp(line, key) == 0) { snprintf(out, sz, "%s", eq + 1); break; }
     }
     fclose(f);
+}
+
+static void preset_meta(const char *path, const char *key, char *out, size_t sz) {
+    preset_value(path, "preset", key, out, sz);
+}
+
+/* A preset normally overrides the config file. The scene is different: someone
+ * who picked a scene expects to see it, so a stored preset that would show
+ * another scene is left out as a whole (its mass, camera and colors belong to
+ * its own scene). A preset named for this run is a fresh choice and stays. */
+static int preset_hides_scene(const ncz_opts *o, const char *path, const char *group) {
+    int src = ncz_opts_source(o, "scene");
+    if (ncz_opts_source(o, "preset") != NCZ_SRC_CONFIG || (src != NCZ_SRC_CONFIG && src != NCZ_SRC_ARGV)) return 0;
+    char scene[NCZ_OPT_VALMAX];
+    preset_value(path, group, "scene", scene, sizeof scene);
+    return *scene && strcmp(scene, ncz_opts_get(o, "scene")) != 0;
 }
 
 /* Test hook: when non-NULL, replaces realloc for the --list-presets table. */
@@ -256,7 +282,7 @@ int ncz_harness_cfg_init(int argc, char **argv) {
         const char *hp = NULL, *hg = NULL;
         hack = ncz_hack_options(&hn, &hp, &hg);
         if (hp) prefix = hp;
-        if (hg) group = hg;
+        if (hg) group = g_group = hg;
     }
     const char *prog = (argc > 0 && argv[0]) ? argv[0] : "hack";
     int flags = 0;
@@ -283,6 +309,7 @@ int ncz_harness_cfg_init(int argc, char **argv) {
     /* Pass 1 (quiet) learns which preset was asked for from any source; pass 2
      * re-resolves with the preset key file inserted below env and CLI. */
     char ppath[600] = "";
+    int drop_preset = 0;
     for (int pass = 0; pass < 2; pass++) {
         if (ncz_opts_init(&g_o, m, GEN_N + hn) != 0) {
             fprintf(stderr, "%s: out of memory\n", prog);
@@ -316,12 +343,18 @@ int ncz_harness_cfg_init(int argc, char **argv) {
                 if (!preset_id_ok(pid) || !preset_path(group, pid, ppath, sizeof ppath)) {
                     fprintf(stderr, "[opts] preset: unknown preset '%.60s' (see --list-presets); ignored\n", pid);
                     ppath[0] = 0;
+                } else if (preset_hides_scene(&g_o, ppath, group)) {
+                    fprintf(stderr, "[opts] scene %s was chosen: preset '%.60s' shows another scene and is not used\n",
+                            ncz_opts_get(&g_o, "scene"), pid);
+                    ppath[0] = 0;
+                    drop_preset = 1;
                 }
             }
             if (!*ppath) { ncz_opts_free(&g_o); continue; }
             ncz_opts_free(&g_o);
         }
     }
+    if (drop_preset) ncz_opts_clear(&g_o, "preset");
     g_ready = 1;
     if (flags & (NCZ_ARG_UNKNOWN_OPTION | NCZ_ARG_STRAY_ARGUMENT)) {
         fprintf(stderr, "%s: unknown option or argument (see --help)\n", prog);

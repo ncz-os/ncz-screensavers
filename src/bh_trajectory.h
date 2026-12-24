@@ -67,19 +67,26 @@ static void bht_free(BhtTable *t) {
     free(t->forward); free(t->inverse); free(t->ends);
     *t=(BhtTable){0};
 }
-static int bht_build(BhtTable *t) {
-    const int cap=40000;
-    const double step=.001;
+static int bht_alloc(BhtTable *t) {
     size_t size=(size_t)2*BHT_NB*BHT_NS;
     *t=(BhtTable){calloc(size,sizeof(float)),calloc(size,sizeof(float)),
                   calloc(4*BHT_NB,sizeof(float))};
+    if (t->forward && t->inverse && t->ends) return 1;
+    bht_free(t);
+    return 0;
+}
+/* Fill rows first, first+stride, ... of an allocated table. Rows do not depend
+ * on each other, so threads with different `first` can share one table. */
+static int bht_rows(const BhtTable *t, int first, int stride) {
+    const int cap=40000;
+    const double step=.001;
     BhtPoint *p=malloc(cap*sizeof(*p));
-    if (!t->forward || !t->inverse || !t->ends || !p) {free(p);bht_free(t);return 0;}
-    for (int row=0; row<2*BHT_NB; row++) {
+    if (!p) return 0;
+    for (int row=first; row<2*BHT_NB; row+=stride) {
         double b=bht_impact(row), h=fmin(step,.002*b), end;
         BhtPoint last; int n;
         int fate=bht_trace(b,step,1.5,p,cap,&n,&end,&last);
-        if (!fate) {free(p);bht_free(t);return 0;}
+        if (!fate) {free(p);return 0;}
         t->ends[2*row]=(float)last.u;
         t->ends[2*row+1]=(float)end;
         int j=0;
@@ -101,5 +108,11 @@ static int bht_build(BhtTable *t) {
         t->inverse[row*BHT_NS+BHT_NS-1]=(float)last.u;
     }
     free(p); return 1;
+}
+static inline int bht_build(BhtTable *t) {
+    if (!bht_alloc(t)) return 0;
+    if (bht_rows(t,0,1)) return 1;
+    bht_free(t);
+    return 0;
 }
 #endif

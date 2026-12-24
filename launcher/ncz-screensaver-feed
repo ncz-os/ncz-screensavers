@@ -104,6 +104,63 @@ BATTERY_LOCK_FPS = 15
 DEFAULT_RENDER_DIV = 1
 WEAK_LOCK_FPS = 15          # GPU class "weak" (Auto): fewer, cheaper frames
 WEAK_RENDER_DIV = 2
+MAX_RENDER_DIV = 8
+MIN_RENDER_W, MIN_RENDER_H = 960, 540   # the auto budget never renders below this
+# Per-scene render budget (pixels), mirroring src/gles3_blackhole.c:
+#   bh_scene_cost(scene) is milliseconds per million pixels on an Apple M1 Max
+#   and bh_scene_max_mpix() is (1000/18 fps) * gpu_score / cost. Scenes whose
+#   cost is at or above BH_HEAVY_COST (merger, binary, tidal-disruption,
+#   three-body) take BH_HEAVY_BUDGET on GPU classes that are not "strong";
+#   the remaining budget is 1080 lines at the panel aspect.
+BH_SCENE_COST = {
+    "single": 12.0, "galaxy-zoom": 30.0, "quasar": 40.0,
+    "merger": 81.0, "binary": 91.0, "tidal-disruption": 100.0, "three-body": 107.0,
+}
+BH_HEAVY_COST = 81.0
+BH_HEAVY_BUDGET = 1_300_000
+BH_TARGET_FPS = 18.0
+# The scene rotation (src/gles3_blackhole.c BH_RANDOM_POOL, constant there too)
+# can show any of the scenes below, so an unpinned Black Hole saver uses the
+# budget of the heaviest one unless the GPU class is strong.
+BH_ROTATION_SCENES = (
+    "single", "binary", "merger", "tidal-disruption", "galaxy-zoom",
+    "three-body", "quasar",
+)
+# The hack that rotates scenes and therefore needs a rotation budget when no
+# scene is pinned (the hack_id of the Black Hole GLES3 saver).
+BH_ROTATION_HACK = "blackhole_gles3"
+# The scene cost and GPU score tables live in one file shared with the C saver
+# (src/gles3_blackhole.c bh_scene_cost / bh_gpu_score). The feed prefers that
+# file; the literals below are the fallback for a checkout without it. A test
+# (tests/test_blackhole_render_budget_tables.py) fails when either copy or the
+# file drifts from the C table.
+BH_BUDGET_TABLE = "data/blackhole-scene-cost.tsv"
+BH_GPU_SCORE = {
+    "llvmpipe": 0.01, "softpipe": 0.005, "lavapipe": 0.01, "swiftshader": 0.01,
+    "microsoft basic": 0.01, "warp": 0.01,
+    "M1 Ultra": 2.0, "M1 Max": 1.0, "M1 Pro": 0.5,
+    "M2 Ultra": 2.6, "M2 Max": 1.3, "M2 Pro": 0.65,
+    "M3 Max": 1.5, "M3 Pro": 0.55, "M4 Max": 1.7, "M4 Pro": 0.9,
+    "M1": 0.25, "M2": 0.35, "M3": 0.4, "M4": 0.43,
+    "RTX 5090": 7.0, "RTX 5080": 3.8, "RTX 5070 Ti": 3.0, "RTX 5070": 2.1,
+    "RTX 5060 Ti": 1.5, "RTX 5060": 1.25, "RTX 4090": 5.5, "RTX 4080": 3.3,
+    "RTX 4070 Ti": 2.7, "RTX 4070": 2.0, "RTX 4060 Ti": 1.5, "RTX 4060": 1.0,
+    "RTX 4050": 0.8, "RTX 3090": 2.4, "RTX 3080": 2.0, "RTX 3070": 1.4,
+    "RTX 3060 Ti": 1.1, "RTX 3060": 0.85, "RTX 3050": 0.6,
+    "RTX 2080": 0.95, "RTX 2070": 0.72, "RTX 2060": 0.62, "GTX 1660": 0.48,
+    "GTX 1650": 0.29, "GTX 1080": 1.0, "GTX 1070": 0.62, "GTX 1060": 0.42,
+    "GTX 1050": 0.2,
+    "RX 9070": 3.2, "RX 7900": 3.8, "RX 7800": 2.3, "RX 7700": 2.2,
+    "RX 7600": 1.4, "RX 6900": 2.2, "RX 6800": 1.8, "RX 6700": 1.3,
+    "RX 6600": 0.9, "RX 6500": 0.56, "RX 5700": 0.94, "RX 5600": 0.7,
+    "RX 5500": 0.5, "RX Vega": 1.0, "RX 580": 0.6, "RX 570": 0.5,
+    "navi14": 0.6, "890M": 0.65, "780M": 0.5, "760M": 0.3, "680M": 0.3,
+    "660M": 0.2, "Radeon Graphics": 0.3, "Vega": 0.15,
+    "Arc(TM) A770": 1.5, "Arc(TM) A750": 1.3, "Arc(TM) A580": 0.95,
+    "Arc(TM) A380": 0.35, "Arc(TM) B580": 1.2, "Arc(TM) B570": 1.1,
+    "Arc(TM) Graphics": 0.3, "Iris(R) Xe": 0.18, "Iris(R) Plus": 0.1,
+    "UHD Graphics": 0.05, "HD Graphics": 0.03,
+}
 CADENCE_LOG_S = float(os.environ.get("NCZ_FEED_CADENCE_S") or 60.0)  # cadence log period (s)
 DEFAULT_FREEZE_AFTER_S = 15.0
 DEFAULT_FREEZE_MODE = "prompt"   # freeze only when the lock raises its prompt
@@ -229,15 +286,306 @@ def choose_lock_fps(settings=None, gpu_class=None, refresh=None, on_ac=None):
 def choose_render_div(settings=None, gpu_class=None):
     """Render divisor (>=1) for the off-screen child; 1 = full resolution.
     NCZ_SAVER_RENDER_DIV, then dev.ncz.screensaver lock-render-divisor
-    (0 = Auto), then Auto: 2 on a weak GPU class, else 1. The saver's
-    max-render-height (NCZ_MAX_RENDER_HEIGHT) caps the render size on top of
-    this divisor (ncz_feed_render_size)."""
+    (0 = Auto), then Auto: the smallest divisor whose render size stays at or
+    under the per-scene pixel budget (choose_render_div_auto). Explicit
+    settings always win (the T2 env path)."""
     if "NCZ_SAVER_RENDER_DIV" in os.environ:
-        return _int_env("NCZ_SAVER_RENDER_DIV", DEFAULT_RENDER_DIV, 1, 8)
-    v = _setting_int(settings, "lock-render-divisor", 1, 8)
+        return _int_env("NCZ_SAVER_RENDER_DIV", DEFAULT_RENDER_DIV, 1, MAX_RENDER_DIV)
+    v = _setting_int(settings, "lock-render-divisor", 1, MAX_RENDER_DIV)
     if v is not None:
         return v
-    return WEAK_RENDER_DIV if gpu_class == "weak" else DEFAULT_RENDER_DIV
+    return choose_render_div_auto(settings, gpu_class)[0]
+
+
+def choose_render_div_with_reason(settings=None, gpu_class=None):
+    """(divisor, reason): like choose_render_div but the reason string says
+    whether an explicit setting won or how the auto budget picked the divisor.
+    Used by the feed's startup log line."""
+    if "NCZ_SAVER_RENDER_DIV" in os.environ:
+        div = _int_env("NCZ_SAVER_RENDER_DIV", DEFAULT_RENDER_DIV, 1, MAX_RENDER_DIV)
+        return div, "explicit NCZ_SAVER_RENDER_DIV"
+    v = _setting_int(settings, "lock-render-divisor", 1, MAX_RENDER_DIV)
+    if v is not None:
+        return v, "explicit lock-render-divisor setting"
+    return choose_render_div_auto(settings, gpu_class)
+
+
+def rotation_worst_scene(gpu_class=None):
+    """The heaviest scene the Black Hole scene rotation can show.
+
+    When no scene is pinned the saver runs the rotation (src/gles3_blackhole.c
+    bh_pick_random_scene over BH_RANDOM_POOL) and the feed cannot learn which
+    scene is on screen: the child only prints it on stderr and the relay
+    protocol has no scene or telemetry field. So the budget follows the
+    heaviest scene the rotation can pick: on a strong GPU class that is the
+    scene with the highest bh_scene_cost (three-body); on any other class it
+    is the first scene that takes the heavy-scene budget cap (cost at or above
+    BH_HEAVY_COST), because every scene at or above that cost has the same
+    1.3 Mpixel cap and no scene below it is heavier.
+    """
+    ranked = sorted(scene_cost_table().items(), key=lambda kv: kv[1], reverse=True)
+    if gpu_class == "strong":
+        return ranked[0][0]
+    for name, cost in ranked:
+        if cost >= BH_HEAVY_COST:
+            return name
+    return ranked[0][0]
+
+
+def choose_render_div_auto(settings=None, gpu_class=None):
+    """(divisor, reason) for the Auto branch of choose_render_div.
+
+    The divisor is the smallest of 1..MAX_RENDER_DIV that keeps the render at
+    or under a per-scene pixel budget while staying at or above the
+    MIN_RENDER_W x MIN_RENDER_H floor (floor division: pw//div >= MIN_RENDER_W
+    and ph//div >= MIN_RENDER_H). The budget is the smaller of 1080 lines at
+    the panel aspect, the scene's bh_scene_max_mpix for the detected GPU score
+    at 18 fps, and BH_HEAVY_BUDGET for heavy scenes (cost at or above
+    BH_HEAVY_COST: merger, binary, tidal-disruption, three-body) on GPU
+    classes that are not "strong". Weak GPU classes never fall below
+    WEAK_RENDER_DIV. When no divisor in range satisfies both constraints, the
+    largest divisor that still clears the floor is used.
+
+    When a scene is pinned (configured_scene) the budget follows that scene.
+    When none is pinned the saver runs the scene rotation, so the budget
+    follows rotation_worst_scene(gpu_class): the heaviest scene the rotation
+    can show on this GPU class (three-body on a strong class, a heavy scene on
+    any other). Explicit settings still win (choose_render_div_with_reason).
+    Returns (DEFAULT_RENDER_DIV, reason) when the panel geometry is unknown;
+    the reason is always a string."""
+    pw, ph = panel_size()
+    scene = configured_scene(settings)
+    if pw < 2 or ph < 2:
+        # The geometry is unknown: there is no panel to divide and no render
+        # size to report, so the budget keeps its weak/PIN default. The reason
+        # names the scene the budget would follow once the panel is known.
+        return (WEAK_RENDER_DIV if gpu_class == "weak" else DEFAULT_RENDER_DIV,
+                "auto default (panel size or scene unknown)")
+    # No scene pinned means the Black Hole scene rotation is active (the
+    # default): the budget follows the heaviest scene the rotation can show,
+    # because the feed cannot learn which scene the child is actually drawing.
+    rotating = scene is None
+    if rotating:
+        scene = rotation_worst_scene(gpu_class)
+    score = gpu_score()
+    budget = scene_pixel_budget(scene, gpu_class, pw, ph)
+    div = _budget_divisor(budget, pw, ph)
+    if div is None:
+        # No divisor in 1..MAX_RENDER_DIV keeps the render inside the budget
+        # while clearing the 960x540 floor. Use the largest divisor that
+        # still clears the floor: div <= pw//MIN_RENDER_W and div <=
+        # ph//MIN_RENDER_H, so pw//div and ph//div stay at or above the floor.
+        div = _floor_divisor(pw, ph)
+        if gpu_class == "weak":
+            div = max(div, WEAK_RENDER_DIV)
+        return div, (f"rotation worst scene {scene} budget {budget:.2f} "
+                     f"Mpixels needs more than div {MAX_RENDER_DIV}; floor "
+                     f"div {div} keeps {pw // div}x{ph // div}"
+                     if rotating else
+                     f"auto default: budget {budget:.2f} Mpixels needs more than "
+                     f"div {MAX_RENDER_DIV}; floor div {div} keeps "
+                     f"{pw // div}x{ph // div}")
+    if gpu_class == "weak" and div < WEAK_RENDER_DIV:
+        div = WEAK_RENDER_DIV
+    why = "scene cap for this GPU" if score > 0 else "1080 lines at the panel aspect"
+    scene_desc = (f"rotation worst scene {scene}" if rotating else f"scene {scene}")
+    return div, (f"{scene_desc} on class {gpu_class or 'unknown'} (score {score:.2f}): "
+                 f"{budget:.2f} Mpixels budget ({why}), render {pw // div}x{ph // div} "
+                 f"({pw * ph / (div * div) / 1e6:.2f} Mpixels)")
+
+
+def panel_size():
+    """Native (width, height) of the first connected connector's preferred
+    mode from sysfs; (0, 0) when unknown. NCZ_FEED_PANEL_WIDTH /
+    NCZ_FEED_PANEL_HEIGHT override it (test seam)."""
+    try:
+        pw = int(os.environ.get("NCZ_FEED_PANEL_WIDTH", "0") or 0)
+        ph = int(os.environ.get("NCZ_FEED_PANEL_HEIGHT", "0") or 0)
+    except ValueError:
+        pw = ph = 0
+    if pw > 0 and ph > 0:
+        return (pw, ph)
+    try:
+        root = Path(os.environ.get("NCZ_SCREENSAVER_SYSFS", "/sys"))
+        for conn in sorted((root / "class" / "drm").glob("card[0-9]-*")):
+            try:
+                if (conn / "status").read_text().strip() != "connected":
+                    continue
+                first = (conn / "modes").read_text().split()[0]
+                w, h = first.split("x")
+                pw, ph = int(w.rstrip("ip")), int(h.rstrip("ip"))
+                break
+            except (OSError, IndexError, ValueError):
+                continue
+    except Exception:
+        pass
+    return (pw, ph)
+
+
+def _budget_table_paths():
+    """Candidate paths of the shared Black Hole budget table (scene costs and
+    GPU scores): NCZ_FEED_BUDGET_TABLE, the installed copy under
+    share/ncz-screensavers, then the checkout's data/ directory next to this
+    script."""
+    cands = []
+    env = os.environ.get("NCZ_FEED_BUDGET_TABLE")
+    if env:
+        cands.append(env)
+    cands.append("/usr/share/ncz-screensavers/" + os.path.basename(BH_BUDGET_TABLE))
+    here = Path(os.path.realpath(__file__)).parent
+    cands += [
+        str(here.parent / BH_BUDGET_TABLE),
+        str(here / BH_BUDGET_TABLE),
+        os.path.join(os.getcwd(), BH_BUDGET_TABLE),
+    ]
+    return cands
+
+
+def load_budget_tables():
+    """(scene_costs, gpu_scores) from the shared Black Hole budget table, or
+    (None, None) when the file is missing or unreadable. Each non-comment line
+    is three tab-separated fields: kind (scene-cost or gpu-score), name,
+    value. Malformed lines are skipped."""
+    for path in _budget_table_paths():
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        costs, scores = {}, {}
+        for line in text.splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) != 3:
+                continue
+            kind, name, raw = parts[0].strip(), parts[1].strip(), parts[2].strip()
+            try:
+                value = float(raw)
+            except ValueError:
+                continue
+            if kind == "scene-cost":
+                costs[name] = value
+            elif kind == "gpu-score":
+                scores[name] = value
+        if costs or scores:
+            return costs, scores
+    return None, None
+
+
+_BUDGET_TABLES = None
+
+
+def budget_tables():
+    """Cached (scene_costs, gpu_scores) from the shared table; the built-in
+    literals when the table is not found."""
+    global _BUDGET_TABLES
+    if _BUDGET_TABLES is None:
+        costs, scores = load_budget_tables()
+        _BUDGET_TABLES = (costs or BH_SCENE_COST, scores or BH_GPU_SCORE)
+    return _BUDGET_TABLES
+
+
+def scene_cost_table():
+    return budget_tables()[0]
+
+
+def gpu_score_table():
+    return budget_tables()[1]
+
+
+def gpu_renderer():
+    """Best-effort OpenGL renderer string from the launcher's GPU-class cache;
+    "" when no entry carries one."""
+    try:
+        cache = LAUNCHER.read_json(LAUNCHER.class_cache_path(), {})
+        for ent in (cache or {}).get("entries", {}).values():
+            r = str(ent.get("renderer") or "").strip()
+            if r:
+                return r
+    except Exception:
+        pass
+    return ""
+
+
+def configured_scene(settings=None):
+    """The Black Hole scene the saver is configured to run: the stored
+    hack-options value, then NCZ_BLACKHOLE_SCENE, else None (a non-shader
+    saver; the budget branch keeps its weak-class default)."""
+    try:
+        st = settings if settings is not None else LAUNCHER.load_settings()[0]
+        scene = str(((st.get("hack-options") or {}).get("blackhole_gles3") or {})
+                    .get("scene") or "").strip().lower()
+    except Exception:
+        scene = ""
+    if not scene:
+        scene = os.environ.get("NCZ_BLACKHOLE_SCENE", "").strip().lower()
+    return scene or None
+
+
+def gpu_score(renderer=None):
+    """Approximate FP32 throughput relative to an Apple M1 Max, from the
+    launcher's cached GPU-class entry and the Black Hole score table; 0.0 when
+    no renderer is known (no budget opinion beyond the heavy-class rule).
+    NCZ_FEED_GPU_SCORE overrides it (test seam)."""
+    try:
+        forced = float(os.environ.get("NCZ_FEED_GPU_SCORE", "") or 0)
+    except ValueError:
+        forced = 0.0
+    if forced > 0:
+        return forced
+    r = (renderer if renderer is not None else gpu_renderer()).strip()
+    if not r:
+        return 0.0
+    low = r.lower()
+    best = 0.0
+    for name, score in gpu_score_table().items():
+        if name.lower() in low:
+            best = max(best, score)
+    return best
+
+
+def scene_pixel_budget(scene, gpu_class=None, pw=0, ph=0):
+    """Pixel budget in megapixels: the smaller of (a) 1080 lines at the panel
+    aspect, (b) the scene's bh_scene_max_mpix for the detected GPU score at 18
+    fps, and (c) BH_HEAVY_BUDGET for heavy scenes (cost at or above
+    BH_HEAVY_COST) on GPU classes that are not "strong". Never below
+    MIN_RENDER_W x MIN_RENDER_H."""
+    cost = scene_cost_table().get(scene, 0.0)
+    score = gpu_score()
+    heavy = cost >= BH_HEAVY_COST and gpu_class != "strong"
+    caps = []
+    if pw > 0 and ph > 0:
+        # 1080 lines at the panel aspect: width 1080*pw/ph, height 1080.
+        w = 1080.0 * pw / ph
+        h = 1080.0
+        caps.append((w * h) / 1e6)
+    if score > 0 and cost > 0:
+        caps.append((1000.0 / BH_TARGET_FPS) * score / cost)
+    if heavy:
+        caps.append(BH_HEAVY_BUDGET / 1e6)
+    budget = min(caps) if caps else 1080.0
+    floor = MIN_RENDER_W * MIN_RENDER_H / 1e6
+    return max(budget, floor)
+
+
+def _budget_divisor(budget, pw, ph):
+    """Smallest divisor in 1..MAX_RENDER_DIV whose render size stays at or
+    under `budget` megapixels and at or above MIN_RENDER_W x MIN_RENDER_H;
+    None when no divisor in range satisfies both."""
+    native = pw * ph / 1e6 if pw > 0 and ph > 0 else None
+    for d in range(1, MAX_RENDER_DIV + 1):
+        rmp = native / (d * d) if native else budget
+        if rmp <= budget and pw // d >= MIN_RENDER_W and ph // d >= MIN_RENDER_H:
+            return d
+    return None
+
+
+def _floor_divisor(pw, ph):
+    """Largest divisor in 1..MAX_RENDER_DIV that keeps pw//div >= MIN_RENDER_W
+    and ph//div >= MIN_RENDER_H (floor division, so the render never drops
+    below the floor)."""
+    return max(1, min(MAX_RENDER_DIV, pw // MIN_RENDER_W, ph // MIN_RENDER_H))
 
 
 def hack_gpu_class(hack_id, settings):
@@ -251,6 +599,7 @@ def hack_gpu_class(hack_id, settings):
         return LAUNCHER.plan_for(hack_id, settings)["class"]
     except Exception:
         return None
+
 
 
 def freeze_mode(mode=None):
@@ -348,6 +697,10 @@ def load_launcher():
 
 
 LAUNCHER = load_launcher()
+HIVE_SAVER = LAUNCHER.HIVE_SAVER
+hive_palette = LAUNCHER.hive_palette
+hive_prefer_saver = LAUNCHER.hive_prefer_saver
+
 
 
 # --------------------------------------------------------------------------
@@ -425,6 +778,7 @@ class Renderer:
         self.hack_id = hack_id
         self.fps = fps
         self.render_div = DEFAULT_RENDER_DIV
+        self.render_div_reason = ""
         self.proc = None
         self.conn = None
         self.listen = None
@@ -438,7 +792,18 @@ class Renderer:
 
     # -- lifecycle --
     def start(self):
-        self.stop(quiet=True)
+        if not self.stop(quiet=True):
+            return False
+        software = LAUNCHER.hive_software(self.hack_id)
+        if not software and self.feed.hive_guard.restricted():
+            # The marker changed after selection. Recheck will select the
+            # fallback before any child can be started.
+            return True
+        hack = HIVE_SAVER if software else self.hack_id
+        binary = LAUNCHER.find_binary(hack) if hack else None
+        if not binary:
+            log(f"no executable for {self.hack_id}")
+            return False
         spath = str(
             self.feed.rt / f"feed-{os.getpid()}-{self.index}.sock"
         )
@@ -451,15 +816,21 @@ class Renderer:
         self.listen_path = spath
         self.feed.sel.register(self.listen, selectors.EVENT_READ, ("listen", self))
 
-        binary = LAUNCHER.find_binary(self.hack_id)
-        if not binary:
-            log(f"no executable for {self.hack_id}")
-            return False
         env = LAUNCHER.build_child_env(self.hack_id, self.feed.settings)
-        cls = hack_gpu_class(self.hack_id, self.feed.settings)
-        self.fps = choose_lock_fps(self.feed.settings, cls, self.feed.refresh)
-        self.render_div = choose_render_div(self.feed.settings, cls)
+        cls = None
+        if software:
+            self.fps = 1
+            self.render_div, self.render_div_reason = 1, "shared memory"
+        else:
+            cls = hack_gpu_class(self.hack_id, self.feed.settings)
+            self.fps = choose_lock_fps(self.feed.settings, cls, self.feed.refresh)
+            self.render_div, self.render_div_reason = choose_render_div_with_reason(
+                self.feed.settings, cls)
+            if self.feed.hive_guard.restricted():
+                return True
         env["NCZ_FEED_SOCKET"] = spath
+        if self.hack_id == "blackhole_gles3":
+            env["NCZ_BH_VOXEL_SESSION"] = str(self.feed.voxel_latch)
         env["NCZ_FEED_FPS"] = str(self.fps)
         env["NCZ_FEED_RENDER_DIV"] = str(self.render_div)
         # A child must never outlive the feed.
@@ -475,8 +846,17 @@ class Renderer:
         self.opened_at = time.monotonic()
         self.hello_seen = False
         log(f"out {self.index}: started {self.hack_id} pid={self.proc.pid} "
-            f"fps={self.fps} render_div={self.render_div} gpu_class={cls or 'unknown'}")
+            f"fps={self.fps} render_div={self.render_div} render_size={self.render_size()} "
+            f"gpu_class={cls or 'unknown'} reason={self.render_div_reason}")
         return True
+
+    def render_size(self):
+        """Render size (w x h) this output's child uses: the output geometry
+        divided by the render divisor, never below 2 x 2 (the child's own
+        max-render-height can only lower it further)."""
+        o = self.output
+        div = max(1, self.render_div if self.render_div else 1)
+        return (max(2, o["bw"] // div), max(2, o["bh"] // div))
 
     def signal_group(self, sig):
         if self.proc is not None and self.proc.poll() is None:
@@ -513,10 +893,17 @@ class Renderer:
                 pass
             try:
                 self.proc.wait(timeout=1.0)
-            except Exception:
-                with contextlib.suppress(OSError):
+            except subprocess.TimeoutExpired:
+                try:
                     os.killpg(self.proc.pid, signal.SIGKILL)
-        self.proc = None
+                except ProcessLookupError:
+                    self.proc.wait()
+                except OSError as exc:
+                    log(f"out {self.index}: could not kill renderer: {exc}")
+                else:
+                    self.proc.wait()
+        if self.proc is not None and self.proc.poll() is not None:
+            self.proc = None
         if self.pending is not None:
             with contextlib.suppress(OSError):
                 os.close(self.pending[2])
@@ -526,8 +913,9 @@ class Renderer:
                 os.close(self.last_fd)
             self.last_fd = None
         self.hello_seen = False
-        if not quiet:
+        if not quiet and self.proc is None:
             log(f"out {self.index}: stopped")
+        return self.proc is None
 
     # -- events --
     def on_accept(self):
@@ -660,6 +1048,7 @@ class Feed:
         self.rt.mkdir(parents=True, exist_ok=True)
         with contextlib.suppress(OSError):
             os.chmod(self.rt, 0o700)
+        self.voxel_latch = self.rt / f"voxel-{os.getpid()}-{time.monotonic_ns()}"
         self.logfile = open(self.rt / "feed.log", "ab")  # noqa: SIM115
         self.sel = selectors.DefaultSelector()
         self.running = True
@@ -671,6 +1060,9 @@ class Feed:
         self.last_send_ms = 0.0
         self.rotate_at = 0.0
         self.restart_queue = []      # Renderer waiting to be restarted
+        self.hive_guard = LAUNCHER.HiveGuard()
+        self.hive_forced = None
+        self.ordinary_hacks = None
         self.restart_at = {}
         self.frames_sent = 0
         # Selection state, reused verbatim from the launcher.
@@ -678,7 +1070,8 @@ class Feed:
         self.selector = selector
         self.refresh = display_refresh_hz()
         self.fps = choose_lock_fps(self.settings, None, self.refresh)
-        self.render_div = choose_render_div(self.settings)
+        self.render_div, self.render_div_reason = choose_render_div_with_reason(
+            self.settings)
         # Frame cadence actually delivered to the lock (fresh frames only).
         self.cad_t0 = time.monotonic()
         self.cad_n = 0
@@ -694,9 +1087,20 @@ class Feed:
         # HOLD is ever sent to a lock that has not advertised support).
         self.hold_ok = False
         log(f"settings mode={self.settings.get('mode')} fps={self.fps} "
-            f"render_div={self.render_div} freeze_mode={freeze_mode()} "
+            f"render_div={self.render_div} render_size={self.render_size()} "
+            f"freeze_mode={freeze_mode()} "
             f"refresh={'%g' % self.refresh if self.refresh else 'unknown'} "
-            f"freeze={self.freeze} freeze_after={self.freeze_after}s")
+            f"freeze={self.freeze} freeze_after={self.freeze_after}s "
+            f"reason={self.render_div_reason}")
+
+    def render_size(self):
+        """(width, height) of the feed's own auto pick before the per-output
+        geometry is known; each Renderer overrides it with its own output."""
+        pw, ph = panel_size()
+        div = max(1, self.render_div if self.render_div else 1)
+        if pw < 2 or ph < 2:
+            return None
+        return (max(2, pw // div), max(2, ph // div))
 
     def choose_fps(self):
         # Kept for callers/tests that predate the lock policy helpers.
@@ -787,11 +1191,14 @@ class Feed:
             h, w, hh, s120 = _OUTPUT.unpack_from(payload, off)
             off += _OUTPUT.size
             outs.append({"name_hash": h, "bw": w, "bh": hh, "scale_120": s120})
+        self.hive_forced = self.hive_wanted()
         for i, o in enumerate(outs):
-            r = Renderer(self, i, o, self.selector.pick(), self.fps)
+            hack = self.hive_forced or self.selector.pick()
+            r = Renderer(self, i, o, hack, self.fps)
             self.outputs.append(r)
-            r.start()
-        self.arm_rotation()
+            self._start_renderer(r)
+        if not self.hive_forced:
+            self.arm_rotation()
         if self.freeze and self.hold_ok:
             self.freeze_at = time.monotonic() + self.freeze_after
         elif self.freeze:
@@ -839,13 +1246,84 @@ class Feed:
         if r not in self.restart_queue:
             self.restart_queue.append(r)
 
-    def do_rotation(self):
-        hack = self.selector.pick()          # advances playlist / avoids repeats
-        log(f"rotating to {hack}")
+    def hive_wanted(self):
+        return hive_prefer_saver(None, self.settings, self.hive_guard.restricted())
+
+    def hive_recheck(self):
+        """Temporarily replace each output's saver while the Hive rule applies."""
+        if not self.outputs:
+            return
+        want = self.hive_wanted()
+        if want == self.hive_forced:
+            return
+        was_forced = self.hive_forced
+        self.hive_forced = want
+        if want:
+            if not was_forced:
+                self.ordinary_hacks = [r.hack_id for r in self.outputs]
+            self.frozen = False
+            log(f"hive rule active: switching to {want}")
+            for r in self.outputs:
+                if not LAUNCHER.hive_software(r.hack_id):
+                    r.signal_group(signal.SIGKILL)
+            for r in self.outputs:
+                if r.hack_id != want:
+                    self._switch_renderer(r, want)
+            return
+
+        now = time.monotonic()
+        if self.freeze:
+            self.freeze_at = now + self.freeze_after
+        if self.rotate_at and now >= self.rotate_at:
+            # A scheduled rotation came due during the override. Switch
+            # directly to its pick rather than briefly starting the old savers.
+            self.ordinary_hacks = None
+            self.do_rotation()
+            return
+
+        log("hive rule cleared: restoring ordinary savers")
+        if self.ordinary_hacks is None:
+            # The session opened on Hive. No ordinary savers have been picked.
+            self.ordinary_hacks = [self.selector.pick() for r in self.outputs]
+            self.arm_rotation()
+        for r, hack in zip(self.outputs, self.ordinary_hacks):
+            if r.hack_id != hack:
+                self._switch_renderer(r, hack)
+        self.ordinary_hacks = None
+
+    def _switch_renderer(self, r, hack):
+        hack = LAUNCHER.RENAMED_IDS.get(hack, hack)
+        if r is self.awaiting:
+            self.awaiting_child_seq = None
+        if r in self.restart_queue:
+            self.restart_queue.remove(r)
+        self.restart_at.pop(r.index, None)
+        r.hack_id = hack
+        r.restarts = 0
+        if self.paused:
+            r.stop(quiet=True)
+        else:
+            self._start_renderer(r)
+
+    def _start_renderer(self, r):
+        try:
+            if r.start():
+                return
+        except OSError as exc:
+            log(f"out {r.index}: could not start {r.hack_id}: {exc}")
+            r.stop(quiet=True)
+        r.restarts += 1
+        if r.restarts <= 6:
+            self.schedule_restart(r)
+
+    def _switch_all(self, hack):
         for r in self.outputs:
-            r.hack_id = hack
-            r.restarts = 0
-            r.start()
+            self._switch_renderer(r, hack)
+
+    def do_rotation(self):
+        hack = self.selector.pick()  # advances playlist / avoids repeats
+        log(f"rotating to {hack}")
+        self._switch_all(hack)
         self.arm_rotation()
 
     # -- lock messages --
@@ -904,12 +1382,13 @@ class Feed:
         from where they stopped (a dead one is restarted)."""
         if not self.paused:
             return
+        self.hive_recheck()
         self.paused = False
         now = time.monotonic()
         for r in self.outputs:
             if r.proc is not None and r.proc.poll() is None:
                 r.signal_group(signal.SIGCONT)
-            elif r not in self.restart_queue:
+            elif not self.frozen and r not in self.restart_queue:
                 self.schedule_restart(r)
         self.last_send_ms = now
         self.cad_t0, self.cad_n, self.cad_last, self.cad_max_gap = now, 0, 0.0, 0.0
@@ -990,8 +1469,9 @@ class Feed:
             if self.awaiting is not None:
                 # The lock acks immediately; if it does not, it is gone.
                 timeout = 0.05
-            if self.frozen:
-                # Nothing left to render; just wait for STOP / the lock closing.
+            if self.frozen and self.awaiting is None and self.hive_guard.probe is None:
+                # Poll less often between probes. A pending probe must be
+                # read before its deadline, even while the frame is held.
                 timeout = 1.0
             events = self.sel.select(timeout)
             for key, _mask in events:
@@ -1005,12 +1485,15 @@ class Feed:
             if not self.running:
                 break
             now = time.monotonic()
+            self.hive_recheck()
             if self.frozen:
                 continue
             # Freeze after the intro, but ONLY when the lock advertised HOLD in
             # its WELCOME (hold_ok); otherwise the old-lock compat path (below)
             # disabled the freeze and we keep streaming frames.
-            if self.freeze and self.hold_ok and self.frames_sent > 0 and now >= self.freeze_at:
+            if (not any(LAUNCHER.hive_software(r.hack_id) for r in self.outputs)
+                    and self.freeze and self.hold_ok and self.awaiting is None
+                    and self.frames_sent > 0 and now >= self.freeze_at):
                 self.freeze_now()
                 continue
             if self.paused:
@@ -1020,10 +1503,8 @@ class Feed:
             for r in list(self.restart_queue):
                 if now >= self.restart_at.get(r.index, 0.0):
                     self.restart_queue.remove(r)
-                    if not r.start():
-                        self.running = False
-            # Rotation due?
-            if self.rotate_at and now >= self.rotate_at:
+                    self._start_renderer(r)
+            if not self.hive_forced and self.rotate_at and now >= self.rotate_at:
                 self.do_rotation()
             # Lock callbacks stalled -> the lock is gone.
             if self.awaiting is not None and now - self.last_send_ms > READY_TIMEOUT:
@@ -1033,6 +1514,8 @@ class Feed:
             self.pump_lock()
 
     def shutdown(self):
+        with contextlib.suppress(Exception):
+            self.hive_guard.close()
         with contextlib.suppress(Exception):
             self.log_cadence()
         for r in self.outputs:
@@ -1045,6 +1528,8 @@ class Feed:
                 self.lock_fd.close()
         with contextlib.suppress(Exception):
             self.logfile.close()
+        with contextlib.suppress(OSError):
+            self.voxel_latch.unlink()
 
 
 class _Selector:
@@ -1052,7 +1537,8 @@ class _Selector:
     feed reuses the launcher's catalog/pool/playlist/rotation selection logic
     verbatim instead of forking it."""
 
-    pick = LAUNCHER.Supervisor.pick
+    def pick(self):
+        return LAUNCHER.Supervisor._pick_mode(self, self.settings)
     installed = LAUNCHER.Supervisor.installed
 
     def __init__(self, settings, catalog):
@@ -1076,6 +1562,13 @@ def main(argv=None):
     args = p.parse_args(argv)
     if args.print_policy:
         print_policy()
+        return 0
+    # Saver mode "off" means no saver on the lock either. The launcher's pick()
+    # treats every mode other than one/playlist as random, so stop here: with
+    # no renderer connected the lock keeps its own screen.
+    settings, _source = LAUNCHER.load_settings()
+    if settings.get("mode") == "off":
+        log("mode is off; no lock saver")
         return 0
     feed = Feed(args)
     signal.signal(signal.SIGTERM, lambda *_: setattr(feed, "running", False))

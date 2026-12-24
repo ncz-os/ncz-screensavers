@@ -16,6 +16,8 @@ Text checks over the sources, so no binary or GPU is needed.
 import pathlib
 import re
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 C_SRC = (ROOT / "src" / "gles3_blackhole.c").read_text()
 
@@ -35,6 +37,15 @@ TSV = (
 ).read_text()
 SCHEMA = (ROOT / "config" / "dev.ncz.screensaver.gschema.xml").read_text()
 MESON = (ROOT / "meson.build").read_text()
+
+
+def test_frame_jet_duty_respects_the_layer_gate():
+    duty = re.search(r"double\s+duty\s*=\s*([^,]+),", C_SRC)
+    assert duty
+    assert re.fullmatch(r"\(b->effects\s*&\s*BH_LAYER_JET\)\s*\?\s*b->jet_duty\s*:\s*0\.",
+                        duty[1])
+    assert re.search(r"glUniform1f\(s->jet_duty,\s*s->frame_jet_duty\)", C_SRC)
+    assert re.search(r"st\.rendered_jet\s*=\s*s->frame_jet\s*;", C_SRC)
 
 
 def test_overlay_is_drawn_by_the_engine_after_the_scene():
@@ -299,7 +310,7 @@ def test_capture_composites_telemetry_after_scene_average_and_display_conversion
     body = C_SRC[C_SRC.index("static int bh_capture_still(State*s){") :]
     average = body.index("g_cap.acc[i]/=(float)ns")
     display = body.index("if(lin){", average)
-    overlay = body.index("bh_draw_telemetry(s,g_cap.W,g_cap.H,bt,s->cam_rs,g_cap.acc)", display)
+    overlay = body.index("bh_draw_telemetry(s,g_cap.W,g_cap.H", display)
     export = body.index("if(png16(", overlay)
     assert average < display < overlay < export
     assert "rgba[4*i+3]/255.f" in body  # premultiplied composite
@@ -319,6 +330,75 @@ def test_hud_shows_reproducible_launch_seed():
     assert 'f->seed=s->launch_seed;' in fields
 
 
+def _gles_block():
+    """The overlay's GLES3 shader/atlas helpers, or "" without a GL build."""
+    start = OVERLAY_C.find("#define BHO_ATLAS_COLS")
+    if start < 0:
+        return ""
+    end = OVERLAY_C.find("void bho_release(", start)
+    return OVERLAY_C[start:end]
+
+
 def test_capture_composes_promo_without_telemetry_or_caption():
     cap = C_SRC.split('static int bh_capture_still(State*s){', 1)[1]
     assert 'if(g_b.promo||g_b.telemetry||bh_caption_visible(' in cap
+
+
+def test_data_screen_uses_the_rendered_animation_clock():
+    publish = C_SRC.split('static void bh_session_publish(')[1].split('\n}')[0]
+    assert 'bh_session_publish(s,bt);' in C_SRC
+    assert 'bh_telemetry_fields(s,bt,bt,' in publish
+    assert 'g_b.speed=ncz_opts_get_float(&g_o,"speed")' in C_SRC
+    fields = C_SRC.split('static void bh_telemetry_fields(', 1)[1].split('\n}', 1)[0]
+    assert 'if(bh_disk_active(g_b.sc.scene,g_b.flow))per_anim*=bh_disk_clock(s->mass,1.);' in fields
+
+
+def test_data_screen_converts_probe_inclination_to_elevation():
+    publish = C_SRC.split('static void bh_session_publish(')[1].split('\n}')[0]
+    assert 'if(s->observer_R>1.f)' in publish
+    assert 'st.view_deg=fabsf(90.f-s->observer_inc)' in publish
+    assert 'else if(g_b.incl>=0.f)' in publish
+
+
+def test_overlay_shader_fixes_from_review():
+    """The overlay's shader and atlas path has no hardcoded glyph geometry and
+    no implicit-alpha sampling (review findings on blackhole_overlay.c).
+
+    * the R8 glyph atlas carries coverage in .r; .a is implicitly 1.0 for an
+      R8 texture, so sampling .a would paint every cell solid;
+    * the vertex shader takes the glyph dimensions, the atlas pitch and the
+      glyph count from uniforms (cell_size / cell_pitch / glyph_count) set by
+      bho_draw_ink, not from 5.0/8.0/96.0 literals;
+    * strtok is not thread-safe and rewrites its input: the renderer label is
+      tokenised without it -- either with strtok_r or with an explicit cursor
+      walk over the buffer (an all-whitespace label yields no tokens);
+    * every uniform location is validated before the pass draws.
+    """
+    gl = _gles_block()
+    if not gl:
+        pytest.skip("overlay built without the GLES3 path")
+    fs = gl[gl.index("static const char *BHO_FS") :]
+    fs = fs[: fs.index("};")]
+    assert "texture(atlas, uv).r" in fs
+    assert "texture(atlas, uv).a" not in fs, "fragment shader samples R8 alpha"
+
+    vs = gl[gl.index("static const char *BHO_VS") :]
+    vs = vs[: vs.index("};")]
+    for lit in ("5.0", "8.0", "96.0"):
+        assert lit not in vs, f"vertex shader hardcodes {lit}"
+    assert "cell_size" in vs and "cell_pitch" in vs and "glyph_count" in vs
+
+    short = OVERLAY_C[OVERLAY_C.index("void bho_short_renderer(") :]
+    short = short[: short.index("/* ---- composition")]
+    assert "strtok(" not in short, "bho_short_renderer uses non-thread-safe strtok"
+    assert "strtok_r(" in short or "char *cursor = tmp;" in short, (
+        "bho_short_renderer tokenises the label in a thread-safe way "
+        "(strtok_r or an explicit cursor walk)"
+    )
+
+    init = gl[gl.index("static int bho_init(") :]
+    init = init[: init.index("/* The compiled-in font")]
+    assert "glGetUniformLocation" in init
+    assert "< 0" in init and "goto fail" in init, (
+        "uniform locations are fetched but never rejected"
+    )

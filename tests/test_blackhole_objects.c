@@ -103,6 +103,12 @@ static void test_object(const bh_object *object, const char *root)
     ncz_opts opts;
     { int rc = ncz_opts_init(&opts, BH_OPTS, BH_NOPTS); BH_CHECK(rc == 0); }
     ncz_opts_apply_keyfile(&opts, path, "blackhole", "preset");
+    BH_CHECK(!strcmp(ncz_opts_get(&opts, "scene"), object->scene));
+    if (!strcmp(object->preset, "phoenix-a")) BH_CHECK(object->jet);
+    if (!strcmp(object->accretion, "riaf")) {
+        BH_CHECK(ncz_opts_get_bool(&opts, "synchrotron"));
+        BH_CHECK((ncz_opts_get_float(&opts, "jet") > 0) == object->jet);
+    }
     BH_CHECK(ncz_opts_source(&opts, "mass") == NCZ_SRC_PRESET);
     const char *mass = ncz_opts_get(&opts, "mass");
     if (object->mass_msun == 0)
@@ -266,6 +272,51 @@ static void test_caption_empty_contract(void)
     }
 }
 
+/* The accuracy tag is appended to the caption text when non-empty. The engine
+ * uses it only for the Kerr ray-traced path; a NULL tag represents every other
+ * metric, including Schwarzschild, and must leave the caption unchanged. */
+static void test_caption_accuracy_tag(void)
+{
+    static bh_object object;
+    memset(&object, 0, sizeof object);
+    object.preset = "synthetic";
+    object.name = "Test Object";
+    object.type = "synthetic";
+    strncpy(object.caption, "A caption for testing.", sizeof object.caption);
+    object.caption[sizeof object.caption - 1] = 0;
+
+    for (int font = BHO_FONT_HUD; font <= BHO_FONT_CLASSIC; font++) {
+        bho_layout corners = {.font = font, .n = 0};
+        bho_layout caption;
+
+        /* Test with the Kerr ray-traced tag. */
+        bho_caption_layout_above(&caption, &corners, 0.f, &object, 800, 600, "ray-traced Kerr");
+        BH_CHECK(caption.n == 1);
+        const bho_block *block = &caption.b[0];
+        BH_CHECK(block->line_count >= 1);
+        /* The tag must appear in the caption text. */
+        int found_tag = 0;
+        for (int i = 0; i < block->line_count; i++) {
+            if (strstr(block->lines[i], "[ray-traced Kerr]")) {
+                found_tag = 1;
+                break;
+            }
+        }
+        BH_CHECK(found_tag);
+
+        /* Test with NULL tag: should behave like the old bho_caption_layout. */
+        bho_caption_layout_above(&caption, &corners, 0.f, &object, 800, 600, NULL);
+        BH_CHECK(caption.n == 1);
+        block = &caption.b[0];
+        BH_CHECK(block->line_count >= 1);
+        /* No accuracy tag should be present for non-Kerr metrics. */
+        for (int i = 0; i < block->line_count; i++) {
+            BH_CHECK(!strstr(block->lines[i], "[ray-traced Kerr]"));
+            BH_CHECK(!strstr(block->lines[i], "[approximate]"));
+        }
+    }
+}
+
 static void test_timing(const bh_object *object)
 {
     ncz_opts opts;
@@ -391,13 +442,27 @@ static void test_phrase_scan_exhaustion(void)
     /* gw150914 carries three plain phrases (35.6, 30.6, 63.1, the GWTC-1
      * values): the case that the static-literal bug skipped. */
     const bh_object *gw = bh_object_find("gw150914");
-    BH_CHECK(gw && strstr(gw->caption, "approx. 35.6") &&
+    BH_CHECK(gw && gw->redshift == 0.09 && strstr(gw->caption, "approx. 35.6") &&
            strstr(gw->caption, "approx. 30.6") &&
            strstr(gw->caption, "approx. 63.1"));
 }
 
 int main(int argc, char **argv)
 {
+    BH_CHECK(bh_galaxy_nucleus("sgra")->mass_msun == 4297000);
+    BH_CHECK(bh_galaxy_nucleus("m87")->mass_msun == 6.5e9);
+    BH_CHECK(!bh_galaxy_nucleus("auto"));
+    BH_CHECK(!bh_object_local_distance(&(bh_object){.distance_pc=10.}));
+    BH_CHECK(bh_object_local_distance(bh_object_find("gaia-bh27")));
+    BH_CHECK(bh_object_local_distance(bh_object_find("m87-star")));
+    BH_CHECK(bh_object_nuclear_mass(bh_object_find("pg1302-102")));
+    BH_CHECK(bh_object_nuclear_mass(bh_object_find("sdss-j1502-1115")));
+    BH_CHECK(!bh_object_nuclear_mass(bh_object_find("omega-cen-imbh")));
+    BH_CHECK(bh_object_prograde(bh_object_find("cygnus-x-1")));
+    BH_CHECK(bh_object_prograde(bh_object_find("grs-1124")));
+    BH_CHECK(!bh_object_prograde(bh_object_find("gw150914")));
+    BH_CHECK(!bh_object_prograde(bh_object_find("m87-star")));
+    BH_CHECK(!bh_object_prograde(NULL));
     BH_CHECK(argc == 2);
     BH_CHECK(sizeof bh_objects / sizeof bh_objects[0] == 6);
     BH_CHECK(!bh_object_find("microquasar"));
@@ -408,7 +473,8 @@ int main(int argc, char **argv)
     }
     test_caption_word_wrap();
     test_caption_empty_contract();
+    test_caption_accuracy_tag();
     test_timing(&bh_objects[0]);
     test_value_option_argv();
-    puts("blackhole objects: 6 entries checked, caption layout, empty contract and timing passed");
+    puts("blackhole objects: 6 entries checked, caption layout, empty contract, accuracy tag and timing passed");
 }

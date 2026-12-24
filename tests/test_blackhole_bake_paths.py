@@ -2,9 +2,9 @@
 """Exercise the engine's bake/probe functions independently of the window harness."""
 import os
 import re
-from pathlib import Path
 import shlex
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -171,6 +171,9 @@ def test_capture_readbacks_are_checked_and_pack_safe():
     still = function('static int bh_capture_still(State*s){')
     assert 'glReadPixels(' not in longcap + still
     assert longcap.count('bh_read_draw_pixels(') == 2
+    # Count guarded calls with optional whitespace to be robust against formatting changes
+    guarded = len(re.findall(r'if\s*\(\s*!?\s*bh_read_draw_pixels\s*\(', longcap))
+    assert guarded == 2
     assert still.count('if(!bh_read_pixels(') == 3
 
 

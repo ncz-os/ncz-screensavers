@@ -1,0 +1,17 @@
+{
+  "catalog.confidence.candidate": "Candidate",
+  "catalog.confidence.disputed": "Disputed",
+  "catalog.confidence.estimated": "Estimated",
+  "catalog.confidence.measured": "Measured",
+  "catalog.confidence.model-dependent": "Model-dependent",
+  "catalog.group.exotic": "Exotic",
+  "catalog.group.gw": "Gravitational-wave",
+  "catalog.group.stellar": "Stellar",
+  "catalog.group.supermassive": "Supermassive",
+  "catalog.unknown": "Unknown",
+  "code.error.bad_char": "That code has a character that is not used in codes. Check each character and try again.",
+  "code.error.bad_length": "That code is the wrong length. Check that you copied every character and try again.",
+  "code.error.empty": "Enter a code to open a place.",
+  "code.error.newer": "This code is from a newer version. Update the app to open it.",
+  "code.error.typo": "That code has a typo. Check each character and try again."
+}

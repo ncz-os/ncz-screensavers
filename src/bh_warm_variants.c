@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* The saver only ever builds these combinations:
+/* Representative primary programs for the warm list:
  *   - BH_LIGHT is only set on multi-hole scenes (bh_build_program: load() sets
  *     BH_LIGHT for binary/merger/three-body only).
  *   - BH_KERR is only set on single-hole views (s->kerr requires scene SINGLE).
@@ -15,39 +15,44 @@
  *   - BH_LITE is the weak-GPU quality class.
  *   - BH_INFALL_SPRITE is a separate pass with its own compile; the warm list
  *     covers the saver's primary program only.
- *   - BH_INFALL_CAMERA is 0 on the primary program.
- * The cross product of those is small, and the live count is far smaller. */
+ *   - The base warm rows use BH_INFALL_CAMERA 0.
+ *   - BH_ZOOM_NO_JET and BH_ZOOM_BAKED_NOISE are independent, presence-only
+ *     flags on the galaxy primary pass. Preserve the original row indices. */
 
 static const BhShaderVariant bh_warm_table[] = {
-    /* scene             light kerr amb  tidal tde lite streak spr cam */
+    /* scene             light kerr amb  tidal tde lite streak spr cam nojet baked */
     /* single, rich, no Kerr, no nucleus, no tidal */
-    { BH_SC_SINGLE,     0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_SINGLE,     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     /* single, rich, with infall tidal debris */
-    { BH_SC_SINGLE,     0, 0, 0, 1, 0, 0, 0, 0, 0 },
+    { BH_SC_SINGLE,     0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0 },
     /* single, rich, supermassive nucleus (ambient volumes) */
-    { BH_SC_SINGLE,     0, 0, 1, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_SINGLE,     0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 },
     /* single, rich, Kerr spin view */
-    { BH_SC_SINGLE,     0, 1, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_SINGLE,     0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     /* single, lite class */
-    { BH_SC_SINGLE,     0, 0, 0, 0, 0, 1, 0, 0, 0 },
+    { BH_SC_SINGLE,     0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 },
     /* single, lite class with disk streaks on */
-    { BH_SC_SINGLE,     0, 0, 0, 0, 0, 1, 1, 0, 0 },
+    { BH_SC_SINGLE,     0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0 },
     /* binary (light + rich) */
-    { BH_SC_BINARY,     1, 0, 0, 0, 0, 0, 0, 0, 0 },
-    { BH_SC_BINARY,     0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_BINARY,     1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_BINARY,     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     /* merger (light + rich) */
-    { BH_SC_MERGER,     1, 0, 0, 0, 0, 0, 0, 0, 0 },
-    { BH_SC_MERGER,     0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_MERGER,     1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_MERGER,     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     /* tidal disruption: ellipsoid (lite) and solid bodies (full) */
-    { BH_SC_TDE,        0, 0, 0, 1, 0, 0, 0, 0, 0 },
-    { BH_SC_TDE,        0, 0, 0, 1, 1, 0, 0, 0, 0 },
+    { BH_SC_TDE,        0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_TDE,        0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0 },
     /* galaxy zoom */
-    { BH_SC_GALAXY,     0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_GALAXY,     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     /* three-body (light + rich) */
-    { BH_SC_THREE,      1, 0, 0, 0, 0, 0, 0, 0, 0 },
-    { BH_SC_THREE,      0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_THREE,      1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_THREE,      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     /* quasar */
-    { BH_SC_QUASAR,     0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_QUASAR,     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    /* Remaining galaxy primary programs, in load() define order. */
+    { BH_SC_GALAXY,     0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0 },
+    { BH_SC_GALAXY,     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 },
+    { BH_SC_GALAXY,     0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1 },
 };
 
 /* BH_LIGHT is only meaningful for the multi-hole scenes; the engine sets it
@@ -80,6 +85,8 @@ static int app(char *buf, size_t cap, int written, const char *fmt, int v)
 int bh_variant_defines(const BhShaderVariant *v, char *buf, size_t cap)
 {
     if (!v || !buf || cap == 0) return -1;
+    if ((v->zoom_no_jet || v->zoom_baked_noise) &&
+        (v->scene != BH_SC_GALAXY || v->infall_sprite)) return -1;
     buf[0] = 0;
     int w = 0;
     if ((w = app(buf, cap, w, "#define BH_SCENE %d\n", v->scene)) < 0) return -1;
@@ -92,6 +99,9 @@ int bh_variant_defines(const BhShaderVariant *v, char *buf, size_t cap)
      * (which emits the same define, value derived from bh_uses_thermal()). */
     if ((w = app(buf, cap, w, "#define BH_THERMAL %d\n", 1)) < 0) return -1;
     if ((w = app(buf, cap, w, "#define BH_INFALL_CAMERA %d\n", v->infall_camera)) < 0) return -1;
+    /* The zoom draws its own galaxy, never a second backdrop host. */
+    if (v->scene == BH_SC_GALAXY &&
+        (w = app(buf, cap, w, "#define BH_HOST_GALAXY %d\n", 0)) < 0) return -1;
     if (v->ambient_volumes) { const char *s = "#define BH_AMBIENT_VOLUMES 1\n"; size_t l = strlen(s);
         if (cap - (size_t)w <= l) return -1; memcpy(buf + w, s, l + 1); w += (int)l; }
     if (v->infall_sprite) { const char *s = "#define BH_INFALL_SPRITE 1\n"; size_t l = strlen(s);
@@ -108,12 +118,17 @@ int bh_variant_defines(const BhShaderVariant *v, char *buf, size_t cap)
         "#define BH_STREAK_RADIAL 1.732050808\n#define BH_STREAK_AZIMUTH 0.577350269\n";
         size_t l = strlen(s); if (cap - (size_t)w <= l) return -1;
         memcpy(buf + w, s, l + 1); w += (int)l; }
+    if (v->zoom_no_jet &&
+        (w = app(buf, cap, w, "#define BH_ZOOM_NO_JET %d\n", 1)) < 0) return -1;
+    if (v->zoom_baked_noise &&
+        (w = app(buf, cap, w, "#define BH_ZOOM_BAKED_NOISE %d\n", 1)) < 0) return -1;
     return w;
 }
 
 int bh_warm_variant_index(int scene, int light, int kerr, int ambient_volumes,
                           int tidal, int tde_solid, int lite, int disk_streaks,
-                          int infall_sprite, int infall_camera)
+                          int infall_sprite, int infall_camera,
+                          int zoom_no_jet, int zoom_baked_noise)
 {
     size_t n;
     const BhShaderVariant *t = bh_warm_variants(&n);
@@ -130,6 +145,8 @@ int bh_warm_variant_index(int scene, int light, int kerr, int ambient_volumes,
         if (v->disk_streaks != (disk_streaks != 0)) continue;
         if (v->infall_sprite != (infall_sprite != 0)) continue;
         if (v->infall_camera != (infall_camera != 0)) continue;
+        if (v->zoom_no_jet != (zoom_no_jet != 0)) continue;
+        if (v->zoom_baked_noise != (zoom_baked_noise != 0)) continue;
         return (int)i;
     }
     return -1;

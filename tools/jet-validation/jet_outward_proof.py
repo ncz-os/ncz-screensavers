@@ -450,6 +450,10 @@ class Gl:
         self._shaders.append(sh)
         return sh
 
+    def delete_shader(self, shader):
+        self.gl.glDeleteShader(shader)
+        self._shaders.remove(shader)
+
     def link(self, vert, frag):
         prog = self.gl.glCreateProgram()
         self.check("glCreateProgram")
@@ -538,6 +542,11 @@ def build_shader_source(frag_path):
     """Rename the real main() and append a diagnostic main() that calls the
     untouched jet_glow() from the same file."""
     src = frag_path.read_text()
+    # The file also contains an alternate vertex shader for infall sprites.
+    # Keep only the scene side of that conditional in the fragment probe.
+    scene, split, _ = src.partition("\n#else\nuniform highp sampler2D u_bodies, u_camera;")
+    if split and "#ifndef BH_INFALL_SPRITE" in scene:
+        src = scene + "\n#endif // BH_INFALL_SPRITE\n"
     if src.count("void main(") != 1:
         raise SystemExit("expected exactly one 'void main(' in %s" % frag_path)
     if "vec3 jet_glow(" not in src:
@@ -563,7 +572,7 @@ void main(){
 # Every uniform jet_glow() and its helpers can touch. Anything not listed here
 # is simply never set; the diagnostic path never reads it.
 UNIFORMS = {
-    "u_time": 0.0, "u_seed": SEED, "u_jet": 1.0, "u_jet_len": JET_LEN,
+    "u_time": 0.0, "u_seed": SEED, "u_jet": 1.0, "u_jet_len": JET_LEN, "u_jet_width": 1.0,
     "u_enh": ENH, "u_exposure": 1.0, "u_tonemap": 0.0,
     "u_palette_contrast": 1.0, "u_dither": 0.0, "u_fade": 1.0,
     "u_dmin": 3.0, "u_dmax": 26.0, "u_radius": 1.0, "u_temperature": 1.0,
@@ -814,7 +823,7 @@ def run(frag_path, out_dir):
         "times": [T0, T1],
         "seed": SEED,
         "u_enh": ENH,
-        "u_jet_len": JET_LEN,
+        "u_jet_len": JET_LEN, "u_jet_width": 1.0,
         "uniforms_set": {
             "float": {k: UNIFORMS[k] for k in sorted(UNIFORMS)},
             "vec2": {k: list(v) for k, v in sorted(VEC2.items())},

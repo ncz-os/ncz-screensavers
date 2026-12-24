@@ -69,6 +69,9 @@
 #include <GLES3/gl32.h>
 
 #include "ncz_gl.h"
+#ifdef NCZ_SDL
+#include "ncz_platform.h"
+#endif
 #include "ncz_hack_shim.h"
 #include "ncz_harness_cfg.h"
 #include "ncz_audio_uniforms.h"
@@ -675,6 +678,10 @@ hyprsaver_init(ModeInfo *mi) {
      * so this works both in `ninja -C builddir` dev runs and from a
      * package install. */
     char path[1024];
+#ifdef NCZ_SDL
+    if (!ncz_asset_path("hyprsaver/" SHADER_FILE, path, sizeof path))
+        ncz_harness_die(1);
+#else
     const char *candidates[] = {
         "vendor/hyprsaver/shaders/" SHADER_FILE,
         "../vendor/hyprsaver/shaders/" SHADER_FILE,
@@ -693,6 +700,7 @@ hyprsaver_init(ModeInfo *mi) {
         ncz_harness_die(1);
     }
 
+#endif
     size_t frag_len = 0;
     char *frag_src = read_entire_file(path, &frag_len);
     if (!frag_src) ncz_harness_die(1);

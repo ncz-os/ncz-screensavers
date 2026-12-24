@@ -81,12 +81,12 @@ def test(executable, work):
         command = [
             str(executable), f"--capture={work / (name + '-%d.png')}",
             f"--capture-frames={frames}", f"--capture-at={at}", f"--capture-size={WIDTH}x{HEIGHT}",
-            "--capture-supersample=1", "--catalog-object=off", "--scene=single", "--flyby=orbit", "--disk-inclination=90",
+            "--capture-supersample=1", "--scene=single", "--catalog-object=off", "--flyby=orbit", "--disk-inclination=90",
             "--disk-position-angle=0", "--distance-min=16", "--distance-max=16",
             "--mass=off", "--infall=off", "--seed=42", "--randomize=off", "--no-telemetry",
             "--jet=0", "--palette=slingshot", "--disk-emission=0", "--flightcam=off",
             "--spin-direction=prograde", "--exposure=4", "--nebula=0", "--star-density=0",
-            "--bloom=0", "--fringe=0", f"--kerr={mode}", *extra,
+            "--bloom=0", "--fringe=0", "--promo=off", "--facts=off", f"--kerr={mode}", *extra,
         ]
         if spin is not None:
             command.append(f"--spin={spin}")
@@ -143,11 +143,12 @@ def test(executable, work):
     # sign mutations stayed green. Prograde and retrograde must brighten
     # opposite halves, and Kerr-on must differ from Kerr-off in the disk
     # region (spin 0.9, inclination 75, orbit flyby, thermal palette).
-    # --folded-disk=off pins the plain thin disk: the default TDE disc
-    # adds an azimuthally asymmetric folded emission whose brightness
-    # swamps the Doppler beaming asymmetry this check measures (the fold is
-    # allowed on weak GPUs, so a software-GL run would otherwise render it
-    # and the prograde/retrograde halves come out near equal).
+    # --folded-disk=off pins the plain thin disk: the default folded disc
+    # adds an azimuthally asymmetric emission whose brightness swamps the
+    # Doppler beaming asymmetry this check measures. The fold is on by
+    # default and is not gated off on weak GPUs, so a software-GL run would
+    # otherwise render it and the prograde/retrograde halves come out near
+    # equal.
     disk_flags = (
         "--disk-emission=1", "--palette=thermal", "--disk-inclination=75",
         "--exposure=1", "--folded-disk=off"
@@ -173,12 +174,9 @@ def test(executable, work):
     print(f"disk Kerr-on vs Kerr-off mean |dL| {difference:.4f}")
     assert difference > 0.05, difference
 
-    # Use the preset spin and palette with fixed geometry to exercise the
-    # combined shader variant and isolate the circular highlight. The
-    # highlight is the drawn critical-curve ring, which the TDE disc's fold
-    # suppresses (the ring is then the lensed higher-order disk image), so
-    # pin the classic disc to keep the highlight in the frame the ring
-    # override is meant to toggle.
+    # Exercise Kerr transport and fallback in the emitting hybrid palettes.
+    # The critical curve is visible through the lensed disk and sky, so this
+    # compares actual transport with the same thin disk on both paths.
     for preset in ("ember", "frost"):
         flags = (
             f"--preset={preset}", f"--palette={preset}",
@@ -186,9 +184,11 @@ def test(executable, work):
         )
         hybrid, log = render(f"{preset}-kerr", None, "on", extra=flags)
         assert "blackhole Kerr bake " in log, log
-        with_ring, _ = render(f"{preset}-kerr-ring", None, "on", extra=flags,
-                              env_extra={"NCZ_BH_KERR_RAY": "0"})
-        assert hybrid.read_bytes() != with_ring.read_bytes(), preset
+        legacy_hybrid, log = render(f"{preset}-legacy", None, "off", extra=flags)
+        assert "Kerr bake" not in log, log
+        difference = disk_difference(hybrid, legacy_hybrid)
+        print(f"{preset} disk Kerr-on vs Kerr-off mean |dL| {difference:.4f}")
+        assert difference > 0.05, (preset, difference)
 
         outline_flags = (f"--preset={preset}", "--palette=slingshot", "--disk-emission=0")
         circular, _ = render(f"{preset}-circular", None, "off", extra=outline_flags)

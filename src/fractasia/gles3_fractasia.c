@@ -332,6 +332,13 @@ static char *fract_read_file(const char *path, size_t *out_len) {
 
 static const char *fract_find_shader(const char *basename) {
     static char path[1024];
+#ifdef NCZ_SDL
+    char asset[1024];
+    int length = snprintf(asset, sizeof asset, "fractasia/%s", basename);
+    if (length >= 0 && (size_t)length < sizeof asset &&
+        ncz_asset_path(asset, path, sizeof path))
+        return path;
+#endif
     const char *candidates[] = {
         "vendor/fractasia/glsl",
         "/usr/share/ncz-screensavers/shaders/fractasia",

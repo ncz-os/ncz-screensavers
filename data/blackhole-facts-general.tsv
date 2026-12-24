@@ -2,16 +2,16 @@ id	text	source
 michell-1783	John Michell proposed in 1783 that a star could be so dense that light could not escape it.	https://www.nobelprize.org/uploads/2020/10/advanced-physicsprize2020.pdf
 schwarzschild-1916	Karl Schwarzschild found an exact solution of Einstein's equations in 1916, less than two months after Einstein completed general relativity.	https://www.nobelprize.org/uploads/2020/10/advanced-physicsprize2020.pdf
 oppenheimer-snyder	In 1939 Oppenheimer and Snyder showed that a massive collapsing star can form a black hole.	https://www.nobelprize.org/uploads/2020/10/advanced-physicsprize2020.pdf
-penrose-1965	Roger Penrose proved in 1965 that gravitational collapse leads to a singularity, work honoured with the 2020 Nobel Prize.	https://www.nobelprize.org/uploads/2020/10/advanced-physicsprize2020.pdf
+penrose-1965	Roger Penrose showed in 1965 how gravitational collapse can lead to a singularity. He shared the 2020 Nobel Prize in Physics.	https://www.nobelprize.org/uploads/2020/10/advanced-physicsprize2020.pdf
 kerr-1963	Roy Kerr found the solution for a spinning black hole in 1963.	https://www.nobelprize.org/uploads/2020/10/advanced-physicsprize2020.pdf
 black-hole-name	The term black hole was first used by Robert Dicke in 1960 lectures; John Wheeler later helped make it popular.	https://www.nobelprize.org/uploads/2020/10/advanced-physicsprize2020.pdf
-no-hair	An isolated black hole is described by just three numbers: mass, spin and electric charge.	https://arxiv.org/abs/1205.6112
+no-hair	Mass, spin and electric charge specify a settled Kerr-Newman black hole in general relativity.	https://arxiv.org/abs/1205.6112
 sun-radius	If the Sun became a black hole its horizon would be only about 3 km in radius.	https://imagine.gsfc.nasa.gov/science/objects/black_holes1.html
 earth-radius	To become a black hole, Earth would have to be squeezed to about the size of a marble, under 1 cm in radius.	https://imagine.gsfc.nasa.gov/science/objects/black_holes1.html
 same-orbit	Swap the Sun for a black hole of the same mass and Earth would keep orbiting just as before.	https://science.nasa.gov/universe/black-holes/
 photon-sphere	Light can orbit a non-spinning black hole on a circle 1.5 times the horizon radius, called the photon sphere.	https://arxiv.org/abs/2105.07101
-shadow-size	A black hole's shadow appears about 2.6 times larger than its event horizon because gravity bends nearby light.	https://arxiv.org/abs/2105.07101
-isco	Matter can orbit a non-spinning black hole stably only beyond 3 horizon radii; closer in, it spirals inward.	https://arxiv.org/abs/2011.08948
+shadow-size	For a distant observer, a nonspinning black hole's shadow spans about 5.2 Schwarzschild radii.	https://arxiv.org/abs/2105.07101
+isco	The innermost stable circular orbit around a nonspinning black hole lies at three Schwarzschild radii.	https://arxiv.org/abs/gr-qc/0101023
 efficiency	Falling into a black hole can release up to about 40 percent of matter's mass as energy, versus about 6 percent for a non-spinning hole.	https://arxiv.org/abs/2011.08948
 redshift	Light climbing out of a black hole's gravity loses energy, so it reaches us redder and dimmer.	https://chandra.cfa.harvard.edu/photo/2001/blackholes/
 freeze	To a distant observer, an object falling into a black hole appears to slow down and fade at the horizon.	https://science.nasa.gov/universe/black-holes/supermassive-black-holes/new-nasa-black-hole-visualization-takes-viewers-beyond-the-brink/
@@ -28,7 +28,7 @@ msigma	The mass of a galaxy's central black hole tracks the speed of the stars a
 most-galaxies	Most large galaxies appear to host a supermassive black hole at their center.	https://science.nasa.gov/universe/black-holes/types/
 sgra-1974	Sagittarius A*, the Milky Way's central black hole, was first found as a compact radio source in 1974.	https://arxiv.org/abs/astro-ph/0305074
 s2-orbit	The star S2 circles our galaxy's central black hole every 16 years, reaching about 2.5 percent of light speed.	https://arxiv.org/abs/1807.09409
-nobel-2020	Reinhard Genzel and Andrea Ghez shared the 2020 Nobel Prize for discovering a supermassive compact object at the centre of our galaxy.	https://www.nobelprize.org/prizes/physics/2020/press-release/
+nobel-2020	Reinhard Genzel and Andrea Ghez shared the 2020 Nobel Prize for discovering a supermassive compact object at the center of our galaxy.	https://www.nobelprize.org/prizes/physics/2020/press-release/
 eht-2019	The Event Horizon Telescope made the first image of a black hole's shadow, in galaxy M87, published in April 2019.	https://www.eso.org/public/news/eso1907/
 eht-2022	In May 2022 the Event Horizon Telescope showed the first image of our own galaxy's black hole, Sagittarius A*.	https://www.eso.org/public/news/eso2208-eht-mw/
 eht-earth	The Event Horizon Telescope links radio dishes across the globe to act like one Earth-sized telescope.	https://www.eso.org/public/news/eso1907/
@@ -51,5 +51,5 @@ primordial	Primordial black holes born in the early universe are an idea, but no
 how-many	Astronomers think the Milky Way may hold as many as a hundred million stellar-mass black holes, almost all unseen.	https://science.nasa.gov/universe/black-holes/types/
 neutron-limit	A nonrotating neutron star tops out near 2 to 2.2 Suns, rotation raises that by about 20 percent; collapse beyond is thought to make a black hole.	https://arxiv.org/abs/1711.00314
 interstellar	For the film Interstellar, Kip Thorne helped render the black hole with a physics code; single frames took from 30 minutes to several hours.	https://arxiv.org/abs/1502.03808
-artistic-colour	The colours here are artistic: real accretion disks glow across many wavelengths, including X-rays that eyes cannot see.	https://science.nasa.gov/universe/black-holes/
+artistic-colour	The colors here are artistic: real accretion disks glow across many wavelengths, including X-rays that eyes cannot see.	https://science.nasa.gov/universe/black-holes/
 raytrace	This screensaver follows light rays through curved spacetime for every pixel of every frame.	https://gitlab.com/ncz-os/ncz-screensavers

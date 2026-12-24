@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build the Black Hole object catalog from the checked research notes.
 
-The research notes under docs/research/blackhole-objects/ are the source of
-truth. Each object is a block of bold-labelled bullets; this module parses
+The curated TSV is the source for the shipped catalog. This historical importer
+converts a complete archived set of research notes into a staging directory.
+Each object is a block of bold-labelled bullets; this module parses
 those fields literally rather than guessing numbers out of surrounding prose.
 It emits data/blackhole-objects.tsv, data/blackhole-sources.tsv, the compact C
 header (blackhole_catalog.h) and docs/BLACKHOLE-OBJECTS.md.
@@ -1016,7 +1017,7 @@ def emit_docs(tsv, sources_tsv, out):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--outdir", type=Path, default=ROOT / "data")
+    p.add_argument("--outdir", type=Path, help="staging directory for a historical import")
     p.add_argument("--header", type=Path)
     p.add_argument("--header-only", action="store_true")
     p.add_argument("--docs", type=Path)
@@ -1027,13 +1028,17 @@ def main():
         if a.header_only:
             emit_header(ROOT / "data/blackhole-objects.tsv", a.header)
             return 0
+        if a.outdir is None:
+            p.error("--outdir is required for a historical import")
+        if a.outdir.resolve() == ROOT / "data":
+            p.error("choose a staging directory outside the curated catalog directory")
         rows, sourcemap = generate(a.outdir)
         if a.header:
             emit_header(a.outdir / "blackhole-objects.tsv", a.header)
         if a.docs:
             emit_docs(a.outdir / "blackhole-objects.tsv",
                       a.outdir / "blackhole-sources.tsv", a.docs)
-    except CatalogError as exc:
+    except (CatalogError, FileNotFoundError) as exc:
         print(f"bh_catalog_from_research: {exc}", file=sys.stderr)
         return 1
     return 0

@@ -85,6 +85,31 @@ int main(void) {
         }
         free(px);
     }
+    /* The ticker draws only inside its band. Its clip was a scissor box set by
+     * the caller, which the text pass turns off, so up to two characters came
+     * out over the clock and the name. */
+    for(int scale=1;scale<=4;scale+=1){
+        int w=1280*scale,h=720*scale,lit=0,outside=0;
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+        glViewport(0,0,w,h);glDisable(GL_SCISSOR_TEST);glClear(GL_COLOR_BUFFER_BIT);
+        bho_layout m,run;float x0,x1;
+        CHECK(bho_marquee_layout(&m,"NAME","MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM",w,h,600.f*scale,70.4,&x0,&x1,NULL)==0);
+        run=m;run.n=1;run.b[0]=m.b[1];
+        CHECK(run.b[0].x<x0&&run.b[0].x+run.b[0].w>x1); /* the run is wider than the band */
+        glScissor(3,4,5,6);
+        bho_clip(x0,x1);bho_draw(&run,w,h);bho_clip_none();
+        GLint box[4];glGetIntegerv(GL_SCISSOR_BOX,box);
+        CHECK(!glIsEnabled(GL_SCISSOR_TEST)&&box[0]==3&&box[1]==4&&box[2]==5&&box[3]==6);
+        unsigned char *px=malloc((size_t)w*h*4);CHECK(px);
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,px);
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(px[4*(y*w+x)]>0){if(x>=x0&&x+1<=x1)lit++;else outside++;}
+        CHECK(lit>1000);CHECK(outside==0);
+        /* Without a clip the same run is drawn in full again. */
+        bho_draw(&run,w,h);outside=0;
+        glReadPixels(0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,px);
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(px[4*(y*w+x)]>0&&(x<x0||x+1>x1))outside++;
+        CHECK(outside>0);free(px);
+    }
     bho_release();glDeleteTextures(1,&tex);glDeleteFramebuffers(1,&fbo);
     eglMakeCurrent(d,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
     eglDestroySurface(d,surface);eglDestroyContext(d,c);eglTerminate(d);return 0;

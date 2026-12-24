@@ -84,6 +84,18 @@ static void test_format(void)
     bhd_fmt_mass(b, sizeof b, 0); CHECK(b[0] == 0);
 }
 
+static void test_rendered_flow_labels(void)
+{
+    CHECK(!strcmp(bhd_rendered_flow_label(0.f), "thin disk"));
+    CHECK(!strcmp(bhd_rendered_flow_label(1.f), "torus"));
+    CHECK(!strcmp(bhd_rendered_flow_label(2.f), "hot flow"));
+    CHECK(!strcmp(bhd_rendered_flow_label(3.f), "spherical"));
+    CHECK(!strcmp(bhd_rendered_flow_label(-1.f), "unknown"));
+    CHECK(!strcmp(bhd_rendered_flow_label(4.f), "unknown"));
+    CHECK(!strcmp(bhd_rendered_flow_label(2.5f), "unknown"));
+    CHECK(!strcmp(bhd_rendered_flow_label(NAN), "unknown"));
+}
+
 static void test_state_file(void)
 {
     bhd_state a, b;
@@ -94,6 +106,8 @@ static void test_state_file(void)
     a.seed = 4000000000ul; a.mass_msun = 6.5e9; a.has_spin = 1; a.spin = -0.9f;
     a.jet = 1; a.sim_s = 12.5; a.time_rate = 3.25; a.render_w = 1280; a.render_h = 720;
     snprintf(a.shot, sizeof a.shot, "wall approach 4s\nevil=1");   /* a newline must not inject a key */
+    snprintf(a.rendered_flow, sizeof a.rendered_flow, "hot flow");
+    a.rendered_jet = 0;
     a.wall_ms = 1234567890123ll;
     char text[2048];
     CHECK(bhd_state_format(&a, text, sizeof text) > 0);
@@ -101,6 +115,14 @@ static void test_state_file(void)
     CHECK(b.valid && !strcmp(b.preset, "m87-star") && b.seed == 4000000000ul);
     CHECK(b.mass_msun == 6.5e9 && b.jet == 1 && b.render_w == 1280);
     CHECK(b.wall_ms == 1234567890123ll && b.spin < -0.89f);
+    CHECK(!strcmp(b.rendered_flow, "hot flow") && b.rendered_jet == 0);
+    bhd_view view;
+    bhd_compose(&b, 0, 0, 0, &view);
+    CHECK(row(&view, "RENDERED FLOW") && !strcmp(row(&view, "RENDERED FLOW"), "hot flow"));
+    CHECK(row(&view, "JET LAYER") && !strcmp(row(&view, "JET LAYER"), "off"));
+    bhd_state old;
+    CHECK(bhd_state_parse(&old, "ncz-bh-state 1\nend\n") == 0);
+    CHECK(!old.rendered_flow[0] && old.rendered_jet == -1);
     CHECK(strchr(b.shot, '\n') == NULL && strstr(b.shot, "evil") != NULL);   /* flattened to one line */
     CHECK(bhd_state_format(&a, text, 40) == 0);   /* too small */
     /* a torn file (no end marker) and a wrong version are not states */
@@ -164,6 +186,7 @@ static void test_compose(void)
     CHECK(row(&v, "ACCRETION") && strstr(row(&v, "ACCRETION"), "hot"));
     CHECK(row(&v, "JETS") && strstr(row(&v, "JETS"), "none"));
     CHECK(row(&v, "PHYSICAL TIME") && row(&v, "TIME RATE") && row(&v, "FRAME RATE") && row(&v, "RENDER") && row(&v, "GPU"));
+    CHECK(row(&v, "TIME RATE") && strlen(row(&v, "TIME RATE")) <= 20); /* fits the narrow column beside the sketch */
     CHECK(row(&v, "SHOT") && !strcmp(row(&v, "SHOT"), "edge approach 9s"));
     CHECK(strstr(v.link, "live") != NULL);
     CHECK(v.marquee && strlen(v.marquee) > 20);
@@ -234,6 +257,15 @@ static void test_system_rows(void)
     CHECK(comp && strstr(comp, "supergiant"));
     CHECK(lt && strstr(lt, "light-years") && strstr(lt, "7,2") && strstr(lt, "reach Earth"));
     CHECK(row(&v, "LOCATION") != NULL);
+    const char *distant[] = {"3c-273", "gw150914", "gw190521", "at2022cmc", "ton-618"};
+    for (size_t i = 0; i < sizeof distant / sizeof *distant; i++) {
+        state_for(&st, bh_object_find(distant[i]));
+        bhd_compose(&st, 0.5, 100.0, 7.0, &v);
+        CHECK(!row(&v, "LIGHT TRAVEL"));
+        CHECK(row(&v, "REDSHIFT"));
+    }
+    CHECK(!row(&v, "DISTANCE")); /* TON 618 has a redshift only */
+    CHECK(bh_object_find("3c-273")->view_elevation_deg == 78);
     /* an illustrative scene is not a catalog object: no invented system rows */
     bhd_state ill; bhd_view iv;
     bhd_state_init(&ill); ill.valid = 1; snprintf(ill.scene, sizeof ill.scene, "single");
@@ -337,6 +369,7 @@ static void test_render(void)
 int main(void)
 {
     test_format();
+    test_rendered_flow_labels();
     test_state_file();
     test_compose();
     test_render();

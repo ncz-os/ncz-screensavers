@@ -37,6 +37,7 @@ CLASSICS = {
     "datatowers",
 }
 TITLES = {
+    "hive": "Hive Data Screen",
     "blackhole": "Black Hole",
     "digitalrain": "Digital Rain",
     "ticker": "Ticker",
@@ -49,7 +50,7 @@ def ship_list(source):
     m = re.search(r"ncz_ship_bins\s*=\s*\[(.*?)\]", source, re.DOTALL)
     if m is None:
         raise SystemExit("missing ncz_ship_bins list in meson.build")
-    return re.findall(r"['\"]([A-Za-z0-9_-]+_gles3)['\"]", m.group(1))
+    return re.findall(r"['\"]([A-Za-z0-9_-]+)['\"]", m.group(1))
 
 
 def _meson_list(source, name):
@@ -89,7 +90,7 @@ def title(stem):
 
 
 def classify(target):
-    stem = target.removesuffix("_gles3")
+    stem = target.removesuffix("_gles3").removesuffix("_shm")
     if stem == "blackhole":
         return stem, "Black Hole Simulation"
     for prefix in ("hyprsaver", "xshadertoy"):
@@ -99,6 +100,8 @@ def classify(target):
         return stem, "Fractasia"
     if stem == "magmasimplex":
         return stem, "Magmasimplex"
+    if stem == "hive":
+        return stem, "Hive Data Screen"
     if stem in CLASSICS:
         return stem, "Classics"
     raise SystemExit(f"unclassified ship entry: {target}")
@@ -435,7 +438,8 @@ def main():
         if bad:
             raise SystemExit("tiers.tsv: " + "; ".join(bad))
     order = {"Black Hole Simulation": 0, "hyprsaver": 1, "xshadertoy": 2,
-             "Classics": 3, "Fractasia": 4, "Magmasimplex": 5}
+             "Classics": 3, "Fractasia": 4, "Magmasimplex": 5,
+             "Hive Data Screen": 6}
     audio = audio_hacks(src)
     rows = []
     for t in ships:

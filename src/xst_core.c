@@ -3,6 +3,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "xst_core.h"
 #include "xst_palettes.h"
+#ifdef NCZ_SDL
+#include "ncz_platform.h"
+#endif
 
 #include <ctype.h>
 #include <stdarg.h>
@@ -893,6 +896,15 @@ char *xst_load_shader(const char *name, char *used, size_t cap) {
         if (b) { if (used) snprintf(used, cap, "%s", path); return b; }
         fprintf(stderr, "xshadertoy: NCZ_SHADER_DIR=%s set but %s not found\n", ov, path);
     }
+#ifdef NCZ_SDL
+    char asset[1024];
+    int length = snprintf(asset, sizeof asset, "xshadertoy/%s", name);
+    if (length >= 0 && (size_t)length < sizeof asset &&
+        ncz_asset_path(asset, path, sizeof path)) {
+        char *b = read_file(path);
+        if (b) { if (used) snprintf(used, cap, "%s", path); return b; }
+    }
+#endif
     const char *const *d = xst_search_dirs();
     for (int i = 0; d[i]; i++) {
         snprintf(path, sizeof path, "%s/%s", d[i], name);

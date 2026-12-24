@@ -145,7 +145,9 @@ def test_shader_doppler_follows_rotation():
     assert "dot(velocity,g_photon)" in SHADER
     assert "(u_rotation<0.?-beta:beta)" in SHADER
     assert "g_photon=-backwards;" in SHADER
-    assert "float omr=u_rotation*.3/pow(max(r,1.1),1.5);" in SHADER
+    assert "u_rotation*.3/pow(max(r,1.1),1.5)" in SHADER
+    assert "u_rotation*.84852814/orbitDenom(r)" in SHADER
+    assert "R*sqrt(R)+signedSpin()" in SHADER
     assert "sin(a)*1.5,.35,1.8" not in SHADER
 
 

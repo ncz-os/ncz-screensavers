@@ -4,6 +4,10 @@
 
 - Disk image: open `NCZ-BlackHole-<version>.dmg` and double-click Install NCZ Black Hole.pkg. It installs the apps and the saver; to remove them, use Uninstall NCZ Black Hole in the same image. The text below describes the manual route: copy NCZ Black Hole and NCZ Black Hole Settings to Applications, and double-click
   `NCZ Black Hole.saver` to install the screen saver (it is copied to `~/Library/Screen Savers`). See BLACKHOLE-INSTALL.md for the Gatekeeper prompt.
+- Website download with the menu bar helper: `ports/macos/make-site.sh` puts the App Store app itself (signed with Developer ID),
+  NCZ Black Hole Settings and an uninstaller in a notarized installer and disk image. It installs no screen saver module: the
+  helper starts the view after the idle time. A new user starts with idle start on at 5 minutes, from
+  `/Library/Preferences/com.ncz-os.blackhole.store.plist`; a choice saved in Settings overrides it.
 - Building it yourself: `ports/macos/package.sh` builds the app, the settings app, the saver and the disk image.
   `ports/macos/saver/build-saver.sh <dist-dir> [version]` wraps the app in `NCZ Black Hole.saver` (ad-hoc signed,
   `codesign --verify --deep --strict` runs in the script). `ports/macos/install-saver.sh "<dist-dir>/NCZ Black Hole.saver"` copies it and opens System Settings.

@@ -101,6 +101,11 @@ int  ncz_opts_resolve(ncz_opts *o, const char *prefix, const char *group,
 /* Replace the default of `name` with `value` unless a source already set it. The option still reads as
  * unset, so code that tells a user choice from a default is not affected. Returns 1 if applied. */
 int  ncz_opts_set_default(ncz_opts *o, const char *name, const char *value);
+/* Take `name` from another option set of the same table when a source set it there and none did here.
+ * It then reads as set by a preset. Returns 1 when the value was taken. */
+int  ncz_opts_adopt(ncz_opts *o, const ncz_opts *from, const char *name);
+/* Forget what every source said about `name`: it is back at its default and reads as unset. */
+void ncz_opts_clear(ncz_opts *o, const char *name);
 int         ncz_opts_is_set(const ncz_opts *o, const char *name);
 /* NCZ_SRC_* of the source that supplied `name`; NCZ_SRC_DEFAULT if unset. */
 int         ncz_opts_source(const ncz_opts *o, const char *name);

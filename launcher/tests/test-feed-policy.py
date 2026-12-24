@@ -114,9 +114,9 @@ with with_env(NCZ_SAVER_LOCK_FPS="0", NCZ_FEED_FPS=None):
 
 print("== render divisor ==")
 with with_env(NCZ_SAVER_RENDER_DIV=None):
-    check("default render divisor is 1 (full resolution)", feed.choose_render_div({}) == 1)
     check("weak GPU class -> 2", feed.choose_render_div({}, "weak") == 2)
     check("strong GPU class -> 1", feed.choose_render_div({}, "strong") == 1)
+    check("render_div None defaults to 1", feed.choose_render_div_with_reason({}, None)[0] == 1)
     check("Settings lock-render-divisor=2 -> 2", feed.choose_render_div({"lock-render-divisor": 2}, "strong") == 2)
     check("Settings lock-render-divisor=1 overrides weak", feed.choose_render_div({"lock-render-divisor": 1}, "weak") == 1)
 with with_env(NCZ_SAVER_RENDER_DIV="4"):
@@ -125,6 +125,172 @@ with with_env(NCZ_SAVER_RENDER_DIV="99"):
     check("render divisor clamped to 8", feed.choose_render_div({}) == 8)
 with with_env(NCZ_SAVER_RENDER_DIV="0"):
     check("render divisor clamped to 1", feed.choose_render_div({}) == 1)
+
+print("== render budget (auto divisor) ==")
+with with_env(NCZ_SAVER_RENDER_DIV="3"):
+    check("choose_render_div_with_reason: env wins with a reason",
+          feed.choose_render_div_with_reason({}) == (3, "explicit NCZ_SAVER_RENDER_DIV"))
+with with_env(NCZ_SAVER_RENDER_DIV=None):
+    check("choose_render_div_with_reason: explicit setting",
+          feed.choose_render_div_with_reason({"lock-render-divisor": 2}) ==
+          (2, "explicit lock-render-divisor setting"))
+    with with_env(NCZ_FEED_PANEL_WIDTH="1920", NCZ_FEED_PANEL_HEIGHT="1080",
+                  NCZ_FEED_GPU_SCORE="0.62"):
+        d, why = feed.choose_render_div_with_reason(
+            {"hack-options": {"blackhole_gles3": {"scene": "tidal-disruption"}}}, "mid")
+        check("choose_render_div_with_reason: auto budget mentions scene and budget",
+              d >= 1 and "tidal-disruption" in why and "budget" in why)
+with with_env(NCZ_FEED_PANEL_WIDTH=None, NCZ_FEED_PANEL_HEIGHT=None):
+    check("unknown panel -> weak 2, others 1",
+          feed.choose_render_div({}, "weak") == 2
+          and feed.choose_render_div({}, None) == 1)
+with with_env(NCZ_FEED_PANEL_WIDTH="3840", NCZ_FEED_PANEL_HEIGHT="2160",
+              NCZ_FEED_GPU_SCORE=None):
+    # No scene pinned means the Black Hole scene rotation is active: the budget
+    # follows the heaviest scene the rotation can show, not the plain default.
+    d, why = feed.choose_render_div_with_reason({}, "mid")
+    check("known panel, no scene -> div 3 on mid and unknown",
+          d == 3 and feed.choose_render_div({}, None) == 3
+          and feed.choose_render_div({}, "weak") == 3)
+    check("unpinned rotation no longer returns the plain default",
+          not why.startswith("auto default")
+          and "rotation worst scene" in why
+          and isinstance(why, str))
+CASES = [
+    # (scene, gpu class, score, panel, expected divisor)
+    # RTX 2060 laptop (score 0.62, class mid) at 4K: the GPU scene cap holds
+    # heavy scenes near the budget while clearing the 960x540 floor; single
+    # stays at divisor 2.
+    ("single", "mid", 0.62, (3840, 2160), 2),
+    ("galaxy-zoom", "mid", 0.62, (3840, 2160), 3),
+    ("merger", "mid", 0.62, (3840, 2160), 4),
+    ("tidal-disruption", "mid", 0.62, (3840, 2160), 4),
+    ("three-body", "mid", 0.62, (3840, 2160), 4),
+    # weak class: the budget floors at WEAK_RENDER_DIV=2.
+    ("single", "weak", 0.35, (3840, 2160), 3),
+    ("tidal-disruption", "weak", 0.35, (3840, 2160), 4),
+    # strong class ignores the heavy-scene budget cap; the scene cap still applies.
+    ("tidal-disruption", "strong", 3.8, (3840, 2160), 2),
+    ("single", "strong", 3.8, (3840, 2160), 2),
+    ("tidal-disruption", "strong", 0.62, (3840, 2160), 4),
+    # small panels stay at full resolution where the budget allows it.
+    ("single", "mid", 0.62, (1920, 1080), 1),
+    ("tidal-disruption", "mid", 0.62, (1920, 1080), 2),
+    ("tidal-disruption", "weak", 0.62, (1920, 1080), 2),
+    ("galaxy-zoom", "mid", 0.62, (2560, 1440), 2),
+    # 960x540 floor: for 3072x1920 the largest divisor that still renders
+    # at 960x540 or above is 3 (3072//3=1024, 1920//3=640), so heavy scenes
+    # take div 3 even when the budget is below what div 3 renders.
+    ("tidal-disruption", "mid", 0.62, (3072, 1920), 3),
+    ("tidal-disruption", "mid", 0.1, (3072, 1920), 3),
+]
+with with_env(NCZ_SAVER_RENDER_DIV=None):
+    for scene, cls, score, (pw, ph), want in CASES:
+        settings = {"hack-options": {"blackhole_gles3": {"scene": scene}}}
+        with with_env(NCZ_FEED_GPU_SCORE=str(score),
+                      NCZ_FEED_PANEL_WIDTH=str(pw), NCZ_FEED_PANEL_HEIGHT=str(ph)):
+            got = feed.choose_render_div(settings, cls)
+            check(f"{scene} {cls} score {score} {pw}x{ph} -> div {want}", got == want)
+    # explicit settings still win over the budget
+    with with_env(NCZ_FEED_GPU_SCORE="0.62", NCZ_FEED_PANEL_WIDTH="3840",
+                  NCZ_FEED_PANEL_HEIGHT="2160"):
+        s = {"hack-options": {"blackhole_gles3": {"scene": "tidal-disruption"}},
+             "lock-render-divisor": 1}
+        check("explicit lock-render-divisor=1 wins over the budget",
+              feed.choose_render_div(s, "mid") == 1)
+        with with_env(NCZ_SAVER_RENDER_DIV="2"):
+            check("explicit NCZ_SAVER_RENDER_DIV=2 wins over the budget",
+                  feed.choose_render_div(s, "mid") == 2)
+    # the 960x540 floor: never exceed MAX_RENDER_DIV
+    check("divisor cap is 8", feed.MAX_RENDER_DIV == 8)
+    # render_size handles render_div None gracefully (defaults to 1)
+    with with_env(NCZ_FEED_PANEL_WIDTH="1920", NCZ_FEED_PANEL_HEIGHT="1080"):
+        f = feed.Feed.__new__(feed.Feed)
+        f.render_div = None
+        check("Feed.render_size with render_div=None returns (1920,1080)",
+              f.render_size() == (1920, 1080))
+        f.render_div = 3
+        check("Feed.render_size with render_div=3 returns (640,360)",
+              f.render_size() == (640, 360))
+        f.render_div = 0
+        check("Feed.render_size with render_div=0 returns (1920,1080)",
+              f.render_size() == (1920, 1080))
+
+print("== render budget: unpinned scene rotation ==")
+# No scene in hack-options means the Black Hole rotation is active; the budget
+# follows the heaviest scene the rotation can show on this GPU class
+# (three-body on a strong class, a heavy scene otherwise), never the plain
+# default. Each row is (panel, class, score) -> (divisor, render size).
+ROTATION_CASES = [
+    # 1920x1080: the 960x540 floor caps every class at div 2.
+    ((1920, 1080), "weak", "0.35", 2, (960, 540)),
+    ((1920, 1080), "mid", "0.62", 2, (960, 540)),
+    ((1920, 1080), "strong", "3.8", 2, (960, 540)),
+    # 2560x1440: still the floor, div 2 renders 1280x720.
+    ((2560, 1440), "weak", "0.35", 2, (1280, 720)),
+    ((2560, 1440), "mid", "0.62", 2, (1280, 720)),
+    ((2560, 1440), "strong", "3.8", 2, (1280, 720)),
+    # 3072x1920: div 3 (1024x640) clears the floor; a strong class fits 2.
+    ((3072, 1920), "weak", "0.35", 3, (1024, 640)),
+    ((3072, 1920), "mid", "0.62", 3, (1024, 640)),
+    ((3072, 1920), "strong", "3.8", 2, (1536, 960)),
+    # 3840x2160: the chassis that choked; heavy scenes drop to the floor div 4
+    # (960x540) on weak/mid, and to div 3 (1280x720) on a strong class.
+    ((3840, 2160), "weak", "0.35", 4, (960, 540)),
+    ((3840, 2160), "mid", "0.62", 4, (960, 540)),
+    ((3840, 2160), "strong", "3.8", 3, (1280, 720)),
+]
+with with_env(NCZ_SAVER_RENDER_DIV=None):
+    for (pw, ph), cls, score, want_div, want_size in ROTATION_CASES:
+        with with_env(NCZ_FEED_GPU_SCORE=score, NCZ_FEED_PANEL_WIDTH=str(pw),
+                      NCZ_FEED_PANEL_HEIGHT=str(ph)):
+            d, why = feed.choose_render_div_with_reason({}, cls)
+            check(f"rotation {pw}x{ph} {cls} score {score} -> div {want_div} "
+                  f"({want_size[0]}x{want_size[1]})",
+                  d == want_div and (pw // d, ph // d) == want_size)
+            check(f"rotation {pw}x{ph} {cls} reason is a str naming the scene",
+                  isinstance(why, str) and why.startswith("rotation worst scene")
+                  and "budget" in why)
+    # the 960x540 floor holds on every rotation row
+    for (pw, ph), cls, score, want_div, want_size in ROTATION_CASES:
+        with with_env(NCZ_FEED_GPU_SCORE=score, NCZ_FEED_PANEL_WIDTH=str(pw),
+                      NCZ_FEED_PANEL_HEIGHT=str(ph)):
+            d = feed.choose_render_div({}, cls)
+            check(f"rotation {pw}x{ph} {cls} stays at or above 960x540",
+                  pw // d >= 960 and ph // d >= 540)
+    # an explicit scene still beats the rotation worst-case rule
+    with with_env(NCZ_FEED_GPU_SCORE="3.8", NCZ_FEED_PANEL_WIDTH="3840",
+                  NCZ_FEED_PANEL_HEIGHT="2160"):
+        pinned = feed.choose_render_div_with_reason(
+            {"hack-options": {"blackhole_gles3": {"scene": "single"}}}, "strong")
+        check("pinned scene uses that scene, not the rotation worst case",
+              "rotation worst scene" not in pinned[1]
+              and "scene single" in pinned[1] and pinned[0] < 3)
+
+print("== render reason is always a string ==")
+with with_env(NCZ_SAVER_RENDER_DIV=None, NCZ_FEED_GPU_SCORE="0.62",
+              NCZ_FEED_PANEL_WIDTH="3840", NCZ_FEED_PANEL_HEIGHT="2160"):
+    for settings in ({},
+                     {"hack-options": {"blackhole_gles3": {"scene": "merger"}}},
+                     {"lock-render-divisor": 2}):
+        for cls in ("weak", "mid", "strong", None):
+            _, why = feed.choose_render_div_with_reason(settings, cls)
+            check(f"reason is a str for {settings} on {cls}",
+                  isinstance(why, str) and why != "")
+    # the tuple bug: Renderer.render_div_reason and Feed.render_div_reason must
+    # come from an unpacked (div, reason) pair, never the whole tuple
+    src = Path(feed.__file__).read_text(encoding="utf-8")
+    assigns = [line.strip() for line in src.splitlines()
+               if "= choose_render_div_with_reason(" in line]
+    check("both reason assignments unpack the (div, reason) tuple",
+          len(assigns) == 2
+          and all(line.startswith("self.render_div, self.render_div_reason =")
+                  for line in assigns))
+    check("the startup log line prints the reason string",
+          "reason={self.render_div_reason}" in src
+          and "reason={self.render_div_reason}" in src)
+    check("the per-output log line prints the reason string",
+          src.count("reason={self.render_div_reason}") >= 2)
 
 print("== NCZ_SAVER_FREEZE / _AFTER_S ==")
 check("auto + T2 -> freeze", feed.choose_freeze(mode="auto", is_t2=True) is True)
@@ -179,6 +345,20 @@ line = buf.getvalue().strip()
 check("print_policy emits the marker line",
       line.startswith("ncz-feed-policy ") and "freeze=prompt" in line
       and "lock_fps=30" in line and "render_div=1" in line and "freeze_after_s=15" in line)
+
+print("== mode off means no lock saver ==")
+
+
+def _no_feed(*_args):
+    raise AssertionError("a Feed was built")
+
+
+with patch.object(feed.LAUNCHER, "load_settings", return_value=({"mode": "off"}, "test")), \
+        patch.object(feed, "Feed", _no_feed):
+    try:
+        check("mode off: main() exits 0 without a Feed or a renderer", feed.main([]) == 0)
+    except AssertionError:
+        check("mode off: main() exits 0 without a Feed or a renderer", False)
 
 print("")
 print("== RESULT: %s ==" % ("FAIL" if failed else "PASS"))

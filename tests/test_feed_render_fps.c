@@ -63,18 +63,32 @@ int main(void) {
     /* Render size: divisor, then the max-render-height cap (same aspect). */
     {
         unsigned int w, h;
-        ncz_feed_render_size(4388, 2468, 1, 720, &w, &h);   /* O6N 2x lock, 720 cap */
+        ncz_feed_render_size(4388, 2468, 1, 720, 1., &w, &h);   /* O6N 2x lock, 720 cap */
         CHECK(h == 720 && w == 1280);
-        ncz_feed_render_size(4388, 2468, 1, 0, &w, &h);     /* no cap: full size */
+        ncz_feed_render_size(4388, 2468, 1, 0, 1., &w, &h);     /* no cap: full size */
         CHECK(w == 4388 && h == 2468);
-        ncz_feed_render_size(4388, 2468, 4, 720, &w, &h);   /* divisor already under cap */
+        ncz_feed_render_size(4388, 2468, 4, 720, 1., &w, &h);   /* divisor already under cap */
         CHECK(w == 1097 && h == 617);
-        ncz_feed_render_size(1920, 1080, 2, 720, &w, &h);   /* divisor wins */
+        ncz_feed_render_size(1920, 1080, 2, 720, 1., &w, &h);   /* divisor wins */
         CHECK(w == 960 && h == 540);
-        ncz_feed_render_size(1920, 1080, 0, 0, &w, &h);     /* bad divisor = 1 */
+        ncz_feed_render_size(1920, 1080, 0, 0, 1., &w, &h);     /* bad divisor = 1 */
         CHECK(w == 1920 && h == 1080);
-        ncz_feed_render_size(3, 3, 8, 1, &w, &h);           /* never below 2 x 2 */
+        ncz_feed_render_size(3, 3, 8, 1, 1., &w, &h);           /* never below 2 x 2 */
         CHECK(w >= 2 && h >= 2);
+    }
+
+    {
+        unsigned int w, h;
+        ncz_feed_render_size(320, 240, 1, 0, .70, &w, &h);
+        CHECK(w == 224 && h == 168);
+        ncz_feed_render_size(320, 240, 2, 0, .70, &w, &h);
+        CHECK(w == 160 && h == 120);
+        ncz_feed_render_size(320, 240, 2, 0, .50, &w, &h);
+        CHECK(w == 160 && h == 120);
+        ncz_feed_render_size(320, 240, 2, 0, .35, &w, &h);
+        CHECK(w == 112 && h == 84);
+        ncz_feed_render_size(320, 240, 1, 96, .70, &w, &h);
+        CHECK(w == 128 && h == 96);
     }
 
     {

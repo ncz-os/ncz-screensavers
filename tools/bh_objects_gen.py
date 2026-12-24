@@ -34,7 +34,8 @@ Scene mapping (the TSV `scene` column, refined by the `class` text):
   tidal-disruption    -> tidal-disruption
   supernova[-remnant] -> single
 
-Mass: only `mass_best_msun` is used, clamped to the engine range 5..1e11.
+Mass: only `mass_best_msun` is used, capped at 1e11. Below the manual
+minimum of 5, mass=auto picks up the catalog mass without rounding it up.
 An object with no catalog mass gets no mass (the conf writes mass=off and the
 C entry keeps mass_msun = 0): nothing is invented.
 
@@ -51,6 +52,7 @@ fix the generator instead.
 
 import argparse
 import csv
+import json
 import math
 import os
 import pathlib
@@ -123,7 +125,7 @@ SINGLE_STELLAR_BAND = {
     "distance-max": "36",
 }
 SINGLE_SMBH_BAND = {"flyby": "drift", "distance-min": "15", "distance-max": "18"}
-QUASAR_BAND = {"flyby": "slow-orbit", "distance-min": "32", "distance-max": "42"}
+QUASAR_BAND = {"flyby": "slow-orbit", "distance-min": "30", "distance-max": "33"}
 PALETTE_THERMAL = "thermal"
 
 # ASCII folding for names and captions (the telemetry font covers 0x20..0x7f).
@@ -166,7 +168,15 @@ def read_tsv(path, columns):
 
 
 def read_catalog():
-    return read_tsv(OBJECTS_TSV, ["id", "name", "class", "mass_best_msun", "scene"])
+    rows = read_tsv(OBJECTS_TSV, ["id", "name", "class", "mass_best_msun", "scene"])
+    supplemental = OBJECTS_TSV.with_name("blackhole-enrichment.json")
+    if supplemental.is_file():
+        evidence = json.loads(supplemental.read_text(encoding="utf-8"))["objects"]
+        for row in rows:
+            jet = evidence.get(row["id"], {}).get("jet", {})
+            if jet.get("refs"):
+                row["jet_evidence"] = jet.get("status")
+    return rows
 
 
 def read_sources():
@@ -275,11 +285,11 @@ def parse_float(value, rid="?", column="?"):
 
 
 def engine_mass(row):
-    """mass_best_msun clamped to the engine range; 0 when the row has none."""
+    """mass_best_msun capped at the engine maximum; 0 when the row has none."""
     mass = parse_float(row["mass_best_msun"], row["id"], "mass_best_msun")
     if mass is None or mass <= 0:
         return 0.0
-    return min(max(mass, ENGINE_MASS_MIN), ENGINE_MASS_MAX)
+    return min(mass, ENGINE_MASS_MAX)
 
 
 def engine_spin(row):
@@ -447,16 +457,24 @@ def fmt_number(value):
 # Accretion state from the catalog class and caption: dormant or inactive
 # holes have no luminous flow; quiescent, low-luminosity nuclei have a hot,
 # thick, radiatively inefficient flow (no luminous thin disk); the rest show
-# a thin disk. Jets only where the record mentions one.
+# a thin disk. In the absence of cited jet evidence, use an explicit mention
+# or a source class defined by its jet.
 DORMANT_RE = re.compile(r"dormant|inactive", re.I)
 RIAF_RE = re.compile(r"quiescent|low-luminosity|radiatively inefficient|\bLLAGN\b", re.I)
-JET_RE = re.compile(r"\bjets?\b|blazar|radio-loud|radio galaxy|superluminal|microquasar", re.I)
+JET_RE = re.compile(r"\b(?:jets?|blazars?|microquasars?)\b", re.I)
 
 
 def accretion_state(row, scene):
     if scene == "tidal-disruption":
         return "disk"
     text = row["class"] + " " + row["caption"]
+    # Deep radio limits for the globular cluster candidates (Mahida et al.
+    # 2025 and Miller-Jones et al. 2012) do not support a luminous disk.
+    if row["id"] in {"omega-cen-imbh", "g1-imbh"}:
+        return "none"
+    # An isolated dark microlens has no evidence of a luminous disk.
+    if "microlensing" in row["class"].lower() and row.get("companion_class") == "none":
+        return "none"
     if DORMANT_RE.search(text):
         return "none"
     if RIAF_RE.search(text):
@@ -530,6 +548,8 @@ def about_text(row, sources):
     best = parse_float(row["mass_best_msun"], rid, "mass_best_msun")
     lo = parse_float(row["mass_lo_msun"], rid, "mass_lo_msun")
     hi = parse_float(row["mass_hi_msun"], rid, "mass_hi_msun")
+    if "confidence" not in row:
+        raise KeyError(f"required column 'confidence' is missing from row {rid!r}")
     conf = row["confidence"].strip()
     mass = None
     if best:
@@ -565,7 +585,7 @@ def about_text(row, sources):
     comp = one_line(row.get("companion_type") or "")
     if comp and row.get("companion_class", "") not in ("", "none"):
         basis = (row.get("companion_basis") or "").strip()
-        parts.append(f"Companion star: {comp}" + (" (type not yet checked against a source)" if basis == "unverified" else ""))
+        parts.append(f"Companion star: {comp}" + (" (companion type unconfirmed)" if basis == "unverified" else ""))
     env = one_line(row["environment"])
     if env and env.lower() not in ("supermassive", "stellar", "intermediate"):
         parts.append("Environment: " + env)
@@ -600,6 +620,10 @@ def build_object(row, sources, guesses):
             )
             progenitors = None
     caption = caption_for(row)
+    jet_evidence = row.get("jet_evidence")
+    modeled_jet = jet_evidence == "observed" or (
+        jet_evidence is None and JET_RE.search(row["class"] + " " + row["caption"])
+    )
     return {
         "id": row["id"],
         "preset": pid,
@@ -615,7 +639,7 @@ def build_object(row, sources, guesses):
         "type": one_line(row["class"]),
         "confidence": row["confidence"].strip(),
         "accretion": accretion_state(row, scene),
-        "jet": 1 if JET_RE.search(row["class"] + " " + row["caption"]) else 0,
+        "jet": int(bool(modeled_jet)),
         "mass_lo": parse_float(row["mass_lo_msun"], row["id"], "mass_lo_msun") or 0.0,
         "mass_hi": parse_float(row["mass_hi_msun"], row["id"], "mass_hi_msun") or 0.0,
         "caption": caption,
@@ -663,7 +687,9 @@ def conf_text(obj):
         "[blackhole]",
         f"scene={obj['scene']}",
     ]
-    if obj["mass"]:
+    if 0 < obj["mass"] < ENGINE_MASS_MIN:
+        lines.append("mass=auto")
+    elif obj["mass"]:
         lines.append(f"mass={fmt_number(obj['mass'])}")
     else:
         lines.append("mass=off")  # no catalog mass: never invented

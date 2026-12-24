@@ -202,6 +202,35 @@ def check_stub():
     )
 
 
+def check_hooks():
+    """The engine's own hook definitions must be strong in a Windows build."""
+    engine = read(os.path.join(ROOT, "src/gles3_blackhole.c"))
+    define = re.search(r"#ifdef _WIN32\n#define NCZ_HOOK_WEAK\s*(/\*.*\*/)?\n#endif", engine)
+    check(define and define.start() < engine.index("#include"),
+          "gles3_blackhole.c must empty NCZ_HOOK_WEAK for Windows before its first include")
+    for name in ("ncz_harness_cfg.h", "ncz_hack_shim.h", "gles3_harness.h"):
+        text = read(os.path.join(ROOT, "src", name))
+        bad = re.findall(r"\bncz_hack_\w+\([^;]*__attribute__\(\(weak\)\)", text)
+        check(not bad, name + " must declare hooks with NCZ_HOOK_WEAK")
+
+
+def check_running(text):
+    """Nothing is written or removed before the programs in use are closed."""
+    for start, call, first in (('" SEC_MAIN', "Call CloseRunning", "File /r"),
+                               ('Section "Uninstall"', "Call un.CloseRunning", "Delete ")):
+        body = text[text.index(start):]
+        check(call in body and body.index(call) < body.index(first),
+              call + " must come before the first " + first.strip())
+    check("/IM blackhole_settings.exe" not in text, "the settings app may hold unsaved changes")
+
+
+def check_environment():
+    """The engine reads its flags with getenv, which misses SDL's copy on Windows."""
+    harness = read(os.path.join(ROOT, "src/gles3_harness_sdl.c"))
+    check(harness.count("SDL_setenv_unsafe(") == 1 and "    setenv(name, value, 1);" in harness,
+          "gles3_harness_sdl.c must set variables with put_env")
+
+
 def check_version():
     check(os.access(VERSION_SH, os.X_OK), "ports/bh-version.sh must be executable")
     out = subprocess.run(["sh", VERSION_SH], capture_output=True, text=True)
@@ -270,6 +299,9 @@ def main():
     check_uninstall(text)
     check_stage(text)
     check_stub()
+    check_hooks()
+    check_running(text)
+    check_environment()
     check_version()
     check_makensis()
     if fails:

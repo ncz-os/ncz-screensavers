@@ -164,12 +164,13 @@ def test_shader_reaches_the_options_only_when_asked():
     assert "float lum=dot(cA,vec3(.2126,.7152,.0722));" in SHADER
     assert "cA=bbLut(kelvin)*lum;" in SHADER
     # The photon-ring gain applies to real lensed crossings at both integrators
+    # and to the feeding gas sheet,
     # and leaves orders below the second alone.
-    assert SHADER.count("imageGain(k,") == 2
+    assert SHADER.count("imageGain(k,") == 3
     assert "float orderGain=k<2?1.:1.+u_photon_ring+.25*u_images;" in SHADER
     # Every call site names the local, so none can drift back to an unguarded
     # inline gain.
-    assert SHADER.count("float orderGain=imageGain(k,") == 2
+    assert SHADER.count("float orderGain=imageGain(k,") == 3
     # The engine uploads all five and bakes/samples the table only when asked.
     for loc in ("disk_blackbody", "disk_core", "pr_glow", "noise_dual", "thickness_floor"):
         assert f"glUniform1f(s->{loc},b->{loc});" in ENGINE
@@ -237,7 +238,8 @@ def test_render_metric_is_measured_in_one_pinned_scene():
     # The engine consumes the option rather than ignoring it.
     # (scene-rotate may replace the name, so the lookup goes through scene_opt.)
     assert 'const char*scene_opt=ncz_opts_get(&g_o,"scene");' in ENGINE
-    assert "c->scene=bh_scene_id(scene_opt);" in ENGINE
+    assert 'snprintf(g_bh_scene_name,sizeof g_bh_scene_name,"%s",scene_opt);' in ENGINE
+    assert "c->scene=bh_scene_id(g_bh_scene_name);" in ENGINE
     # The option table must offer the pinned scene, or the engine default and
     # the metric would disagree about which scene is being measured.
     # The default scene may be "random", so the row is matched by its choice

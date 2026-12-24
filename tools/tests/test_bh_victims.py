@@ -39,7 +39,9 @@ def test_a_seed_always_gets_the_same_victim(tmp_path):
     second, _ = _render(tmp_path, 'b', 4242)
     assert first == second
     assert first in VICTIMS
-    assert len({_render(tmp_path, f's{seed}', seed)[0] for seed in (1, 2, 3, 5, 8, 13)}) > 1
+    drawn = {_render(tmp_path, f's{seed}', seed)[0] for seed in (1, 2, 3, 5, 8, 13)}
+    assert len(drawn) > 1
+    assert drawn <= {'sun', 'red-dwarf', 'blue-giant', 'red-giant'}, 'the captions describe a star'
 
 
 @pytest.mark.parametrize('victim', VICTIMS)

@@ -74,6 +74,13 @@ static void test_every_object_pool(void)
     for (size_t i = 0; i < NOBJ; i++) {
         bhf_pool_build(&pool, obj_at(i));
         CHECK(pool.n > 0 && pool.n < BHF_POOL_MAX);
+        for (int j = 0; j < pool.n; j++) {
+            const char *s = pool.items[j].text;
+            CHECK(!strstr(s, "glowing flow drawn here"));
+            CHECK(!strstr(s, "brakes above the innermost"));
+            if (!strcmp(pool.obj->group, "gw"))
+                CHECK(!strstr(s, "model uses a luminous thin disk"));
+        }
         for (int k = 0; k < BHF_K_N; k++) {
             if (k == BHF_K_REF) continue;   /* references exist only where the catalog audit has them */
             int any = 0;
@@ -115,6 +122,27 @@ static void test_every_object_pool(void)
     CHECK(bhf_rows(&pool, &none, 90, rows, BHF_MAX_ROWS) == 0);
 }
 
+static int pool_has(const char *text)
+{
+    for (int i = 0; i < pool.n; i++) if (strstr(pool.items[i].text, text)) return 1;
+    return 0;
+}
+
+/* The host line is a plain sentence: no catalog remarks, no repeated constellation. */
+static void test_host_sentence(void)
+{
+    bhf_pool_build(&pool, bh_object_find("ton-618"));
+    CHECK(pool_has("Its host galaxy has not been resolved."));
+    bhf_pool_build(&pool, bh_object_find("m87-star"));
+    CHECK(pool_has("It lives in M87, Virgo cluster."));
+    bhf_pool_build(&pool, bh_object_find("sagittarius-a-star"));
+    CHECK(pool_has("It lives in the center of the Milky Way."));
+    for (size_t k = 0; k < NOBJ; k++) {
+        bhf_pool_build(&pool, obj_at(k));
+        CHECK(!pool_has("not re-verified") && !pool_has("It lives in host") && !pool_has("entre."));
+    }
+}
+
 static void test_rows_m87(void)
 {
     const bh_object *o = bh_object_find("m87-star");
@@ -124,15 +152,27 @@ static void test_rows_m87(void)
     bhf_row rows[BHF_MAX_ROWS];
     bhf_scene_info si = { .mass_msun = 6.5e9, .has_spin = 1, .spin = 0.6f, .spin_basis = "drawn", .has_view = 1, .view_deg = 73, .accretion = "riaf", .jet = 1 };
     int n = bhf_rows(&pool, &si, 100, rows, BHF_MAX_ROWS);
-    const bhf_row *mass = NULL, *spin = NULL, *view = NULL;
+    const bhf_row *mass = NULL, *spin = NULL, *view = NULL, *emission = NULL, *epoch = NULL;
     for (int i = 0; i < n; i++) {
         if (!strcmp(rows[i].label, "MASS")) mass = &rows[i];
         if (!strcmp(rows[i].label, "SPIN")) spin = &rows[i];
         if (!strcmp(rows[i].label, "VIEW ANGLE")) view = &rows[i];
+        if (!strcmp(rows[i].label, "OBSERVED EMISSION")) emission = &rows[i];
+        if (!strcmp(rows[i].label, "EMISSION EPOCH")) epoch = &rows[i];
     }
     CHECK(mass && !strcmp(mass->tag, "measured") && strstr(mass->value, "Msun"));
     CHECK(spin && !strcmp(spin->tag, "illustrative"));   /* M87* has no measured spin: the drawn one says so */
-    CHECK(view && valid_tag(view->tag));
+    CHECK(view && !strcmp(view->tag, "estimated"));
+    CHECK(emission && !strcmp(emission->tag, "measured"));
+    CHECK(epoch && !strcmp(epoch->value, "2017 EHT campaign"));
+    si.spin_basis = "model";
+    si.view_deg = 0;
+    n = bhf_rows(&pool, &si, 100, rows, BHF_MAX_ROWS);
+    view = NULL;
+    for (int i = 0; i < n; i++)
+        if (!strcmp(rows[i].label, "VIEW ANGLE")) view = &rows[i];
+    CHECK(view && !strcmp(view->tag, "illustrative") && strstr(view->value, "0 deg"));
+    CHECK(spin && !strcmp(spin->tag, "illustrative") && strstr(spin->method, "preset or default model"));
     char t[400];
     bhf_row_text(mass, t, sizeof t);
     CHECK(strstr(t, "[measured]") != NULL);
@@ -141,6 +181,33 @@ static void test_rows_m87(void)
     for (int i = 0; i < n; i++) CHECK(strlen(rows[i].method) <= 30);
     n = bhf_rows(&pool, &si, 0, rows, BHF_MAX_ROWS);
     for (int i = 0; i < n; i++) CHECK(rows[i].method[0] == 0);
+}
+
+/* TON 618 has no measured spin: the row shows the scene's own value with its
+ * sign, as the corner text does, and never as measured or estimated. */
+static void test_rows_spin_sign(void)
+{
+    const bh_object *o = bh_object_find("ton-618");
+    CHECK(o != NULL);
+    if (!o) return;
+    bhf_pool_build(&pool, o);
+    bhf_row rows[BHF_MAX_ROWS];
+    static const struct { float spin; const char *basis, *value; } cases[] = {
+        { -0.9f, "model", "a/M = -0.9" }, { 0.9f, "model", "a/M = 0.9" },
+        { -0.9f, "set", "a/M = -0.9" }, { -0.9f, "est", "a/M = -0.9" },
+    };
+    for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++) {
+        bhf_scene_info si = { .mass_msun = 6.6e10, .has_spin = 1, .spin = cases[c].spin, .spin_basis = cases[c].basis, .accretion = "disk", .jet = 1 };
+        int n = bhf_rows(&pool, &si, 100, rows, BHF_MAX_ROWS), seen = 0;
+        for (int i = 0; i < n; i++) {
+            if (strcmp(rows[i].label, "SPIN")) continue;
+            seen++;
+            CHECK(!strcmp(rows[i].value, cases[c].value));
+            CHECK(!strcmp(rows[i].tag, "illustrative"));
+            CHECK(!strstr(rows[i].method, "catalog"));
+        }
+        CHECK(seen == 1);
+    }
 }
 
 static void test_missing_fields(void)
@@ -381,7 +448,22 @@ int main(void)
 {
     test_basics();
     test_every_object_pool();
+    test_host_sentence();
     test_rows_m87();
+    test_rows_spin_sign();
+    bhf_pool_build(&pool, bh_object_find("gaia-bh27"));
+    CHECK(pool.obj && !strcmp(pool.obj->confidence, "candidate"));
+    CHECK(pool.has_enrichment && strstr(pool.obj->caption, "candidate"));
+    bhf_row gaia_rows[20];
+    int gaia_count = bhf_rows(&pool, NULL, 90, gaia_rows, 20);
+    int estimated_mass = 0;
+    for (int i = 0; i < gaia_count; i++)
+        if (!strcmp(gaia_rows[i].label, "MASS"))
+            estimated_mass = strstr(gaia_rows[i].value, "9.19") &&
+                             !strcmp(gaia_rows[i].tag, "estimated");
+    CHECK(estimated_mass);
+    for (int j = 0; j < pool.n; j++)
+        CHECK(!strstr(pool.items[j].text, "the nearest known"));
     test_missing_fields();
     test_deterministic();
     test_no_repeat();

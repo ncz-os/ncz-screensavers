@@ -1,3 +1,165 @@
+ncz-screensavers (0.8.42) unstable; urgency=medium
+
+  * Black Hole: the text on screen is finished public text, lines break
+    between words, and several statements about published work are corrected.
+
+ -- Jason Perlow <jperlow@gmail.com>  Thu, 24 Dec 2026 12:00:00 -0500
+
+ncz-screensavers (0.8.41) unstable; urgency=medium
+
+  * Same source as the Black Hole 0.1.13 downloads for Windows, macOS and other
+    Linux systems.
+  * Black Hole: the voxel engine holds a steady 60 frames per second, or 30
+    where 60 would cost too much of the picture. New options voxel-quality,
+    voxel-fps and voxel-resolution pin the number of cells, the frame rate and
+    the resolution.
+  * Black Hole: on weak integrated graphics (Intel except Arc, small Radeon,
+    most phone-class GPUs) the engine setting "auto" always uses the voxel
+    engine and does not compile the ray marcher. A named engine still
+    wins, and so does kerr=on, which now stays on the ray marcher.
+  * Black Hole: text keeps its normal size when the picture is drawn at a lower
+    resolution. It could cover the hole.
+  * Black Hole: two merging black holes without gas show against a brighter sky.
+  * Black Hole: the data screen no longer cuts off the time rate, and long labels
+    no longer run into their values. A spin drawn against the disk keeps its
+    minus sign there and is marked illustrative.
+  * Black Hole: every palette draws its whole disk in both engines. The voxel
+    engine showed no disk with lilac, and the ray marcher left out the part in
+    front of the hole with lilac and the 12 holiday palettes.
+
+ -- Jason Perlow <jperlow@gmail.com>  Wed, 23 Dec 2026 22:00:00 -0500
+
+ncz-screensavers (0.8.40) unstable; urgency=medium
+
+  * Black Hole: the scrolling line at the bottom stays inside its band and
+    keeps two characters of space to the corner readouts at every resolution
+    and scale. It ran up against the clock block and into the object's name.
+  * Black Hole: the size reference is a thin ring with a dimension line and its
+    size in kilometers and miles. A very small one is marked by an arrow.
+  * Black Hole: radio-quiet quasars have a bright disk and a wind, no jets, also
+    at the end of the galaxy zoom. Jets follow the record of each object.
+  * Black Hole: on fast systems the ray marcher and the voxel engine take turns,
+    one scene each. The new engine setting "alternate" does so everywhere.
+  * The flight plan timer is gone. It was enabled by mistake and replaced the
+    Black Hole look, scene and camera every five minutes, and erased the options
+    of the other savers. An upgrade stops it, and the next login removes the
+    values it left. ncz-bh-flightplan-rotate now keeps every choice.
+  * Settings page: "Reset all" returns to the shipped options and colors, and
+    every look has its own swatch.
+  * A preview ends on mouse movement, a click or the wheel.
+  * The GPU readout shows the name of the GPU without driver details that were
+    cut off in mid-word.
+
+ -- Jason Perlow <jperlow@gmail.com>  Wed, 23 Dec 2026 19:00:00 -0500
+
+ncz-screensavers (0.8.39) unstable; urgency=medium
+
+  * Black Hole voxel view (also the thermal fallback, and what a 16-inch 2019
+    MacBook Pro starts on): new detailed renderer. Fine lensed cells replace
+    the blocks in every scene, with the same corner readouts and scale
+    reference as the ray marcher.
+  * Black Hole: engine setting (auto, raymarch, voxel). Auto also moves to the
+    cells where the ray marcher cannot hold 20 frames a second and the cells
+    are faster, and returns when the machine is cool. It never shows the old
+    blocks.
+  * Black Hole galaxy zoom: the camera moves from the first frame, the hole at
+    the end looks like the one in the quasar scene, and galaxies have more
+    shapes, catalog hosts and radio jets.
+  * All savers: on a scaled (HiDPI) output a full-resolution picture is shown
+    at the right size. On a 2x display it was drawn twice too large, with the
+    center off to one corner.
+
+ -- Jason Perlow <jperlow@gmail.com>  Wed, 23 Dec 2026 17:03:16 -0500
+
+ncz-screensavers (0.8.38) unstable; urgency=medium
+
+  * Black Hole voxel view (also the thermal fallback): a still of the single
+    scene no longer crashes the driver; the tidal disruption shows its debris
+    stream in color; the HUD drops the empty pace line.
+  * Black Hole thermal protection: read the CPU and GPU sensors of CIX Sky1
+    boards, which it did not recognize before.
+  * Black Hole thermal protection: read the NVIDIA GPU temperature through
+    NVML when that GPU is drawing.
+  * Lock screen: a feed thermal policy no longer switches off Black Hole's own
+    limits; the stricter of the two applies.
+  * Black Hole settings: a chosen scene wins over a preset made for another
+    scene.
+  * Black Hole scale reference, readouts, tidal disruption and catalog: make
+    the sizes against the horizon accurate.
+  * Black Hole captures: the object ticker is read at the capture time.
+  * Lock screen: saver mode "off" no longer starts a random saver.
+
+ -- Jason Perlow <jperlow@gmail.com>  Wed, 23 Dec 2026 10:34:39 -0500
+
+ncz-screensavers (0.8.37) unstable; urgency=medium
+
+  * Black Hole: the quasar scene and TON 618 show a feeding hole with two
+    jets; scale reference in every scene; the quasar is paced at 30 fps.
+  * Black Hole: the M87* and Sagittarius A* presets frame the ring large and
+    steady.
+  * Black Hole release fixes.
+  * Hive screens: 3270 terminal style, subscription seats, the desktop screen
+    holds still between jumps.
+
+ -- Jason Perlow <jperlow@gmail.com>  Wed, 23 Dec 2026 03:07:51 -0500
+
+ncz-screensavers (0.8.36) unstable; urgency=medium
+
+  * Hive desktop screen: fixed, paged dashboard that moves as one block.
+
+ -- Jason Perlow <jperlow@gmail.com>  Tue, 22 Dec 2026 13:37:53 -0500
+
+ncz-screensavers (0.8.35) unstable; urgency=medium
+
+  * Hive data screen: fixed dashboard that moves as one block to protect OLED
+    panels.
+  * Hive data screen: storage names come from the host.
+
+ -- Jason Perlow <jperlow@gmail.com>  Tue, 22 Dec 2026 13:34:33 -0500
+
+ncz-screensavers (0.8.34) unstable; urgency=medium
+
+  * Hive data screen: keep the whole screen moving to avoid burn-in.
+  * Hive data screen: show running and recently finished work.
+
+ -- Jason Perlow <jperlow@gmail.com>  Tue, 22 Dec 2026 12:41:00 -0500
+
+ncz-screensavers (0.8.33) unstable; urgency=medium
+
+  * Hive data screen: read the live bus correctly (jobs, hosts, elapsed time).
+  * Hive data screen: host, storage and network panels, larger text, color by
+    section, critical lines highlighted.
+  * Read the bus address from /etc/ncz/hive-saver.conf.
+
+ -- Jason Perlow <jperlow@gmail.com>  Tue, 22 Dec 2026 10:47:36 -0500
+
+ncz-screensavers (0.8.32) unstable; urgency=medium
+
+  * Black Hole: rebuilt disks, remnant and warps; scientific palettes.
+  * Black Hole: thermal detection with a low-heat voxel renderer.
+  * Hive data screen for worker hosts, without GPU rendering.
+
+ -- Jason Perlow <jperlow@gmail.com>  Tue, 22 Dec 2026 01:38:54 -0500
+
+ncz-screensavers (0.8.31+1) unstable; urgency=medium
+
+  * Add the Hive data screen to the Wayland launchers and Linux text-console
+    service. Preserve an explicit --hack and warn about local service overrides.
+
+ -- Jason Perlow <jperlow@gmail.com>  Mon, 21 Dec 2026 19:00:00 -0500
+
+ncz-screensavers (0.8.31) unstable; urgency=medium
+
+  * Black Hole 0.1.12: plain-English labels, descriptions and groups for
+    every option; new data-screen option; flightplan is a list.
+  * macOS: one native Settings window for the app and the screen saver,
+    full screen and window modes, Esc no longer quits the app.
+  * Known issue: this package was built without running the test suite.
+    One test (blackhole-round2-capture) needs re-measured reference values;
+    all other tests pass.
+
+ -- Jason Perlow <jperlow@gmail.com>  Sun, 20 Dec 2026 22:00:00 +0000
+
 ncz-screensavers (0.8.30) unstable; urgency=medium
 
   * Black Hole 0.1.11: during a flight encounter the disk is drawn in the

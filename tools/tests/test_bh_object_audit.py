@@ -126,6 +126,11 @@ def test_consistent_tree_has_no_drift(tmp_path):
     assert result["counts"]["presets"] == 6
 
 
+def test_auto_counts_only_available_catalog_masses(tmp_path):
+    result = run(tmp_path, mass={"cygnus-x-1": "auto", "phoenix-a": "auto"})
+    assert result["counts"]["presets_with_mass"] == 5
+
+
 def test_mass_drift_is_named(tmp_path):
     result = run(tmp_path, mass={"sagittarius-a-star": "4154000"})
     assert any("sagittarius-a-star: preset mass" in d for d in result["drift"]), result["drift"]
@@ -218,7 +223,7 @@ def test_c_table_spin_range_must_contain_the_catalog_spin(tmp_path):
 
 
 def test_committed_tree_is_reconciled():
-    """The real tree: 235 presets, 194 catalog rows, 81 with a mass, no drift."""
+    """The real tree: 235 presets, 194 catalog rows, 82 presets with a mass, no drift."""
     result = audit.audit()
     assert result["drift"] == [], result["drift"]
     counts = result["counts"]
@@ -234,3 +239,38 @@ def test_check_exits_zero_on_the_committed_tree():
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "drift: 0" in proc.stdout
+
+
+def test_tidal_disruption_claims_follow_cited_sources():
+    root = TOOLS.parent
+    with (root / "data/blackhole-objects.tsv").open(encoding="utf-8", newline="") as catalog:
+        rows = {row["id"]: row for row in csv.DictReader(catalog, delimiter="\t")}
+
+    # Andreoni et al. (2022), main text and Methods sections 4 and 6.
+    event = rows["at2022cmc"]
+    assert "src-10.1038-s41586-022-05465-8" in event["sources"].split(";")
+    assert float(event["redshift"]) == 1.19325
+    assert abs(float(event["distance_pc"]) - 8.444e9) < 1.
+    assert "luminosity distance" in event["distance_method"]
+    assert not event["mass_best_msun"] and float(event["mass_hi_msun"]) == 5e8
+    assert "jets like this one" in event["caveats"]
+    assert "beaming factor is about 0.01" in event["caveats"]
+
+    # Saxton et al. (2012) identify a TDE-like flare. Liu et al. (2014)
+    # describe two possible binary models, neither a direct mass measurement.
+    candidate = rows["sdss-j1201-30"]
+    assert set(candidate["sources"].split(";")) == {
+        "src-10.1051-0004-6361-201118367", "src-10.1088-0004-637x-786-2-103",
+    }
+    assert "Tidal disruption candidate" in candidate["class"]
+    assert "consistent with" in candidate["caption"]
+    assert not any(candidate[key] for key in ("mass_best_msun", "mass_lo_msun", "mass_hi_msun"))
+    preset = root / "assets/screensaver-chooser/options/presets/blackhole/sdss-j1201-30.conf"
+    assert f'description={candidate["caption"]}\n' in preset.read_text(encoding="utf-8")
+    chooser = root / "assets/screensaver-chooser/presets.tsv"
+    entry = next(line for line in chooser.read_text(encoding="utf-8").splitlines()
+                 if line.startswith("blackhole_gles3--sdss-j1201-30\t"))
+    assert entry.split("\t")[6] == candidate["caption"]
+    enrichment = (root / "src/blackhole_enrichment_gen.h").read_text(encoding="utf-8")
+    assert "beaming factor is about 0.01" in enrichment
+    assert "A circular model with a 1e6 Msun primary also fits" in enrichment

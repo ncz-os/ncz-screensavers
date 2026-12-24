@@ -25,7 +25,7 @@ NCZ-BlackHole-Setup-<ver>.exe /S [/SETDEFAULT=0] [/WARMCACHE=0|1] [/D=<dir>]
 ```
 
 - `/SETDEFAULT=0` leave the current screensaver alone (default: set Black Hole).
-- `/WARMCACHE=0` skip the shader warm-up; `/WARMCACHE=1` make a silent install wait for it (about 2 to 5 minutes). Default for `/S`: start it in the background and return; interactive installs run it as a visible step with a progress note.
+- `/WARMCACHE=0` skip the shader warm-up; `/WARMCACHE=1` make a silent install wait for it (seconds where `auto` draws with the voxel engine, else up to about 5 minutes). Default for `/S`: start it in the background and return; interactive installs run it as a visible step with a progress note.
 - `/D=` must be last and unquoted (NSIS rule).
 
 ## Multi-monitor
@@ -41,7 +41,11 @@ Screen Saver Settings lists a saver by its string resource ID 1, and falls back 
 
 ## Cold shader cache
 
-On ANGLE/D3D11 the first compile of the Black Hole shader takes 2 to 5 minutes (about 2 minutes measured on an Intel Iris Xe); the result is cached per user and per GPU/driver in `%LOCALAPPDATA%\ncz-os\blackhole`, after which start-up is about 2 seconds. Until then the first frame is late. The installer warm-up (`blackhole_gles3.exe --warm-cache --windowed`) fills that cache for the installing user. Limits: it warms the installing account only (other users compile on their first run, and the per-user installer is the way to warm a given user), a GPU or driver update invalidates it, and the cache is keyed by the shader source, so a preset that selects a different shader compiles once more. Fixing the first-run wait for good needs engine work (compile in a worker, or ship precompiled binaries), which was deliberately not done here.
+On ANGLE/D3D11 the first compile of the Black Hole shader takes 2 to 5 minutes (about 2 minutes measured on an Intel Iris Xe); the result is cached per user and per GPU/driver in `%LOCALAPPDATA%\ncz-os\blackhole`, after which start-up is about 2 seconds. Until then the saver shows its progress for 30 seconds and then draws with the voxel engine while the build goes on (`docs/BLACKHOLE-ENGINE-DEFAULTS.md`). GPUs that get the voxel engine under `auto` skip the build. The installer warm-up (`blackhole_gles3.exe --warm-cache --windowed`) fills that cache for the installing user. Limits: it warms the installing account only (other users compile on their first run, and the per-user installer is the way to warm a given user), a GPU or driver update invalidates it, and the cache is keyed by the shader source, so a preset that selects a different shader compiles once more.
+
+## Installing over a running Black Hole
+
+Windows locks the file of a running program. Before it writes or removes anything, the installer (and the uninstaller) checks whether the engine, the `.scr` and the settings app are in use. A running saver is closed: a normal install asks first, a silent one does not. An open settings app is never closed, because it may hold unsaved changes: a normal install asks to close it, a silent one stops with exit code 3. In that case nothing was changed.
 
 ## Checks that run without Windows
 

@@ -50,6 +50,9 @@ is allowed to latch `failed`.
 - `ncz-lock` is the wrapper script; the daemon runs `ncz-screensaver
   stop` first, waits, then runs the lock command.
 - The daemon never starts the saver while a lock screen is running.
+- The launcher and lock feed use the software Hive view when a worker is
+  active or the host's worker status is unknown. The policy setting controls
+  how much Hive data is shown. See [Hive data screen](hive-saver.md).
 
 ## Wayland integration
 

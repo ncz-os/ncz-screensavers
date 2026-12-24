@@ -26,7 +26,7 @@ def ship_set():
     src = (ROOT / "meson.build").read_text()
     m = re.search(r"ncz_ship_bins\s*=\s*\[(.*?)\]", src, re.DOTALL)
     assert m, "ncz_ship_bins missing from meson.build"
-    return re.findall(r"['\"]([A-Za-z0-9_-]+_gles3)['\"]", m.group(1))
+    return re.findall(r"['\"]([A-Za-z0-9_-]+)['\"]", m.group(1))
 
 
 def load_schema(path):

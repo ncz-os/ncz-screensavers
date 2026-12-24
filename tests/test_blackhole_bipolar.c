@@ -45,7 +45,7 @@ static void test_rows(void) {
         CHECK(jb->type == NCZ_OPT_FLOAT, "jet-beaming type %d", jb->type);
         CHECK(!strcmp(jb->def, "0.5"), "jet-beaming def %s", jb->def);
         CHECK(jb->min == 0 && jb->max == 1.5, "jet-beaming range %g..%g", jb->min, jb->max);
-        CHECK(!strcmp(jb->group, "Look"), "jet-beaming group %s", jb->group);
+        CHECK(!strcmp(jb->group, "Jets"), "jet-beaming group %s", jb->group);
         CHECK(atof(jb->def) >= jb->min && atof(jb->def) <= jb->max, "jet-beaming default out of range");
     }
     const ncz_opt_def *jp = find_opt("jet-precession");
@@ -54,7 +54,7 @@ static void test_rows(void) {
         CHECK(jp->type == NCZ_OPT_FLOAT, "jet-precession type %d", jp->type);
         CHECK(!strcmp(jp->def, "1"), "jet-precession def %s", jp->def);
         CHECK(jp->min == 0 && jp->max == 4, "jet-precession range %g..%g", jp->min, jp->max);
-        CHECK(!strcmp(jp->group, "Look"), "jet-precession group %s", jp->group);
+        CHECK(!strcmp(jp->group, "Jets"), "jet-precession group %s", jp->group);
         CHECK(atof(jp->def) >= jp->min && atof(jp->def) <= jp->max, "jet-precession default out of range");
     }
     const ncz_opt_def *jw = find_opt("jet-width");
@@ -63,7 +63,7 @@ static void test_rows(void) {
         CHECK(jw->type == NCZ_OPT_FLOAT, "jet-width type %d", jw->type);
         CHECK(!strcmp(jw->def, "1"), "jet-width def %s", jw->def);
         CHECK(jw->min == 0.3 && jw->max == 3, "jet-width range %g..%g", jw->min, jw->max);
-        CHECK(!strcmp(jw->group, "Look"), "jet-width group %s", jw->group);
+        CHECK(!strcmp(jw->group, "Jets"), "jet-width group %s", jw->group);
         CHECK(atof(jw->def) >= jw->min && atof(jw->def) <= jw->max, "jet-width default out of range");
     }
     const ncz_opt_def *jc = find_opt("jet-color");
@@ -71,7 +71,7 @@ static void test_rows(void) {
     if (jc) {
         CHECK(jc->type == NCZ_OPT_ENUM, "jet-color type %d", jc->type);
         CHECK(!strcmp(jc->def, "auto"), "jet-color def %s", jc->def);
-        CHECK(!strcmp(jc->group, "Look"), "jet-color group %s", jc->group);
+        CHECK(!strcmp(jc->group, "Jets"), "jet-color group %s", jc->group);
         CHECK(!strcmp(jc->choices, "auto,palette,blue,white,orange,cyan"), "jet-color choices '%s'", jc->choices);
     }
     /* The pre-existing jet rows are untouched. */

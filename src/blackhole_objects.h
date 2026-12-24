@@ -72,9 +72,9 @@ static const bh_object bh_objects[] = {
     {
         .preset = "phoenix-a", .name = "Phoenix A", .type = "Cool-core cluster nucleus",
         .redshift = 0.596,
-        .scene = "single", .confidence = "disputed", .view_elevation_deg = -1,
+        .scene = "quasar", .confidence = "disputed", .view_elevation_deg = -1,
         .group = "supermassive",
-        .accretion = "disk", .jet = 0,
+        .accretion = "disk", .jet = 1,
         .catalog_id = "phoenix-a",
         .caption = "The Phoenix cluster has an active nucleus with an uncertain black hole mass.",
     },
@@ -91,12 +91,14 @@ static const bh_object bh_objects[] = {
     },
     {
         .preset = "gw150914", .name = "GW150914", .type = "Binary black hole merger",
-        .mass_msun = 63.1, .distance_pc = 440e6,
+        .mass_msun = 63.1, .distance_pc = 440e6, .redshift = 0.09,
         .spin_min = 0.65, .spin_max = 0.74,
         .primary_msun = 35.6, .secondary_msun = 30.6,
         .scene = "merger", .confidence = "measured", .view_elevation_deg = -1,
         .group = "gw",
-        .accretion = "disk", .jet = 0,
+        /* Vacuum illustration. The reported Fermi transient was unconfirmed
+         * (Abbott et al. 2017, doi:10.3847/2041-8213/aa91c9). */
+        .accretion = "none", .jet = 0,
         .catalog_id = "gw150914",
         .caption = "Waves: merger of approx. 35.6 and approx. 30.6 solar masses; "
                    "remnant approx. 63.1 solar masses.",
@@ -118,7 +120,47 @@ static inline const bh_object *bh_object_find(const char *preset)
     return NULL;
 }
 
-/* A catalog object for a scene that was started without a preset: every
+/* A positive fitted disk spin selects the prograde ISCO. A GW remnant
+ * spin is not evidence for the orientation of either progenitor disk. */
+static inline int bh_object_prograde(const bh_object *o)
+{
+    return o && o->spin_min > 0 && o->group && strcmp(o->group, "gw") != 0;
+}
+
+/* The exotic group also includes two supermassive binary candidates. */
+static inline int bh_object_nuclear_mass(const bh_object *o)
+{
+    return o && o->group && (!strcmp(o->group, "supermassive") ||
+           (!strcmp(o->group, "exotic") && o->scene && !strcmp(o->scene, "binary")));
+}
+
+/* Only the dedicated zoom chooses a central mass by galaxy name. */
+static inline const bh_object *bh_galaxy_nucleus(const char *name)
+{
+    if (!strcmp(name, "sgra")) return bh_object_find("sagittarius-a-star");
+    if (!strcmp(name, "m87")) return bh_object_find("m87-star");
+    if (!strcmp(name, "cygnus-a") || !strcmp(name, "3c-273") ||
+        !strcmp(name, "centaurus-a") || !strcmp(name, "ton-618"))
+        return bh_object_find(name);
+    return NULL;
+}
+
+/* Only use d/c as a local approximation. Cosmological luminosity and
+ * angular diameter distances cannot be converted to lookback times this way. */
+static inline int bh_object_local_distance(const bh_object *o)
+{
+    return o && o->confidence && o->distance_pc > 0 && o->distance_pc < 3e7 && o->redshift == 0;
+}
+
+/* Keep historical presets searchable, but do not rotate the disputed LB-1
+ * stellar pair into the automatic black hole display. */
+static inline int bh_object_rotates(const bh_object *o, const char *scene)
+{
+    return o->scene && !strcmp(o->scene, scene) &&
+           !(o->catalog_id && !strcmp(o->catalog_id, "lb-1"));
+}
+
+/* A catalog object for a scene that was started without a preset: every eligible
  * object whose engine scene matches, picked by the launch seed, so each launch
  * names the object it depicts. NULL when the catalog has none for the scene
  * (galaxy-zoom, three-body). */
@@ -126,15 +168,15 @@ static inline const bh_object *bh_object_for_scene(const char *scene, unsigned s
 {
     size_t n = 0, nh = sizeof bh_objects / sizeof bh_objects[0];
     for (size_t i = 0; i < nh; i++)
-        if (bh_objects[i].scene && !strcmp(bh_objects[i].scene, scene)) n++;
+        if (bh_object_rotates(&bh_objects[i], scene)) n++;
     for (size_t i = 0; i < BH_OBJECTS_GEN_COUNT; i++)
-        if (bh_objects_gen[i].scene && !strcmp(bh_objects_gen[i].scene, scene)) n++;
+        if (bh_object_rotates(&bh_objects_gen[i], scene)) n++;
     if (!n) return NULL;
     size_t k = (size_t)((seed * 2654435761u) >> 8) % n;
     for (size_t i = 0; i < nh; i++)
-        if (bh_objects[i].scene && !strcmp(bh_objects[i].scene, scene) && !k--) return &bh_objects[i];
+        if (bh_object_rotates(&bh_objects[i], scene) && !k--) return &bh_objects[i];
     for (size_t i = 0; i < BH_OBJECTS_GEN_COUNT; i++)
-        if (bh_objects_gen[i].scene && !strcmp(bh_objects_gen[i].scene, scene) && !k--) return &bh_objects_gen[i];
+        if (bh_object_rotates(&bh_objects_gen[i], scene) && !k--) return &bh_objects_gen[i];
     return NULL;
 }
 

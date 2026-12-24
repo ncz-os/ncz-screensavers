@@ -1,0 +1,14 @@
+#!/bin/bash
+# The 0.1 app has the same name but is another app: replace it, do not mix its files in.
+old="/Applications/NCZ Black Hole.app"
+if [ "$(defaults read "$old/Contents/Info" CFBundleIdentifier 2>/dev/null)" = com.ncz-os.blackhole ]; then
+    pkill -f '^/Applications/NCZ Black Hole.app/Contents/MacOS/' 2>/dev/null
+    rm -rf "$old" "/Applications/NCZ Black Hole Settings.app"
+fi
+
+# Close a running view or settings window, so that the app can be replaced. The menu bar
+# helper stays registered (macOS does not start it again after a bootout); postinstall restarts it.
+user="$(stat -f %Su /dev/console)"
+case "$user" in root|"") exit 0 ;; esac
+pkill -U "$(id -u "$user")" -f '^/Applications/NCZ Black Hole.app/Contents/MacOS/' 2>/dev/null
+exit 0

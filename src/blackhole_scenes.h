@@ -46,6 +46,13 @@ static int bh_scene_id(const char *n) {
     return 0;
 }
 
+/* Scenes whose subject is wider than one hole at the origin: several holes,
+ * or a star on its way past one. */
+static inline int bh_scene_group(int scene) {
+    return scene == BH_SC_BINARY || scene == BH_SC_MERGER || scene == BH_SC_THREE ||
+           scene == BH_SC_TDE;
+}
+
 /* Default cycle length (s) of the scenes that restart; 0 = continuous. */
 static const double BH_SC_CYCLE[BH_SC_COUNT] = {0, 0, 75, 110, 80, 0, 0};
 /* Default camera path (flyby type) when --flyby=auto, and distance range. */
@@ -53,17 +60,17 @@ static const int BH_SC_FLY[BH_SC_COUNT] = {0, 1, 2, 2, 2, 7, 1};
 static const double BH_SC_DMIN[BH_SC_COUNT] = {0, 26, 28, 20, 14, 24, 30};
 static const double BH_SC_DMAX[BH_SC_COUNT] = {0, 34, 36, 27, 20, 32, 40};
 /* Field-of-view zoom (telephoto) and default orbit-plane inclination (radians,
- * used when --inclination is automatic) per scene. The quasar sits at ~34
- * degrees above the disk plane: near enough to the jet axis that the two lobes
- * and the wind are foreshortened into the frame, tilted enough that BOTH are
- * visible back-to-back. */
-static const float BH_SC_ZOOM[BH_SC_COUNT] = {1, 1.35f, 1.35f, 1, 1, 1.3f, 1.15f};
-static const float BH_SC_INCL[BH_SC_COUNT] = {-1, 0.5f, 0.5f, 0.6f, 0.72f, 0.45f, 0.6f};
+ * used when --inclination is automatic) per scene. The quasar is seen from
+ * 11 degrees above the disk plane through a long lens: low enough that neither
+ * jet hides behind the disk and the far side arches over the shadow. */
+static const float BH_SC_ZOOM[BH_SC_COUNT] = {1, 1.35f, 1.35f, 1, 1, 1.3f, 2.2f};
+static const float BH_SC_INCL[BH_SC_COUNT] = {-1, 0.5f, 0.5f, 0.6f, 0.72f, 0.45f, 0.19f};
 
 typedef struct {
     int scene;      /* BH_SC_* */
     int light;      /* 1 = light (thin-lens) mode for weak GPUs */
     double gal_near; /* optional mass-selected closing distance */
+    double gal_hold; /* zoom: camera distance of the nucleus's own scene, 0 = none */
     double cycle;   /* seconds per cycle for restarting scenes */
     float q;        /* mass ratio option, 0 = per launch/cycle random */
     float sep;      /* separation option, 0 = default */
@@ -72,6 +79,7 @@ typedef struct {
     double tidal_ratio, tidal_strength;
     double body_scale; /* bhi_body_scale(mass) for the tidal stream; 0 = legacy (scale-bodies=off or unset) */
     int tidal_regime;
+    float remnant_fraction; /* catalog final / initial total, zero for generic mergers */
 } BhSceneCfg;
 
 /* Everything the shader needs for one frame. */
@@ -80,7 +88,7 @@ typedef struct {
     float scn[4];     /* minidisk outer radius (own r_s), circumbinary inner, outer, brightness */
     float gw[4];      /* ripple amplitude, orbital omega0, t_c, phase0 */
     float gw2[4];     /* scene time, merge time (<0 none), wave speed, ringdown omega */
-    float fx[4];      /* merger flash, ringdown wobble, minidisk visibility, remnant r_s */
+    float fx[4];      /* reserved, reserved, minidisk visibility, remnant r_s */
     float tde[4];     /* star position xyz, star radius (0 = gone) */
     float tde2[4];    /* time since pericenter, r_p, pericenter angle, orbit sense */
     float tde3[4];    /* tidal stretch, flare, disk outer radius, disk brightness */
@@ -113,6 +121,33 @@ static void bhs_pair(BhSceneFrame *f, float m1, float m2, float a, float phi) {
     float r1 = a * m2 / M, r2 = a * m1 / M;
     float h[12] = {-r1 * c, -r1 * s, 0, m1, r2 * c, r2 * s, 0, m2, 0, 0, 0, 0};
     memcpy(f->holes, h, sizeof h);
+}
+
+/* The galaxy zoom's dive as a fraction of its log distance, for u in cycles.
+ * It starts at BHS_DIVE_START of the cruise speed, so the picture grows by more
+ * than a tenth in the first second of an 80 s cycle; there is no opening hold.
+ * The speed rises over a half cosine, holds, and brakes to rest at the dock. */
+#define BHS_DIVE_DOCK .38
+#define BHS_DIVE_START .45
+static inline double bhs_galaxy_dive(double u) {
+    const double rise = .12, brake = .04, v0 = BHS_DIVE_START;
+    double total = BHS_DIVE_DOCK - .5 * rise * (1. - v0) - .5 * brake;
+    double x = fmax(0., fmin(BHS_DIVE_DOCK, u)), left = BHS_DIVE_DOCK - x;
+    if (left < brake)
+        return 1. - .5 * (left - brake / M_PI * sin(M_PI * left / brake)) / total;
+    if (x < rise)
+        return (x - .5 * (1. - v0) * (x + rise / M_PI * sin(M_PI * x / rise))) / total;
+    return (x - .5 * rise * (1. - v0)) / total;
+}
+/* Turn of the galaxy zoom's camera about the disk axis, in the units of gal[3]
+ * (twice the azimuth), after ts seconds: about 4 degrees of azimuth a second at
+ * first, 1.8 at the hole. The caller gives it the sense in which the arms trail. */
+static inline double bhs_galaxy_turn(double ts) {
+    return .062 * ts + .078 * 12. * (1. - exp(-ts / 12.));
+}
+
+static inline double bh_three_period(const BhSceneCfg *c) {
+    return 48.0 * pow((c->sep > 0 ? c->sep : 11.f) / 11.0, 1.5);
 }
 
 /* Fill f for scene time t (seconds, already scaled by --speed). */
@@ -159,10 +194,9 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
          * phase = phi0 + omega0 (8/5) t_c (1 - (1 - t/t_c)^(5/8)). The holes
          * merge at a_min (about when the two shadows touch); over 0.8 s the two
          * shadows slide together into one (the lighter one shrinking into the
-         * remnant), the remnant's shadow rings down (decaying rotating
-         * quadrupole), and after a delay the circumbinary disk falls in and
-         * brightens as it feeds the remnant. A vacuum merger emits no light,
-         * so there is no flash. */
+         * remnant), the background deflection decays, and after a delay
+         * the circumbinary disk falls in and brightens as it feeds the
+         * remnant. A vacuum merger emits no light, so there is no flash. */
         float q = c->q > 0 ? c->q : 0.5f + 0.5f * bhs_u(sd, k, 1);
         float m1 = 1.f, m2 = q, M = m1 + m2;
         float a0 = c->sep > 0 ? c->sep : 16.f;
@@ -172,7 +206,7 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
         double tc = tm / (1.0 - pow(amin / a0, 4.0));
         double P0 = 24.0 * pow(a0 / 16.0, 1.5);
         float w0 = (float)(2 * M_PI / P0), ph0 = 6.2831853f * bhs_u(sd, k, 3);
-        float rsf = 0.95f * M;                            /* ~5% radiated */
+        float rsf = (c->remnant_fraction > 0.f ? c->remnant_fraction : 0.95f) * M;
         f->gw[0] = c->ripples;
         f->gw[1] = w0;
         f->gw[2] = (float)tc;
@@ -199,7 +233,6 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
             bhs_pair(f, m1, m2, amin * (1.f - g), phim + wm * (float)fmin(tr, 0.8) * (1.f - 0.5f * g));
             f->holes[3] = m1 + (rsf - m1) * g;
             f->holes[7] = m2 * (1.f - g);
-            f->fx[1] = (float)(0.34 * g * exp(-tr / 3.2));
             f->fx[2] = 0.f;
             float e = (float)bhs_sstep(1.5, 12, tr);
             f->scn[1] = cbin0 + (3.1f * rsf - cbin0) * e;
@@ -216,7 +249,7 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
          * to the exact curve; the figure slowly turns so the view changes. */
         float S = c->sep > 0 ? c->sep : 11.f;
         float m = 0.8f;
-        double P = 48.0 * pow(S / 11.0, 1.5);
+        double P = bh_three_period(c);
         double base = 2 * M_PI * fmod(t / P, 1.0);
         float rot = 6.2831853f * bhs_u(sd, 0, 4) + (float)fmod(t * 2 * M_PI / 420.0, 2 * M_PI);
         float cr = cosf(rot), sr = sinf(rot);
@@ -307,15 +340,21 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
         break;
     }
     case BH_SC_GALAXY: {
-        /* Powers-of-ten dive: hold on the whole galaxy, a logarithmic zoom to
-         * the nucleus, then linger at the hole. Distances in r_s; the galaxy
-         * is scaled down enormously (a real one is ~1e10 r_s across). */
+        if (k == 0 && ts < 1.5) f->fade = 1.f;
+        /* Powers-of-ten dive: the camera is already moving in the first frame,
+         * falls to the nucleus on a logarithmic path, then lingers at the
+         * hole. Distances in r_s; the galaxy is scaled down enormously (a
+         * real one is ~1e10 r_s across). */
         double u = ts / T, D0 = 26000.0, D1 = c->gal_near>0?c->gal_near:15.0, e;
-        if (u < 0.07) e = 0;
-        else if (u < 0.74) { double x = (u - 0.07) / 0.67; e = x * x * x * (x * (x * 6 - 15) + 10); }
-        else e = 1;
+        /* Cap the final distance so a low-mass draw still resolves the shadow. */
+        D1 = fmin(D1, 8.);
+        /* A nucleus drawn with the settings of its own scene keeps that
+         * scene's distance too. The lens closes in instead. */
+        int own=c->gal_hold>0;
+        if(own)D1=c->gal_hold;
+        e=bhs_galaxy_dive(u);
         double D = exp(log(D0) + (log(D1) - log(D0)) * e);
-        if (u >= 0.74) D *= 1.0 + 0.25 * sin((u - 0.74) / 0.26 * M_PI);
+        if (u >= BHS_DIVE_DOCK) D *= 1.0 + (own?.08:.26) * pow(sin((u - BHS_DIVE_DOCK) / (1. - BHS_DIVE_DOCK) * M_PI),2.);
         f->zoom[0] = (float)D;
         double nearv = bhs_sstep(log(4000.0), log(60.0), log(D));
         f->zoom[1] = (float)(0.10 + 0.90 * nearv);

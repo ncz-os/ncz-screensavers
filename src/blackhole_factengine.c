@@ -26,6 +26,27 @@ static void copy_str(char *dst, size_t n, const char *src)
     dst[l] = 0;
 }
 
+/* The host column as a sentence. The column also carries the constellation, which
+ * the panel shows on its own line, and catalog remarks that are not for the screen. */
+static void host_sentence(char *dst, size_t n, const char *host, const char *constellation)
+{
+    char h[200];
+    if (strstr(host, "unresolved")) {
+        copy_str(dst, n, "Its host galaxy has not been resolved.");
+        return;
+    }
+    copy_str(h, sizeof h, host);
+    char *end = strstr(h, ". ");
+    if (end) *end = 0;
+    static const char *const remarks[] = {" (not re-verified)", ", not re-verified"};
+    for (size_t i = 0; i < sizeof remarks / sizeof *remarks; i++)
+        for (char *at; (at = strstr(h, remarks[i])) != NULL;)
+            memmove(at, at + strlen(remarks[i]), strlen(at + strlen(remarks[i])) + 1);
+    char *tail = strstr(h, "; ");
+    if (tail && constellation && !strcmp(tail + 2, constellation)) *tail = 0;
+    snprintf(dst, n, "It lives in %.180s.", h);
+}
+
 /* Copy src to dst (n bytes) cutting at a word boundary with "..." when it is longer than max. */
 static void copy_clip(char *dst, size_t n, const char *src, int max)
 {
@@ -150,32 +171,33 @@ const void *bhf_enrichment_for(const bh_object *o)
 /* the pool                                                            */
 /* ------------------------------------------------------------------ */
 
-/* Short and long wording for what each shot shows. Distances are in Schwarzschild radii. */
+/* Shot targets are clamped to the camera range and smoothed over time.
+ * These descriptions also run for dark objects with no emitting disk. */
 static const struct { const char *shortt, *longt; } LOOK[BHF_PH_N] = {
-    { "The camera circles the hole; the bright ring is lensed light.",
-      "The camera circles the black hole at a steady distance. The bright ring is light from the disk bent around the shadow." },
-    { "A slow approach: the shadow grows as the camera falls inward.",
-      "A slow, minute-long approach from about 36 Schwarzschild radii in to 6. The shadow grows and the lensed far side of the disk rises above it." },
-    { "A low grazing pass; the disk is almost edge-on.",
-      "A low grazing pass down to 4.2 Schwarzschild radii. The disk is seen nearly edge-on and the shadow looms beside it." },
-    { "The camera skims just above the disk plane.",
-      "The camera sinks just above the disk plane and skims at 5 Schwarzschild radii, so the disk fills the view like a wall of light." },
-    { "Looking up from under the disk.",
-      "Below the disk plane, looking up: light from the far side of the disk is bent over the hole and into view." },
-    { "A radial dive toward the hole, braking well outside it.",
-      "A radial dive from 18 to 3.4 Schwarzschild radii. The camera brakes above the innermost stable orbit, which sits at 3 radii." },
-    { "A wide view pulling back to show the whole disk.",
-      "A wide-angle view that pulls back from 20 to 36 Schwarzschild radii, showing the whole disk and how it is lensed." },
-    { "A flyby: in from far away, close pass, and out again.",
-      "A conic-guided flyby: the camera comes in from far away, passes close to the hole and leaves again." },
+    { "Gravity bends light from the background.",
+      "Light passing near a black hole can reach the camera along several different paths." },
+    { "A slow approach toward the shadow.",
+      "As the camera moves closer, the shadow covers more of the sky." },
+    { "A low grazing pass.",
+      "The camera aims for a grazing view near the orbital plane." },
+    { "The camera skims the orbital plane.",
+      "The camera moves toward a nearly edge-on view of the orbital plane." },
+    { "Looking up from below the orbital plane.",
+      "The camera dips below the orbital plane to show the system from underneath." },
+    { "A radial dive toward the hole, braking outside it.",
+      "The camera brakes outside the horizon. The innermost stable circular orbit depends on spin and orbital direction." },
+    { "The camera pulls back for a wider view.",
+      "The camera pulls back to show how gravity distorts the surrounding sky." },
+    { "A flyby with a close pass.",
+      "The camera follows a path inspired by a spacecraft encounter, scaled for this view." },
 };
 
 static const char *accretion_words(const char *a)
 {
     if (!a) return "";
     if (!strcmp(a, "disk")) return "luminous thin disk";
-    if (!strcmp(a, "riaf")) return "hot, thick, dim flow (quiescent nucleus)";
-    if (!strcmp(a, "none")) return "dormant, no flow";
+    if (!strcmp(a, "riaf")) return "hot, thick, dim flow";
+    if (!strcmp(a, "none")) return "no luminous disk";
     return "";
 }
 
@@ -245,7 +267,7 @@ void bhf_pool_build(bhf_pool *p, const bh_object *o)
     if (o) {
         const bh_object_data *d = (const bh_object_data *)p->data;
         char dist[96] = "";
-        if (o->distance_pc > 0) {
+        if (bh_object_local_distance(o)) {
             bhd_fmt_distance(dist, sizeof dist, o->distance_pc);
             snprintf(b, sizeof b, "You are looking at %s, %s, %s away.", o->name, o->type, dist);
         } else snprintf(b, sizeof b, "You are looking at %s, %s.", o->name, o->type);
@@ -254,11 +276,16 @@ void bhf_pool_build(bhf_pool *p, const bh_object *o)
         add_item(p, BHF_K_LOOK, b, BHF_PH_ALL);
         const char *aw = accretion_words(o->accretion);
         if (aw[0]) {
-            snprintf(b, sizeof b, "The glowing flow drawn here is a %s%s.", aw, o->jet ? "; the object has relativistic jets" : "");
+            if (o->group && !strcmp(o->group, "gw"))
+                copy_str(b, sizeof b, "The gas and ripples illustrate the merger. Detectors measured gravitational waves.");
+            else if (!strcmp(o->accretion, "none"))
+                copy_str(b, sizeof b, "This model has no luminous accretion disk.");
+            else
+                snprintf(b, sizeof b, "The model uses a %s.", aw);
             add_item(p, BHF_K_LOOK, b, BHF_PH_ALL);
         }
         if (d && d->host[0]) {
-            snprintf(b, sizeof b, "It lives in %s.", d->host);
+            host_sentence(b, sizeof b, d->host, d->constellation);
             add_item(p, BHF_K_LOOK, b, BHF_PH_ALL);
         }
         if (e && (e->illustrative & (1u << 3)))
@@ -439,12 +466,12 @@ int bhf_rows(const bhf_pool *p, const bhf_scene_info *si, int method_chars, bhf_
         if (o && o->distance_pc > 0) {
             bhd_fmt_distance(b1, sizeof b1, o->distance_pc);
             add_row(out, &n, max, "DISTANCE", b1, ctag, d ? d->distance_method : NULL, method_chars);
-        } else if (o && o->redshift > 0) {
-            snprintf(b1, sizeof b1, "redshift z = %.4g", o->redshift);
-            add_row(out, &n, max, "DISTANCE", b1, ctag, NULL, 0);
         }
     }
-    add_enriched(out, &n, max, e, "REDSHIFT", method_chars);
+    if (!add_enriched(out, &n, max, e, "REDSHIFT", method_chars) && o && o->redshift > 0) {
+        snprintf(b1, sizeof b1, "z = %.4g", o->redshift);
+        add_row(out, &n, max, "REDSHIFT", b1, ctag, "catalog redshift", method_chars);
+    }
 
     /* mass */
     if (!add_enriched(out, &n, max, e, "MASS", method_chars)) {
@@ -475,9 +502,12 @@ int bhf_rows(const bhf_pool *p, const bhf_scene_info *si, int method_chars, bhf_
     }
     if (si && si->has_spin && (!spin_pub || (illus & (1u << 3)))) {
         const char *basis = si->spin_basis ? si->spin_basis : "";
-        const char *tag = !strcmp(basis, "est") ? "estimated" : "illustrative";
-        const char *meth = !strcmp(basis, "set") ? "set by the user" : !strcmp(basis, "est") ? "catalog estimate" : "drawn for this launch, not measured";
-        snprintf(b1, sizeof b1, "a/M = %.3g", fabs((double)si->spin));
+        /* Negative: the disk turns against the spin. The scene picks that, so it is no catalog value. */
+        int est = !strcmp(basis, "est") && si->spin >= 0;
+        const char *tag = est ? "estimated" : "illustrative";
+        const char *meth = !strcmp(basis, "set") ? "set by the user" : est ? "catalog estimate" :
+                           !strcmp(basis, "model") ? "preset or default model" : "drawn for this launch, not measured";
+        snprintf(b1, sizeof b1, "a/M = %.3g", (double)si->spin);
         add_row(out, &n, max, spin_pub ? "SPIN IN SCENE" : "SPIN", b1, tag, meth, method_chars);
     }
 
@@ -490,19 +520,20 @@ int bhf_rows(const bhf_pool *p, const bhf_scene_info *si, int method_chars, bhf_
     }
     if (si && si->has_view) {
         snprintf(b1, sizeof b1, "%.3g deg above the disk plane", (double)si->view_deg);
-        int from_cat = o && o->view_elevation_deg >= 0;
-        add_row(out, &n, max, "VIEW ANGLE", b1, from_cat ? "estimated" : "illustrative", from_cat ? "from the catalog inclination" : "chosen for this scene", method_chars);
+        int from_cat = o && o->view_elevation_deg >= 0 && fabs(si->view_deg - o->view_elevation_deg) < 0.05;
+        add_row(out, &n, max, "VIEW ANGLE", b1, from_cat ? "estimated" : "illustrative", from_cat ? "matches the catalog inclination" : "model camera", method_chars);
     }
 
     /* flow and jets */
     const char *acc = o ? o->accretion : (si ? si->accretion : NULL);
-    /* the flow and jet state come from the catalog's classification, not a direct measurement */
-    const char *ctag_class = !strcmp(ctag, "measured") ? "estimated" : ctag;
-    if (acc && accretion_words(acc)[0]) add_row(out, &n, max, "ACCRETION", accretion_words(acc), o ? ctag_class : "illustrative", o ? NULL : "drawn for this scene", method_chars);
+    if (acc && accretion_words(acc)[0])
+        add_row(out, &n, max, "ACCRETION", accretion_words(acc), "illustrative", "rendering model", method_chars);
     if (!add_enriched(out, &n, max, e, "JETS", method_chars)) {
         int jet = o ? o->jet : (si ? si->jet : -1);
-        if (jet >= 0) add_row(out, &n, max, "JETS", jet ? "yes, twin relativistic jets" : "none recorded", o ? ctag_class : "illustrative", NULL, 0);
+        if (jet >= 0) add_row(out, &n, max, "JETS", jet ? "jet model enabled" : "none prescribed", "illustrative", NULL, 0);
     }
+    add_enriched(out, &n, max, e, "OBSERVED EMISSION", method_chars);
+    add_enriched(out, &n, max, e, "EMISSION EPOCH", method_chars);
     add_enriched(out, &n, max, e, "LUMINOSITY", method_chars);
     add_enriched(out, &n, max, e, "DISCOVERY", method_chars);
     return n;

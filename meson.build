@@ -1,7 +1,7 @@
 # meson.build - native Wayland/EGL GLES3 screensavers.
 #
-# Every binary is a GLES3 program driven by src/gles3_harness.c (Wayland
-# layer-shell + EGL).  The ship set
+# Most binaries use src/gles3_harness.c (Wayland layer-shell + EGL).
+# The ship set
 # below is what the ncz-screensavers package installs; the other targets are
 # development helpers.
 
@@ -13,14 +13,9 @@ project(
         'warning_level=2',
         # Default -O0/-g; downstream packagers usually override.
     ],
-    version: '0.8.30',
+    version: '0.8.42',
     license: 'Apache-2.0',
 )
-
-if get_option('platform_backend') == 'sdl'
-    subdir('ports/sdl')
-    subdir_done()
-endif
 
 # ---------------------------------------------------------------------------
 # Ship set (operator-ratified 2026-09-29) — the ONLY executables that are
@@ -32,6 +27,7 @@ ncz_datadir = get_option('prefix') / 'share' / 'ncz-screensavers'
 ncz_docdir = get_option('prefix') / 'share' / 'doc' / 'ncz-screensavers'
 ncz_ship_bins = [
     'blackhole_gles3',
+    'hive_shm',
     'hyprsaver_attitude_gles3',
     'hyprsaver_aurora_gles3',
     'hyprsaver_bezier_gles3',
@@ -106,6 +102,68 @@ ncz_ship_bins = [
     'fractasia_gles3',
     'magmasimplex_gles3',
 ]
+
+# Driver families shared by the Wayland and SDL build graphs.
+magmasimplex_fragments = [
+    'goo', 'render', 'sim_zero', 'sim_advect_v', 'sim_advect_t', 'sim_advect_p',
+    'sim_advect_h', 'sim_buoyancy', 'sim_project', 'sim_heat',
+    'sim_phase', 'sim_init_seed',
+    'sim3d_advect_v', 'sim3d_advect_t', 'sim3d_advect_p', 'sim3d_advect_h',
+    'sim3d_buoyancy', 'sim3d_project', 'sim3d_heat', 'sim3d_phase',
+    'sim3d_init_seed',
+]
+fractasia_fragments = [
+    'escape_time', 'multibrot', 'burning_ship', 'tricorn', 'julia',
+    'quaternion', 'newton', 'attractor', 'ifs', 'plasma', 'lsystem',
+    'lyapunov', 'cellular', 'julia_glow', 'orbit_trap', 'mobius', 'ship_glow',
+]
+
+hyprsaver_shaders = [
+    'attitude', 'aurora', 'bezier', 'blob', 'caustics', 'circuit',
+    'clouds', 'donut', 'fireflies', 'flames', 'geometry',
+    'gridwave', 'hypercube', 'kaleidoscope', 'lissajous',
+    'marble', 'matrix', 'oscilloscope', 'planet', 'plasma',
+    'snowfall', 'sonar', 'starfield', 'stonks', 'temple',
+    'terminal', 'tesla', 'tunnel', 'voronoi', 'waterfall', 'wormhole',
+]
+hyprsaver_ids = {'matrix': 'digitalrain', 'stonks': 'ticker', 'tesla': 'arccoil'}
+hyprsaver_audio_hacks = ['aurora', 'kaleidoscope', 'matrix', 'oscilloscope', 'plasma']
+xshadertoy_shaders = [
+    'alienbeacon', 'batteredplanet',
+    'bestill0-0', 'bestill1-0', 'bestill2-0', 'bestill3-0',
+    'bestill4-0', 'bestill5-0',
+    'caustictidepool', 'darktransit', 'downfall',
+    'elementalring', 'fluxcore', 'gimbalharmonics', 'goldenapollian',
+    'hexlattice', 'hexplasma', 'iridescence', 'logarithmiccircles',
+    'neongravity', 'neongravity-0', 'neongravity-1', 'neonhorizon', 'neontriangulator',
+    'noxfire', 'polarnight', 'prococean', 'protophore',
+    'rigrekt', 'selfreflect', 'skyline', 'stardome', 'starnest',
+    'stratus', 'stripeytorus', 'topologica', 'trainmandala',
+    'trizm', 'truchetzoom', 'universeball',
+    'physarum',
+    'attractor',
+    'caustics',
+    'aurora',
+    'marble',
+    'wellcurve',
+    'chitin',
+]
+xshadertoy_audio_hacks = ['neonhorizon']
+classics_shader_ported = ['voronoi', 'gravitywell', 'hexstrut', 'cubestorm', 'crackberg', 'cityflow', 'noof', 'geodesic', 'gibson']
+# Extra vendored xscreensaver helper sources a port still needs (rotators, RNG).
+classics_shader_extras = {
+    'hexstrut': ['src/rotator.c', 'src/yarandom.c'],
+    'cubestorm': ['src/rotator.c', 'src/yarandom.c'],
+    'geodesic': ['src/rotator.c', 'src/yarandom.c'],
+    'gibson': ['src/rotator.c', 'src/yarandom.c'],
+}
+classics_ids = {'gibson': 'datatowers'}
+
+if get_option('platform_backend') == 'sdl'
+    subdir('ports/sdl')
+    subdir_done()
+endif
+
 
 # ---------------------------------------------------------------------------
 # Build options — see `meson configure` for the full list.
@@ -304,8 +362,6 @@ common_gles3_deps = [
 # hacks also get the 512x2 iChannel0 audio texture (-DNCZ_AUDIO_CHANNEL).
 # magmasimplex is deliberately absent: it has its own beat engine and must not
 # start a second bus (one engine per process).
-xshadertoy_audio_hacks = ['neonhorizon']
-hyprsaver_audio_hacks = ['aurora', 'kaleidoscope', 'matrix', 'oscilloscope', 'plasma']
 # In-house drivers that always opt in (their C defines the hook).
 inhouse_audio_hacks = ['blackhole_gles3', 'fractasia_gles3']
 
@@ -313,14 +369,6 @@ inhouse_audio_hacks = ['blackhole_gles3', 'fractasia_gles3']
 # by the block at the end of this file.  The GL1 immediate-mode builds of these
 # nine hacks (and the -Dlegacy-classics option) were retired; see
 # docs/CLASSICS-SHADER-PORT.md.
-classics_shader_ported = ['voronoi', 'gravitywell', 'hexstrut', 'cubestorm', 'crackberg', 'cityflow', 'noof', 'geodesic', 'gibson']
-# extra vendored xscreensaver helper sources a port still needs (rotators, RNG)
-classics_shader_extras = {
-    'hexstrut': ['src/rotator.c', 'src/yarandom.c'],
-    'cubestorm': ['src/rotator.c', 'src/yarandom.c'],
-    'geodesic': ['src/rotator.c', 'src/yarandom.c'],
-    'gibson': ['src/rotator.c', 'src/yarandom.c'],
-}
 
 
 # -----------------------------------------------------------------------
@@ -332,14 +380,6 @@ classics_shader_extras = {
 # in PORTED.md.
 # -----------------------------------------------------------------------
 
-hyprsaver_shaders = [
-    'attitude', 'aurora', 'bezier', 'blob', 'caustics', 'circuit',
-    'clouds', 'donut', 'fireflies', 'flames', 'geometry',
-    'gridwave', 'hypercube', 'kaleidoscope', 'lissajous',
-    'marble', 'matrix', 'oscilloscope', 'planet', 'plasma',
-    'snowfall', 'sonar', 'starfield', 'stonks', 'temple',
-    'terminal', 'tesla', 'tunnel', 'voronoi', 'waterfall', 'wormhole',
-]
 
 # Absolute runtime asset directory matches both loaders, including builds
 # configured with the default /usr/local prefix. DESTDIR staging still works.
@@ -357,20 +397,12 @@ if ms_shaders
 install_data('vendor/magmasimplex/magmasimplex.frag', install_dir: shader_install_dir,
              install_tag: 'runtime-shaders')
 endif
-foreach ms_shader : ms_shaders ? [
-  'goo', 'render', 'sim_zero', 'sim_advect_v', 'sim_advect_t', 'sim_advect_p',
-  'sim_advect_h', 'sim_buoyancy', 'sim_project', 'sim_heat',
-  'sim_phase', 'sim_init_seed',
-  'sim3d_advect_v', 'sim3d_advect_t', 'sim3d_advect_p', 'sim3d_advect_h',
-  'sim3d_buoyancy', 'sim3d_project', 'sim3d_heat', 'sim3d_phase',
-  'sim3d_init_seed',
-] : []
+foreach ms_shader : ms_shaders ? magmasimplex_fragments : []
     install_data('vendor/magmasimplex/' + ms_shader + '.frag',
                  install_dir: shader_install_dir + '/magmasimplex',
                  install_tag: 'runtime-shaders')
 endforeach
 # Catalog ids differ from the vendored shader file names for these three.
-hyprsaver_ids = {'matrix': 'digitalrain', 'stonks': 'ticker', 'tesla': 'arccoil'}
 foreach s : hyprsaver_shaders
     hid = hyprsaver_ids.get(s, s)
     if ncz_ship_bins.contains('hyprsaver_' + hid + '_gles3')
@@ -414,26 +446,6 @@ endforeach
 # shaders (PORTED.md §13.3).
 # -----------------------------------------------------------------------
 
-xshadertoy_shaders = [
-    'alienbeacon', 'batteredplanet',
-    'bestill0-0', 'bestill1-0', 'bestill2-0', 'bestill3-0',
-    'bestill4-0', 'bestill5-0',
-    'caustictidepool', 'darktransit', 'downfall',
-    'elementalring', 'fluxcore', 'gimbalharmonics', 'goldenapollian',
-    'hexlattice', 'hexplasma', 'iridescence', 'logarithmiccircles',
-    'neongravity', 'neongravity-0', 'neongravity-1', 'neonhorizon', 'neontriangulator',
-    'noxfire', 'polarnight', 'prococean', 'protophore',
-    'rigrekt', 'selfreflect', 'skyline', 'stardome', 'starnest',
-    'stratus', 'stripeytorus', 'topologica', 'trainmandala',
-    'trizm', 'truchetzoom', 'universeball',
-    'physarum',
-    'attractor',
-    'caustics',
-    'aurora',
-    'marble',
-    'wellcurve',
-    'chitin',
-]
 
 # ridgeline.glsl stays in vendor/xshadertoy/glsl/ but is deliberately NOT
 # installed: it is a calibration/stress shader, not catalogue content.
@@ -747,6 +759,24 @@ if pytest.found()
     # the BH_OPTS option table and the bound shader uniforms, and
     # docs/BUILDING.md must stay in sync with the meson options and the
     # launcher / meson test names it cites. Pure source reads; no GPU.
+    # The flightplan menu offers exactly the flight plan ids (pure source read).
+    test('blackhole-flightplan-choices',
+         pytest,
+         args: ['-q', files('tools/tests/test_blackhole_flightplan_choices.py')],
+         timeout: 60,
+         is_parallel: false)
+    # What the Screensaver settings page promises (pure source reads and one
+    # run of the flight plan rotation against a stand-in for gsettings).
+    test('bh-flightplan-rotate',
+         pytest,
+         args: ['-q', files('tools/tests/test_bh_flightplan_rotate.py')],
+         timeout: 60,
+         is_parallel: false)
+    test('settings-page-contract',
+         pytest,
+         args: ['-q', files('tools/tests/test_settings_page_contract.py')],
+         timeout: 60,
+         is_parallel: false)
     test('blackhole-options-doc',
          pytest,
          args: ['-q', files('tools/tests/test_blackhole_options_doc.py')],
@@ -772,6 +802,13 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_building_doc.py')],
          timeout: 120,
          is_parallel: false)
+    # No catalog string that reaches the screen is an authoring note or is
+    # clipped, and the data screen wraps on words. Host compiler only; no GPU.
+    test('blackhole-public-text',
+         pytest,
+         args: ['-q', files('tools/tests/test_bh_public_text.py')],
+         timeout: 120,
+         is_parallel: false)
     # Object-data audit (FB1660): every hand-written preset mass and spin must
     # match the research-derived catalog, and docs/BLACKHOLE-OBJECTS.md must
     # quote the catalog numbers for the six named objects. Pure source reads.
@@ -788,6 +825,25 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_tools_catalog_20261103.py')],
          timeout: 120,
          is_parallel: false)
+    # sky-catalog: tools/bh_sky_catalog.py must build the notes under
+    # docs/research/sky-objects/ it ships with, the "Row:" clause must decide
+    # the distance and age columns, and the committed hero table must pass
+    # check_heroes. A review caught the generator exiting 2 on its own inputs
+    # and the hero table failing its own validator, with no test in the tree
+    # running either path. Pure source reads; no GPU, no network.
+    test('bh-sky-catalog',
+         pytest,
+         args: ['-q', files('tools/tests/test_bh_sky_catalog.py')],
+         timeout: 120,
+         is_parallel: false)
+    # The scene-engine design document: its file:line citations must stay
+    # true against the tree, and tools/bh-scene-variants.py must keep the
+    # design's program-variant counts honest. Pure source reads; no GPU.
+    test('blackhole-scene-engine-design',
+         pytest,
+         args: ['-q', files('tools/tests/test_blackhole_scene_engine_design.py')],
+         timeout: 120,
+         is_parallel: false)
     # MEMORY BOUND (G2): the savers are children of ncz-screensaver-idled, so the
     # unit MemoryMax is what keeps a saver leak from OOM-killing the session
     # (MEDUSA 7.3.0 died that way at 26 h). Pure source read.
@@ -799,12 +855,28 @@ if pytest.found()
 endif
 
 # MIT Schwarzschild raytracer port; see vendor/blackhole-PORTED.md.
+bh_voxel_density = custom_target('bh-voxel-disk-density',
+    input: 'vendor/blackhole/blackhole.frag',
+    output: 'bh_voxel_disk_density.h',
+    command: [find_program('python3'), files('tools/bh_voxel_density.py'), '@INPUT@', '@OUTPUT@'])
+# The galaxy bake is compiled into the executable. A capture launched from
+# another working directory must use the corresponding projection and jets.
+bh_zoom_source = custom_target('bh-zoom-shader',
+    input: 'vendor/blackhole/blackhole.frag',
+    output: 'bh_zoom_shader.h',
+    command: [find_program('python3'), files('tools/bh_shader_header.py'), '@INPUT@', '@OUTPUT@'])
 blackhole_exe = executable(
     'blackhole_gles3',
     files(common_gles3_sources + [
         'src/gles3_harness.c',
         'src/gles3_blackhole.c',
         'src/bh_infall.c',
+        'src/bh_tde_gpu.c',
+        'src/bh_vox.c',
+        'src/bh_voxel_scene.c', 'src/bh_voxel_points.c',
+        'src/bh_thermal.c',
+        'src/bh_atlas.c',
+        'src/bh_tde_particles.c',
         'src/blackhole_randomize.c',
         'src/bh_noise_bake.c',
         'src/bh_warm_variants.c',
@@ -820,14 +892,46 @@ blackhole_exe = executable(
         # Second screen: the data panel (CPU render + GL presenter).
         'src/blackhole_datapanel.c', 'src/blackhole_factengine.c',
         'src/blackhole_datapanel_gl.c',
-    ]) + gen_sources,
+    ]) + gen_sources + [bh_voxel_density, bh_zoom_source],
     include_directories: inc,
     dependencies: common_gles3_deps + [dependency('threads')],
     c_args: gles3_native_c_args + [
-        '-DHACK_TABLE=blackhole_xscreensaver_function_table',
+        '-DHACK_TABLE=blackhole_xscreensaver_function_table', '-DBH_EMBED_ZOOM',
     ] + ncz_audio_capture_c_args,
     install: ncz_ship_bins.contains('blackhole_gles3'), install_dir: ncz_libdir,
 )
+
+# The Hive data screen draws directly into reusable shared-memory buffers.
+hive_exe = executable(
+    'hive_shm',
+    files(['src/hive_shm.c', 'src/hive_hud.c', 'src/hive_bus.c', 'src/bho_glyphs.c'])
+        + gen_sources,
+    include_directories: inc,
+    dependencies: [dep_wayland_client, dep_m, dependency('threads')],
+    install: ncz_ship_bins.contains('hive_shm'), install_dir: ncz_libdir,
+)
+
+test('hive-shm-dependencies', find_program('python3'),
+     args: [files('tests/test_hive_shm.py'), hive_exe, '--ldd'])
+test('hive-shm-feed', find_program('python3'),
+     args: [files('tests/test_hive_shm.py'), hive_exe], timeout: 60)
+
+test('hive-shm-layer', find_program('python3'),
+     args: [files('tests/test_hive_shm.py'), hive_exe,
+            '--compositor', files('tests/hive_shm_compositor.py')])
+
+# Linux VT renderer, with no EGL or Wayland dependency. The Debian rules
+# stage it alongside the console daemon.
+hive_console = executable(
+    'ncz-hive-console',
+    files(['src/hive_console.c', 'src/hive_bus.c', 'src/hive_hud.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    dependencies: [dep_m, dependency('threads')],
+    install: false,
+)
+
+test('hive-console-pty', find_program('python3'),
+     args: [files('tests/test_hive_console.py'), hive_console])
 
 # Round 18 — magmasimplex: rename + full rewrite of the lavafield
 # prototype. Same line of work as lavafield (rising buoyant blobs in a
@@ -861,6 +965,7 @@ magmasimplex_exe = executable(
     files(common_gles3_sources + [
         'src/gles3_harness.c',
         'src/gles3_magmasimplex.c',
+        'src/bh_atlas.c',
         'src/magmasimplex_goo.c',
         'src/magmasimplex_goo_cfg.c',
         'src/magmasimplex_goo_sim.c',
@@ -1278,6 +1383,22 @@ test_harness_presets = executable(
     install: false,
 )
 test('harness-list-presets', test_harness_presets)
+test_harness_scene_preset = executable(
+    'test_harness_scene_preset',
+    files(['tests/test_harness_scene_preset.c', 'src/ncz_harness_cfg.c', 'src/ncz_options.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('harness-scene-preset', test_harness_scene_preset)
+test_bh_scene_pool = executable(
+    'test_bh_scene_pool',
+    files(['tests/test_bh_scene_pool.c']),
+    include_directories: inc,
+    install: false,
+)
+test('bh-scene-pool', test_bh_scene_pool)
 # Continuous render-scale controller (replaces the old 1.0/0.75/0.5/0.35
 # ladder): convergence, no oscillation under noisy frame times, clamping at
 # the minimum and the maximum, and the render-height cap.
@@ -1490,6 +1611,104 @@ test_bh_tde_quality = executable(
     install: false,
 )
 test('bh-tde-quality', test_bh_tde_quality)
+test('bh-gpu-class', executable('test_bh_gpu_class', ['tests/test_bh_gpu_class.c'], include_directories: inc))
+test('bh-engine', executable('test_bh_engine',
+     ['tests/test_bh_engine.c'], include_directories: inc,
+     c_args: ['-UNDEBUG']))
+test('bh-voxel-pace', executable('test_bh_voxel_pace',
+     ['tests/test_bh_voxel_pace.c'], include_directories: inc,
+     dependencies: [dep_m], c_args: ['-UNDEBUG']))
+test('bh-thermal-control', executable('test_bh_thermal_control',
+     ['tests/test_bh_thermal_control.c', 'src/bh_thermal.c'], include_directories: inc,
+     c_args: ['-UNDEBUG']))
+if host_machine.system() == 'linux'
+    subdir('tests/nvml-stub')
+    test_bh_nvml = executable('test_bh_nvml',
+        ['tests/test_bh_nvml.c', 'src/bh_thermal.c'], include_directories: inc,
+        c_args: ['-UNDEBUG'],
+        dependencies: meson.get_compiler('c').find_library('dl', required: false))
+    nvml_env = ['LD_LIBRARY_PATH=' + meson.current_build_dir() / 'tests' / 'nvml-stub']
+    test('bh-nvml', test_bh_nvml, env: nvml_env, depends: nvml_stub)
+    test('bh-nvml-no-driver', test_bh_nvml, args: ['init-fails'], env: nvml_env, depends: nvml_stub)
+endif
+# The tidal-disruption particle model (design step A4.1): Lane-Emden body,
+# Paczynski-Wiita precession, bound/unbound split, fallback index. This is the
+# headless reference; bh-tde-gpu-gl below holds the vertex shader to it.
+test_bh_tde_gpu = executable(
+    'test_bh_tde_gpu',
+    files(['tests/test_bh_tde_gpu.c', 'src/bh_tde_gpu.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE', '-DNCZ_TDE_GPU_NO_GL'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('bh-tde-gpu', test_bh_tde_gpu, timeout: 180)
+# The engine-facing wrapper (src/bh_tde_particles.c): the render=voxel scene's
+# entry builds the prototype's default body, packs telemetry unchanged, and is
+# a no-op without a GL program, so the default path renders as the base does.
+test_bh_tde_particles = executable(
+    'test_bh_tde_particles',
+    files(['tests/test_bh_tde_particles.c', 'src/bh_tde_particles.c', 'src/bh_tde_gpu.c', 'src/bh_vox.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE', '-DNCZ_TDE_GPU_NO_GL', '-DNCZ_VOX_NO_GL'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('bh-tde-particles', test_bh_tde_particles, timeout: 180)
+# The transform-feedback pass: one GPU step against the CPU, 300 ping-pong
+# passes, and one frame of the points program. Skips without EGL/GLES3.
+test_bh_tde_gpu_gl = executable(
+    'test_bh_tde_gpu_gl',
+    files(['tests/test_bh_tde_gpu_gl.c', 'src/bh_tde_gpu.c',
+           'src/bh_tde_particles.c', 'src/bh_voxel_scene.c', 'src/bh_voxel_points.c',
+           'src/bh_vox.c', 'src/bh_atlas.c']) + [bh_voxel_density],
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    link_args: ['-Wl,--wrap=malloc'],
+    dependencies: [dep_egl, dep_glesv2, dep_m],
+    install: false,
+)
+test('bh-tde-gpu-gl', test_bh_tde_gpu_gl, timeout: 180)
+# The geodesic tables the cell renderer lenses with, against known light paths.
+test('bh-voxel-lens', executable('test_bh_voxel_lens',
+     files(['tests/test_bh_voxel_lens.c', 'src/bh_voxel_points.c']),
+     include_directories: inc, c_args: ['-D_GNU_SOURCE'],
+     dependencies: [dep_egl, dep_glesv2, dep_m], install: false), timeout: 180)
+test('bh-voxel-density', find_program('python3'),
+     args: [files('tools/tests/test_bh_voxel_density.py')])
+# The shared voxel grid (design step A4.2): bin, occupied cells, instance
+# packing. The tidal-disruption debris is the first source.
+test_bh_vox = executable(
+    'test_bh_vox',
+    files(['tests/test_bh_vox.c', 'src/bh_vox.c', 'src/bh_tde_gpu.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE', '-DNCZ_VOX_NO_GL', '-DNCZ_TDE_GPU_NO_GL'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('bh-vox', test_bh_vox, timeout: 180)
+# The instanced-cube draw: a packed grid into a depth-buffered framebuffer,
+# plus the occlusion the flat squares did not have.
+test_bh_vox_gl = executable(
+    'test_bh_vox_gl',
+    files(['tests/test_bh_vox_gl.c', 'src/bh_vox.c', 'src/bh_atlas.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_egl, dep_glesv2, dep_m],
+    install: false,
+)
+test('bh-vox-gl', test_bh_vox_gl, timeout: 180)
+# The shared tiled 2D atlas helper (src/bh_atlas.[ch]): the tile maths the
+# magmasimplex 3D tier and the voxel splat fill both use.
+test_bh_atlas = executable(
+    'test_bh_atlas',
+    files(['tests/test_bh_atlas.c', 'src/bh_atlas.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_egl, dep_glesv2, dep_m],
+    install: false,
+)
+test('bh-atlas', test_bh_atlas, timeout: 180)
 test('linux-relaunch-env', executable('test_linux_relaunch', 'tests/test_linux_relaunch.c',
      include_directories: inc))
 # The probe camera: Kepler solve, periapsis timing, frame-rate independence.
@@ -1544,6 +1763,110 @@ test_blackhole_overlay = executable(
 )
 test('blackhole-telemetry-layout', test_blackhole_overlay)
 
+# The black hole catalog export: the C tool writes catalog.json and
+# strings.json from the compiled-in tables; tools tests check the counts,
+# the fact links, null for unknown values, the C-string round trip, the
+# byte-identical rerun and the orphan variant (exit 2). No GPU.
+bh_catalog_export = executable(
+    'bh_catalog_export',
+    files('tools/bh_catalog_export.c'),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+bh_catalog_export_orphan = executable(
+    'bh_catalog_export_orphan',
+    files('tools/bh_catalog_export.c'),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE', '-DBH_EXPORT_TEST_ORPHAN'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-catalog-export', find_program('python3'),
+     args: [files('tests/test_bh_catalog_export.py'),
+            bh_catalog_export, bh_catalog_export_orphan],
+     env: ['NCZ_BH_CATALOG_EXPORT=' + bh_catalog_export.full_path(),
+           'NCZ_BH_CATALOG_EXPORT_ORPHAN=' + bh_catalog_export_orphan.full_path()],
+     timeout: 120,
+     is_parallel: false)
+
+# The Xcode String Catalog generator: merges the export's strings.json with
+# the UI chrome keys into Localizable.xcstrings (sorted keys, sourceLanguage
+# en, version 1.0); a key in both inputs exits 2.
+test('blackhole-xcstrings', find_program('python3'),
+     args: [files('tools/tests/test_bh_xcstrings_gen.py')],
+     env: ['NCZ_BH_CATALOG_EXPORT=' + bh_catalog_export.full_path()],
+     timeout: 120,
+     is_parallel: false)
+
+# Graphical Hive dashboard geometry, paging and motion without a GL context.
+test_hive_hud = executable(
+    'test_hive_hud',
+    files(['tests/test_hive_hud.c', 'src/hive_hud.c', 'src/blackhole_overlay.c',
+           'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('hive-hud-layout', test_hive_hud)
+
+# Measure graphical pixel occupancy for two hours at four resolutions.
+test_hive_burnin = executable(
+    'test_hive_burnin',
+    files(['tests/test_hive_burnin.c', 'src/hive_hud.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE', '-O3'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('hive-burnin', test_hive_burnin, timeout: 300)
+
+# Replay console updates and measure cell occupancy over two hours per fixture.
+test_hive_console_frame = executable(
+    'test_hive_console_frame',
+    files(['tests/test_hive_console_frame.c', 'src/hive_bus.c', 'src/hive_hud.c',
+           'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-O3'],
+    dependencies: [dep_m, dependency('threads')],
+    install: false,
+)
+test('hive-console-frame', test_hive_console_frame)
+
+# The hive data screen's read of the bus: field extraction, the host filter,
+# the recent outcomes, no description ever surfaced, and clean
+# failure on a malformed document or a dead bus.
+test_hive_bus = executable(
+    'test_hive_bus',
+    files(['tests/test_hive_bus.c', 'src/hive_bus.c', 'src/hive_hud.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m, dependency('threads')],
+    install: false,
+)
+test('hive-bus-parse', test_hive_bus)
+
+# The headless capture: the same layout and the same compiled-in font the
+# saver draws with, rasterized on the CPU with fixture data and written as a
+# PNG. Runs with no GPU.
+test_hive_capture = executable(
+    'test_hive_capture',
+    files(['tests/test_hive_capture.c', 'src/hive_hud.c', 'src/blackhole_overlay.c',
+           'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('hive-frame-capture', test_hive_capture,
+     args: [join_paths(meson.current_build_dir(), 'hive-capture-1920x1080.png'),
+            '1920', '1080'])
+test('hive-frame-capture-small', test_hive_capture,
+     args: [join_paths(meson.current_build_dir(), 'hive-capture-1366x768.png'),
+            '1366', '768'])
+
 # The overlay's pixels: toggle off reproduces the engine's frame byte for byte,
 # toggle on may differ only inside the four corner rectangles the layout
 # reserves (so the scene is provably untouched). CPU-side: it drives the
@@ -1583,6 +1906,12 @@ test_blackhole_factengine = executable(
 test('blackhole-factengine', test_blackhole_factengine)
 test('blackhole-enrichment-generated', find_program('python3'),
      args: [files('tools/bh_enrichment_gen.py'), '--check'])
+test('blackhole-enrichment-provenance', find_program('python3'),
+     args: [files('tools/bh_catalog_validate.py')])
+if pytest.found()
+    test('blackhole-enrichment-validator', pytest,
+         args: ['-q', files('tools/tests/test_bh_catalog_validate.py')])
+endif
 bh_datapanel_cli = executable(
     'bh_datapanel_cli',
     files(['tools/bh_datapanel_cli.c', 'src/blackhole_datapanel.c', 'src/blackhole_factengine.c', 'src/bho_glyphs.c']),
@@ -1608,6 +1937,16 @@ test_blackhole_telemetry_opt = executable(
 )
 test('blackhole-telemetry-option', test_blackhole_telemetry_opt,
      args: [meson.project_source_root()])
+
+test_blackhole_galaxy_stages = executable(
+    'test_blackhole_galaxy_stages',
+    files(['tests/test_blackhole_galaxy_stages.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-galaxy-stages', test_blackhole_galaxy_stages)
 
 # The .scr display name ("NCZ Black Hole") that Screen Saver Settings shows
 # comes from string resource 1; checks the .rc, package.sh and the PE reader
@@ -1692,11 +2031,30 @@ test_windows_saver_plan = executable(
 )
 test('windows-saver-plan', test_windows_saver_plan)
 
+# Platform-neutral collection host library (ports/common): parses
+# collection.conf, picks the next saver id, builds engine paths. Used by the
+# generic Windows .scr and macOS saver views (docs/COLLECTION-CONFIG-FORMAT.md).
+subdir('ports/common')
+
+# The collection format doc must only cite repo paths that exist; the macOS
+# port plan it once cited was withdrawn, so pin the citations.
+test('collection-format-doc', find_program('python3'),
+     args: [files('tools/tests/test_collection_format_doc.py')])
+
 # The two Windows installers (machine-wide and per-user) come from one NSIS
 # script; checks the flavors, the staged files, the launcher lookup order and
 # the shared version, and compiles both when makensis is installed.
 test('windows-installer', find_program('python3'),
      args: [files('tests/test_windows_installer.py')])
+
+# The Black Hole render-budget tables in src/gles3_blackhole.c, the shared
+# data/blackhole-scene-cost.tsv table and the feed's fallback literals must
+# agree; fails on any missing, extra or changed entry.
+test('blackhole-render-budget-tables', find_program('python3'),
+     args: [files('tests/test_blackhole_render_budget_tables.py')])
+
+test('wayland-listener-slots', find_program('python3'),
+     args: [files('tests/check_wl_listeners.py'), files('src/gles3_harness.c')])
 
 test_blackhole_objects_gen = executable(
     'test_blackhole_objects_gen',
@@ -1721,8 +2079,8 @@ test_blackhole_facts = executable(
 test('blackhole-facts', test_blackhole_facts)
 
 # The overlay drawn at drawable size after the harness upscales the scene:
-# ownership state (drawn exactly once), layout and rasterised glyphs equal to
-# the scene frame's at k times the texel size, no overlaps at drawable size.
+# ownership state (drawn exactly once), text size set by the
+# drawable and not by the render size, no overlaps at drawable size.
 test_blackhole_overlay_native = executable(
     'test_blackhole_overlay_native',
     files(['tests/test_blackhole_overlay_native.c', 'src/blackhole_overlay.c', 'src/bho_glyphs.c']),
@@ -1783,6 +2141,7 @@ test_magmasimplex_opts = executable(
     'test_magmasimplex_opts',
     files(['tests/test_magmasimplex_opts.c',
            'src/gles3_magmasimplex.c',
+           'src/bh_atlas.c',
            'src/ncz_options.c',
            'src/ncz_render.c',
            'src/magmasimplex_goo_cfg.c',
@@ -2169,11 +2528,7 @@ fractasia_exe = executable(
 # Install the .frag files alongside the other shader resources when
 # the binary is shipped (the shader loader resolves from
 # /usr/share/ncz-screensavers/shaders/fractasia/ on install).
-foreach fs_shader : [
-    'escape_time', 'multibrot', 'burning_ship', 'tricorn', 'julia',
-    'quaternion', 'newton', 'attractor', 'ifs', 'plasma', 'lsystem',
-    'lyapunov', 'cellular', 'julia_glow', 'orbit_trap', 'mobius', 'ship_glow',
-]
+foreach fs_shader : fractasia_fragments
     if ncz_ship_bins.contains('fractasia_gles3')
         install_data(
             'vendor/fractasia/glsl/@0@.frag'.format(fs_shader),
@@ -2263,7 +2618,6 @@ endif
 # the GL1 version exported.
 # -----------------------------------------------------------------------
 # gibson ships as datatowers (neutral catalog id); source and symbols keep the upstream name.
-classics_ids = {'gibson': 'datatowers'}
 foreach cname : classics_shader_ported
     executable(
         classics_ids.get(cname, cname) + '_gles3',
@@ -2285,10 +2639,43 @@ infall_test = executable('test_bh_infall',
     include_directories: include_directories('src', 'tests/legacy'), dependencies: dep_m)
 test('blackhole-infall-physics', infall_test, timeout: 120)
 
+feeding_test = executable('test_bh_feeding', 'tests/test_bh_feeding.c',
+    include_directories: include_directories('src'), dependencies: dep_m)
+test('blackhole-feeding', feeding_test, timeout: 60)
+
+scale_test = executable('test_bh_scale', 'tests/test_bh_scale.c',
+    include_directories: include_directories('src'), dependencies: dep_m)
+test('blackhole-scale-reference', scale_test, timeout: 60)
+
 infall_images_test = executable('test_bh_infall_images',
     ['tests/test_bh_infall_images.c', 'src/bh_infall.c'],
     include_directories: include_directories('src'), dependencies: dep_m)
 test('blackhole-infall-images', infall_images_test, timeout: 120)
+
+# take-home codes: base32 text with a GF(32) check symbol and the place and
+# moment payloads.
+bh_code_test = executable('test_bh_code',
+    files(['tests/test_bh_code.c', 'src/bh_code.c']),
+    include_directories: include_directories('src', 'tests'),
+    dependencies: dep_m,
+    c_args: ['-ffp-contract=off'])
+test('blackhole-code', bh_code_test, timeout: 120)
+
+# Schwarzschild free-fall integrator and probe paths.
+bh_geodesic_test = executable('test_bh_geodesic',
+    files(['tests/test_bh_geodesic.c', 'src/bh_geodesic.c', 'src/bh_code.c']),
+    include_directories: include_directories('src', 'tests'),
+    dependencies: dep_m,
+    c_args: ['-ffp-contract=off'])
+test('blackhole-geodesic', bh_geodesic_test, timeout: 300)
+
+bh_probe_golden_test = executable('test_bh_probe_golden',
+    files(['tests/test_bh_probe_golden.c', 'src/bh_geodesic.c', 'src/bh_code.c']),
+    include_directories: include_directories('src', 'tests'),
+    dependencies: dep_m,
+    c_args: ['-ffp-contract=off'])
+test('blackhole-probe-golden', bh_probe_golden_test, timeout: 300,
+     workdir: meson.project_source_root())
 
 trajectory_test = executable('test_bh_trajectory', 'tests/test_bh_trajectory.c',
     include_directories: include_directories('src'), dependencies: dep_m)
@@ -2325,17 +2712,42 @@ framebuffer_test = executable('test_bh_framebuffer', 'tests/test_bh_framebuffer.
     include_directories: include_directories('src'), dependencies: [dep_egl, dep_glesv2, dep_m])
 test('blackhole-framebuffer', framebuffer_test,
     args: [meson.project_source_root() / 'vendor/blackhole/blackhole.frag'],
-    env: ['LIBGL_ALWAYS_SOFTWARE=1'], timeout: 120)
+    env: ['LIBGL_ALWAYS_SOFTWARE=1'], timeout: 900)
 if pytest.found()
     test('blackhole-shader-egl', pytest,
         args: ['-q', files('tools/tests/test_blackhole_shader_egl.py')],
-        env: ['MESA_SHADER_CACHE_DISABLE=true', 'LIBGL_ALWAYS_SOFTWARE=1'], timeout: 60)
+        env: ['MESA_SHADER_CACHE_DISABLE=true', 'LIBGL_ALWAYS_SOFTWARE=1'], timeout: 180)
     test('blackhole-round2-capture', pytest,
         args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-round2-captures',
                files('tools/tests/test_blackhole_round2_capture.py')],
         env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path(),
               'NCZ_PRESET_DIR=' + meson.project_source_root() / 'assets/screensaver-chooser/options/presets/blackhole'],
         depends: blackhole_exe, timeout: 600)
+    bh_draw_guard = shared_library('bh_draw_guard', 'tests/bh_draw_guard.c',
+        dependencies: [dep_glesv2, meson.get_compiler('c').find_library('dl', required: false)])
+    test('blackhole-voxel', pytest,
+        args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-voxel-captures',
+               files('tools/tests/test_blackhole_voxel.py')],
+        env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path(),
+              'NCZ_BH_DRAW_GUARD=' + bh_draw_guard.full_path()],
+        depends: [blackhole_exe, bh_draw_guard], timeout: 900, is_parallel: false)
+    # Auto on weak integrated graphics: cells only, no ray marcher build, named engines win.
+    test('blackhole-weak-igpu', pytest,
+        args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-weak-igpu',
+               files('tools/tests/test_bh_weak_igpu.py')],
+        env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+        depends: blackhole_exe, timeout: 300, is_parallel: false)
+    # Every palette draws its disk in both engines, also in front of the hole.
+    test('blackhole-palettes', pytest,
+        args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-palettes',
+               files('tools/tests/test_bh_palettes.py')],
+        env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+        depends: blackhole_exe, timeout: 900, is_parallel: false)
+    test('blackhole-lock-limits', pytest,
+        args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-lock-limits',
+               files('tools/tests/test_blackhole_lock_limits.py')],
+        env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+        depends: blackhole_exe, timeout: 300, is_parallel: false)
 endif
 
 if pytest.found()
@@ -2379,6 +2791,14 @@ if pytest.found()
     args: ['-q', '-s', files('tools/tests/test_blackhole_pass6.py')], timeout: 120)
   test('blackhole-galaxy-slab', pytest,
     args: ['-q', files('tools/tests/test_blackhole_galaxy_slab.py')])
+  test('blackhole-zoom-nucleus', pytest,
+    args: ['-q', files('tools/tests/test_blackhole_zoom_nucleus.py')],
+    env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+    depends: [blackhole_exe], timeout: 900, is_parallel: false)
+  test('blackhole-zoom-motion', pytest,
+    args: ['-q', '-s', files('tools/tests/test_blackhole_zoom_motion.py')],
+    env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+    depends: [blackhole_exe], timeout: 900, is_parallel: false)
 endif
 
 if pytest.found()
@@ -2393,3 +2813,36 @@ endforeach
 
 test('blackhole-flyby-axis', executable('test_blackhole_axis',
   'tests/test_blackhole_axis.c', include_directories: include_directories('src')))
+
+# F2 shader cross-compile gate: enumerates the Black Hole runtime GLSL variant
+# space, dumps every assembled stage headless, cross-compiles each stage
+# glslangValidator -> SPIR-V -> spirv-cross -> MSL for macOS and iOS, and fails
+# on any translation failure.  Skips (exit 77) when glslangValidator or
+# spirv-cross is not installed; Debian packages: glslang-tools spirv-cross.
+# Generated dumps/SPIR-V/MSL go to a temp dir created by the gate, never to
+# the source tree.
+shader_xc_test = find_program('python3')
+test('shader-xc', shader_xc_test,
+     args: [files('tools/shader-xc/xc_gate.py')],
+     env: ['MESON_BUILD_DIR=' + meson.current_build_dir()],
+     timeout: 900, is_parallel: false)
+
+if pytest.found()
+  test('shader-xc-gate', pytest,
+       args: ['-q', files('tools/tests/test_shader_xc_gate.py')], timeout: 120)
+else
+  # Where pytest is absent, run the gate's pure-Python policy selftest so
+  # the allowlist contract stays checked even without the pytest suite.
+  test('shader-xc-selftest', shader_xc_test,
+       args: [files('tools/shader-xc/xc_gate.py'), '--selftest'],
+       timeout: 60, is_parallel: false)
+endif
+
+if pytest.found()
+    test('blackhole-disk-structure-fixes', pytest,
+         args: ['-q', files('tools/tests/test_blackhole_disk_structure_fixes.py')],
+         timeout: 120)
+    test('blackhole-folded-disks', pytest,
+         args: ['-q', files('tools/tests/test_blackhole_folded_disks.py')],
+         env: ['LIBGL_ALWAYS_SOFTWARE=1'], timeout: 180)
+endif

@@ -276,7 +276,7 @@ before a higher rate is applied:
 | knob | default | env override | meaning |
 |---|---|---|---|
 | frame rate | Auto: 30 fps, 15 on battery, 15 on a weak GPU class; never above the display refresh | `NCZ_SAVER_LOCK_FPS` (`NCZ_FEED_FPS` legacy); key `lock-fps` | frames forwarded to the lock |
-| render divisor | Auto: 1 (full resolution), 2 on a weak GPU class | `NCZ_SAVER_RENDER_DIV`; key `lock-render-divisor` | render at 1/N resolution, nearest-neighbour upscaled |
+| render divisor | Auto: per-scene pixel budget (choose_render_div_auto): smallest divisor 1..8 keeping render ≤ budget and ≥ 960x540 | `NCZ_SAVER_RENDER_DIV`; key `lock-render-divisor` | render at 1/N resolution, nearest-neighbour upscaled |
 | freeze mode | `prompt` | `NCZ_SAVER_FREEZE=prompt\|always\|auto\|never` | when the saver stops on a frame (below) |
 | freeze after | 15 s | `NCZ_SAVER_FREEZE_AFTER_S` | intro length, used only by `always`/`auto` |
 
@@ -331,6 +331,8 @@ the hot trip
 stops rendering and the lock keeps the last frame until the sensors have cooled
 5 C below the trip, then the saver resumes. This pause is the only freeze an
 unattended saver can show, and only while the machine is hot.
+
+**Render budget.** When no explicit `NCZ_SAVER_RENDER_DIV` or `lock-render-divisor` is set, the feed's Auto branch (`choose_render_div_auto`) picks the smallest divisor from 1..8 that keeps the render at or under a per-scene pixel budget and at or above 960x540. The budget is the smaller of (a) 1080 lines at the panel aspect, (b) the scene's `bh_scene_max_mpix` for the detected GPU score at 18 fps, and (c) 1.3 megapixels for heavy scenes (cost at or above merger: merger, binary, tidal-disruption, three-body) on GPU classes that are not strong. When no scene is pinned (`hack-options` `scene` or `NCZ_BLACKHOLE_SCENE`), the Black Hole scene rotation is active and the feed cannot learn which scene the child is drawing (the child prints it on stderr only; the relay protocol has no scene field), so the budget follows `rotation_worst_scene`: on a strong GPU class the heaviest rotation scene (three-body), on any other class a heavy scene at or above the 1.3 Mpixel cap. The startup log line names the divisor, render size, and why (explicit setting, scene cap, 1080-line default, or the rotation worst scene).
 
 **GPU class.** The class comes from the launcher's GPU-class cache (the same
 calibration the chooser uses; no benchmark runs in the feed) for the GPU that

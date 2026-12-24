@@ -52,7 +52,7 @@ def launcher_defaults():
 def ship_set():
     m = re.search(r"ncz_ship_bins\s*=\s*\[(.*?)\]", MESON.read_text(), re.DOTALL)
     assert m, "ncz_ship_bins missing"
-    return re.findall(r"['\"]([A-Za-z0-9_-]+_gles3)['\"]", m.group(1))
+    return re.findall(r"['\"]([A-Za-z0-9_-]+)['\"]", m.group(1))
 
 
 def test_schema_has_audio_keys():

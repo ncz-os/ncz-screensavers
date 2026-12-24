@@ -72,6 +72,17 @@ static void second_screen_value(char *out, DWORD cap)
     }
 }
 
+/* The settings app's data-screen switch, saved in the engine's settings file. */
+static int data_screen_off(void)
+{
+    char path[MAX_PATH + 64], v[16];
+    DWORD n = GetEnvironmentVariableA("APPDATA", path, MAX_PATH);
+    if (!n || n >= MAX_PATH) return 0;
+    snprintf(path + n, sizeof path - n, "\\ncz-os\\blackhole\\blackhole.conf");
+    GetPrivateProfileStringA("blackhole", "data-screen", "", v, sizeof v, path);
+    return !lstrcmpiA(v, "false");
+}
+
 static void paint_preview(HWND w)
 {
     RECT r;
@@ -126,6 +137,7 @@ static int run_saver(const char *dir, const char *extra)
     char ssv[32];
     second_screen_value(ssv, sizeof ssv);
     int ss = saver_second_screen_mode(ssv);
+    if (ss == NCZ_SS_DATA && data_screen_off()) ss = NCZ_SS_OFF;
     for (int i = 0; i < n; i++) roles[i] = NCZ_ROLE_SCENE;
     n = saver_plan_roles(n, plan, roles, scan.primary, ss);
     /* One id ties the scene process to the data processes; a mirror shares one launch seed. */

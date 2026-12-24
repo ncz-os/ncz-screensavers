@@ -43,6 +43,7 @@ SetCompressor /SOLID lzma
 Var WarmWait
 
 !define MUI_ABORTWARNING
+!define MUI_WELCOMEPAGE_TEXT "This installs the NCZ-OS Black Hole screensaver.$\r$\n$\r$\nIntegrated graphics use the light voxel engine and need no preparation. On faster graphics cards the first run prepares the ray marching engine. That can take minutes, once. If it is not ready after 30 seconds, the voxel engine draws in the meantime.$\r$\n$\r$\nClick Next to continue."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "${STAGE}\LICENSE.txt"
 !insertmacro MULTIUSER_PAGE_INSTALLMODE
@@ -86,6 +87,68 @@ Var WarmWait
   ${EndIf}
 !macroend
 
+; Windows locks the file of a running program. An install would then replace the
+; other files and keep the old engine, so nothing is written before these are
+; free. A file that opens for writing is not in use.
+!macro CheckFree FILE
+  ${If} ${FileExists} "${FILE}"
+    ClearErrors
+    FileOpen $1 "${FILE}" a
+    ${If} ${Errors}
+      StrCpy $0 "1"
+    ${Else}
+      FileClose $1
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; Closes a running saver, after asking in a normal install. The settings app is
+; never closed for the user: it may hold changes that are not saved.
+!macro CloseRunning UN
+Function ${UN}CloseRunning
+  StrCpy $2 0
+  ${Do}
+    StrCpy $0 "0"
+    !insertmacro CheckFree "$INSTDIR\blackhole_gles3.exe"
+    ${DisableX64FSRedirection}
+    !insertmacro CheckFree "$SCR"
+    ${EnableX64FSRedirection}
+    StrCpy $3 $0
+    !insertmacro CheckFree "$INSTDIR\blackhole_settings.exe"
+    ${If} $0 == "0"
+      ${ExitDo}
+    ${EndIf}
+    IntOp $2 $2 + 1
+    ${If} $2 > 3
+    ${AndIf} ${Silent}
+      ${ExitDo}
+    ${EndIf}
+    ${If} $3 == "0"
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "The Black Hole settings app is open. Save your changes and close it, then choose Retry." /SD IDRETRY IDRETRY +2
+      ${ExitDo}
+    ${Else}
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "Black Hole is running. Choose OK to close it and continue." /SD IDOK IDOK +2
+      ${ExitDo}
+      nsExec::Exec 'taskkill /F /IM blackhole_gles3.exe'
+      Pop $1
+      nsExec::Exec 'taskkill /F /IM NCZ-BlackHole.scr'
+      Pop $1
+    ${EndIf}
+    Sleep 1000
+  ${Loop}
+  ${If} $0 != "0"
+    DetailPrint "Black Hole is still running. Nothing was changed."
+    SetErrorLevel 3
+    ${If} ${Silent}
+      Quit
+    ${EndIf}
+    Abort "Black Hole is still running. Nothing was changed."
+  ${EndIf}
+FunctionEnd
+!macroend
+!insertmacro CloseRunning ""
+!insertmacro CloseRunning "un."
+
 Section "Black Hole screensaver" SEC_MAIN
   SectionIn RO
   SetRegView 64
@@ -95,6 +158,7 @@ Section "Black Hole screensaver" SEC_MAIN
     StrCpy $INSTDIR "$PROGRAMFILES64\NCZ-OS\BlackHole"
   ${EndIf}
   !insertmacro SetScrPath
+  Call CloseRunning
   SetOutPath "$INSTDIR"
   File /r "${STAGE}\app\*"
   ${If} $MultiUser.InstallMode == "AllUsers"
@@ -153,7 +217,7 @@ Section "Make Black Hole my screensaver" SEC_DEF
   DetailPrint "Black Hole is now the screensaver (timeout $0 s)"
 SectionEnd
 
-Section "Prepare graphics (about 2 to 5 minutes, once)" SEC_WARM
+Section "Prepare graphics (seconds, or up to 5 minutes, once)" SEC_WARM
   ${If} $WarmWait == 1
     DetailPrint "Preparing graphics. The first run compiles shaders and can take up to five minutes. Please wait."
     nsExec::ExecToLog /TIMEOUT=420000 '"$INSTDIR\blackhole_gles3.exe" --warm-cache --windowed'
@@ -195,7 +259,7 @@ FunctionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC_MAIN} "The screensaver, settings program and shaders."
   !insertmacro MUI_DESCRIPTION_TEXT ${SEC_DEF} "Select Black Hole as the Windows screensaver (keeps your timeout if you have one, otherwise 10 minutes)."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_WARM} "Compile the graphics shaders now so the first screensaver start is not blank for minutes."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC_WARM} "Prepare the graphics now, so that the first start shows the best engine at once."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Function un.onInit
@@ -220,6 +284,7 @@ FunctionEnd
 Section "Uninstall"
   SetRegView 64
   !insertmacro SetScrPath
+  Call un.CloseRunning
   ; Restore the user's screensaver settings, but only if the saver is still ours.
   ReadRegStr $0 HKCU "${DESK}" "SCRNSAVE.EXE"
   ReadRegStr $3 HKCU "${PREV}" "saved"

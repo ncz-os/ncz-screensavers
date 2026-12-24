@@ -30,6 +30,7 @@
 
 #include "bh_framing.h"
 #include "blackhole_director.h"
+#include "blackhole_disk.h"
 #include "blackhole_mass.h"
 #include "blackhole_scenes.h"
 #include "gles3_harness.h"
@@ -502,8 +503,37 @@ static void check_macro_hardening(void) {
     CHECK(1, "plain message");
 }
 
+/* The mass law must not frame a scene whose subject is wider than one hole,
+ * and it must not hold the single hole at a distance where it is a dot. */
+static void check_subject_distances(void) {
+    static const int wide[] = {BH_SC_BINARY, BH_SC_MERGER, BH_SC_TDE, BH_SC_THREE};
+    for (size_t i = 0; i < sizeof wide / sizeof wide[0]; i++) {
+        CHECK(bh_scene_group(wide[i]), "scene %d keeps its own distances", wide[i]);
+        CHECK(BH_SC_DMIN[wide[i]] >= 18., "scene %d near distance %.1f holds the subject",
+              wide[i], (double)BH_SC_DMIN[wide[i]]);
+    }
+    CHECK(!bh_scene_group(BH_SC_SINGLE), "the single hole uses the mass law");
+    CHECK(!bh_scene_group(BH_SC_GALAXY), "the galaxy dive uses the mass law");
+    CHECK(!bh_scene_group(BH_SC_QUASAR), "the quasar uses the mass law");
+    CHECK(bh_mass_distance(10.) > BH_SINGLE_DISTANCE_MAX, "the cap acts on a stellar-mass hole");
+    CHECK(bh_mass_distance(4e9) < BH_SINGLE_DISTANCE_MAX, "the cap leaves a giant hole alone");
+}
+
+/* A saved flow applies to one hole in its own scene only; a flow given with the launch
+ * applies everywhere. */
+static void check_saved_flow(void) {
+    for (int scene = BH_SC_SINGLE; scene <= BH_SC_QUASAR; scene++) {
+        int ignored = scene == BH_SC_BINARY || scene == BH_SC_MERGER || scene == BH_SC_THREE || scene == BH_SC_GALAXY;
+        CHECK(bh_saved_flow_ignored(scene, 2.f, 1) == ignored, "saved flow, scene %d", scene);
+        CHECK(!bh_saved_flow_ignored(scene, 2.f, 0), "requested flow, scene %d", scene);
+        CHECK(!bh_saved_flow_ignored(scene, 0.f, 1), "saved disk, scene %d", scene);
+    }
+}
+
 int main(void) {
     check_table();
+    check_subject_distances();
+    check_saved_flow();
     check_opening_selection();
     check_geometry();
     check_director_opening();

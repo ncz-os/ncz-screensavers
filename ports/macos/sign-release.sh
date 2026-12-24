@@ -36,7 +36,8 @@ expand="$work/expand"
 pkgutil --expand-full "$mnt/Install NCZ Black Hole.pkg" "$expand"
 dist="$work/dist"; mkdir "$dist"
 cp -R "$expand/component.pkg/Payload/Applications/NCZ Black Hole.app" "$dist/"
-cp -R "$expand/component.pkg/Payload/Applications/NCZ Black Hole Settings.app" "$dist/"
+s="$expand/component.pkg/Payload/Applications/NCZ Black Hole Settings.app"
+[ ! -d "$s" ] || cp -R "$s" "$dist/" # older releases only; Settings is now in the app
 cp -R "$expand/component.pkg/Payload/Library/Application Support/NCZ Black Hole/NCZ Black Hole.saver" "$dist/"
 cp -R "$mnt/Uninstall NCZ Black Hole.app" "$dist/"
 # The uninstaller restores the screen saver with its own copy of set-default.sh: keep it current.
@@ -44,6 +45,7 @@ cp "$here/set-default.sh" "$dist/Uninstall NCZ Black Hole.app/Contents/Resources
 hdiutil detach "$mnt" >/dev/null
 
 for b in "NCZ Black Hole.app" "NCZ Black Hole Settings.app" "NCZ Black Hole.saver" "Uninstall NCZ Black Hole.app"; do
+    [ -d "$dist/$b" ] || continue
     echo "== sign $b"; sign_bundle "$dist/$b"
 done
 

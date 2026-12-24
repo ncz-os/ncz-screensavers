@@ -7,7 +7,26 @@ here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d "${TMPDIR:-$HOME/Projects}/uninstwork.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 rm -rf "$out"
-osacompile -o "$out" "$here/uninstall/uninstall.applescript"
+mkdir -p "$out/Contents/MacOS" "$out/Contents/Resources"
+osacompile -o "$work/syntax.scpt" "$here/uninstall/uninstall.applescript" # syntax check only
+cp "$here/uninstall/uninstall.applescript" "$out/Contents/Resources/"
+/usr/bin/clang -fobjc-arc -O2 -Wall -Wextra -arch arm64 -mmacosx-version-min="$(cat "$here/min-macos")" \
+    "$here/uninstall/main.m" -framework AppKit -o "$out/Contents/MacOS/Uninstall-NCZ-BlackHole"
+cat > "$out/Contents/Info.plist" <<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.ncz-os.blackhole.uninstall</string>
+<key>CFBundleName</key><string>Uninstall NCZ Black Hole</string>
+<key>CFBundleExecutable</key><string>Uninstall-NCZ-BlackHole</string>
+<key>CFBundleIconFile</key><string>uninstall</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>$(cat "$here/min-macos")</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+XML
 python3 - "$icon" "$work/u.png" <<'PY'
 import sys
 from PIL import Image, ImageDraw
@@ -24,9 +43,7 @@ for n in 16 32 128 256 512; do
     sips -z $n $n "$work/u.png" --out "$s/icon_${n}x${n}.png" >/dev/null
     sips -z $((n*2)) $((n*2)) "$work/u.png" --out "$s/icon_${n}x${n}@2x.png" >/dev/null
 done
-iconutil -c icns "$s" -o "$out/Contents/Resources/applet.icns"
+iconutil -c icns "$s" -o "$out/Contents/Resources/uninstall.icns"
 cp "$here/set-default.sh" "$out/Contents/Resources/set-default.sh"
-rm -f "$out/Contents/Resources/Assets.car"
-/usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$out/Contents/Info.plist" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Set :CFBundleName 'Uninstall NCZ Black Hole'" "$out/Contents/Info.plist" 2>/dev/null || true
 codesign --force --deep --sign - "$out"
+"$here/check-min-macos.sh" "$out"

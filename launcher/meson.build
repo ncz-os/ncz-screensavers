@@ -24,7 +24,8 @@ endforeach
 ncz_screensaver_idled = executable('ncz-screensaver-idled',
   ['ncz-screensaver-idled.c', ncz_proto_files],
   dependencies: [wl_client_dep, glib_dep, gio_dep, gio_unix_dep],
-  c_args: ['-D_GNU_SOURCE'],
+  c_args: ['-D_GNU_SOURCE',
+    '-DNCZ_LOCK_FEED="' + (get_option('prefix') / get_option('libexecdir') / 'ncz-screensaver-feed') + '"'],
   install: true,
   install_dir: get_option('prefix') / get_option('libexecdir'))
 
@@ -89,16 +90,17 @@ test('idled-dryrun',
   args: [ncz_screensaver_idled],
   timeout: 30)
 
-# Black Hole probe-encounter tooling: the rotation script, the plans it reads
-# (/usr/share/ncz-screensavers/flight-plans.json is on its search path) and the
-# user units that run it. The timer is shipped but NOT enabled: enabled, it
-# rewrites the saver options with one fixed probe camera every five minutes,
-# which pins them. Opt in with
-# `systemctl --user enable --now ncz-bh-flightplan.timer`.
+# Black Hole probe-encounter tooling: the script that writes one flight plan
+# into the saver options, and the plans it reads. Run by hand. No timer runs it:
+# the engine varies the flights itself, and a timer would change the settings.
 install_data('../tools/bh-templates/ncz-bh-flightplan-rotate',
   install_dir : get_option('prefix') / 'bin',
   install_mode : 'rwxr-xr-x')
 install_data('../tools/bh-templates/flight-plans.json',
   install_dir : get_option('prefix') / 'share' / 'ncz-screensavers')
-install_data('ncz-bh-flightplan.service', 'ncz-bh-flightplan.timer',
-  install_dir : get_option('prefix') / 'lib' / 'systemd' / 'user')
+
+test('launcher-hive-saver', find_program('python3'),
+     args: [files('tests/test-hive-saver.py')])
+
+test('launcher-hive-worker-guard', find_program('python3'),
+     args: [files('tests/test-hive-worker-guard.py'), files('ncz-screensaver')])

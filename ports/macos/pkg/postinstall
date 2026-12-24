@@ -15,5 +15,7 @@ xattr -dr com.apple.quarantine "$dest/NCZ Black Hole.saver" 2>/dev/null
 sudo -u "$user" -H defaults -currentHost write com.apple.screensaver idleTime -int 300 2>/dev/null
 sudo -u "$user" -H bash "/Library/Application Support/NCZ Black Hole/set-default.sh" "$dest/NCZ Black Hole.saver" >/dev/null 2>&1
 rm -rf "/Library/Application Support/NCZ Black Hole"
+# Settings moved into NCZ Black Hole.app (Command-comma); remove the old separate app.
+rm -rf "/Applications/NCZ Black Hole Settings.app"
 sudo -u "$user" open "x-apple.systempreferences:com.apple.ScreenSaver-Settings" 2>/dev/null
 exit 0

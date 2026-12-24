@@ -89,22 +89,13 @@ of a live run can be compared against `--capture` at the same scene time).
 
 ## Shipped default
 
-The ncz-screensavers schema (`config/dev.ncz.screensaver.gschema.xml`) ships
-Black Hole as the default screensaver: `mode='one'`,
-`hack-id='blackhole_gles3'`, `blackhole-color-mode='cygnus'` and
-`hack-options={'blackhole_gles3': {'scene': 'random', 'scene-rotate': '300', 'cycle-palettes': 'ember,frost,synthwave,thermal,lilac,eht', 'cycle-interval': '90', 'palette-transition': '8'}}`.
-`scene=random` with `scene-rotate=300` moves to a different scene type (single,
-binary, merger, tidal-disruption, galaxy-zoom, three-body, quasar) every five
-minutes, skipping recently shown ones. The first palette comes from the colour mode (Cygnus by default, so a colour
-chosen in settings wins) and the display
-cross-fades through the cycle list every 90 s. `duration` is not used: it does
-not re-roll the single-hole scene while the flight camera is active.
-The Cygnus
-palette is therefore pinned (the colour mode is not `stylized`) while the
-scene type and the remaining look options roll. This default lives in its own
-commit so it can be dropped or adjusted without touching the feature. The
-cix-installer post-install hook seeds the same values only when the installed
-engine's `--dump-schema` lists `randomize`.
+Public builds start with `kipthorne` and an empty cycle list. The NCZ
+launcher and `config/dev.ncz.screensaver.gschema.xml` select
+`blackhole_gles3` with `blackhole-color-mode='cygnus'` and `scene=random`.
+A fresh NCZ install rotates through `cygnus,ember,frost,synthwave,thermal,lilac,eht`
+at 36-second intervals with an 8-second fade. The engine counts the opening
+palette once if the list starts with it. Cygnus returns at 252 seconds,
+before the scene changes at 300 seconds. Saved settings still apply.
 
 ## Pinning: a roll never overwrites what you set
 
@@ -117,10 +108,8 @@ explicitly; a roll then leaves it alone. The precedence, highest first:
    value the user passed.)
 2. **pinned stored values** — any option present in the per-saver
    `hack-options` (`dev.ncz.screensaver`, type `a{sa{ss}}`), plus the global
-   `blackhole-color-mode` key whenever its value is not the literal vendor
-   default `stylized` (this is what pins the shipped **Cygnus** default; the
-   comparison is against `stylized`, not against the compiled schema default,
-   so a Cygnus image default stays pinned).
+   `blackhole-color-mode` key unless set to `stylized`. That legacy selection
+   still allows an explicit randomization roll. The shipped Cygnus value is pinned.
 3. **rolled** — the values this feature draws.
 4. **engine default** — the schema default for anything still untouched.
 

@@ -1,0 +1,151 @@
+#!/bin/sh
+# ncz-console-saver: clean up a hand-installed console saver before the
+# package's own files are unpacked.
+#
+# Fleet hosts ran a stray binary at /usr/local/bin/ncz-console-saver built
+# before the hotplug/SpinGuard code (tools/bh-console/saver/src: input.rs
+# DeviceSet/SpinGuard, main.rs MIN_WAIT): with an unplugged input device it
+# loops ~350 times/s without sleeping and pins a core. They also carried a
+# hand-installed unit at /etc/systemd/system/ncz-console-saver.service whose
+# ExecStart pointed at that binary; a unit in /etc overrides the packaged one
+# in /lib/systemd/system, so leaving it in place keeps the old spinning
+# binary in charge.
+#
+# The package installs /usr/bin/ncz-console-saver and a unit that points
+# there. The cleanup only touches what the old hand install left behind:
+#
+#   * an unowned /etc/systemd/system/ncz-console-saver.service whose exact
+#     ExecStart is /usr/local/bin/ncz-console-saver (optionally with
+#     arguments) is moved aside to ncz-console-saver.service.dpkg-stray
+#     (never deleted);
+#   * the stray /usr/local/bin binary is removed only when no dpkg package
+#     owns it (dpkg -S) and an old unit's ExecStart pointed at it (the /etc
+#     override moved aside here, or a unit in /lib or /usr/lib).
+#
+# A /etc unit whose ExecStart is anything else is left untouched, and a
+# package-owned file is never touched.
+#
+# NCZ_SAVER_ROOT (default /) is a root prefix for tests: it is prepended to
+# every path this script reads or writes.
+set -e
+
+ROOT=${NCZ_SAVER_ROOT:-/}
+ROOT=${ROOT%/}
+pfx() { printf '%s%s' "$ROOT" "$1"; }
+
+STRAY=$(pfx /usr/local/bin/ncz-console-saver)
+UNIT=$(pfx /lib/systemd/system/ncz-console-saver.service)
+UNIT_ALT=$(pfx /usr/lib/systemd/system/ncz-console-saver.service)
+UNIT_ETC=$(pfx /etc/systemd/system/ncz-console-saver.service)
+UNIT_ETC_ASIDE=$UNIT_ETC.dpkg-stray
+MARK=$(pfx /var/lib/ncz-console-saver/stray-removed)
+
+# True when a unit file's ExecStart is the old hand-installed binary, with or
+# without arguments. The pattern is an exact path match: a longer name such
+# as ncz-console-saver-extra is not the stray.
+unit_points_at_stray() {
+    [ -f "$1" ] || return 1
+    grep -Eq '^[[:space:]]*ExecStart=[[:space:]]*/usr/local/bin/ncz-console-saver([[:space:]]|$)' "$1"
+}
+
+owned() {
+    dpkg -S "$1" >/dev/null 2>&1
+}
+
+# Move an unowned /etc unit whose ExecStart is the old hand-installed path
+# aside. A unit with any other ExecStart, or one a package owns, stays put.
+# An existing aside file is never overwritten: the next free .dpkg-stray.N
+# name is used instead, so a user's own saved copy is preserved.
+set_aside_etc_unit() {
+    [ -f "$UNIT_ETC" ] || return 0
+    if owned "$UNIT_ETC"; then
+        echo "ncz-console-saver: $UNIT_ETC is owned by a package; leaving it alone" >&2
+        return 0
+    fi
+    unit_points_at_stray "$UNIT_ETC" || return 0
+    target=$UNIT_ETC_ASIDE
+    n=0
+    while [ -e "$target" ] && [ "$n" -lt 100 ]; do
+        n=$((n + 1))
+        target=$UNIT_ETC_ASIDE.$n
+    done
+    if [ -e "$target" ]; then
+        echo "ncz-console-saver: $UNIT_ETC_ASIDE is in the way; leaving $UNIT_ETC alone" >&2
+        return 0
+    fi
+    mv -f "$UNIT_ETC" "$target"
+    for wanted in multi-user.target graphical.target; do
+        link=$(pfx "/etc/systemd/system/$wanted.wants/ncz-console-saver.service")
+        case $(readlink "$link" 2>/dev/null) in
+            ../ncz-console-saver.service|/etc/systemd/system/ncz-console-saver.service)
+                rm -f "$link"
+                ;;
+        esac
+    done
+    echo "ncz-console-saver: moved stray unit $UNIT_ETC to $target" >&2
+}
+
+# True when a /etc unit is still in place and must be respected: it belongs to
+# a package, or its ExecStart is not the hand-installed path. In either case
+# the stray binary is not ours to remove.
+etc_unit_blocks_removal() {
+    [ -f "$UNIT_ETC" ] || return 1
+    owned "$UNIT_ETC" && return 0
+    ! unit_points_at_stray "$UNIT_ETC"
+}
+
+# Identification: does any unit the old install left behind have the hand-
+# installed binary as its ExecStart? The aside files (a /etc unit moved aside
+# now or by an earlier run) count, and so do units in /lib and /usr/lib. This
+# looks only at the unit files, never at whether set_aside_etc_unit ran.
+old_unit_points_at_stray() {
+    for u in "$UNIT_ETC_ASIDE" "$UNIT_ETC_ASIDE".* "$UNIT" "$UNIT_ALT"; do
+        if unit_points_at_stray "$u"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Removal: take out the unowned stray binary, but only if nothing else needs
+# it. Protection comes first (a package may own it, or an /etc unit that is
+# not ours may still reference it); identification second (an old unit must
+# actually point at it). The two checks are kept separate on purpose.
+remove_stray() {
+    [ -e "$STRAY" ] || [ -L "$STRAY" ] || return 0
+    if owned "$STRAY"; then
+        echo "ncz-console-saver: $STRAY is owned by a package; leaving it alone" >&2
+        return 0
+    fi
+    if etc_unit_blocks_removal || [ -L "$UNIT_ETC" ]; then
+        return 0
+    fi
+    for dir in /etc/systemd/system /run/systemd/system /usr/local/lib/systemd/system; do
+        for override in "$(pfx "$dir/ncz-console-saver.service.d")"/*.conf; do
+            if [ -f "$override" ]; then return 0; fi
+        done
+        if [ "$dir" != /etc/systemd/system ] &&
+           { [ -e "$(pfx "$dir/ncz-console-saver.service")" ] ||
+             [ -L "$(pfx "$dir/ncz-console-saver.service")" ]; }; then
+            return 0
+        fi
+    done
+    if ! old_unit_points_at_stray; then
+        return 0
+    fi
+    mkdir -p "${MARK%/*}" 2>/dev/null || true
+    printf '%s\n' "$STRAY" > "$MARK" 2>/dev/null || true
+    echo "ncz-console-saver: removing stray $STRAY (the old unit ExecStart pointed at it and no package owns it)" >&2
+    rm -f "$STRAY"
+}
+
+case "$1" in
+    install|upgrade)
+        set_aside_etc_unit
+        remove_stray
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

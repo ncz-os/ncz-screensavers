@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Stand-in for a hack that opts into the native render scale (Black Hole):
+ * the harness hook answers 1. Meson copies this into the build directory so
+ * the native-start test links a real definition instead of a NULL pointer. */
+int ncz_hack_native_scale(void) { return 1; }

@@ -1,0 +1,179 @@
+#!/bin/sh
+# ncz-console-saver: finish the stray cleanup, then enable and restart the
+# packaged unit.
+#
+# The cleanup repeats the guarded rule from preinst as a safety net (postinst
+# may run on a host whose preinst did not apply, e.g. a re-configure after a
+# hand install): an unowned /etc unit whose ExecStart points at
+# /usr/local/bin/ncz-console-saver is moved aside to
+# ncz-console-saver.service.dpkg-stray, and the unowned stray binary is
+# removed only when an old unit pointed at it. A unit with any other
+# ExecStart, or a file a package owns, is never touched.
+#
+# NCZ_SAVER_ROOT (default /) is a root prefix for tests.
+set -e
+
+ROOT=${NCZ_SAVER_ROOT:-/}
+ROOT=${ROOT%/}
+pfx() { printf '%s%s' "$ROOT" "$1"; }
+
+STRAY=$(pfx /usr/local/bin/ncz-console-saver)
+UNIT=$(pfx /lib/systemd/system/ncz-console-saver.service)
+UNIT_ALT=$(pfx /usr/lib/systemd/system/ncz-console-saver.service)
+UNIT_ETC=$(pfx /etc/systemd/system/ncz-console-saver.service)
+UNIT_ETC_ASIDE=$UNIT_ETC.dpkg-stray
+MARK=$(pfx /var/lib/ncz-console-saver/stray-removed)
+SEED=$(pfx /var/lib/ncz-console-saver/was-enabled)
+UNIT_NAME=ncz-console-saver.service
+
+# True when a unit file's ExecStart is the old hand-installed binary, with or
+# without arguments. The pattern is an exact path match: a longer name such
+# as ncz-console-saver-extra is not the stray.
+unit_points_at_stray() {
+    [ -f "$1" ] || return 1
+    grep -Eq '^[[:space:]]*ExecStart=[[:space:]]*/usr/local/bin/ncz-console-saver([[:space:]]|$)' "$1"
+}
+
+owned() {
+    dpkg -S "$1" >/dev/null 2>&1
+}
+
+# Move an unowned /etc unit whose ExecStart is the old hand-installed path
+# aside. A unit with any other ExecStart, or one a package owns, stays put.
+# An existing aside file is never overwritten: the next free .dpkg-stray.N
+# name is used instead.
+set_aside_etc_unit() {
+    [ -f "$UNIT_ETC" ] || return 0
+    if owned "$UNIT_ETC"; then
+        echo "ncz-console-saver: $UNIT_ETC is owned by a package; leaving it alone" >&2
+        return 0
+    fi
+    unit_points_at_stray "$UNIT_ETC" || return 0
+    target=$UNIT_ETC_ASIDE
+    n=0
+    while [ -e "$target" ] && [ "$n" -lt 100 ]; do
+        n=$((n + 1))
+        target=$UNIT_ETC_ASIDE.$n
+    done
+    if [ -e "$target" ]; then
+        echo "ncz-console-saver: $UNIT_ETC_ASIDE is in the way; leaving $UNIT_ETC alone" >&2
+        return 0
+    fi
+    mv -f "$UNIT_ETC" "$target"
+    for wanted in multi-user.target graphical.target; do
+        link=$(pfx "/etc/systemd/system/$wanted.wants/ncz-console-saver.service")
+        case $(readlink "$link" 2>/dev/null) in
+            ../ncz-console-saver.service|/etc/systemd/system/ncz-console-saver.service)
+                rm -f "$link"
+                ;;
+        esac
+    done
+    echo "ncz-console-saver: moved stray unit $UNIT_ETC to $target" >&2
+}
+
+# True when a /etc unit is still in place and must be respected: it belongs to
+# a package, or its ExecStart is not the hand-installed path.
+etc_unit_blocks_removal() {
+    [ -f "$UNIT_ETC" ] || return 1
+    owned "$UNIT_ETC" && return 0
+    ! unit_points_at_stray "$UNIT_ETC"
+}
+
+# Does any old unit (aside files from this or an earlier run, or a unit in
+# /lib or /usr/lib) have the hand-installed binary as its ExecStart?
+old_unit_points_at_stray() {
+    for u in "$UNIT_ETC_ASIDE" "$UNIT_ETC_ASIDE".* "$UNIT" "$UNIT_ALT"; do
+        if unit_points_at_stray "$u"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+remove_stray() {
+    [ -e "$STRAY" ] || [ -L "$STRAY" ] || return 0
+    if owned "$STRAY"; then
+        echo "ncz-console-saver: $STRAY is owned by a package; leaving it alone" >&2
+        return 0
+    fi
+    if etc_unit_blocks_removal || [ -L "$UNIT_ETC" ]; then
+        return 0
+    fi
+    for dir in /etc/systemd/system /run/systemd/system /usr/local/lib/systemd/system; do
+        for override in "$(pfx "$dir/ncz-console-saver.service.d")"/*.conf; do
+            if [ -f "$override" ]; then return 0; fi
+        done
+        if [ "$dir" != /etc/systemd/system ] &&
+           { [ -e "$(pfx "$dir/ncz-console-saver.service")" ] ||
+             [ -L "$(pfx "$dir/ncz-console-saver.service")" ]; }; then
+            return 0
+        fi
+    done
+    if ! old_unit_points_at_stray; then
+        return 0
+    fi
+    mkdir -p "${MARK%/*}" 2>/dev/null || true
+    printf '%s\n' "$STRAY" > "$MARK" 2>/dev/null || true
+    echo "ncz-console-saver: removing stray $STRAY (the old unit ExecStart pointed at it and no package owns it)" >&2
+    rm -f "$STRAY"
+}
+
+warn_overrides() {
+    if [ -e "$STRAY" ] || [ -L "$STRAY" ]; then
+        echo "ncz-console-saver: $STRAY remains and can shadow /usr/bin/ncz-console-saver on PATH" >&2
+    fi
+    for dir in /etc/systemd/system /run/systemd/system /usr/local/lib/systemd/system; do
+        for entry in "$(pfx "$dir/$UNIT_NAME")" "$(pfx "$dir/$UNIT_NAME.d")"/*.conf; do
+            if [ -e "$entry" ] || [ -L "$entry" ]; then
+                echo "ncz-console-saver: local unit or drop-in $entry remains and can override the packaged unit" >&2
+            fi
+        done
+    done
+}
+
+configure_unit() {
+    # Preserve the previous package's upgrade state. For fresh installs
+    # honor any local mask/policy, and report failed service operations.
+    enabled=$(cat "$SEED" 2>/dev/null || echo 1)
+    if [ -d "$(pfx /run/systemd/system)" ]; then
+        systemctl daemon-reload || echo "ncz-console-saver: daemon-reload failed" >&2
+    fi
+    if [ "$enabled" = 1 ]; then
+        systemctl enable "$UNIT_NAME" || echo "ncz-console-saver: enable failed for $UNIT_NAME" >&2
+        if [ -d "$(pfx /run/systemd/system)" ]; then
+            deb-systemd-invoke restart "$UNIT_NAME" || echo "ncz-console-saver: restart failed for $UNIT_NAME" >&2
+        fi
+    elif [ "$enabled" = 0 ]; then
+        systemctl disable "$UNIT_NAME" || echo "ncz-console-saver: disable failed for $UNIT_NAME" >&2
+    fi
+    rm -f "$SEED"
+}
+
+case "$1" in
+    configure)
+        set_aside_etc_unit
+        remove_stray
+        warn_overrides
+        rm -f "$MARK" 2>/dev/null || true
+        configure_unit
+        ;;
+    abort-upgrade)
+        if [ -f "$SEED" ]; then
+            if [ "$(cat "$SEED" 2>/dev/null || echo 0)" = 1 ]; then
+                systemctl enable "$UNIT_NAME" >/dev/null 2>&1 || true
+            else
+                systemctl disable "$UNIT_NAME" >/dev/null 2>&1 || true
+            fi
+            rm -f "$SEED" 2>/dev/null || true
+        fi
+        rm -f "$MARK" 2>/dev/null || true
+        if [ -d "$(pfx /run/systemd/system)" ]; then
+            systemctl daemon-reload >/dev/null 2>&1 || true
+            systemctl restart "$UNIT_NAME" >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

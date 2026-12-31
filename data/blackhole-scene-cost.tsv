@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: Apache-2.0
+# Black Hole render-budget tables shared by the C saver (src/gles3_blackhole.c)
+# and the lock-screen feed (launcher/ncz-screensaver-feed).
+#
+# Each non-comment line is three tab-separated fields:
+#   kind<TAB>name<TAB>value
+# kind scene-cost: milliseconds per million pixels on an Apple M1 Max (measured
+# in a 1920x1080 window; frame time follows the pixel count for every scene).
+# kind gpu-score: approximate FP32 throughput relative to an M1 Max (10.4
+# TFLOPS), from the vendors' published specifications, reduced for dual-issue
+# parts (Ampere, Ada, Blackwell, RDNA 3 and 4). Unlisted GPUs score 0 and keep
+# the old behavior. Names may contain spaces but not tabs.
+#
+# A test (tests/test_blackhole_render_budget_tables.py) fails when this file
+# and the tables in src/gles3_blackhole.c differ, or when the feed carries a
+# copy of its own.
+scene-cost	single	12.0
+scene-cost	galaxy-zoom	30.0
+scene-cost	quasar	40.0
+scene-cost	merger	81.0
+scene-cost	binary	91.0
+scene-cost	tidal-disruption	100.0
+scene-cost	three-body	107.0
+gpu-score	llvmpipe	0.01
+gpu-score	softpipe	0.005
+gpu-score	lavapipe	0.01
+gpu-score	swiftshader	0.01
+gpu-score	microsoft basic	0.01
+gpu-score	warp	0.01
+gpu-score	M1 Ultra	2
+gpu-score	M1 Max	1
+gpu-score	M1 Pro	0.5
+gpu-score	M2 Ultra	2.6
+gpu-score	M2 Max	1.3
+gpu-score	M2 Pro	0.65
+gpu-score	M3 Max	1.5
+gpu-score	M3 Pro	0.55
+gpu-score	M4 Max	1.7
+gpu-score	M4 Pro	0.9
+gpu-score	M1	0.25
+gpu-score	M2	0.35
+gpu-score	M3	0.4
+gpu-score	M4	0.43
+gpu-score	RTX 5090	7
+gpu-score	RTX 5080	3.8
+gpu-score	RTX 5070 Ti	3
+gpu-score	RTX 5070	2.1
+gpu-score	RTX 5060 Ti	1.5
+gpu-score	RTX 5060	1.25
+gpu-score	RTX 4090	5.5
+gpu-score	RTX 4080	3.3
+gpu-score	RTX 4070 Ti	2.7
+gpu-score	RTX 4070	2
+gpu-score	RTX 4060 Ti	1.5
+gpu-score	RTX 4060	1
+gpu-score	RTX 4050	0.8
+gpu-score	RTX 3090	2.4
+gpu-score	RTX 3080	2
+gpu-score	RTX 3070	1.4
+gpu-score	RTX 3060 Ti	1.1
+gpu-score	RTX 3060	0.85
+gpu-score	RTX 3050	0.6
+gpu-score	RTX 2080	0.95
+gpu-score	RTX 2070	0.72
+gpu-score	RTX 2060	0.62
+gpu-score	GTX 1660	0.48
+gpu-score	GTX 1650	0.29
+gpu-score	GTX 1080	1
+gpu-score	GTX 1070	0.62
+gpu-score	GTX 1060	0.42
+gpu-score	GTX 1050	0.2
+gpu-score	RX 9070	3.2
+gpu-score	RX 7900	3.8
+gpu-score	RX 7800	2.3
+gpu-score	RX 7700	2.2
+gpu-score	RX 7600	1.4
+gpu-score	RX 6900	2.2
+gpu-score	RX 6800	1.8
+gpu-score	RX 6700	1.3
+gpu-score	RX 6600	0.9
+gpu-score	RX 6500	0.56
+gpu-score	RX 5700	0.94
+gpu-score	RX 5600	0.7
+gpu-score	RX 5500	0.5
+gpu-score	RX Vega	1
+gpu-score	RX 580	0.6
+gpu-score	RX 570	0.5
+gpu-score	navi14	0.6
+gpu-score	890M	0.65
+gpu-score	780M	0.5
+gpu-score	760M	0.3
+gpu-score	680M	0.3
+gpu-score	660M	0.2
+gpu-score	Radeon Graphics	0.3
+gpu-score	Vega	0.15
+gpu-score	Arc(TM) A770	1.5
+gpu-score	Arc(TM) A750	1.3
+gpu-score	Arc(TM) A580	0.95
+gpu-score	Arc(TM) A380	0.35
+gpu-score	Arc(TM) B580	1.2
+gpu-score	Arc(TM) B570	1.1
+gpu-score	Arc(TM) Graphics	0.3
+gpu-score	Iris(R) Xe	0.18
+gpu-score	Iris(R) Plus	0.1
+gpu-score	UHD Graphics	0.05
+gpu-score	HD Graphics	0.03

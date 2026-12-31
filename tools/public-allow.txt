@@ -1,0 +1,8 @@
+# Reviewed exceptions for the publish gate (publish_gate.py check --allow).
+# Format: <rule> <path-glob>  # reason. A line without a reason is an error.
+personal_path debian/changelog  # public maintainer address, required by the Debian changelog format
+personal_path tools/build-console-saver-deb.sh  # public maintainer address in the package control fields
+internal_host data/blackhole-sky-objects.tsv  # constellation name in the sky catalog
+internal_host docs/research/sky-objects/star-clusters.md  # constellation name in the sky catalog notes
+binary_file docs/hyprsaver-shots/*  # reviewed renders: shader output only, no desktop or text
+binary_file tests/golden/*.png  # reference renders used by the golden image test

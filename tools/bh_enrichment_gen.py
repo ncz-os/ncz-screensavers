@@ -98,6 +98,8 @@ def pair(best, lo, hi, div, digits=4):
 
 
 MASS_SCOPES = {
+    "primary": "primary",
+    "total": "system total",
     "remnant": "remnant",
     "southern-nucleus": "southern nucleus",
     "jet-aligned-orbit": "jet-aligned orbit",
@@ -110,15 +112,15 @@ def fmt_mass(m):
     suffix = f" ({scope})" if scope else ""
     if m.get("best_msun") is not None:
         _, name, div = scaled(m["best_msun"], MASS_UNITS)
-        unit = (name + " Msun").strip()
+        unit = (name + " Suns").strip()
         val, err = pair(m["best_msun"], m.get("err_lo_msun"), m.get("err_hi_msun"), div)
         return f"{val}{err} {unit}{suffix}"
     if m.get("lower_limit_msun") is not None:
         txt, name, div = scaled(m["lower_limit_msun"], MASS_UNITS)
-        return f"> {txt} {(name + ' Msun').strip()}{suffix}"
+        return f"> {txt} {(name + ' Suns').strip()}{suffix}"
     if m.get("upper_limit_msun") is not None:
         txt, name, div = scaled(m["upper_limit_msun"], MASS_UNITS)
-        return f"< {txt} {(name + ' Msun').strip()}{suffix}"
+        return f"< {txt} {(name + ' Suns').strip()}{suffix}"
     rng = m.get("range_msun") or (
         [m["range_lo_msun"], m["range_hi_msun"]] if m.get("range_lo_msun") is not None and m.get("range_hi_msun") is not None else None
     )
@@ -126,12 +128,12 @@ def fmt_mass(m):
         t1, n1, d1 = scaled(rng[0], MASS_UNITS)
         t2, n2, d2 = scaled(rng[1], MASS_UNITS)
         if n1 == n2:
-            return f"{t1} to {t2} {(n2 + ' Msun').strip()}{suffix}"
-        return f"{t1} {n1} to {t2} {n2} Msun{suffix}".replace("  ", " ")
+            return f"{t1} to {t2} {(n2 + ' Suns').strip()}{suffix}"
+        return f"{t1} {n1} to {t2} {n2} Suns{suffix}".replace("  ", " ")
     if m.get("primary_best_msun") is not None:
         _, name, div = scaled(m["primary_best_msun"], MASS_UNITS)
         val, err = pair(m["primary_best_msun"], m.get("err_lo_msun"), m.get("err_hi_msun"), div)
-        return f"{val}{err} {(name + ' Msun').strip()} (primary)"
+        return f"{val}{err} {(name + ' Suns').strip()} (primary)"
     return ""
 
 
@@ -159,7 +161,8 @@ def fmt_incl(i):
     if i.get("value_deg") is None:
         return ""
     val, err = pair(i["value_deg"], i.get("err_lo_deg"), i.get("err_hi_deg"), 1.0)
-    return f"{val}{err} deg"
+    prefix = {"lower": "at least ", "upper": "at most "}.get(i.get("bound"), "")
+    return f"{prefix}{val}{err} deg"
 
 
 def fmt_z(z):

@@ -21,6 +21,7 @@
 
 typedef struct {
     int want_w, want_h;     /* drawable size announced for the next scene draw; 0 = none */
+    int apart;              /* leave the scene frame without text whatever its size */
     int owed;               /* the last scene draw deferred its overlay */
     int w, h;               /* drawable size the owed overlay is drawn at */
     int scene_w, scene_h;   /* scene frame size of the deferred frame */
@@ -41,7 +42,7 @@ static inline void bhn_announce(bh_native_overlay *n, int w, int h)
 static inline int bhn_scene_done(bh_native_overlay *n, int scene_w, int scene_h)
 {
     int defer = n->want_w > 0 && n->want_h > 0 &&
-                (n->want_w != scene_w || n->want_h != scene_h);
+                (n->apart || n->want_w != scene_w || n->want_h != scene_h);
     n->owed = defer;
     if (defer) {
         n->w = n->want_w;

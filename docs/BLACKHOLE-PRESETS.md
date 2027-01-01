@@ -17,7 +17,7 @@ The scene is the exception. A preset that shows another scene than the one you c
 
 The measurements below predate the current physics changes. See [physics status](BLACKHOLE-PHYSICS-STATUS.md) for the validated quantities.
 
-The `measured=` line in `sagittarius-a-star.conf` and `m87-star.conf` predates the beam and infall changes; it is left as recorded rather than re-measured. The EHT telescope blur (`eht-beam`) is off by default in both presets (project decision); set `eht-beam=20` or turn on the `eht-look` toggle for the telescope-resolution look.
+The `measured=` line in `sagittarius-a-star.conf` and `m87-star.conf` predates the beam and infall changes; it is left as recorded rather than re-measured. The EHT telescope blur (`eht-beam`) is off by default in both presets (operator decision, 2026-12-03); set `eht-beam=20` or turn on the `eht-look` toggle for the telescope-resolution look.
 
 ## Accuracy labels
 
@@ -46,6 +46,20 @@ Preset accuracy covers the whole scene. Radio false colour, procedural structure
 | cinematic-disk | artistic | a disk that reads like a rendered still: a blackbody spectrum at the observed temperature, a white-hot inner core, a narrow emissive photon ring, two independent noise layers and a finite slab thickness so grazing views hold together | Planck spectrum and the CIE 1931 observer for the colour table; Page-Thorne thin-disk flux for the radial temperature profile; a thin-slab path-length approximation at grazing angles. Not a radiative-transfer solution |
 | galaxy-zoom | artistic | a dive from a whole spiral galaxy to the hole in its nucleus | exponential disk, logarithmic arms, Gaussian bulge |
 | three-body | artistic | three equal holes on the figure-eight choreography | Moore 1993, Chenciner and Montgomery 2000 |
+| pulsar | artistic | a flight through the filaments of a wind nebula, past its ring, torus and jets, to a spinning neutron star with two beams, and back out; cells only | Crab pulsar: Weisskopf et al. 2000, Hester 2008, Kirk, Lyubarsky and Petri 2009; star surface after Beloborodov 2002 |
+| magnetar | artistic | field lines of a neutron star twist, snap and reconnect in a giant flare; hot plasma stays trapped on them and turns with the star; cells only | SGR 1806-20: Hurley et al. 2005, Palmer et al. 2005; Thompson and Duncan 1995 |
+| xray-binary | artistic | Cygnus X-1 as cells: a blue supergiant pulled into a teardrop, its focused wind, the gas stream over the inner Lagrange point, a lensed disk and small jets. With `--render=raymarch` the close view of the hole alone | masses 21.2 and 40.6 solar masses, separation 0.244 au, star radius 22.3 solar radii, period 5.6 d (Miller-Jones et al. 2021); hole and disk drawn about 13,000 times too large against the star |
+| precessing-jets | artistic | SS 433 as cells: two jets that swing around and draw a corkscrew, the tilted disk, the donor star, threads of the W50 nebula | jet speed 0.26 c, cone 20 degrees, precession 162.4 d, nodding 6.3 d (Margon 1984, Eikenberry et al. 2001); light travel time as in Hjellming and Johnston 1981; disk, star and nebula not to one scale |
+| colliding-winds | artistic | WR 104 as cells: hot dust from the shock between two stellar winds, wound into a spiral; no black hole | period 241.5 d, dust speed 1,220 km/s (Tuthill et al. 2008); infrared shown as visible color |
+| colliding-winds-wr-140 | artistic | WR 140 as cells: nested dust shells, one for each close passage of the two stars; no black hole | period 7.93 yr, eccentricity 0.90 (Lau et al. 2022, Thomas et al. 2021); infrared shown as visible color |
+| supernova-remnant | artistic | a flight into and through the shell of an exploded star: threads and knots of gas, green oxygen, red sulfur, gold silicon, violet iron, inside a broken blue outer shock; one second is one year. Fine-cell renderer only | Cassiopeia A: about 340 years old and 11,000 light-years away (Reed et al. 1995, Fesen et al. 2006, DeLaney et al. 2010, Hwang et al. 2004); element colors, contrast and the pattern itself are art direction |
+| type-ia | artistic | a white dwarf draws gas from a companion through a disk, detonates off center, and the lopsided, filamentary ejecta sweep over the companion, which is stripped and survives; time runs faster as the blast grows. Fine-cell renderer only | single-degenerate channel (Whelan and Iben 1973), Roche lobe (Eggleton 1983), companion impact and the cone behind it (Marietta et al. 2000, Kasen 2010); other channels exist (two white dwarfs); colors and pace are art direction |
+| wormhole | artistic | **hypothetical, never observed**: a different sky seen through the throat, then a passage to it. Ray marcher only | null geodesics of the Ellis (1973) and Morris and Thorne (1988) metric; both skies and the 2 km throat are art direction |
+| core-collapse | artistic | a massive star cut open to its iron core, the collapse, the stalled shock and the explosion, down to the neutron star or black hole it leaves. Fine-cell renderer only | Burning stages, collapse and neutrino heating: Woosley and Janka 2005, Janka 2012. Shock travel time: Kistler et al. 2013. Shell thickness, element colors and pace are artistic. |
+| grb | artistic | two narrow jets leave what is likely a new black hole, long or short burst, pointing in a random direction; the angle and how faint it looks are shown. Fine-cell renderer only | Collapsar: MacFadyen and Woosley 1999. Beaming: Frail et al. 2001, Guetta et al. 2005, Goldstein et al. 2016, Rouco Escorial et al. 2023. Off-axis brightness: Granot et al. 2002. Sizes and colors are artistic. |
+| grb-far | artistic | a gamma-ray burst as observers see it: a short flash in a distant galaxy and a fading glow. Fine-cell renderer only | Hosts: Fruchter et al. 2006, Fong and Berger 2013. Supernova: Cano et al. 2017. Kilonova: Villar et al. 2017. The galaxy is a model. |
+| grb-221009a | artistic | the brightest gamma-ray burst on record, seen from inside its jet: a swell of light, then an afterglow that cools from blue to red. Fine-cell renderer only | Burns et al. 2023, Malesani et al. 2025, LHAASO Collaboration 2023, Blanchard et al. 2024. The picture is a model; the light is held far below its real strength. |
+| grb-170817a | artistic | two neutron stars merge, seen 20 degrees off the jet: gamma rays 1.7 seconds later, a kilonova from blue to red, a late afterglow. Fine-cell renderer only | Abbott et al. 2017, Mooley et al. 2018, Villar et al. 2017, Makhathini et al. 2021. The picture is a model. |
 | psychedelic | artistic | the psychedelic palette cross-fading to synthwave | art direction |
 | corona | artistic | single hole with a hot, optically thin corona halo around the inner flow, disk kept; thermal palette | Comptonisation above thin disks (Sunyaev and Titarchuk 1980, Titarchuk 1994); procedural Gaussian in ISCO units, not a plasma simulation |
 
@@ -96,7 +110,7 @@ preset with no catalog mass leaves the mass off.
 |---|---|---|---|
 | ngc-4889 | artistic | NGC 4889 in the Coma cluster hides a quiet black hole of roughly 20 billion suns, with a wide error bar. | 21000000000 solar masses in the preset |
 | ngc-1277 | artistic | NGC 1277's black hole was once called overweight; later measurements disagree, from about 1 to 17 billion suns. | no catalog mass; mass off |
-| holm-15a | artistic | Holm 15A's black hole was weighed by its stars at about 40 billion suns, among the heaviest measured. | 40000000000 solar masses in the preset |
+| holm-15a | artistic | Holm 15A's black hole was weighed by its stars at about 22 billion suns, among the heaviest measured. | 21600000000 solar masses in the preset |
 | s5-0014-81 | artistic | S5 0014+81 is a distant blazar. A revised disk model suggests about 7.5 billion solar masses. | 7500000000 solar masses in the preset |
 | oj-287 | artistic | OJ 287 flares about every 12 years; one model sees two black holes in orbit, but their masses are disputed. | no catalog mass; mass off |
 | 3c-273 | artistic | 3C 273 was the first quasar identified. Its broad-line gas suggests a mass of about 260 million suns. | 260000000 solar masses in the preset |
@@ -209,10 +223,10 @@ preset with no catalog mass leaves the mass off.
 | xte-j1859 | artistic | XTE J1859+226: a black hole of about 8 Suns, 41,000 light-years away, circled by a K dwarf every 6.6 hours. | 7.8 solar masses in the preset |
 | grs-1009 | artistic | GRS 1009-45: a black hole of at least 4 Suns, 12,000 light-years away, circled by a K dwarf every 6.8 hours. | no catalog mass; mass off |
 | h1705-250 | artistic | H 1705-250: a black hole of roughly 5 to 8 Suns, 28,000 light-years away, circled by a K dwarf every 12.5 hours. | no catalog mass; mass off |
-| gaia-bh27 | artistic | Gaia BH27: a candidate of about 9 suns, 425 light-years away, with a white dwarf. | 9.19 solar masses in the preset |
+| gaia-bh27 | artistic | Gaia BH27 is an unconfirmed black hole candidate with a white dwarf. The discovery report and independent reanalysis await peer review. | 8.9 solar masses in the preset |
 | maxi-j1744-294 | artistic | MAXI J1744-294: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | swift-j151857-0-572147 | artistic | Swift J151857.0-572147: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
-| swift-j1727-8-1613 | artistic | Swift J1727.8-1613: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
+| swift-j1727-8-1613 | artistic | Swift J1727.8-1613: a black hole confirmed by its companion's orbit, at least 3.1 times the mass of the Sun. | no catalog mass; mass off |
 | maxi-j1803-298 | artistic | MAXI J1803-298: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | at-2019wey | artistic | AT 2019wey: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | maxi-j0637-430 | artistic | MAXI J0637-430: an X-ray transient that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
@@ -282,13 +296,47 @@ preset with no catalog mass leaves the mass off.
 | 1a-1742-289 | artistic | 1A 1742-289: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | cxou-j174805-0-244643 | artistic | CXOU J174805.0-244643: an X-ray binary that is a candidate black hole, with no measured mass yet. | no catalog mass; mass off |
 | gaia18ajz | artistic | Gaia18ajz: a candidate lone black hole of about 5 Suns, 1.14 kpc (3,718 light-years) away, found only by microlensing. | 4.9 solar masses in the preset |
+| ngc-1600 | artistic | NGC 1600, a fairly isolated galaxy, hosts a black hole of about 17 billion suns. | 17000000000 solar masses in the preset |
+| ngc-6166 | artistic | NGC 6166 rules the Abell 2199 cluster, but its black hole's mass is unsettled. | no catalog mass; mass off |
+| abell-1201-bcg | artistic | Abell 1201: a lensed background galaxy bends near a black hole of roughly 33 billion suns. | 32700000000 solar masses in the preset |
+| abell-2261-bcg | artistic | Abell 2261's huge flat core hints at a 10 billion sun black hole no one has found. | 10000000000 solar masses in the preset |
+| cosmic-horseshoe | artistic | The Cosmic Horseshoe's galaxy bends starlight into a ring and hides about 36 billion suns. | 36300000000 solar masses in the preset |
+| j0313-1806 | artistic | J0313-1806: already 1.6 billion suns heavy 670 million years after the Big Bang. | 1600000000 solar masses in the preset |
+| ulas-j1342 | artistic | ULAS J1342+0928: about 780 million suns, 690 million years after the Big Bang. | 780000000 solar masses in the preset |
+| j0100-2802 | artistic | J0100+2802: a very bright quasar with about 10 billion suns less than 1 billion years in. | 10000000000 solar masses in the preset |
+| j1148-5251 | artistic | J1148+5251: a redshift 6.4 quasar with about 3 billion suns, shining near its limit. | 3000000000 solar masses in the preset |
+| gn-z11 | artistic | GN-z11 at redshift 10.6 may hold a 1.6 million sun black hole feeding very fast. | 1580000 solar masses in the preset |
+| ceers-1019 | artistic | CEERS 1019 at redshift 8.7 holds a black hole of about 9 million suns, feeding fast. | 8900000 solar masses in the preset |
+| m81-star | artistic | M81*, a nearby quiet nucleus of about 80 million suns with a small jet that wobbles. | 80000000 solar masses in the preset |
+| circinus-nucleus | artistic | Circinus hides a 1.7 million sun black hole in a warped, edge-on disk of water masers. | 1700000 solar masses in the preset |
+| ngc-4649 | artistic | M60 in Virgo holds a black hole of about 4.7 billion suns, weighed by its stars. | 4700000000 solar masses in the preset |
+| ngc-3115 | artistic | NGC 3115's black hole, about 890 million suns, is where X-rays first traced inflow. | 890000000 solar masses in the preset |
+| m84 | artistic | M84's black hole, about 850 million suns, weighed from a small spinning gas disk. | 850000000 solar masses in the preset |
+| 3c-279 | artistic | 3C 279 aims its jet almost straight at us, so blobs seem to move faster than light. | 790000000 solar masses in the preset |
+| ngc-4395 | artistic | NGC 4395's small active black hole: 10 thousand or 400 thousand suns? Still argued. | no catalog mass; mass off |
+| 47-tuc-imbh | artistic | 47 Tucanae's black hole: one claim says 2,300 suns, star motions say under 578. | no catalog mass; mass off |
+| irs-13e | artistic | IRS 13E, a tight clump of hot stars near our central black hole, may hide a small one. | no catalog mass; mass off |
+| 3xmm-j2150 | artistic | An off-center star cluster lit up when a black hole of tens of thousands of suns fed. | no catalog mass; mass off |
+| swift-j1644 | artistic | Swift J1644+57: a shredded star fed a dormant black hole that fired a jet at us. | no catalog mass; mass off |
+| asassn-14li | artistic | ASASSN-14li: a nearby torn-apart star whose X-rays flickered every 131 seconds. | 1900000 solar masses in the preset |
+| at2019dsg | artistic | AT2019dsg: a shredded star that may have sent a high-energy neutrino our way. | 30000000 solar masses in the preset |
+| at2018hyz | artistic | AT2018hyz: a torn star built a disk fast, then launched a radio outflow two years later. | 3550000 solar masses in the preset |
+| ps1-10jh | artistic | PS1-10jh: a black hole of about 2 million suns stripped a helium-rich star core. | 1900000 solar masses in the preset |
+| vfts-243 | artistic | VFTS 243: a quiet black hole of about 10 suns circling a hot young star in the LMC. | 10.1 solar masses in the preset |
+| ngc-3201-bh1 | artistic | NGC 3201 BH1: at least 4.5 suns, unseen, swinging a sun-like star every 167 days. | no catalog mass; mass off |
+| ngc-3201-bh2 | artistic | NGC 3201 BH2: at least 7.7 suns, unseen, whipping a small star round every 2.2 days. | no catalog mass; mass off |
+| gw230814 | artistic | Black holes of about 34 and 30 suns merged in one of the loudest signals yet heard. | 59.2 solar masses in the preset |
 <!-- bh_objects_gen:end -->
+
+## Screenshots
+
+`docs/blackhole/presets-*.jpg`: the eight original presets at four times each.
 
 ## GPU classes and measured performance
 
 Every preset declares `min-gpu-class` (the weakest GPU class that still runs it at the bar of 30 fps with a 95th percentile frame time under 40 ms) and `measured`. Classes: `weak` (Intel UHD 630 reference), `mid` (Mali-G720 reference), `strong` (Radeon Pro 5500M, RTX 2060 class). The class comes from `NCZ_GPU_CLASS` when the launcher sets it (from its calibration), otherwise from GL_RENDERER (Intel and CPU renderers weak, Mali mid, everything else strong).
 
-Weak-class defaults (used unless the user sets the options): render scale 0.5 (960x540 upscaled to 1080p by the compositor), the ray-step budget at its lowest, no bloom, half the nebula and star density, torus opacity x0.6. Measured on test laptop B (Intel UHD 630, Mesa iris, 1920x1080, clean timing, 26 s per run, no readbacks):
+Weak-class defaults (used unless the user sets the options): render scale 0.5 (960x540 upscaled to 1080p by the compositor), the ray-step budget at its lowest, no bloom, half the nebula and star density, torus opacity x0.6. Measured on laptop-b (Intel UHD 630, Mesa iris, 1920x1080, clean timing, 26 s per run, no readbacks):
 
 | Preset | weak (UHD 630) fps, p95 | mid (Mali-G720, 1080p) | strong (Navi14) | min-gpu-class |
 |---|---|---|---|---|
@@ -307,7 +355,7 @@ Weak-class defaults (used unless the user sets the options): render scale 0.5 (9
 | m87-jet | unmeasured | unmeasured | unmeasured | unmeasured |
 | no-doppler | unmeasured | unmeasured | unmeasured | unmeasured |
 
-The eight original presets and Black Hole itself clear the bar on the weakest reference GPU at the weak-class defaults, so all are `weak`. The five presets added in Stages 3-4 (`dark-lens`, `riaf`, `thick-torus`, `m87-jet`, `no-doppler`) are **unmeasured**: the volumetric flow they add (or their jet/doppler paths) is per-step ray work that has not yet been measured on the weak reference GPU, so they are `unmeasured` in every cell of the table above. They are opt-in and not defaults. Each inherits the blackhole renderer's requirements, and none becomes a default until it has been measured on the reference GPUs. The RTX 2060 was not measured here. The `kerr` row was measured **before Kerr ray tracing**; Kerr-on frame time on Mali/Panthor and T2 (including the `NCZ_SAVER_AUTO_FPS` 15 fps lock-screen case) has not been measured, so the 60 fps claim does not carry over to Kerr-on runs. The observer readback Kerr adds now rides the bake cadence instead of a 0.5 s timer, and the bake itself is load-independent (no wall-clock budget for captures; calibrated interactive budget; prompt cancellation on dismissal). Scene presets (2026-09-29, `--scene`). On test laptop B these were measured with the weak-class light mode; on Mali-G720 (O6N, mali_kbase) with the rich mode that the mid class uses, with light mode for comparison; and on the RTX 2060 via per-process PRIME offload. Runs were 26 s with seed 42 and no readbacks. The merger, TDE and galaxy runs start 35, 40 and 30 s into their cycle, so they cover the heavy phases:
+The eight original presets and Black Hole itself clear the bar on the weakest reference GPU at the weak-class defaults, so all are `weak`. The five presets added in Stages 3-4 (`dark-lens`, `riaf`, `thick-torus`, `m87-jet`, `no-doppler`) are **unmeasured**: the volumetric flow they add (or their jet/doppler paths) is per-step ray work that has not yet been measured on the weak reference GPU, so they are `unmeasured` in every cell of the table above. They are opt-in and not defaults. Each inherits the blackhole renderer's requirements, and none becomes a default until it has been measured on the reference GPUs. The RTX 2060 was not measured here. The `kerr` row was measured **before Kerr ray tracing**; Kerr-on frame time on Mali/Panthor and T2 (including the `NCZ_SAVER_AUTO_FPS` 15 fps lock-screen case) has not been measured, so the 60 fps claim does not carry over to Kerr-on runs. The observer readback Kerr adds now rides the bake cadence instead of a 0.5 s timer, and the bake itself is load-independent (no wall-clock budget for captures; calibrated interactive budget; prompt cancellation on dismissal). Scene presets (2026-09-29, `--scene`). On laptop-b these were measured with the weak-class light mode; on Mali-G720 (the Sky1 board, mali_kbase) with the rich mode that the mid class uses, with light mode for comparison; and on the RTX 2060 via per-process PRIME offload. Runs were 26 s with seed 42 and no readbacks. The merger, TDE and galaxy runs start 35, 40 and 30 s into their cycle, so they cover the heavy phases:
 
 | Preset | weak (UHD 630, 960x540, light) fps, p95 | mid (Mali-G720, 1080p, rich) fps, p95 | strong (RTX 2060) | min-gpu-class |
 |---|---|---|---|---|

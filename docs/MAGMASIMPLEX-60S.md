@@ -1,12 +1,12 @@
-# magmasimplex: the sixties redesign (2026-09-29)
+# magmasimplex: the sixties redesign (LEAD 25, 2026-09-29)
 
 Design notes and change log for the redesign of the goo engine's look. The
 goal is that it reads as a real 1960s lava lamp, and as the liquid light
 shows of the *In-A-Gadda-Da-Vida* era, rather than as candy on a flat field.
 Branch `feat/magmasimplex-60s-2026-09-29`, cut from
-`feat/new-screensavers-2026-09-29` at `ace1c81` (goo engine).
+`feat/new-screensavers-2026-09-29` at `ace1c81` (LEAD 19's goo engine).
 
-## What the maintainer asked for, in order
+## What the operator asked for, in order
 
 1. After watching the goo engine on a desktop test host: "interesting but still not
    reading as 'Lava Lamp'. I want more 1960s, more In-A-Gadda-Da-Vida." The
@@ -39,7 +39,7 @@ Branch `feat/magmasimplex-60s-2026-09-29`, cut from
 
 Sources, URLs and names: docs/research/magmasimplex-palette-sources.md (not packaged).
 
-Reference photos (maintainer-supplied, found online; kept in the internal artifact store
+Reference photos (operator-supplied, found online; kept in the internal artifact store
 `.../magmasimplex-60s/references/`, not in this repository):
 
 | ref | what it shows | what we took |
@@ -54,7 +54,7 @@ glowing, brightest over the bulb and dark toward the top and edges. The
 **wax** is its complement: opaque to milky, matte, lumpy and pitted, and
 translucent only where it is thin. It is not a glass balloon.
 
-Maintainer-supplied public time-lapses, **analysis only** (not embedded, not
+Operator-supplied public time-lapses, **analysis only** (not embedded, not
 redistributed, not shown):
 
 - video A (time-lapse), 309 s, analyzed
@@ -77,7 +77,7 @@ marked **published** or **estimated from footage**.
 
 ## Real lamp vs simulation (calibration)
 
-Measured from the real-time footage (analysis only) with
+Measured from the operator-supplied real-time footage (analysis only) with
 `tools/magmasimplex-footage-stats.py` (per lamp: crop the globe, mask the wax
 by color, 4-connected components, pool and cap bands excluded, specks under 20
 px and thin strands counted apart, nearest-centroid tracks at 2 Hz). The
@@ -91,7 +91,7 @@ simulated seconds per wall second at `speed=1`.
 | rise speed p90 | 0.030-0.036 / 0.054-0.073 / 0.061-0.072 | measured | 0.044 | |
 | sink speed p50 | 0.008 / 0.022-0.026 / 0.027-0.033 | measured | 0.019 | |
 | time to rise one globe height, from mid-band crossings | 21-23 s (n=3) | measured | about 45 s (p50), 23 s (p90) | few crossings survive the tracker |
-| free masses on screen, mean | 1.8-2.0 / 0.5-0.6 / 0.5-0.5 per lamp | measured | 8.3 per 16:9 screen | the screen is about 4 lamp-widths wide; the maintainer's gate asks for at least 3 |
+| free masses on screen, mean | 1.8-2.0 / 0.5-0.6 / 0.5-0.5 per lamp | measured | 8.3 per 16:9 screen | the screen is about 4 lamp-widths wide; the operator's gate asks for at least 3 |
 | share of time with no free mass | 11-15 % / 51-61 % / 59-62 % | measured | 0 % | deliberate: the blob gate |
 | diameter (fraction of globe width) p50 | 0.32-0.34 / 0.24-0.26 / 0.18 | measured | | |
 | diameter / height p50 (the globe is 40-80 px wide, about 0.43 of its 140 px height at mid-height) | about 0.14 / 0.11 / 0.08 | derived | 0.13 | |
@@ -155,16 +155,16 @@ Scenes (`assets/screensaver-chooser/options/presets/magmasimplex/`, each as
 glass-macro, liquid-light-show, red-in-amber, cyan-in-blue, pink-in-teal,
 startup-warmup, lime-on-green, yellow-on-pink, sixties, glitter-emerald,
 candy-jelly, and (2026-10-05) amber-glow, teal-suspended and the nineteen
-Flowerchild scenes (the old `butterfly-*` ids
+Flowerchild scenes (docs/MAGMASIMPLEX-REALISM.md; the old `butterfly-*` ids
 are `.conf` aliases). A scene sets only what it names, and everything else is still
 drawn from the seed.
 
-The JSON schema follows docs/OPTIONS-SCHEMA.md : `level` basic for
+The JSON schema follows docs/OPTIONS-SCHEMA.md (LEAD 2): `level` basic for
 preset, seed, randomize, view, world, palette-era, material and speed, and
 advanced otherwise. The palette carries `choice_groups` (Auto, Generated,
 1960s lamps, 1970s and 1980s lamps, Color codes 1992-2004, Reference photos,
 Real-lamp footage, Original colourways) and `choice_labels` (liquid/wax
-names), agreed as optional fields.
+names), agreed with LEAD 2 as optional fields.
 
 ## Palettes (129 in the table, plus two generators)
 
@@ -290,7 +290,7 @@ All numbers are steady-state harness `[stats]`, 30 s runs, with the idle daemon 
   the wrong turns below). It checks three things:
   - **flat**: at most 25 % of 32x32 tiles are truly flat, and the p5-p95
     luminance spread is at least 25/255.
-  - **smooth**: the maintainer's complaint. At most 25 % of tiles have a
+  - **smooth**: the operator's complaint. At most 25 % of tiles have a
     luminance std under 3/255.
   - **flash**: after removing the 1 s trend, no component above 3 Hz is
     larger than 4/255, in the whole frame or in any cell of a 16x9 grid.
@@ -312,7 +312,7 @@ All numbers are steady-state harness `[stats]`, 30 s runs, with the idle daemon 
 
 ## Change log, wrong turns included
 
-- **2026-10-05, realism review**: the wax is
+- **2026-10-05, realism review** (docs/MAGMASIMPLEX-REALISM.md): the wax is
   now a scattering body lit from below (pale luminous core, saturated glowing
   edge, soft Gaussian silhouette, no highlight, no outline), pits only on cool
   thick wax, no cold-wrinkle stripes, motes 4-5x sparser and clumped, no ring

@@ -25,7 +25,7 @@
 //
 // Cost: two curl evaluations and 8 (or 3) cosines per pixel: L.
 //
-// Original work (wave2-materia 2026-09-26, rebuilt 2026-09-29), MIT.
+// Original work (wave2-materia 2026-09-26, rebuilt 2026-09-29 by LEAD 27), Apache-2.0.
 
 //@saver id=thin-film version=2 family=dark+ink|dark+night director=90
 //@palette-native bg=#05060a body=#f2eee6 accent=#fff8ea accent2=#3a4458

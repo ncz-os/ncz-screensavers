@@ -8,6 +8,8 @@
 #include <stdio.h>
 
 static const char *const weak[] = {
+    "Mali-G720-Immortalis",
+    "Mali-G720-Immortalis MC10 (Panfrost)",
     /* Intel */
     "Intel(R) Iris(R) Xe Graphics",
     "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.101.7085)",
@@ -100,8 +102,6 @@ static const char *const keeps[] = {
     "NVIDIA GeForce RTX 2060/PCIe/SSE2",
     "NVIDIA GeForce GT 1030/PCIe/SSE2",
     "NVIDIA Tegra Orin (nvgpu)/integrated",
-    "Mali-G720-Immortalis",
-    "Mali-G720-Immortalis MC10 (Panfrost)",
     "Some GPU nobody has heard of",
     "",
 };
@@ -110,7 +110,7 @@ static const char *const keeps[] = {
 static const struct { const char *name; int lite; } quality[] = {
     {"Mesa Intel(R) UHD Graphics 630 (CFL GT2)", 1}, {"Intel(R) Iris(R) Xe Graphics", 0},
     {"Intel(R) Arc(TM) A770 Graphics", 0}, {"llvmpipe (LLVM 21.1.0, 256 bits)", 1},
-    {"Mali-G52", 1}, {"Mali-G720-Immortalis", 0}, {"Adreno (TM) 690", 1}, {"V3D 7.1.7", 1},
+    {"Mali-G52", 1}, {"Mali-G71", 1}, {"Mali-G72 (Panfrost)", 1}, {"Mali-G710", 0}, {"Mali-G715", 0}, {"Mali-G720-Immortalis", 0}, {"Adreno (TM) 690", 1}, {"V3D 7.1.7", 1},
     {"AMD Radeon Graphics (radeonsi, renoir)", 0}, {"AMD Radeon R4 Graphics", 1}, {"AMD Radeon R7 200 Series", 1},
     {"NVIDIA GeForce GT 1030/PCIe/SSE2", 1}, {"NVIDIA GeForce RTX 2060/PCIe/SSE2", 0}, {"NV134", 1},
     {"ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)", 0}, {"Apple A18 Pro", 0},
@@ -126,6 +126,19 @@ int main(void)
     for (size_t i = 0; i < sizeof quality / sizeof *quality; ++i)
         if (bh_gpu_is_lite(quality[i].name) != quality[i].lite) { fprintf(stderr, "quality moved: %s\n", quality[i].name); ++bad; }
     if (bh_gpu_is_weak_igpu(NULL) || bh_gpu_is_lite(NULL)) ++bad;
+    /* No ray marcher at all: Intel but Arc, and only through Direct3D. */
+    static const struct { const char *name; int hidden; } ray[] = {
+        {"ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A8) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.101.7085)", 1},
+        {"ANGLE (Intel, Intel(R) UHD Graphics 770 Direct3D11 vs_5_0 ps_5_0)", 1},
+        {"ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11 vs_5_0 ps_5_0)", 0},
+        {"Mesa Intel(R) Iris(R) Xe Graphics (TGL GT2)", 0},
+        {"Intel(R) Iris(R) Xe Graphics", 0}, /* the driver's own OpenGL on Windows */
+        {"ANGLE (NVIDIA, NVIDIA RTX A5000 Direct3D11 vs_5_0 ps_5_0)", 0},
+        {"ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0)", 0},
+    };
+    for (size_t i = 0; i < sizeof ray / sizeof *ray; ++i)
+        if (!bh_gpu_ray_hidden(ray[i].name) != !ray[i].hidden) { fprintf(stderr, "ray choice wrong: %s\n", ray[i].name); ++bad; }
+    if (bh_gpu_ray_hidden(NULL)) ++bad;
     printf("%zu names draw cells, %zu keep their engine\n", sizeof weak / sizeof *weak, sizeof keeps / sizeof *keeps);
     return bad != 0;
 }

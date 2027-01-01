@@ -19,7 +19,7 @@
 //
 // Cost: 6 waves (sin+cos) + 4 stone cells + 3 gradient-noise evaluations: L-M.
 //
-// Original work (2026-09-27, core replaced 2026-09-29), MIT.
+// Original work (2026-09-27, core replaced 2026-09-29 by LEAD 27), Apache-2.0.
 
 //@saver id=caustictidepool version=2 family=dark+water director=70
 //@palette-native bg=#0a2a34 body=#c8b48c accent=#fff4d8 accent2=#5a6e4a
@@ -99,25 +99,31 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     float dome = sqrt(clamp(st.x, 0.0, 1.0));
     float stone = xst_aastep(0.0, st.x);
     float sand = xst_noise(fp * 9.0 + 3.0) * xst_octave_fade(9.0 * 1.4);
+    // relief: a stone casts a shadow away from the sun, and the floor between
+    // stones falls into broad deeper channels
+    vec2 away = vec2(0.20, 0.30);                              // stone-field units
+    float shade = smoothstep(-0.35, 0.35, stones(sp + away).x) * (1.0 - stone);
+    float pit = smoothstep(-0.25, 0.45, xst_noise(fp * 0.9 + iSeed.zw * 30.0));
+    float side = clamp((stones(sp + away * 0.45).x - st.x) * 1.6, -1.0, 1.0);
     vec3 sandc = PAL_BODY * (0.78 + 0.18 * sand);
-    vec3 stonec = mix(PAL_BODY * 0.8, PAL_ACCENT2 * 1.3, 0.25 + 0.5 * st.y) * (0.55 + 0.6 * dome);
-    vec3 albedo = mix(sandc, stonec, stone);
+    vec3 stonec = mix(PAL_BODY * 0.8, PAL_ACCENT2 * 1.3, 0.25 + 0.5 * st.y) * (0.30 + 0.95 * dome) * (1.0 - 0.35 * side * stone);
+    vec3 albedo = mix(sandc * (1.0 - 0.55 * shade), stonec, stone);
     // floor depth: water between stones is deeper (darker, bluer)
-    float wd = depth * (1.0 - 0.45 * stone * dome) * (0.85 + 0.3 * xst_noise(fp * 0.8 + 21.0));
+    float wd = depth * (1.0 - 0.75 * stone * dome) * (0.55 + 1.5 * pit * (1.0 - stone));
 
     // caustic irradiance on the floor
     float Dj = mix(0.9, 2.6, OPT_FOCUS) * depth * (0.85 + 0.3 * DIR_P0);
     float det = (1.0 + Dj * H.x) * (1.0 + Dj * H.y) - Dj * Dj * H.z * H.z;
     float E = 1.0 / max(abs(det), mix(0.05, 0.3, OPT_DEPTH));
-    float Ec = E / (1.0 + 0.3 * E);
+    float Ec = pow(E / (1.0 + 0.3 * E), 1.45);       // thin bright net, dimmer between
 
     vec3 sunc = mix(vec3(1.0), PAL_ACCENT, 0.4) * OPT_SUN;
-    vec3 floorlit = albedo * (0.28 + sunc * 0.62 * Ec * (0.7 + 0.3 * dome));
+    vec3 floorlit = albedo * (0.22 + sunc * 0.66 * Ec * (0.7 + 0.3 * dome) * (1.0 - 0.6 * shade));
     // water column: absorbs toward the palette's water color with depth
     // water column: per-channel absorption toward the palette's water color,
     // plus a little in-scattered light of that color
     vec3 wc = clamp(PAL_BG / max(max(PAL_BG.r, PAL_BG.g), max(PAL_BG.b, 1e-3)), 0.02, 1.0);
-    vec3 T = pow(wc, vec3(wd * 0.8));
+    vec3 T = pow(wc, vec3(wd * 0.9));
     vec3 col = floorlit * T + PAL_BG * (1.0 - exp(-wd * 1.2)) * 0.8;
 
     // sun glints: where the surface normal points at the sun (sparse, soft)

@@ -138,7 +138,7 @@ def test_jet_knots_advect_outward(gpu):
     uniforms(gpu,p,{'u_jet_opening':5,'u_jet_len':26,'u_seed':42})
     for palette in [0,1,2,9]:
         frames=[]
-        for time in [0,1]:
+        for time in [0,.1]:
             uniforms(gpu,p,{'u_time':time,'u_pal_a':palette})
             a=gpu.draw()[0,:,:3].mean(axis=1)
             assert a.max()>0
@@ -149,8 +149,10 @@ def test_jet_knots_advect_outward(gpu):
         for shift in range(-20,21):
             scores.append(np.mean((frames[0][40:210]-frames[1][40+shift:210+shift])**2))
         motion=(int(np.argmin(scores))-20)*.05
-        print('palette',palette,'knot displacement in one time unit',motion)
-        assert abs(motion-.65)<.16
+        print('palette',palette,'knot displacement in a tenth of a time unit',motion)
+        # The near jet's ejections travel 7.4 r_s per time unit (they moved
+        # 0.65 before), so 0.74 in the tenth of a unit between these frames.
+        assert abs(motion-.74)<.16
 
 
 @pytest.mark.parametrize('scene', [3, 6])

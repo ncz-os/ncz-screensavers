@@ -42,6 +42,9 @@ def _luma(rgb):
 
 
 TOL = 0.1
+# The smooth disk spreads its light evenly: its dim outer rows carry what
+# bright clumps did before, so the footprint is measured at a low cut.
+DISK_LUMA = 0.1
 
 
 def row_share(path):
@@ -52,7 +55,7 @@ def row_share(path):
     lit = 0
     for y in range(h):
         row = rows[y]
-        bright = sum(1 for x in range(x0, x1) if _luma(row[x]) > 0.25)
+        bright = sum(1 for x in range(x0, x1) if _luma(row[x]) > DISK_LUMA)
         if bright > 0.5 * (x1 - x0):
             lit += 1
     return lit / h
@@ -60,6 +63,7 @@ def row_share(path):
 
 def render(executable, work, style, at, name):
     env = {k: v for k, v in os.environ.items() if not k.startswith("NCZ_BLACKHOLE_")}
+    env["NCZ_BLACKHOLE_BACKGROUND"] = "off"  # ray march in this process
     env.update(
         LIBGL_ALWAYS_SOFTWARE="1",
         NCZ_ALLOW_SOFTWARE="1",
@@ -76,7 +80,7 @@ def render(executable, work, style, at, name):
         str(executable),
         f"--style={style}",
         "--scene=single",
-        "--flightplan=voyager1-saturn",
+        "--flightplan=high-pass",
         "--spin=0",
         "--seed=12345",
         f"--capture-at={at}",

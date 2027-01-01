@@ -67,9 +67,9 @@ int bh_randomize_pinned(const char *csv, const char *name) {
     return 0;
 }
 
-static const char *const BH_PALETTES[10] = {
+static const char *const BH_PALETTES[13] = {
     "stylized", "kipthorne", "thermal", "singularity", "slingshot",
-    "whitehole", "eht", "psychedelic", "synthwave", "cygnus",
+    "whitehole", "eht", "psychedelic", "synthwave", "cygnus", "ember", "frost", "lilac",
 };
 
 /* ---- the safe envelope -------------------------------------------------
@@ -154,9 +154,9 @@ int bh_randomize_roll_ex(uint32_t seed, int mode, const char *gpu_class, int hea
     ROLL(jet_width, "jet-width", BH_RF_JET_WIDTH);
 #undef ROLL
 
-    /* Palette: any of the ten, unless pinned. */
+    /* Palette: any standard palette, unless pinned. */
     if (!bh_randomize_pinned(pinned_csv, "palette")) {
-        snprintf(out->palette, sizeof out->palette, "%s", BH_PALETTES[bh_stream(seed, "palette") % 10u]);
+        snprintf(out->palette, sizeof out->palette, "%s", BH_PALETTES[bh_stream(seed, "palette") % 13u]);
         out->rolled |= BH_RF_PALETTE;
     }
 

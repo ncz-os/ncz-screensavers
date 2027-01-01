@@ -7,6 +7,7 @@ drought-every	float	360	0	1800		Drought every	Dramatic: average seconds between 
 tools	enum	mix			mix,points,sticks,washes	Tools	Dramatic: the hands' tools. mix: hard points, sticks, the side of the stick and washes; the others lean on one of them.	Look	NCZ_EPHEMERIS_TOOLS
 oxide	float	0.04	0	0.3		Iron oxide	Dramatic: share of the hands that work in iron oxide rather than charcoal.	Look	NCZ_EPHEMERIS_OXIDE
 past	float	0.35	0	0.6		Apparent past	Dramatic: how dark the marks already on the plate at the start may be (0 = a clean plate).	Look	NCZ_EPHEMERIS_PAST
+palette	enum	pigments			pigments,charcoal	Palette	pigments: matte earth and mineral colors, each hand with one; the newest mark lies opaquely over the older ones, and crowded ground refuses more work. charcoal: the first palette, charcoal and iron oxide only.	Look	NCZ_EPHEMERIS_PALETTE
 tone	float	0.5	0.25	0.85		Paper tone	Lightness of the limestone ground. Lower is easier on the eyes in a dark room. The dramatic composition uses 0.70 unless this is set.	Look	NCZ_EPHEMERIS_TONE
 workers	int	32	8	48		Workers	How many worker slots there are. The dramatic composition uses 10 unless this is set, and keeps it between 4 and 24.	Look	NCZ_EPHEMERIS_WORKERS
 pace	float	1	0.25	3		Pace	Multiplier on how fast workers move and how fast the surface forgets.	Look	NCZ_EPHEMERIS_PACE

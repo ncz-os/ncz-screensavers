@@ -3,7 +3,7 @@
  * blur toggle): its table row, the effective-beam precedence and the two
  * presets that ship the blur off.
  *
- * The telescope blur is OFF by default for the named holes (maintainer
+ * The telescope blur is OFF by default for the named holes (operator
  * decision, 2026-12-03) and is a user-facing on/off toggle:
  *
  *   effective FWHM = eht-beam            when eht-beam > 0 (explicit value or
@@ -75,7 +75,7 @@ static void test_table_row(void) {
     if (!d) return;
     ok(d->type == NCZ_OPT_BOOL, "eht-look is a boolean");
     ok(!strcmp(d->def, "false"), "eht-look defaults to false (off)");
-    ok(!strcmp(d->group, "Look"), "eht-look is in the Look group");
+    ok(!strcmp(d->group, "Style"), "eht-look is in the Style group");
     ok(d->label[0] != 0 && d->desc[0] != 0, "eht-look has a label and a description");
     ok(strstr(d->label, "Telescope blur") != NULL, "eht-look label names the toggle");
     ok(strstr(d->desc, "Sgr A*") != NULL && strstr(d->desc, "M87*") != NULL,

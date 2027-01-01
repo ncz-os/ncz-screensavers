@@ -202,7 +202,7 @@ static void init_megacity(ModeInfo *m) {
     if (s->wx.rmax < s->wx.rmin) s->wx.rmax = s->wx.rmin;
     s->wx.intensity = OF("weather-intensity", 1.f);
     if (!strcmp(wxo, "auto")) {
-        s->wx.allowed = wx_mask(o ? ncz_opts_get(o, "weather-set") : "clear,rain,storm,snow,sleet,fog,smog,dust,ash");
+        s->wx.allowed = wx_mask(o ? ncz_opts_get(o, "weather-set") : "clear,rain,storm,snow,fog,smog,dust,ash");
         if (!s->wx.allowed) s->wx.allowed = 1u << MC_CLEAR;
     } else {
         int i = wx_index(wxo);

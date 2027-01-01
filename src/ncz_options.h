@@ -49,6 +49,10 @@ typedef struct {
 
 #define NCZ_OPT_VALMAX 256
 
+/* Rows of this group are read so old settings keep working, and are left out of
+ * help, lists and schemas. */
+#define NCZ_OPT_RETIRED "Retired"
+
 /* Where an option's value came from (ncz_opts.src). Higher wins in the
  * precedence chain; a caller can tell a scene's value from the run's. */
 enum {
@@ -104,9 +108,15 @@ int  ncz_opts_set_default(ncz_opts *o, const char *name, const char *value);
 /* Take `name` from another option set of the same table when a source set it there and none did here.
  * It then reads as set by a preset. Returns 1 when the value was taken. */
 int  ncz_opts_adopt(ncz_opts *o, const ncz_opts *from, const char *name);
+/* Choose `value` for an option no source set: it then reads as set by a preset.
+ * Returns 1 when applied (0: unknown name, already set, or not a valid value). */
+int         ncz_opts_put(ncz_opts *o, const char *name, const char *value);
 /* Forget what every source said about `name`: it is back at its default and reads as unset. */
 void ncz_opts_clear(ncz_opts *o, const char *name);
 int         ncz_opts_is_set(const ncz_opts *o, const char *name);
+/* Choose `value` for an option no source set: it then reads as set by a preset.
+ * Returns 1 when applied (0: unknown name, already set, or not a valid value). */
+int         ncz_opts_put(ncz_opts *o, const char *name, const char *value);
 /* NCZ_SRC_* of the source that supplied `name`; NCZ_SRC_DEFAULT if unset. */
 int         ncz_opts_source(const ncz_opts *o, const char *name);
 /* Like ncz_opts_resolve, with an optional preset key file applied after the

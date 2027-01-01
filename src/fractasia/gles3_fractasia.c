@@ -690,7 +690,7 @@ static void fract_fill_params(FractState *f, int fid, float out_params[4]) {
         int rule = fractasia_wolfram_rules[(type >= 0) ? (type % 8) : fract_rnd_int(f, 8)];
         out_params[0] = (float)rule;
         out_params[1] = fract_rnd(f);
-        out_params[2] = 40.0f * f->speed; /* rows per second: 40 at speed 1, 12 at the 0.3 default (about 95 px/s) */
+        out_params[2] = 0.0f; /* the weave reads fixed rows: no scroll */
         out_params[3] = (float)(ncz_now() - f->start_time); /* cycle start, for row 0 */
         break;
     }

@@ -32,7 +32,7 @@ def main(build):
         rows = list(csv.DictReader(f, delimiter="\t"))
     with sources.open(encoding="utf-8", newline="") as f:
         source_rows = {r["key"]: r for r in csv.DictReader(f, delimiter="\t")}
-    assert len(rows) == len({r["id"] for r in rows}) == 194
+    assert len(rows) == len({r["id"] for r in rows}) == 224
     assert all(r["sources"] and all(k in source_rows for k in r["sources"].split(";")) for r in rows)
     assert all(r["doi"] or r["arxiv"] or r["key"] in {"citation-only-gs-2000", "citation-only-1e-1740"} for r in source_rows.values())
     allowed = {"measured", "estimated", "model-dependent", "disputed", "candidate"}
@@ -78,13 +78,16 @@ def main(build):
     # truncated mid-parenthesis.
     assert by_id["ogle-2011-blg-0462"]["constellation"] == "toward the Galactic bulge", by_id["ogle-2011-blg-0462"]["constellation"]
     # The gw-exotic entries with no GW content are "exotic", not "gw"; the
-    # eleven actual merger rows keep "gw".
+    # twelve actual merger rows keep "gw".
     exotic = [r["id"] for r in rows if r["group"] == "exotic"]
     assert set(exotic) == {"hlx-1", "omega-cen-imbh", "m82-x1", "ngc205-imbh",
                           "g1-imbh", "at2022cmc", "tde-first-context",
-                          "sdss-j1201-30", "pg1302-102", "sdss-j1502-1115"}
-    assert len(exotic) == 10, exotic
-    assert len([r for r in rows if r["group"] == "gw"]) == 11
+                          "sdss-j1201-30", "pg1302-102", "sdss-j1502-1115",
+                          "ngc-4395", "47-tuc-imbh", "irs-13e", "3xmm-j2150",
+                          "swift-j1644", "asassn-14li", "at2019dsg", "at2018hyz",
+                          "ps1-10jh"}
+    assert len(exotic) == 19, exotic
+    assert len([r for r in rows if r["group"] == "gw"]) == 12
     # cxou-j132527 is an X-ray binary: environment follows the class rule.
     assert by_id["cxou-j132527"]["environment"] == "binary"
     # Round-2 review fix: mass_method must never be empty. The stellar entries

@@ -288,6 +288,7 @@ def test_every_preset_key_is_validated_by_real_cli(
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     monkeypatch.setenv("NCZ_BLACKHOLE_CONFIG", str(tmp_path / "absent"))
     env = {k: v for k, v in os.environ.items() if not k.startswith("NCZ_BLACKHOLE_")}
+    env["NCZ_BLACKHOLE_BACKGROUND"] = "off"  # ray march in this process
     for path in sorted(
         (ROOT / "assets/screensaver-chooser/options/presets/blackhole").glob("*.conf")
     ):
@@ -321,6 +322,7 @@ def test_hybrid_palette_cli_env_cycle_and_preset(option_binary, tmp_path, palett
 
     preset_dir = ROOT / "assets/screensaver-chooser/options/presets/blackhole"
     env = {k: v for k, v in os.environ.items() if not k.startswith("NCZ_BLACKHOLE_")}
+    env["NCZ_BLACKHOLE_BACKGROUND"] = "off"  # ray march in this process
     env.update(NCZ_PRESET_DIR=str(preset_dir), NCZ_BLACKHOLE_CONFIG=str(tmp_path / "absent"))
 
     def config(*args, **options):
@@ -450,6 +452,10 @@ def test_both_option_docs_state_the_same_option_count():
     # [A-Za-z0-9_-] (today all lowercase with dashes, but an underscored name
     # must not be silently dropped from the set and hide real drift).
     names = set(re.findall(r'^\s*\{"([A-Za-z0-9_-]+)"', header, re.MULTILINE))
+    # Retired options are still read from old settings but offered nowhere.
+    retired = set(re.findall(r'"Retired",\s*"[^"]*",\s*"Retired"', header))
+    assert len(retired) == 1
+    names -= {"seasonal"}
     assert names == {row[0] for row in schema}, (
         "BH_OPTS and the chooser schema disagree; fix the schema first"
     )
@@ -476,14 +482,16 @@ def test_both_option_docs_state_the_same_option_count():
     )
 
 
-def test_seasonal_option_accepts_every_palette():
+def test_palette_holds_every_theme_and_the_holidays():
+    """One Palette control: no separate holiday row in the shipped schema."""
     schema = ROOT / "assets/screensaver-chooser/options/blackhole.tsv"
     options = {row.split("\t")[0]: row.split("\t")
                for row in schema.read_text().splitlines() if row and not row.startswith("#")}
     choices = options["palette"][5].split(",")
-    assert options["seasonal"][1:3] == ["enum", "off"]
-    assert options["seasonal"][5].split(",") == ["auto", "off", *choices]
-    assert options["cycle-palettes"][5].split(",") == choices
+    assert "seasonal" not in options
+    assert "holidays" in choices
+    assert choices[-1] == "random"  # a choice, not a palette
+    assert options["cycle-palettes"][5].split(",") == [c for c in choices if c not in ("holidays", "random")]
 
 
 def test_option_test_parser_preserves_literal_choice_lists():
@@ -497,7 +505,7 @@ def test_option_test_parser_preserves_literal_choice_lists():
     assert rows["doppler"]["choices"] == "on,off,cinematic"
     assert (
         rows["scene"]["choices"]
-        == "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,random"
+        == "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,pulsar,magnetar,xray-binary,precessing-jets,colliding-winds,supernova-remnant,type-ia,wormhole,birth-collapse,birth-neutron,core-collapse,grb,grb-far,random"
     )
     assert ",cygnus,ember,frost,lilac," in rows["palette"]["choices"]
 

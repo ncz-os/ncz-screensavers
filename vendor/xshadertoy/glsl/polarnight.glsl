@@ -92,13 +92,19 @@ float fbmL(vec2 p) {
 
 
 
-float map(vec3 p) {
-    float scene = p.y;
-    
-    float h = fbmM(p.xz);	
-    scene -= h;
+// The lake: NCZ-OS original, MIT License. It lies along the path of the camera
+// (the line x = z), with a wandering shore, so there is always open water in
+// front of the mountains.
+#define WATER 0.06
 
-  	return scene;
+float shore(vec2 p) {
+  float off = abs(p.x - p.y) * 0.7071;
+  float width = 0.95 + 1.3 * (noise(vec2((p.x + p.y) * 0.45, 3.0)).x - 0.5);
+  return smoothstep(0.55 * width, 1.55 * width, off);
+}
+
+float map(vec3 p) {
+  return p.y - fbmM(p.xz) * shore(p.xz);
 }
 
 
@@ -114,11 +120,25 @@ float raymarch(vec3 ro, vec3 rd) {
   return d < EPSILON * t ? t : -1.;
 }
 
+// A shorter march for what the water mirrors.
+float mirrorMarch(vec3 ro, vec3 rd) {
+  float t = 0.02;
+  for (int i = 0; i < 72; i++) {
+    float d = map(ro + t * rd);
+    if (d < 0.004 * t) return t;
+    t += max(0.6 * d, 0.01);
+    if (t > MAX_DIST) break;
+  }
+  return -1.;
+}
+
+float heightH(vec2 p) { return fbmH(p) * shore(p); }
+
 vec3 normal(vec3 pos, float t) {
 	vec2  eps = vec2( 0.002*t, 0.0 );
-    return normalize( vec3( fbmH(pos.xz-eps.xy) - fbmH(pos.xz+eps.xy),
+    return normalize( vec3( heightH(pos.xz-eps.xy) - heightH(pos.xz+eps.xy),
                             2.0*eps.x,
-                            fbmH(pos.xz-eps.yx) - fbmH(pos.xz+eps.yx) ) );
+                            heightH(pos.xz-eps.yx) - heightH(pos.xz+eps.yx) ) );
 }
 
 struct light {
@@ -161,7 +181,8 @@ mat3 calcLookAtMatrix(vec3 origin, vec3 target, float roll) {
 void setColor(vec3 p, vec3 n, out vec3 color) {
   float a = smoothstep(0.440 * n.y, 0.816 * n.y, fbmM(p.xz));
   vec3 ground = vec3(0.046,0.043,0.100);
-  color = mix(vec3(1.), ground, a);  
+  // moonlit snow: well under white, so slopes and gullies keep their shape
+  color = mix(vec3(0.34, 0.40, 0.55), ground, a);
 }
 
 // Aurora: a few folded vertical curtains, far from the viewer. Each sight line
@@ -238,6 +259,40 @@ void setSkyColor(vec2 uv, out vec3 color, vec3 dir) {
    color += curtains(dir);
 }
 
+vec3 land(vec3 ro, vec3 rd, float t) {
+  vec3 point = ro + t * rd;
+  light light1 = light(
+    ro + vec3(10., 150., 100.), // light position
+    vec3(0.931,0.975,0.906), 0.412, // ambient color - ambient intencity
+    vec3(0.254,1.000,0.777), vec3(0.162,0.555,0.560)); // direct light color - direct light intencity
+  vec3 nor = normal(point, t);
+  vec3 color;
+  setColor(point, nor, color);
+  color *= calcLights(light1, point, ro);
+  // moonlight from one side, so ridges read, and haze that deepens with distance
+  color *= 0.62 + 0.75 * max(dot(nor, normalize(vec3(-0.5, 0.55, 0.67))), 0.0);
+  return mix(color, vec3(0.006, 0.022, 0.048), smoothstep(1.5, MAX_DIST, t));
+}
+
+vec3 water(vec3 ro, vec3 rd, float t) {
+  vec3 point = ro + t * rd;
+  // slow ripples, calmer with distance so the far water does not sparkle
+  vec2 q = point.xz * vec2(7.0, 11.0);
+  vec2 slope = noise(q + u_time * vec2(0.21, 0.13)).yz
+             + 0.5 * noise(q * 2.3 - u_time * vec2(0.17, 0.29)).yz;
+  vec3 nor = normalize(vec3(slope.x, 90.0 + 40.0 * t * t, slope.y));
+  vec3 r = reflect(rd, nor);
+  r.y = abs(r.y) + 0.002;
+  r = normalize(r);
+  float hit = mirrorMarch(point, r);
+  vec3 seen;
+  if (hit > 0.0) seen = land(point, r, hit);
+  else setSkyColor(vec2(0.5, clamp(r.y * 2.0, 0.0, 1.0)), seen, r);
+  float fres = 0.45 + 0.5 * pow(1.0 - max(-rd.y, 0.0), 4.0);
+  vec3 color = vec3(0.002, 0.008, 0.016) + seen * fres;
+  return mix(color, vec3(0.006, 0.022, 0.048), 0.8 * smoothstep(3.0, 14.0, t));
+}
+
 void mainImage( out vec4 fragColor, in vec2 fragCoord )
 {
   vec2 uv = fragCoord.xy / u_resolution.xy;
@@ -247,8 +302,8 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord )
   float terrainEndTime = abs(sin(u_time * speed));
   vec3 ro = vec3(mix(0., 100., terrainEndTime), 1.2, mix(0., 100., terrainEndTime)); // cause endless will have problems with floats
     
-  float minHeight = 0.2 + 1.1 * fbmL(ro.xz);
-  ro.y = minHeight;
+  // low over the water, rising and falling a little along the way
+  ro.y = WATER + 0.22 + 0.35 * fbmL(ro.xz);
 
   float a = sin(u_time * speed * 2.);	
   vec3 target = ro + vec3(mix(0.9, 1.64, (sin(u_time * 0.25  ))),
@@ -259,21 +314,12 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord )
 
   vec3 color = vec3(0.0);
   float scene = raymarch(ro, rd);
-  vec3 point = ro + scene * rd;
-  if (scene > -1.) {
-    light light1 = light(
-      ro + vec3(10., 150., 100.), // light position
-      vec3(0.931,0.975,0.906), 0.412, // ambient color - ambient intencity
-      vec3(0.254,1.000,0.777), vec3(0.162,0.555,0.560)); // direct light color - direct light intencity
-
-
-    vec3 nor = normal(point, scene);
-
-    setColor(point, nor, color);
-
-    color *= calcLights(light1, point, ro);
+  float surface = rd.y < 0.0 ? (WATER - ro.y) / rd.y : -1.;
+  if (surface > 0.0 && (scene < 0.0 || surface < scene)) {
+    color = water(ro, rd, surface);
+  } else if (scene > -1.) {
+    color = land(ro, rd, scene);
   } else {
-    point = ro + scene * rd;
     setSkyColor(uv, color, rd);
   }
 

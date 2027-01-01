@@ -20,6 +20,7 @@
 #ifndef BLACKHOLE_SCALE_H
 #define BLACKHOLE_SCALE_H
 #include <stddef.h>
+#include <string.h>
 #include <stdio.h>
 #include "blackhole_mass.h"
 
@@ -37,9 +38,9 @@ static const BhScaleRef BH_SCALE_REFS[] = {
     {939., "CERES TO SCALE", "939 km / 584 mi across"},
     {3475., "THE MOON TO SCALE", "3,475 km / 2,159 mi"},
     {12742., "THE EARTH TO SCALE", "12,742 km / 7,918 mi"},
-    {1.3914e6, "THE SUN TO SCALE", "1.39M km / 865,000 mi"},
-    {1.158e8, "MERCURY'S ORBIT TO SCALE", "116M km / 72M mi across"},
-    {2. * BH_NEPTUNE_KM, "NEPTUNE'S ORBIT TO SCALE", "9.0B km / 5.6B mi across"},
+    {1.3914e6, "THE SUN TO SCALE", "1.39 million km / 865,000 mi"},
+    {1.158e8, "MERCURY'S ORBIT TO SCALE", "116 million km / 72 million mi"},
+    {2. * BH_NEPTUNE_KM, "NEPTUNE'S ORBIT TO SCALE", "9.0 billion km / 5.6 billion mi"},
 };
 #define BH_SCALE_REF_COUNT (sizeof BH_SCALE_REFS / sizeof BH_SCALE_REFS[0])
 
@@ -71,7 +72,7 @@ static inline double bh_scale_kerr_shadow(double width, double height, double ca
 /* The label: what is drawn, how many fit across the horizon, which hole when
  * there are several, and how the dark disk on screen relates to the horizon.
  * Every line fits the 26 characters of an overlay line. Returns the line count. */
-#define BH_SCALE_LABEL_LINES 5
+#define BH_SCALE_LABEL_LINES 7
 #define BH_SCALE_LABEL_CHARS 26
 static inline int bh_scale_label(const BhScaleRef *r, double m, int holes, int equal,
                                  double shadow_per_horizon,
@@ -80,13 +81,19 @@ static inline int bh_scale_label(const BhScaleRef *r, double m, int holes, int e
     int n = 0;
     if (!(shadow_per_horizon > 0.)) shadow_per_horizon = BH_SCALE_SHADOW_PER_HORIZON;
     snprintf(lines[n++], BH_SCALE_LABEL_CHARS + 1, "%s", r->title);
-    snprintf(lines[n++], BH_SCALE_LABEL_CHARS + 1, "%s", r->what);
+    const char *split = strlen(r->what) > BH_SCALE_LABEL_CHARS ? strstr(r->what, " / ") : NULL;
+    if (split) {
+        snprintf(lines[n++], BH_SCALE_LABEL_CHARS + 1, "%.*s", (int)(split - r->what), r->what);
+        snprintf(lines[n++], BH_SCALE_LABEL_CHARS + 1, "%s", split + 3);
+    } else snprintf(lines[n++], BH_SCALE_LABEL_CHARS + 1, "%s", r->what);
     snprintf(lines[n++], BH_SCALE_LABEL_CHARS + 1,
              fit >= 9.95 ? "%.0f fit across the horizon" : "%.1f fit across the horizon", fit);
     if (holes > 1)
         snprintf(lines[n++], BH_SCALE_LABEL_CHARS + 1, "%s",
                  equal ? "of the marked black hole" : "of the heavier black hole");
     snprintf(lines[n++], BH_SCALE_LABEL_CHARS + 1, "shadow is %.1fx the horizon", shadow_per_horizon);
+    /* The ring is drawn flat, over a shadow that light bending has shaped. */
+    snprintf(lines[n++], BH_SCALE_LABEL_CHARS + 1, "ring size is not lensed");
     return n;
 }
 #endif

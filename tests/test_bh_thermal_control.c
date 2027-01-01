@@ -345,6 +345,14 @@ int main(void)
     for (int i = 81; i <= 110; ++i) bh_heat_update(&c, cool, i, 1, 0);
     assert(c.level == BHT_NOMINAL && c.voxel);
 
+    /* Throttling cools the part at once; the held level still moves to voxel. */
+    c = (BhHeatControl){0};
+    bh_heat_update(&c, hot, 0, 1, 0);
+    for (int i = 1; i < 15; ++i) bh_heat_update(&c, cool, i, 1, 0);
+    assert(c.level == BHT_HOT && !c.voxel);
+    bh_heat_update(&c, cool, 15, 1, 0);
+    assert(c.voxel);
+
     c = (BhHeatControl){0};
     bh_heat_update(&c, hot, 0, 1, 0);
     bh_heat_update(&c, hot, 25, 1, 0);
@@ -356,12 +364,10 @@ int main(void)
 
     c = (BhHeatControl){0};
     bh_heat_update(&c, hot, 0, 1, 0);
-    for (int i = 1; i <= 16; ++i)
+    for (int i = 1; i < 15; ++i)
         bh_heat_update(&c, reading(BHT_WARM, BHT_HOT), i, 1, 0);
     assert(c.level == BHT_HOT && !c.voxel);
-    for (int i = 17; i < 32; ++i) bh_heat_update(&c, hot, i, 1, 0);
-    assert(!c.voxel);
-    bh_heat_update(&c, hot, 32, 1, 0);
+    bh_heat_update(&c, reading(BHT_WARM, BHT_HOT), 15, 1, 0);
     assert(c.voxel);
 
     c = (BhHeatControl){0};

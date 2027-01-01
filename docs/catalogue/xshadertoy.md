@@ -106,6 +106,12 @@ records what was decided about each:
   "MIT OR CC-BY-NC-4.0" (mercury) snippets; the MIT option is available
   and the shader itself is CC0-1.0.
 
+Three further Shadertoy shaders were removed from the shipped set
+earlier because they embed snippets with an unknown or non-redistributable
+licence: `selfreflect`, `stardome` and `stripeytorus`. They remain in the
+tree, are not installed, and are not built. `docs/PROVENANCE.tsv` records
+the commit that moved each one out.
+
 ## Not shipped from this family
 
 `docs/PROVENANCE.tsv` also records the in-house xshadertoy shaders that

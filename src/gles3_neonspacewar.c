@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* gles3_neonspacewar.c — self-playing neon vector rock-shooter.
  *
- * Working name: GenXRockCade (maintainer-controlled placeholder; rename
+ * Working name: GenXRockCade (operator-controlled placeholder; rename
  * at the top of this file if it changes). The screensaver plays itself
  * forever: a ship in a wrapping playfield, drifting rocks that split
  * when shot, all rendered as glowing neon vector lines.
@@ -11,7 +11,7 @@
  * (lines / trail / composite), loaded at runtime from the source
  * tree or from /usr/share/ncz-screensavers/shaders/ (installed
  * via meson install_data). The shader install is mandatory per
- * the maintainer's "ships broken when cwd is /" precedent (f58ae3a).
+ * the operator's "ships broken when cwd is /" precedent (f58ae3a).
  *
  * Per-launch randomisation (ship colour scheme, palette, rock
  * density, starting wave, AI aggression) is seeded from
@@ -79,7 +79,7 @@ static const ncz_opt_def NSW_OPTS[] = {
   "Quality", "auto: fewer particles and a smaller glow buffer on weak GPUs. Hull edges are always drawn at full resolution.", "System"},
  {"camera", NCZ_OPT_ENUM, "auto", 0, 0, "auto,fixed", "", NULL,
   "Camera", "auto: follows the fight, zooming in as the ships close and out as they part, with a punch-in on each kill. fixed: the whole arena, no zoom.", "Look"},
- {"zoom", NCZ_OPT_FLOAT, "0.28", 0.1, 0.4, "", "", NULL,
+ {"zoom", NCZ_OPT_FLOAT, "0.38", 0.1, 0.5, "", "", NULL,
   "Closest zoom", "How close the auto camera may get, as the largest share of the screen height one ship may fill.", "Look"},
  {"seed", NCZ_OPT_INT, "0", 0, 4294967295.0, "", "", "NCZ_NEO_SPACEWAR_FIXED_SEED",
   "Random seed", "Fixes the matchups and every battle so a run can be reproduced; 0 = random.", "System"},
@@ -158,7 +158,7 @@ static void melee_options(const ncz_opts *o, uint32_t seed, NswConfig *c, NswLoo
         if (!ncz_opts_is_set(o, "gravity")) c->gravity = c->planet * (0.8f + 0.4f * u_grav);
         if (!ncz_opts_is_set(o, "boundary")) c->contract = 0.6f + u_bound;
         if (!ncz_opts_is_set(o, "matchups"))
-            c->matchups = u_match < 0.70f ? NSW_MATCH_MIX : u_match < 0.85f ? NSW_MATCH_DUEL : u_match < 0.93f ? NSW_MATCH_TEAMS : NSW_MATCH_FFA;
+            c->matchups = u_match < 0.75f ? NSW_MATCH_MIX : u_match < 0.78f ? NSW_MATCH_DUEL : u_match < 0.90f ? NSW_MATCH_TEAMS : NSW_MATCH_FFA;
         if (!ncz_opts_is_set(o, "palette"))
             l->palette = u_pal < 0.70f ? NSW_PAL_RACE : u_pal < 0.80f ? NSW_PAL_EMBER : u_pal < 0.90f ? NSW_PAL_ICE : NSW_PAL_PHOSPHOR;
         if (!ncz_opts_is_set(o, "glow")) l->glow = 0.8f + 0.5f * u_glow;

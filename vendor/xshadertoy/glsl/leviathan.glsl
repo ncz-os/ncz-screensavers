@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // leviathan.glsl -- a flight to, across and into a vessel too large to take in,
 // through a gate, into a quiet room, and out to the next vessel.
-// Licence: original work, MIT (matches the catalogue convention).
+// License: original work, Apache-2.0.
 //
 // v2 (2026-09-29) replaces the three-movement v1 (plasma lattice, light corridor,
 // false-colour terrain). Design notes, the brief it follows and what was measured:
@@ -42,7 +42,7 @@
 #define LV_DUST 2
 #define LV_IDDA 12
 #define LV_OCT 1
-#define LV_CODA 0
+#define LV_TAIL 4
 #elif NCZ_QUALITY == 1
 #define LV_DDA_FINE 28
 #define LV_DDA_COARSE 12
@@ -52,8 +52,7 @@
 #define LV_DUST 3
 #define LV_IDDA 18
 #define LV_OCT 2
-#define LV_CODA 1
-#define LV_CODA_STEPS 32
+#define LV_TAIL 6
 #else
 #define LV_DDA_FINE 40
 #define LV_DDA_COARSE 16
@@ -63,8 +62,7 @@
 #define LV_DUST 3
 #define LV_IDDA 26
 #define LV_OCT 2
-#define LV_CODA 1
-#define LV_CODA_STEPS 44
+#define LV_TAIL 8
 #endif
 
 // Options. The leviathan driver defines LV_OPTIONS and uploads these three
@@ -99,7 +97,6 @@ const float T_HULL = 40.0;
 const float T_INT = 150.0;
 const float T_GATE = 270.0;
 const float T_FIELDS = 314.0;
-const float T_CODA = 331.0;
 const float T_QUIET = 360.0;
 
 // Ship frame, 1 unit ~ 5 m. The upper deck (heightfield) spans |x| < W1, y ~ 0,
@@ -107,11 +104,12 @@ const float T_QUIET = 360.0;
 const float W1 = 150.0;
 const float XL = 95.0;
 const float HC = 12.0;
-const float Z1 = 200.0;
+const float Z1 = 110.0;
 const float Z_DECK = 80.0;
 const float ZW = 1000.0;
-const float VH = 800.0 / 110.0;       // runway speed: Z1 at T_HULL to ZW at T_INT
+const float VH = 890.0 / 110.0;       // runway speed: Z1 at T_HULL to ZW at T_INT
 const float CELL = 4.0;
+const float GANTRY = 66.0;
 const float MODW = 24.0;
 const float HF_Y0 = -14.0;
 const float HF_Y1 = 26.0;
@@ -223,6 +221,7 @@ float gHue0;
 vec3 gSun, gSunCol, gFillDir, gFillCol, gWinA, gWinB, gTint;
 vec3 gPlanetC, gPlanetA, gPlanetB;
 float gPlanetR;
+float gLift;          // 0..1: the hull pass is lit a little brighter
 float gPlanetOn;
 float gFoundry;
 vec2 gSpire;
@@ -550,6 +549,17 @@ void sceneBoxes(vec3 ro, vec3 rd, vec3 ird, float t, bool withCraft) {
         tryBox(ro, ird, vec3(-gW0 - 40.0, -gDH - 70.0, 600.0), vec3(-gW0, -gDH - 15.0, 1500.0), M_HULL, 8.0);
     }
     // the sun spire and its mast
+    // gantries over the runway: something passes overhead every few seconds
+    if (gLift > 0.0) {
+        float k0 = floor(max(ro.z, Z_DECK) / GANTRY);
+        for (int i = 1; i <= 4; i++) {
+            float z = (k0 + float(i)) * GANTRY;
+            if (z < Z_DECK + 40.0 || z > ZW - 60.0) continue;
+            tryBox(ro, ird, vec3(XL - 27.0, HF_Y0, z), vec3(XL - 23.0, 29.0, z + 3.0), M_HULL, 12.0);
+            tryBox(ro, ird, vec3(XL + 23.0, HF_Y0, z), vec3(XL + 27.0, 29.0, z + 3.0), M_HULL, 12.0);
+            tryBox(ro, ird, vec3(XL - 27.0, 29.0, z), vec3(XL + 27.0, 32.0, z + 3.0), M_HULL, 12.0);
+        }
+    }
     tryBox(ro, ird, vec3(gSpire.x - 3.0, 0.0, gSpire.y - 3.0), vec3(gSpire.x + 3.0, 58.0, gSpire.y + 3.0), M_HULL, 9.0);
     tryBox(ro, ird, vec3(gSpire.x - 0.5, 58.0, gSpire.y - 0.5), vec3(gSpire.x + 0.5, 80.0, gSpire.y + 0.5), M_HULL, 9.0);
     if (gRing > 0.5) {
@@ -628,7 +638,10 @@ float sunShadow(vec3 p, bool onDeck) {
 
 vec3 hullLight(vec3 n, vec3 rd, float sh, float seam) {
     float ndl = max(dot(n, gSun), 0.0) * sh;
-    vec3 lit = gSunCol * ndl + gFillCol * max(dot(n, gFillDir), 0.0) + vec3(0.016, 0.018, 0.026) * (1.0 + 1.5 * max(n.y, 0.0));
+    vec3 lit = gSunCol * ndl + gFillCol * max(dot(n, gFillDir), 0.0) + vec3(0.016, 0.018, 0.026) * (1.0 + 1.5 * max(n.y, 0.0))
+             // the sun is ahead in the hull pass, so light the near faces
+             + gLift * (vec3(0.30, 0.34, 0.44) * max(-n.z, 0.0) + vec3(0.20, 0.22, 0.28) * max(n.y, 0.0)
+                        + vec3(0.12, 0.13, 0.17) * abs(n.x));
     vec3 rf = reflect(rd, n);
     float sp = pow(max(dot(rf, gSun), 0.0), 40.0) * sh * (1.0 - 0.6 * seam);
     return lit + gSunCol * sp * 0.6;
@@ -1261,8 +1274,8 @@ vec3 actGate(vec2 uv, float t) {
     float fpv = gPix / (ay * ay) * 0.16;
     float fpu = gPix * (1.0 + abs(u)) / ay * 7.0;
     float contrast = 1.0 - smoothstep(0.4, 1.2, max(fpv, fpu));
-    // dissolve into colour fields toward T_FIELDS
-    float diss = smoothstep(T_FIELDS - 10.0, T_FIELDS + 2.0, t);
+    // the flow thins toward T_FIELDS, where the far side shows through
+    float diss = 0.5 * smoothstep(T_FIELDS - 10.0, T_FIELDS + 2.0, t);
     s = mix(0.45, s, contrast * (1.0 - diss));
     float hue = gHue0 + 0.55 * vn2(vec2(u * 0.25 + side * 13.0, v * 0.004), 73u) * TAU + TAU * 0.03 * tg;
     float gi = clamp(uLv2.z, 0.3, 1.0);
@@ -1277,83 +1290,34 @@ vec3 actGate(vec2 uv, float t) {
     return c;
 }
 
-// Colour fields and drifting soft panels (display space).
-vec3 actFields(vec2 uv, float t) {
+// The far side of the gate: the streaks shorten back into stars, and the
+// camera turns slowly toward the chapter's planet. Composed in linear light
+// and returned display encoded by aces(), like every other act.
+vec3 actEmerge(vec2 uv, float t) {
     float tf = t - T_FIELDS;
-    vec2 ab = vec2(0.0);
-    float wsum = 0.0;
-    float L = 0.0;
-    for (int i = 0; i < 4; i++) {
-        float fi = float(i);
-        vec2 c = vec2(0.6 * sin(0.013 * tf + fi * 1.7), 0.35 * cos(0.017 * tf + fi * 2.3));
-        float r = 0.55 + 0.25 * sin(fi * 3.1 + 0.01 * tf);
-        float w = exp(-dot(uv - c, uv - c) / (r * r));
-        float h = gHue0 + fi * 1.4 + TAU * 0.02 * tf;
-        ab += w * vec2(cos(h), sin(h));
-        L += w * (0.44 + 0.12 * fi / 3.0);
-        wsum += w;
+    float e = smoothstep(0.0, 46.0, tf);
+    float streak = 1.0 - smoothstep(-6.0, 18.0, tf);
+    float yaw = mix(0.20, 0.55, e);
+    float pitch = mix(-0.02, -0.16, e);
+    vec3 rd = nz(camBasis(yaw, pitch, uv));
+    vec3 rdw = vec3(rd.x * gMirror, rd.y, rd.z);
+    vec3 col = sky(vec3(0.0), rd, rdw, 1.0);
+    if (streak > 0.001) {
+        vec3 tail = vec3(0.0);
+        for (int i = 1; i <= LV_TAIL; i++) {
+            float k = float(i) / float(LV_TAIL);
+            vec3 r2 = camBasis(yaw, pitch, uv * (1.0 - 0.22 * streak * k));
+            tail = max(tail, stars(vec3(r2.x * gMirror, r2.y, r2.z)) * (1.0 - 0.7 * k));
+        }
+        col = max(col, tail * (1.0 + 1.0 * streak));
     }
-    ab /= max(wsum, 1e-3);
-    L /= max(wsum, 1e-3);
-    // soft panels
-    for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        vec2 c = vec2(0.7 * sin(0.011 * tf + fi * 2.5), 0.3 * sin(0.015 * tf + fi * 1.3));
-        vec2 hs = vec2(0.22 + 0.08 * fi, 0.13 + 0.05 * fi);
-        vec2 q = abs(uv - c) - hs;
-        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-        float m = 1.0 - smoothstep(-0.02, 0.06, d);
-        L += 0.08 * m;
-        float h = gHue0 + 3.0 + fi * 0.9 + TAU * 0.02 * tf;
-        ab = mix(ab, vec2(cos(h), sin(h)), 0.35 * m);
-    }
-    L = clamp(L, 0.28, 0.76);
-    float C = 0.11 * clamp(length(ab) * 1.3, 0.3, 1.0);
-    float h = atan(ab.y, ab.x);
-    return toDisplay(lch(L, C, h));
+    // thin gas left over from the gate, in its hue, fading out
+    float g = vn2(uv * 2.3 + vec2(0.01 * tf, 3.1), 74u) * 0.65 + vn2(uv * 5.7 - vec2(0.0, 0.008 * tf), 75u) * 0.35;
+    // toDisplay then pow 2.2: the hue clamped to gamut, back in linear light
+    vec3 gas = pow(toDisplay(lch(0.55, 0.10, gHue0 + 0.8 * uv.x)), vec3(2.2));
+    col += gas * smoothstep(0.45, 0.9, g) * mix(0.20, 0.05, e);
+    return aces(col * 1.0);
 }
-
-#if LV_CODA
-float codaH(vec2 p) {
-    float h = 0.0;
-    float a = 1.0;
-    vec2 q = p * 0.3;
-    for (int i = 0; i < LV_OCT; i++) {
-        h += a * (1.0 - abs(vn2(q, 80u + uint(i)) * 2.0 - 1.0));
-        q = q * 2.03 + 1.7;
-        a *= 0.45;
-    }
-    return h * 2.2 - 1.6 + 0.8 * vn2(p * 0.06, 83u);
-}
-// False-colour terrain, the gate's coda (display space, capped lightness).
-vec3 actCoda(vec2 uv, float t) {
-    float tc = t - T_CODA;
-    vec3 ro = vec3(0.0, 4.5, tc * 3.0);
-    vec3 rd = normalize(vec3(uv.x, uv.y - 0.3, 1.0));
-    vec3 skyC = toDisplay(lch(0.30 + 0.12 * uv.y, 0.08, gHue0 + 2.2 + TAU * 0.02 * tc));
-    if (rd.y > -0.01) return skyC;
-    float tt = 0.5;
-    bool hit = false;
-    for (int i = 0; i < LV_CODA_STEPS; i++) {
-        vec3 p = ro + rd * tt;
-        float h = codaH(p.xz);
-        if (p.y < h) { hit = true; break; }
-        tt += max(0.05 + 0.01 * tt, (p.y - h) * 0.45);
-        if (tt > 60.0) break;
-    }
-    if (!hit) return skyC;
-    vec3 p = ro + rd * tt;
-    float h = codaH(p.xz);
-    float e = 0.1;
-    vec3 n = normalize(vec3(h - codaH(p.xz + vec2(e, 0.0)), e, h - codaH(p.xz + vec2(0.0, e))));
-    float shade = 0.5 + 0.5 * clamp(dot(n, normalize(vec3(0.5, 1.0, 0.3))), 0.0, 1.0);
-    float band = abs(fract(h * 1.3) - 0.5) * 2.0;           // solarised: lightness folds back
-    float L = 0.28 + 0.46 * mix(band, 0.5, smoothstep(10.0, 40.0, tt)) * shade;
-    float hue = gHue0 + 1.6 * h + TAU * 0.02 * tc;
-    vec3 c = toDisplay(lch(L, 0.13, hue));
-    return mix(c, skyC, smoothstep(25.0, 60.0, tt));
-}
-#endif
 
 // The quiet chamber: still, low contrast, lit evenly from below. It thins from
 // the ceiling down, softly, back to the stars; the camera ends where the next
@@ -1411,8 +1375,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     setChapter(chap);
 
     vec3 col;
+    gLift = smoothstep(T_HULL - 14.0, T_HULL + 8.0, t) * (1.0 - smoothstep(T_INT - 14.0, T_INT - 2.0, t));
     if (t < T_INT) {
-        col = aces(actExterior(uv, t));
+        col = aces(actExterior(uv, t) * (1.0 + 0.7 * gLift));
     } else if (t < T_GATE + 6.0) {
         float expo = mix(1.0, 2.6, smoothstep(T_INT, T_INT + 3.0, t));
         float blur = smoothstep(250.0, 272.0, t);
@@ -1420,22 +1385,13 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         if (t > T_GATE - 2.0) col = mix(col, actGate(uv, t), smoothstep(T_GATE - 2.0, T_GATE + 6.0, t));
     } else if (t < T_FIELDS + 2.0) {
         col = actGate(uv, t);
-        if (t > T_FIELDS - 8.0) col = mix(col, actFields(uv, t), smoothstep(T_FIELDS - 8.0, T_FIELDS + 2.0, t));
+        if (t > T_FIELDS - 8.0) col = mix(col, actEmerge(uv, t), smoothstep(T_FIELDS - 8.0, T_FIELDS + 2.0, t));
     } else if (t < T_QUIET - 4.0) {
-#if LV_CODA
-        col = actFields(uv, t);
-        if (t > T_CODA - 3.0) col = mix(col, actCoda(uv, t), smoothstep(T_CODA - 3.0, T_CODA + 3.0, t));
-#else
-        col = actFields(uv, t);
-#endif
+        col = actEmerge(uv, t);
     } else {
         vec3 q = aces(actQuiet(uv, t, chapLen));
         if (t < T_QUIET + 4.0) {
-#if LV_CODA
-            vec3 prev = actCoda(uv, t);
-#else
-            vec3 prev = actFields(uv, t);
-#endif
+            vec3 prev = actEmerge(uv, t);
             q = mix(prev, q, smoothstep(T_QUIET - 4.0, T_QUIET + 4.0, t));
         }
         col = q;

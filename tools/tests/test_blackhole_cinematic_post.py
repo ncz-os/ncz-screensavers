@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""the cinematic post path stays opt-in, documented and wired.
+"""FB1639: the cinematic post path stays opt-in, documented and wired.
 
 The post chain (hdr, bloom-mode=karis, auto-exposure-mode=histogram,
 tonemap=agx, grade>0) must be its own render option on every surface the

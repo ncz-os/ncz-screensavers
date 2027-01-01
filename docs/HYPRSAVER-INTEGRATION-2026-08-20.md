@@ -190,7 +190,7 @@ $ bash tools/rotation-launcher.sh --shaders-only --seed 42
 shader	gridwave	vaporwave
 ```
 
-### How a user wires it into the existing screensaver manager
+### How an operator wires it into the existing screensaver manager
 
 The existing live-system screensaver manager (swayidle + `ncz-lock`
 under NCZ-OS Singularity) does not currently rotate between `_demo`
@@ -315,7 +315,7 @@ equivalently moving the listener-thread's drain out of the
 unconditional exit path is hyprsaver's code. The cleanest place
 for such a patch is upstream — it does not affect our integration
 or rotation correctness, so we document it and leave the source
-unchanged. If it becomes a concern in maintainer-visible logs we
+unchanged. If it becomes a concern in operator-visible logs we
 can ship a `tools/hyprsaver-quiet.sh` wrapper that suppresses
 non-zero exit code from the slot child.
 
@@ -335,7 +335,7 @@ glue. Per the task:
   built via a separate shell script (`tools/build-hyprsaver.sh`),
   output dropped into `build/hyprsaver/hyprsaver`
 
-To include hyprsaver in a rotation slot set, the maintainer adds
+To include hyprsaver in a rotation slot set, the operator adds
 this one-line hook in their screensaver manager:
 
 ```bash

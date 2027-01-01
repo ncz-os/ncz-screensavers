@@ -5,6 +5,10 @@
  *
  *   bh_catalog_export --json OUT/catalog.json --strings OUT/strings.json
  *
+ * The meson tests blackhole-catalog-export (tests/test_bh_catalog_export.py)
+ * and blackhole-xcstrings (tools/tests/test_bh_xcstrings_gen.py) drive this
+ * tool; the orphan variant (-DBH_EXPORT_TEST_ORPHAN) must exit 2.
+ *
  * The catalog this base carries is the shipped bh_objects[] presets plus the
  * generated bh_objects_gen[] rows and the bh_facts[] texts; every object's
  * English text is exported by key (see collect_strings).

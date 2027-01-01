@@ -184,7 +184,7 @@ def main(out):
         xx += d.textlength(t, font=sf) + sg
 
     ff = font(22)
-    foot = "FULLSCREEN  -  LIVE TELEMETRY"
+    foot = "FULLSCREEN  -  LIVE TELEMETRY  -  OPEN SOURCE"
     d.text(((N - d.textlength(foot, font=ff)) / 2, 945 * S), foot, font=ff, fill=NAVY, anchor="ls")
 
     base = img.convert("RGB").resize((1000, 1000), Image.LANCZOS)

@@ -30,3 +30,4 @@ Settings are saved in ~/.config/ncz-screensavers/blackhole.conf and used the nex
 Black Hole starts.
 
 https://www.ncz-os.com/black-hole/
+Contact: contact@ncz-os.com

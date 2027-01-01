@@ -16,6 +16,13 @@ static inline int bh_disk_active(int scene, float flow)
     return flow < .5f && (scene == BH_SC_SINGLE || bh_disk_multi(scene));
 }
 
+/* A merger is heard by its waves and has no disk, as every page of the scene
+ * says: none is drawn, whatever object or setting came along. */
+static inline float bh_scene_disk_emission(int scene, float emission)
+{
+    return scene == BH_SC_MERGER ? 0.f : emission;
+}
+
 /* A flow that came from the saved settings, not from this launch. */
 static inline int bh_saved_flow_ignored(int scene, float flow, int saved)
 {
@@ -33,6 +40,14 @@ static inline double bh_disk_mass_fraction(int scene, const BhSceneFrame *f, int
         return f->holes[4*i+3] / (total + f->holes[11]);
     double scale = scene == BH_SC_MERGER ? f->fx[3] : total;
     return (i == 2 ? total : f->holes[4*i+3]) / scale;
+}
+
+/* Mass of the holes on screen. M is the remnant for a merger, so before the
+ * holes merge the pair is heavier than M by the radiated mass. */
+static inline double bh_scene_total_mass(int scene, const BhSceneFrame *f, double M)
+{
+    if (scene != BH_SC_MERGER || !(f->fx[3] > 0.f)) return M;
+    return M * (f->holes[3] + f->holes[7]) / f->fx[3];
 }
 
 /* Physical time unit GM/c^3. Compress the inverse mass with a shallow
@@ -90,6 +105,37 @@ static inline float bh_disk_spin(int scene, uint32_t seed, int i, float spin, in
 typedef struct {
     float core[4], rim[4], wave[4];
 } BhDiskTide;
+
+/* How hole i's own disk differs from the heaviest hole's, all fed at the same
+ * Eddington-scaled rate. q is its mass over the heaviest one (held to 0.25..1
+ * so that an extreme ratio stays viewable). Shakura and Sunyaev (1973); Frank,
+ * King and Raine, Accretion Power in Astrophysics:
+ *   radius at fixed r/r_s         ~ M        (the scene geometry already)
+ *   total light at fixed L/L_Edd  ~ M        -> per area ~ 1/M
+ *   temperature at fixed r/r_s    ~ M^-1/4
+ *   relative thickness H/r        ~ M^-1/10
+ *   orbital rate at fixed r/r_s   ~ 1/M      (the callers' clocks; the ray
+ *                                             marcher compresses it to M^-.8)
+ * Brightness is shown in proportion, not as seen in any one band. */
+typedef struct { float light, surface, temp, thick, size, tint[3], shade; } BhMiniDisk;
+static inline BhMiniDisk bh_mini_disk(const BhSceneFrame *f, int i)
+{
+    float heavy = fmaxf(f->holes[3], fmaxf(f->holes[7], f->holes[11]));
+    float q = heavy > 0.f ? f->holes[4*i+3] / heavy : 1.f;
+    q = fminf(fmaxf(q, .25f), 1.f);
+    /* Exaggerated on top of the relations, or two holes of like mass look
+     * alike on a phone: the lighter disk is drawn smaller still (its radius
+     * goes as M^1.4, not M) and the pair is colored apart, amber for the
+     * heavier and blue-white for the lighter, far more than M^-1/4 gives.
+     * shade is 0 when the masses are equal: nothing to tell apart. */
+    float lightest = fminf(fminf(f->holes[3], f->holes[7]), heavy);
+    if (f->holes[11] > 0.f) lightest = fminf(lightest, f->holes[11]);
+    float shade = heavy > 0.f && lightest > 0.f && lightest < .98f * heavy ? 1.f : 0.f;
+    float hot = fminf((1.f - q) / .4f, 1.f);
+    return (BhMiniDisk){q, fminf(1.f / q, 2.f), powf(q, -.25f), powf(q, -.1f), powf(q, .4f),
+                        {1.45f + (.55f - 1.45f) * hot, .86f + (1.05f - .86f) * hot, .34f + (1.9f - .34f) * hot},
+                        shade};
+}
 
 /* One figure-eight period has the same pair distances despite the slow
  * turn of the orbit on screen. Integrate the secular rate over complete

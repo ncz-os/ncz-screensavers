@@ -142,89 +142,49 @@ static void selection(void)
     assert(bh_season_override("2028-02-29",&active) && active == BH_SEASON_NONE);
     assert(!bh_season_override("2029-02-29",&active));
 
-    int count = 0;
-    for (uint32_t seed = 0; seed < 2000; ++seed) {
-        int in = BH_PALETTE_HALLOWEEN, none = BH_SEASON_NONE, auto_mode = BH_SEASON_AUTO;
-        int chosen = bh_season_select(auto_mode,0,in,seed,2);
-        assert(chosen == bh_season_select(auto_mode,0,in,seed,2));
-        assert(chosen == none || chosen == in);
-        count += chosen == in;
-        assert(bh_season_select(auto_mode,0,none,seed,2) == none);
-        assert(bh_season_select(auto_mode,1,in,seed,2) == none);
-        assert(bh_season_select(none,0,in,seed,2) == none);
-        assert(bh_season_select(in,1,none,seed,2) == in);
-    }
-    assert(count >= 900 && count <= 1100);
-    printf("Seasonal auto selected %d of 2000 seeds.\n",count);
 }
 
-static void transitions(void)
+/* Palette is one choice; the retired seasonal setting is read into it. */
+static void choice(void)
 {
-    /* The fade gate compares the cycle-selected palette against the previous
-     * endpoint. These properties pin that comparison: with no seasonal
-     * injection the auto stream is constant, so entry and exit are the only
-     * moments it can change; a pinned seasonal palette never injects on a
-     * normal (none) cycle. */
-    uint32_t seed = 7;
-    int none = BH_SEASON_NONE, in = BH_PALETTE_HALLOWEEN, auto_mode = BH_SEASON_AUTO;
-    int k0 = bh_season_select(auto_mode,0,none,seed,0);
-    for (uint32_t c = 1; c < 64; ++c)
-        assert(bh_season_select(auto_mode,0,none,seed,c) == k0);
-    /* A pinned seasonal palette returns itself only when it is the active
-     * injection, never on a normal cycle. */
-    for (uint32_t c = 0; c < 64; ++c)
-        assert(bh_season_select(in,0,none,seed,c) == in);
-    /* Auto with an active palette is deterministic per cycle index. */
-    int both = 0, neither = 0;
-    for (uint32_t c = 0; c < 1000; ++c) {
-        int a = bh_season_select(auto_mode,0,in,seed,c);
-        assert(a == bh_season_select(auto_mode,0,in,seed,c));
-        assert(a == none || a == in);
-        both += a == in;
-        neither += a == none;
-    }
-    assert(both > 0 && neither > 0);
-    printf("Seasonal stream transition invariants hold (%d injected of 1000).\n",
-           both);
-}
-
-static void cached_gate(void)
-{
-    /* init_blackhole resolves the launch-day window exactly once from
-     * NCZ_BLACKHOLE_DATE (falling back to the wall clock) and caches it in
-     * g_b_season_active; bh_today_season() only returns that cache, and
-     * bh_uses_new_palettes() gates the seasonal shader branches on it. These
-     * invariants pin the cached boundary without a GL context: a valid
-     * window date parses to its palette, an inactive date parses to none,
-     * and a malformed date rejects. */
-    static const struct { const char *date; int palette; } cases[] = {
-        {"2026-10-31",BH_PALETTE_HALLOWEEN},
-        {"2027-01-01",BH_PALETTE_WINTER},
-        {"2026-12-24",BH_PALETTE_CHRISTMAS},
-        {"2026-12-25",BH_PALETTE_CHRISTMAS},
-        {"2026-12-26",BH_PALETTE_WINTER},
-        {"2026-06-15",BH_PALETTE_PRIDE},
-        {"2026-08-15",BH_SEASON_NONE},
+    static const struct { const char *seasonal, *palette; int set, keep; const char *want; } cases[] = {
+        {"off", "kipthorne", 0, 0, "kipthorne"},
+        {"off", "frost", 1, 0, "frost"},
+        {"off", "holidays", 1, 0, "holidays"},
+        {"auto", "kipthorne", 0, 0, "holidays"},
+        {"auto", "frost", 1, 0, "frost"},       /* a chosen palette stayed */
+        {"halloween", "kipthorne", 0, 0, "halloween"},
+        {"halloween", "frost", 1, 0, "halloween"}, /* the old name replaced it */
+        {"thermal", "frost", 1, 0, "thermal"},
+        {"halloween", "frost", 1, 1, "frost"},     /* a later choice wins */
+        {"auto", "holidays", 1, 1, "holidays"},
+        {"", "ember", 1, 0, "ember"},
     };
-    for (unsigned i = 0; i < sizeof cases/sizeof *cases; ++i) {
-        int active;
-        assert(bh_season_override(cases[i].date,&active)
-               && active == cases[i].palette);
+    for (unsigned i = 0; i < sizeof cases/sizeof *cases; ++i)
+        assert(!strcmp(bh_palette_choice(cases[i].seasonal,cases[i].palette,
+                                         cases[i].set,cases[i].keep),cases[i].want));
+
+    /* Palette offers every color theme and the calendar; the rotation does not. */
+    const ncz_opt_def *palette = NULL, *cycle = NULL;
+    for (size_t i = 0; i < sizeof BH_OPTS/sizeof *BH_OPTS; ++i) {
+        if (!strcmp(BH_OPTS[i].name,"palette")) palette = &BH_OPTS[i];
+        if (!strcmp(BH_OPTS[i].name,"cycle-palettes")) cycle = &BH_OPTS[i];
     }
-    assert(!bh_season_override("2026-13-01",&(int){BH_SEASON_NONE}));
-    assert(!bh_season_override("2026-1-5",&(int){BH_SEASON_NONE}));
-    /* The shader-variant gate is pure in the cached value: active windows
-     * compile the seasonal branches, inactive launches omit them. */
-    int auto_mode = BH_SEASON_AUTO;
-    int injected = 0;
-    for (uint32_t c = 0; c < 1000; ++c)
-        injected += bh_season_select(auto_mode,0,BH_PALETTE_HALLOWEEN,7,c)
-                    != BH_SEASON_NONE;
-    assert(injected > 0);
-    for (uint32_t c = 0; c < 1000; ++c)
-        assert(bh_season_select(auto_mode,0,BH_SEASON_NONE,7,c) == BH_SEASON_NONE);
-    printf("Cached seasonal gate: 4 window dates, 2 malformed rejections, "
-           "%d injected of 1000 active-stream cycles.\n", injected);
+    char out[NCZ_OPT_VALMAX];
+    assert(palette && !ncz_opt_validate(palette,"holidays",out,sizeof out,NULL,0));
+    assert(!ncz_opt_validate(palette,"christmas",out,sizeof out,NULL,0));
+    assert(cycle && ncz_opt_validate(cycle,"holidays",out,sizeof out,NULL,0));
+    /* The offered list is the palette list with the calendar entry added, and
+     * "random" (a theme, not a palette) at the end. */
+    char without[NCZ_OPT_VALMAX*2];
+    const char *at = strstr(palette->choices,"holidays,");
+    assert(at);
+    snprintf(without,sizeof without,"%.*s%s",(int)(at-palette->choices),palette->choices,at+strlen("holidays,"));
+    char *random = strstr(without,",random");
+    assert(random && !random[strlen(",random")]);
+    *random = 0;
+    assert(!strcmp(without,cycle->choices));
+    printf("Palette choice: %zu old and new settings checked.\n",sizeof cases/sizeof *cases);
 }
 
 static int compare_luma(const void *a, const void *b)
@@ -253,6 +213,12 @@ static void ramps(void)
         if (id == BH_PALETTE_LILAC) {
             assert(p->inner_kelvin == 14000 && p->outer_kelvin == 7000);
             assert(fabs(p->transport-BH_FROST_TRANSPORT) < 1e-6);
+        } else if (id == BH_PALETTE_CHRISTMAS) {
+            /* Bands, not a ramp: red, red, green, green, red, so it reads
+             * apart from the other holiday palettes. */
+            static const int green[5] = {0, 0, 1, 1, 0};
+            for (int stop = 0; stop < 5; ++stop)
+                assert((data[stop][1] > data[stop][0]) == green[stop]);
         } else if (id != BH_PALETTE_WINTER && id != BH_PALETTE_INDEPENDENCE &&
                    id != BH_PALETTE_PRIDE) {
             for (int stop = 1; stop < 5; ++stop)
@@ -290,8 +256,7 @@ int main(void)
     moving_dates();
     windows();
     selection();
-    transitions();
-    cached_gate();
+    choice();
     ramps();
     puts("Black Hole seasonal windows, dates, selection, transitions and 12 ramps passed.");
     return 0;

@@ -52,6 +52,24 @@ enum { BHO_Q_TL = 0, BHO_Q_TR = 1, BHO_Q_BL = 2, BHO_Q_BR = 3, BHO_QCORNERS = 4,
 
 /* Margin from the frame edge, as a fraction of the SHORT side (about 3%). */
 #define BHO_MARGIN_FRAC 0.03f
+
+/* The least distance, in pixels of the frame the text is drawn on, from the
+ * left and right edges and from the top and bottom ones: a screen's notch,
+ * rounded corners or a television's overscan. 0 keeps the plain margin. */
+void bho_safe_area(float inset_x, float inset_y);
+/* The same, one edge at a time: controls that lie over one side of the picture. */
+void bho_safe_edges(float left, float top, float right, float bottom);
+/* For a host whose edges are in screen pixels while text may be drawn on a
+ * smaller surface: the screen's short side, so the edges scale with it. */
+void bho_safe_screen(float shortside);
+/* The host has its own controls over the picture: where the readouts cannot be
+ * laid out clear of the edges above, they are left out rather than drawn under. */
+void bho_host_cover(int on);
+int bho_host_covered(void);
+enum { BHO_LEFT, BHO_TOP, BHO_RIGHT, BHO_BOTTOM };
+float bho_margin_edge(int shortside, int edge);
+float bho_margin_x(int shortside);
+float bho_margin_y(int shortside);
 /* Smallest HUD cell height in pixels. Classic retains its native 8px floor. */
 #define BHO_MIN_PX BHO_CELL_H
 /* Glyph box: the default atlas cell is 7 x 11 texels and the cell is drawn as an
@@ -69,7 +87,7 @@ int bho_font_texel(int font, int g, int col, int row);
 #define BHO_LINE_GAP 1
 #define BHO_MAX_LINES 4
 /* Storage per block: the caption block may wrap a long name plus the description. */
-#define BHO_BLOCK_LINES 6
+#define BHO_BLOCK_LINES 8
 #define BHO_MAX_CHARS 26
 /* Numeric fields are recomposed at most this many times a second. */
 #define BHO_REFRESH_HZ 4
@@ -184,12 +202,17 @@ int bho_contrast_tick(int *init, double *last, double bt, float *dt_out);
 typedef struct {
     int font;                 /* BHO_FONT_*, zero selects HUD */
     double mass, rs_km, tg;
+    int no_horizon; /* nothing on screen has a horizon to give a width for */
     /* Several holes on screen (0 or 1 = one): mass is their total, rs_km and
      * tg belong to the heaviest; holes_equal when the two heaviest match. */
     int holes, holes_equal;
+    int mass_is_remnant;      /* 1: the mass is a merger remnant, not a pair total */
     float shadow_deg, lens_boost;
+    char mass_note[48];       /* set when mass is 0: a published range, or that none exists */
+    char mass_estimate[48];   /* then: the newest published estimate, with its kind and year */
     char obj_class[16];        /* "single", "binary", ... (empty = unknown) */
     char obj_name[48];         /* catalog object shown (empty = none) */
+    int edge_only;             /* the renderer draws a disk edge but no spin */
     char mass_basis[16];       /* catalog confidence of the mass, or "illustrative" */
     char spin_basis[8];        /* "set", "est" (catalog) or "drawn" (seeded), "model" (fallback) */
     double obj_distance_pc;    /* 0 = unknown */
@@ -199,6 +222,8 @@ typedef struct {
     unsigned long seed;
     int seed_set;
     char encounter[48],phase[48];
+    const char *phase_id;
+    double phase_value, phase_period;
     char flyby[16];            /* resolved camera path name */
     int infall_cap;
     float beam_uas;
@@ -209,10 +234,14 @@ typedef struct {
     int has_inclination;
     float inclination_deg;
     int has_observer;
-    float isco_rs;
+    float isco_rs, disk_edge_rs;
+    int flow_on, has_disk;
     float lapse, redshift, horizon_px, shadow_px, shadow_height_px;
     int has_spin;
     float spin;                /* dimensionless a/M */
+    /* When set, up to four lines each for the top right and bottom right
+     * corners, in place of the black hole figures. */
+    const char *const (*notes)[4];
     char heat[24], render_style[24];
     char gpu_class[16];        /* "weak", "mid", "strong" */
     char renderer[96];         /* GL_RENDERER, shortened on display */
@@ -220,6 +249,7 @@ typedef struct {
     int has_fps;
     float fps;                 /* measured over the last second */
     float pace_level;          /* 0..1 adaptive ray-step level */
+    int promo_visible;
     float scene_time_s;        /* mm:ss, from the scene clock */
     float reroll_s;            /* seconds to the next re-roll; < 0 = none */
     int has_camera;
@@ -272,6 +302,15 @@ int bho_promo_build(bho_layout *l, int w, int h);
 
 /* The same, raised by lift pixels so a fact block can sit beneath it. */
 int bho_promo_build_lift(bho_layout *l, int w, int h, float lift);
+/* Where the website line stands in this frame. mode 2: a picture saved on an
+ * upright phone, the line above the lock screen's buttons; beside: the styled
+ * readouts are on, and an upright frame keeps the line to the right. */
+/* Pixels the classic bottom corners stand above the bottom margin. */
+void bho_foot_reserve(float pixels);
+int bho_mark_place(bho_layout *l, int w, int h, float lift, int mode, int beside);
+/* Pixels the readouts leave free above the bottom margin, so that none of them
+ * stands where the website line does. 0 with no line. */
+float bho_mark_reserve(int w, int h, float lift, int mode);
 
 /* Pixels the promo line is raised to leave room for a two-line fact block. */
 float bho_fact_lift(int w, int h);

@@ -85,7 +85,7 @@ static const mc_wx MC_WX_BASE[MC_NWX] = {
     {0.7f, 0.0f, 0.0f, 0.25f, 0.0f, 0.0f, 0.0f, 0.75f, 1.0f, 0.30f, 0.0f, 0},  /* rain */
     {1.0f, 0.0f, 0.0f, 0.30f, 0.0f, 0.0f, 0.0f, 1.00f, 1.0f, 0.70f, 1.0f, 0},  /* storm */
     {0.0f, 0.8f, 0.0f, 0.35f, 0.0f, 0.0f, 0.0f, 0.70f, 0.25f, 0.20f, 0.0f, 0}, /* snow */
-    {0.25f, 0.25f, 0.8f, 0.30f, 0.0f, 0.0f, 0.0f, 0.85f, 0.8f, 0.35f, 0.0f, 0},/* sleet */
+    {0.0f, 0.0f, 0.8f, 0.30f, 0.0f, 0.0f, 0.0f, 0.85f, 0.8f, 0.35f, 0.0f, 0},/* sleet */
     {0.0f, 0.0f, 0.0f, 1.00f, 0.0f, 0.0f, 0.0f, 0.60f, 0.3f, 0.05f, 0.0f, 0},  /* fog */
     {0.0f, 0.0f, 0.0f, 0.60f, 1.0f, 0.0f, 0.0f, 0.50f, 0.1f, 0.05f, 0.0f, 0},  /* smog */
     {0.0f, 0.0f, 0.0f, 0.35f, 0.0f, 1.0f, 0.0f, 0.30f, 0.0f, 0.80f, 0.0f, 0},  /* dust */
@@ -125,6 +125,11 @@ static inline int mc_regime_type(const mc_wx_cfg *w, uint32_t k) {
 }
 static inline int mc_single(const mc_wx_cfg *w) { return __builtin_popcount(w->allowed) <= 1; }
 
+/* What falls in a weather type: 0 nothing, 1 rain, 2 snow, 3 sleet. */
+static inline int mc_fall_kind(int type) {
+    return type == MC_RAIN || type == MC_STORM ? 1 : type == MC_SNOW ? 2 : type == MC_SLEET ? 3 : 0;
+}
+
 /* Weather at time t: the previous regime's parameters blend into the current
  * one's over a quintic window at the start of each regime. Wetness dries at
  * half the speed it soaks. */
@@ -155,6 +160,15 @@ static inline mc_wx mc_weather(const mc_wx_cfg *w, double t, int *cur_type, floa
         const float *A = (const float *)&MC_WX_BASE[ptype], *B = (const float *)&MC_WX_BASE[type];
         float *O = (float *)&out;
         for (int i = 0; i < 12; i++) O[i] = A[i] + (B[i] - A[i]) * b;
+        /* Falling rain, snow and ice never share the sky: when the next regime
+         * brings a different kind, the old one stops before the new starts. */
+        if (k && ptype != type && mc_fall_kind(ptype) != mc_fall_kind(type)) {
+            /* clamp: rounding can push the quintic a hair past 1 */
+            float leave = mc_clamp(1.f - mc_quintic(u * 2.f), 0.f, 1.f), arrive = mc_quintic(u * 2.f - 1.f);
+            out.rain = A[0] * leave + B[0] * arrive;
+            out.snow = A[1] * leave + B[1] * arrive;
+            out.sleet = A[2] * leave + B[2] * arrive;
+        }
         if (k && MC_WX_BASE[type].wet < MC_WX_BASE[ptype].wet) {
             float bw = mc_quintic(u * 0.5f);
             out.wet = MC_WX_BASE[ptype].wet + (MC_WX_BASE[type].wet - MC_WX_BASE[ptype].wet) * bw;

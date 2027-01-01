@@ -138,6 +138,21 @@ int ncz_hack_audio_optin(void) { return 1; }
 
 typedef struct {
     GLuint program;
+#ifdef NCZ_NEONGRAVITY_FXAA
+    GLuint content_program;
+    GLuint pass_fbo;
+    GLuint pass_tex;
+    int pass_w;
+    int pass_h;
+    GLint content_loc_iresolution;
+    GLint content_loc_itime;
+    GLint content_loc_itimedelta;
+    GLint content_loc_ifps;
+    GLint content_loc_iframe;
+    GLint content_loc_idate;
+    GLint content_loc_imouse;
+    GLint content_loc_iseed;
+#endif
     GLuint vbo;
     GLuint ichan_tex;        /* 1x1 RGBA8 dummy texture for iChannel0..3 */
 #ifdef NCZ_AUDIO_CHANNEL
@@ -265,6 +280,71 @@ link_program(const char *frag_src) {
     return program;
 }
 
+#ifdef NCZ_NEONGRAVITY_FXAA
+static GLint
+uniform_location(GLuint program, const char *name) {
+    return glGetUniformLocation(program, name);
+}
+
+static int
+ensure_neongravity_target(XSToyState *st, int w, int h) {
+    if (st->pass_fbo && st->pass_w == w && st->pass_h == h) return 1;
+    /* First allocation vs. resize. On a size change the old storage must
+     * be fully released before new handles are created, otherwise every
+     * window resize leaks a native-size RGBA8 texture plus FBO:
+     *   1. Unbind first: the default framebuffer (0) is already bound by
+     *      the caller before this runs, but detach the texture from the
+     *      FBO we are about to destroy so no live FBO keeps it attached.
+     *   2. Delete, then set the handles to 0 so a failed reallocation
+     *      below leaves the state consistent (0 = not allocated) rather
+     *      than pointing at objects we have already destroyed. */
+    if (st->pass_fbo) {
+        glBindFramebuffer(GL_FRAMEBUFFER, st->pass_fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                               GL_TEXTURE_2D, 0, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDeleteFramebuffers(1, &st->pass_fbo);
+    }
+    if (st->pass_tex) {
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glDeleteTextures(1, &st->pass_tex);
+    }
+    st->pass_fbo = 0;
+    st->pass_tex = 0;
+
+    glGenFramebuffers(1, &st->pass_fbo);
+    glGenTextures(1, &st->pass_tex);
+    if (!st->pass_fbo || !st->pass_tex) {
+        fprintf(stderr, "xshadertoy: failed to allocate neongravity content target\n");
+        return 0;
+    }
+    glBindTexture(GL_TEXTURE_2D, st->pass_tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glBindFramebuffer(GL_FRAMEBUFFER, st->pass_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, st->pass_tex, 0);
+    GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (status != GL_FRAMEBUFFER_COMPLETE) {
+        fprintf(stderr, "xshadertoy: neongravity content FBO incomplete: 0x%x\n",
+                (unsigned)status);
+        glDeleteFramebuffers(1, &st->pass_fbo);
+        glDeleteTextures(1, &st->pass_tex);
+        st->pass_fbo = 0;
+        st->pass_tex = 0;
+        return 0;
+    }
+    st->pass_w = w;
+    st->pass_h = h;
+    return 1;
+}
+#endif
 
 /* ------------------------------------------------------------------- */
 /* XSCREENSAVER module                                                  */
@@ -292,6 +372,21 @@ static void init_xshadertoy(ModeInfo *mi) {
     free(frag_src);
     if (!st->program) { ncz_harness_die(1); return; }
 
+#ifdef NCZ_NEONGRAVITY_FXAA
+    char content_path[1024] = "";
+    char *content_body = xst_load_shader("neongravity-1.glsl",
+                                         content_path, sizeof content_path);
+    if (!content_body) { ncz_harness_die(1); return; }
+    content_body = xst_splice_near(content_body, content_path);
+    char *content_src = xst_fragment_source(&st->run, content_body);
+    free(content_body);
+    if (!content_src) { ncz_harness_die(1); return; }
+    st->content_program = link_program(content_src);
+    free(content_src);
+    if (!st->content_program) { ncz_harness_die(1); return; }
+    fprintf(stderr, "[diag] xshadertoy neongravity multipass content=%s fxaa=%s\n",
+            content_path, g_used_path);
+#endif
 
     st->loc_iresolution = glGetUniformLocation(st->program, "iResolution");
     st->loc_itime       = glGetUniformLocation(st->program, "iTime");
@@ -310,6 +405,16 @@ static void init_xshadertoy(ModeInfo *mi) {
     for (int b = 0; b < st->run.nbind; b++)
         st->loc_bind[b] = glGetUniformLocation(st->program, st->run.bind_uniform[b]);
 
+#ifdef NCZ_NEONGRAVITY_FXAA
+    st->content_loc_iresolution = uniform_location(st->content_program, "iResolution");
+    st->content_loc_itime       = uniform_location(st->content_program, "iTime");
+    st->content_loc_itimedelta  = uniform_location(st->content_program, "iTimeDelta");
+    st->content_loc_ifps        = uniform_location(st->content_program, "iFrameRate");
+    st->content_loc_iframe      = uniform_location(st->content_program, "iFrame");
+    st->content_loc_idate       = uniform_location(st->content_program, "iDate");
+    st->content_loc_imouse      = uniform_location(st->content_program, "iMouse");
+    st->content_loc_iseed       = uniform_location(st->content_program, "iSeed");
+#endif
 
     static const float quad[] = {
         -1.f, -1.f,  1.f, -1.f, -1.f,  1.f,
@@ -469,6 +574,19 @@ static void update_audio_tex(XSToyState *st) {
 }
 #endif
 
+/* The director, palette and bound options of a //@saver shader. Call it with the
+ * program in use: draw_xshadertoy ends each frame on program 0, and a uniform
+ * set then is dropped, which leaves the palette black and every option zero. */
+static void upload_saver_uniforms(XSToyState *st, double motion, double wall) {
+    if (!g_spec.has_saver) return;
+    float dir[16], pal[12];
+    xst_director(&st->run, motion, dir);
+    xst_palette_at(&st->run, wall, pal);
+    glUniform4fv(st->loc_dir, 4, dir);
+    glUniform3fv(st->loc_pal, 4, pal);
+    for (int b = 0; b < st->run.nbind; b++) glUniform4fv(st->loc_bind[b], 1, st->run.bind_val[b]);
+}
+
 static void draw_xshadertoy(ModeInfo *mi) {
     XSToyState *st = (XSToyState *)mi->data;
     if (!st || !st->program) return;
@@ -525,23 +643,49 @@ static void draw_xshadertoy(ModeInfo *mi) {
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, 0);
 
-    /* Per-frame uniforms every branch below shares. The audio upload sets
-     * only the names the program declares, so a non-audio hack, or any run
-     * with the layer off, uploads nothing that reacts. */
-    if (g_spec.has_saver) {
-        float dir[16], pal[12];
-        xst_director(&st->run, motion, dir);
-        xst_palette_at(&st->run, wall, pal);
-        glUniform4fv(st->loc_dir, 4, dir);
-        glUniform3fv(st->loc_pal, 4, pal);
-        for (int b = 0; b < st->run.nbind; b++) glUniform4fv(st->loc_bind[b], 1, st->run.bind_val[b]);
-    }
+#ifdef NCZ_NEONGRAVITY_FXAA
+    /* Content pass into the FBO, then the FXAA pass that samples it. */
+    if (!ensure_neongravity_target(st, w, h)) return;
+    glBindFramebuffer(GL_FRAMEBUFFER, st->pass_fbo);
+    glViewport(0, 0, w, h);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glUseProgram(st->content_program);
+    ncz_audio_uniforms_upload(st->content_program);
+    glUniform3f(st->content_loc_iresolution, (float)w, (float)h, 1.f);
+    glUniform1f(st->content_loc_itime, (float)motion);
+    glUniform1f(st->content_loc_itimedelta, idelta * st->run.speed);
+    glUniform1f(st->content_loc_ifps, fps);
+    glUniform1i(st->content_loc_iframe, (GLint)st->frame);
+    glUniform4fv(st->content_loc_idate, 1, date_v);
+    glUniform4fv(st->content_loc_imouse, 1, zero4);
+    glUniform4fv(st->content_loc_iseed, 1, st->run.iseed);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
 
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, w, h);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glUseProgram(st->program);
+    upload_saver_uniforms(st, motion, wall);
+    ncz_audio_uniforms_upload(st->program);
+    glUniform3f(st->loc_iresolution, (float)w, (float)h, 1.f);
+    glUniform1f(st->loc_itime, (float)motion);
+    glUniform1f(st->loc_itimedelta, idelta * st->run.speed);
+    glUniform1f(st->loc_ifps, fps);
+    glUniform1i(st->loc_iframe, (GLint)st->frame);
+    glUniform4fv(st->loc_idate, 1, date_v);
+    glUniform4fv(st->loc_imouse, 1, zero4);
+    glUniform4fv(st->loc_iseed, 1, st->run.iseed);
+    /* The FXAA pass samples the content-pass texture, so unit 0 carries
+     * st->pass_tex and units 1..3 get the 1x1 black dummy. */
+    bind_ichan_units(st, st->pass_tex);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+#else
     /* Single-pass: no FBO in the chain, one draw into the default
      * framebuffer. */
     glViewport(0, 0, w, h);
     glClear(GL_COLOR_BUFFER_BIT);
     glUseProgram(st->program);
+    upload_saver_uniforms(st, motion, wall);
     ncz_audio_uniforms_upload(st->program);
     glUniform3f(st->loc_iresolution, (float)w, (float)h, 1.f);
     glUniform1f(st->loc_itime, (float)motion);
@@ -568,6 +712,7 @@ static void draw_xshadertoy(ModeInfo *mi) {
     bind_ichan_units(st, st->ichan_tex);
 #endif
     glDrawArrays(GL_TRIANGLES, 0, 6);
+#endif
 
     glDisableVertexAttribArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -597,6 +742,11 @@ static void free_xshadertoy(ModeInfo *mi) {
     XSToyState *st = (XSToyState *)mi->data;
     if (!st) return;
     if (st->program) glDeleteProgram(st->program);
+#ifdef NCZ_NEONGRAVITY_FXAA
+    if (st->content_program) glDeleteProgram(st->content_program);
+    if (st->pass_fbo) glDeleteFramebuffers(1, &st->pass_fbo);
+    if (st->pass_tex) glDeleteTextures(1, &st->pass_tex);
+#endif
     if (st->vbo) glDeleteBuffers(1, &st->vbo);
     if (st->ichan_tex) glDeleteTextures(1, &st->ichan_tex);
     free(st->perf_ms);

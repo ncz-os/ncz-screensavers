@@ -8,7 +8,7 @@ One 1920x1080 JPG per scene, named `black-hole-<scene>.jpg`, for the nine scenes
 
 ## Host
 
-Use a Linux laptop or desktop with a real Wayland session and a GPU, logged in as the desktop user with the screen unlocked. The engine needs a Wayland socket; there is no usable offscreen path. A headless compositor (cage) also works. Do not use the orchestrator Mac: it takes over the displays and the GPU. The 0.1.10 captures used test laptop B (4K panel, RTX 2060).
+Use a Linux laptop or desktop with a real Wayland session and a GPU, logged in as the desktop user with the screen unlocked. The engine needs a Wayland socket; there is no usable offscreen path. A headless compositor (cage) also works. Do not use the orchestrator Mac: it takes over the displays and the GPU. The 0.1.10 captures used laptop-b (4K panel, RTX 2060).
 
 ## Before you start
 
@@ -35,7 +35,7 @@ timeout -s KILL 75 /usr/lib/ncz-screensavers/blackhole_gles3 \
 - `--scene=<scene>` pins the scene. `--preset` alone does not: the scene is random on each launch. Pass both (`single` needs only `--scene=single`).
 - `--render-scale-mode=fixed --render-scale=1 --adaptive=false` keeps the frame size constant. Without it the adaptive scaler shrinks frames during the run (3840x2160 fell to 2520x1416 in a test).
 - Do not set `NCZ_TEST_SURFACE_SIZE`. With a fixed scale it renders at twice that size (2560x1440 became 5120x2880), and without a fixed scale the sizes drift and are not 16:9.
-- The frame size is the panel's native size (3840x2160 on test laptop B). The engine needs `timeout -s KILL`: it ignores a plain TERM while stalled.
+- The frame size is the panel's native size (3840x2160 on laptop-b). The engine needs `timeout -s KILL`: it ignores a plain TERM while stalled.
 - Same seed for every scene so the captures can be repeated.
 - `--telemetry=false --promo=false --facts=false --caption=off` removes the corner readouts, the `www.ncz-os.com` line and the captions. Without them every frame carries a HUD and a watermark.
 - `--randomize=off` stops the look re-rolling. Without it the run also picks up the desktop's saved screensaver options (flight plan, palette).
@@ -49,7 +49,7 @@ timeout -s KILL 75 /usr/lib/ncz-screensavers/blackhole_gles3 \
 
 ## Panel scale
 
-test laptop B runs its 4K panel (eDP-1) at scale 2. At scale 2 the engine shows only the top-left quarter of the frame. Before capturing: `wlr-randr --output eDP-1 --scale 1`. After: `wlr-randr --output eDP-1 --scale 2`.
+laptop-b runs its 4K panel (eDP-1) at scale 2. At scale 2 the engine shows only the top-left quarter of the frame. Before capturing: `wlr-randr --output eDP-1 --scale 1`. After: `wlr-randr --output eDP-1 --scale 2`.
 
 ## Picking and exporting
 

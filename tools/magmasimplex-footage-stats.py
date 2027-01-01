@@ -6,7 +6,7 @@ video of real lamps, to calibrate the goo simulation (docs/MAGMASIMPLEX-60S.md).
 Analysis only: the footage is read from a local path and nothing from it is
 stored except the numbers printed. Lamp geometry (globe position and taper)
 and the wax colour test are given per lamp in a small table below; the
-defaults fit the three-lamp real-time recording the maintainer supplied
+defaults fit the three-lamp real-time recording the operator supplied
 (640x360).
 
 For each sampled frame and lamp: mask the wax by colour inside the globe,

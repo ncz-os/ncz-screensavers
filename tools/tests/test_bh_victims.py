@@ -17,6 +17,7 @@ def _render(tmp_path, name, seed, victim=None):
     if not binary or not Path(binary).is_file():
         pytest.skip('set NCZ_BH_TEST_BINARY to the built Black Hole binary')
     env = {k: v for k, v in os.environ.items() if not k.startswith('NCZ_BLACKHOLE_')}
+    env["NCZ_BLACKHOLE_BACKGROUND"] = "off"  # ray march in this process
     env.update(LIBGL_ALWAYS_SOFTWARE='1', GALLIUM_DRIVER='llvmpipe', NCZ_ALLOW_SOFTWARE='1',
                EGL_PLATFORM='surfaceless', NCZ_HARNESS_HEADLESS='160x90', NCZ_BLACKHOLE_QUALITY='full',
                XDG_RUNTIME_DIR=str(tmp_path), NCZ_BLACKHOLE_CONFIG=str(tmp_path / 'absent.conf'))

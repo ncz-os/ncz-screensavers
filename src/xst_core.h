@@ -37,6 +37,7 @@ typedef struct {
     int    version;
     char   family[128];            /* palette tags, '|' separated */
     double director_period;        /* seconds between director keyframes */
+    int          fixed_look; /* //@saver randomize=off: the saver's own look by default */
     float  native[4][3];           /* native palette, sRGB 0..1 */
     int    has_native;
     ncz_opt_def defs[XST_MAX_OPTS];

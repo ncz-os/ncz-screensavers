@@ -32,8 +32,8 @@ strip "$app/blackhole_gles3" "$app/blackhole_settings"
 {
     cat "$root/LICENSE"
     printf '\nThird-party components: SDL3 (zlib license), libpng (PNG Reference Library License), Dear ImGui (MIT License).\n\n'
-    cat "$root/ports/linux/licenses/SDL3-LICENSE.txt"; echo
-    cat "$root/ports/linux/licenses/libpng-LICENSE.txt"; echo
+    cat "$here/licenses/SDL3-LICENSE.txt"; echo
+    cat "$here/licenses/libpng-LICENSE.txt"; echo
     cat "$here/imgui-LICENSE.txt"
 } > "$app/LICENSE.txt"
 tar -C "$out" --owner=0 --group=0 --sort=name -czf "$out/$name.tar.gz" "$name"

@@ -268,7 +268,7 @@
       ],
       "group": "Simulation",
       "level": "advanced",
-      "description": "How much of the frame the forms cover. The director still thickens and thins them regionally over minutes.",
+      "description": "How much of the network is grown: thicker veins and more side branches. The director still thickens and thins them regionally over minutes.",
       "env": "NCZ_XSHADERTOY_PHYSARUM_DENSITY"
     },
     {
@@ -296,13 +296,13 @@
       ],
       "group": "Simulation",
       "level": "advanced",
-      "description": "Size of the forms; larger values give fewer, broader strokes.",
+      "description": "Size of the network; larger values give fewer, broader cells.",
       "env": "NCZ_XSHADERTOY_PHYSARUM_SCALE"
     },
     {
       "id": "striation",
       "type": "float",
-      "label": "Striation",
+      "label": "Streaming",
       "default": 0.65,
       "range": [
         0.0,
@@ -310,7 +310,7 @@
       ],
       "group": "Look",
       "level": "advanced",
-      "description": "Strength of the fine internal lines inside the strokes.",
+      "description": "Strength of the pulses of material that travel inside the veins.",
       "env": "NCZ_XSHADERTOY_PHYSARUM_STRIATION"
     },
     {

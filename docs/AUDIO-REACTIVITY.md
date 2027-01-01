@@ -52,7 +52,7 @@ The launcher passes both keys to every saver as `NCZ_AUDIO_REACTIVE` and
 
 `mic` records the default microphone locally only. It is never sent
 anywhere, and it is released when the screensaver stops. Every capture start
-logs one line so the user can see it.
+logs one line so the operator can see it.
 
 ## The bus
 

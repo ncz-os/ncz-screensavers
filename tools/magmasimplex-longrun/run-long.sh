@@ -10,7 +10,7 @@
 #
 # Deliverable of item MAG (2026-10-04); categories added for item MAGREAL
 # (2026-10-05). Source: tools/magmasimplex-longrun/ in ncz-screensavers;
-# deployed under /home/user/magma-test/ on O6N.
+# deployed under /home/user/magma-test/ on the Sky1 board.
 # Weights: MAGMA_LAMP_PCT MAGMA_SHOW_PCT MAGMA_FLOWERCHILD_PCT MAGMA_CANDY_PCT
 # (defaults 70/15/15/0; candy is the glossy jelly look, opt-in only).
 #   logs/<runid>/slices.tsv   one row per slice: start, every chosen value, cmd
@@ -45,7 +45,7 @@ case "$TOTAL_MIN" in (*[!0-9]*) echo "run-long.sh: total_minutes must be an inte
 
 SLICE_SECONDS="${MAGMA_SLICE_SECONDS:-300}"
 SHOT_OFFSETS="${MAGMA_SHOT_OFFSETS:-20 150 280}"
-# Draw categories: lamp-faithful, the ink light
+# Draw categories (docs/MAGMASIMPLEX-REALISM.md): lamp-faithful, the ink light
 # show, the Flowerchild dye show, and the glossy candy look (opt-in: 0 unless
 # MAGMA_CANDY_PCT is set). Logged per slice in slices.tsv (column "category").
 LAMP_PCT="${MAGMA_LAMP_PCT:-70}"
@@ -86,7 +86,7 @@ export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
 export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
 
 # Copy the compositor's GPU environment, exactly as the launcher's
-# build_child_env does (labwc on O6N pins the Mali EGL/Vulkan vendor).
+# build_child_env does (labwc on the Sky1 board pins the Mali EGL/Vulkan vendor).
 comp_pid="$(pgrep -x labwc 2>/dev/null | head -1)"
 if [ -n "$comp_pid" ] && [ -r "/proc/$comp_pid/environ" ]; then
     while IFS='=' read -r k v; do
@@ -102,7 +102,7 @@ export NCZ_PRESET_DIR="$PRESETS"
 # NOTE: XDG_CONFIG_HOME is deliberately NOT exported in this shell. dconf
 # locates its user database under $XDG_CONFIG_HOME, so overriding it here would
 # make `gsettings` read (and restore into) an empty database instead of the
-# maintainer's. The saver gets the empty test config only via ENV_PREFIX below.
+# operator's. The saver gets the empty test config only via ENV_PREFIX below.
 ENV_PREFIX="XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR WAYLAND_DISPLAY=$WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_HOME=$ROOT/config NCZ_PRESET_DIR=$NCZ_PRESET_DIR"
 for name in __EGL_VENDOR_LIBRARY_FILENAMES VK_DRIVER_FILES WLR_DRM_NO_MODIFIERS \
             WLR_DRM_DEVICES NCZ_GPU_BACKEND MESA_SHADER_CACHE_DIR; do

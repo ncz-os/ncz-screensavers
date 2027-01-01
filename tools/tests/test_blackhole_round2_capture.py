@@ -31,6 +31,7 @@ def capture(tmp_path_factory):
         for key, value in os.environ.items()
         if not key.startswith("NCZ_BLACKHOLE_")
     }
+    env["NCZ_BLACKHOLE_BACKGROUND"] = "off"  # ray march in this process
     env.update(
         LIBGL_ALWAYS_SOFTWARE="1",
         NCZ_ALLOW_SOFTWARE="1",
@@ -230,27 +231,29 @@ PRESET_SAMPLES = [(seed, time) for seed in (12345, 7, 99) for time in (0, 6, 10)
 # The scene is pinned: these presets leave it random, and what a seed picks
 # changes with the scene list. Measured again on 2026-12-22 for the folded
 # disk, the mass-dependent disk size and the clumped disk structure.
+# Measured again on 2026-12-26: the single disk is now smooth and streaked
+# instead of clumped, so the mean no longer swings with the clumps.
 EMBER_MEANS = {
-    (12345, 0): 0.2114,
-    (12345, 6): 0.1946,
-    (12345, 10): 0.2252,
-    (7, 0): 0.2138,
-    (7, 6): 0.1921,
-    (7, 10): 0.1902,
-    (99, 0): 0.1301,
-    (99, 6): 0.0901,
-    (99, 10): 0.0824,
+    (12345, 0): 0.2358,
+    (12345, 6): 0.2425,
+    (12345, 10): 0.2428,
+    (7, 0): 0.2343,
+    (7, 6): 0.2287,
+    (7, 10): 0.2252,
+    (99, 0): 0.0984,
+    (99, 6): 0.0972,
+    (99, 10): 0.0968,
 }
 FROST_MEANS = {
-    (12345, 0): 0.2094,
-    (12345, 6): 0.1900,
-    (12345, 10): 0.2226,
-    (7, 0): 0.2112,
-    (7, 6): 0.1882,
-    (7, 10): 0.1861,
-    (99, 0): 0.1514,
-    (99, 6): 0.1114,
-    (99, 10): 0.1039,
+    (12345, 0): 0.2378,
+    (12345, 6): 0.2443,
+    (12345, 10): 0.2450,
+    (7, 0): 0.2360,
+    (7, 6): 0.2319,
+    (7, 10): 0.2286,
+    (99, 0): 0.1164,
+    (99, 6): 0.1150,
+    (99, 10): 0.1143,
 }
 
 
@@ -294,6 +297,7 @@ def test_frost_preset_exposure(capture, seed, time):
 def test_hybrid_foreground_disk_inside_shadow(capture, preset):
     options = (
         f"--preset={preset}",
+        "--scene=single",
         "--capture-at=0",
         "--flyby=orbit",
         "--inclination=20",
@@ -419,7 +423,7 @@ def test_hybrid_display_luma_ratio(capture, preset):
 
 
 def test_frost_preset_streaks(capture):
-    options = ("--preset=frost", "--capture-at=0")
+    options = ("--preset=frost", "--scene=single", "--capture-at=0")
     (default,) = capture("frost-default", *options, rgb=True)
     (repeat,) = capture("frost-repeat", *options, rgb=True)
     (zero,) = capture("frost-zero", *options, "--disk-streaks=0", rgb=True)
@@ -523,11 +527,21 @@ def test_frost_scene_tint_is_steel_not_cygnus(capture, preset):
 def test_faithful_exposure(capture):
     # Isolate the thermal disk exposure from unrelated jet emission.
     options = ("--palette=faithful", "--scene=single", "--inclination=70", "--jet=0")
-    default = metrics(capture("default", *options, rgb=True)[0])
-    print(f"default: mean, p99, p99.9, max RGB, clipped = {default}")
-    # Measured 2026-12-22: mean 0.1414, p99 0.8867. A 44% exposure cut gives
-    # 0.104 and 0.802, a gain of 1.8 gives 0.186 and 0.948.
-    assert 0.13 <= default[0] <= 0.155 and 0.84 <= default[1] <= 0.93, default
+    pixels = capture("default", *options, rgb=True)[0]
+    default = metrics(pixels)
+    # Exposure is measured in linear light. The thermal palette is a color
+    # code drawn at the Planck spectrum brightness, and saturated reds and
+    # oranges read lower in encoded luma at the same light.
+    light = statistics.mean(
+        display_luma(
+            tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in p)
+        )
+        for p in pixels
+    )
+    print(f"default: mean, p99, p99.9, max RGB, clipped = {default}, light = {light}")
+    # Smooth streaked disk with blackbody colors measured 0.060; with the
+    # color code 0.058. A code that loses brightness measured 0.045.
+    assert 0.054 <= light <= 0.066 and 0.735 <= default[1] <= 0.815, (light, default)
     spinning = []
     for spin in (0, 0.9, 0.998):
         measured = metrics(
@@ -549,6 +563,7 @@ def test_faithful_exposure(capture):
 
 def test_capture_adaptation_uses_scene_time(capture):
     options = (
+        "--scene=single",
         "--capture-at=12",
         "--capture-fps=2",
         "--palette=faithful",
@@ -582,7 +597,9 @@ def test_turbulence_shear_moves_the_texture(capture):
 
 
 def test_capture_ignores_scene_memory(capture, tmp_path):
-    options = ("--capture-at=4", "--capture-steps=80")
+    # Still a random pick. This seed lands on a scene that software GL draws
+    # inside the capture time limit.
+    options = ("--capture-at=4", "--capture-steps=80", "--seed=10")
     shared = {"HOME": str(tmp_path)}
     first = capture("memory-first", *options, raw=True, env_extra=shared)
     second = capture("memory-second", *options, raw=True, env_extra=shared)
@@ -604,7 +621,12 @@ def test_capture_ignores_scene_memory(capture, tmp_path):
 
 
 def test_thermal_palette_alias(capture):
-    options = ("--capture-at=12", "--infall=off", "--cycle-palettes=kipthorne,thermal")
+    options = (
+        "--scene=single",
+        "--capture-at=12",
+        "--infall=off",
+        "--cycle-palettes=kipthorne,thermal",
+    )
     modern = capture("thermal-name", *options, "--palette=thermal", rgb=True)
     legacy = capture("thermal-alias", *options, "--palette=faithful", rgb=True)
     assert modern == legacy
@@ -624,7 +646,12 @@ def test_thermal_palette_alias(capture):
     "palette", ("stylized", "kipthorne", "thermal", "faithful", "ember", "frost")
 )
 def test_disk_streaks_capture_defaults_to_zero(capture, palette):
-    options = ("--capture-at=12", "--infall=off", f"--palette={palette}")
+    options = (
+        "--scene=single",
+        "--capture-at=12",
+        "--infall=off",
+        f"--palette={palette}",
+    )
     (default,) = capture("streaks-default", *options, raw=True)
     (zero,) = capture("streaks-zero", *options, "--disk-streaks=0", raw=True)
     print(f"{palette} absent vs zero: {len(default)} PNG bytes")
@@ -635,11 +662,15 @@ def test_eht_beam_flux_and_detail(capture):
     # The presets ship eht-beam=0 (the telescope blur is off by default); the
     # sharp reference pins that explicitly, and the telescope look is still
     # reachable with an explicit --eht-beam=20 (the advanced override).
-    options = ("--preset=m87-star", "--capture-at=12", "--eht-beam=0")
+    # The to-scale annotation is text over the image; the beam does not blur it.
+    scale = "--scale-reference=off"
+    options = ("--preset=m87-star", "--capture-at=12", "--eht-beam=0", scale)
     sharp = capture("eht-sharp", *options, rgb=True)[0]
     blurred = capture("eht-beam", *options, "--eht-beam=20", rgb=True)[0]
     assert (
-        capture("eht-default", "--preset=m87-star", "--capture-at=12", rgb=True)[0]
+        capture(
+            "eht-default", "--preset=m87-star", "--capture-at=12", scale, rgb=True
+        )[0]
         == sharp
     )
     flux = lambda frame: sum(sum(pixel) for pixel in frame)
@@ -755,6 +786,7 @@ def test_infall_preset_resolution():
             for key, value in os.environ.items()
             if not key.startswith("NCZ_BLACKHOLE_")
         }
+        env["NCZ_BLACKHOLE_BACKGROUND"] = "off"  # ray march in this process
         env["NCZ_BLACKHOLE_CONFIG"] = str(ROOT / "config/blackhole.conf")
         env.update(overrides)
         output = subprocess.check_output(
@@ -770,7 +802,7 @@ def test_infall_preset_resolution():
         assert float(preset["mass"]) == mass
         assert float(preset["eht-distance"]) == distance
         assert preset["eht-look"] == "false"
-        # Project decision: the telescope blur is off by default
+        # Operator decision 2026-12-03: the telescope blur is off by default
         # for both named holes; set eht-beam=20 (or eht-look=true) for it.
         assert preset["eht-beam"] == "0"
         assert preset["infall"] == "off"

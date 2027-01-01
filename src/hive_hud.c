@@ -416,7 +416,7 @@ static void seat_cell(hh_block *b, int row, int x, int width, const hh_seat *s, 
         else if (s->state == HH_SEAT_HELD)
             snprintf(state, sizeof state, "- %s", s->note[0] ? s->note : "held");
         else
-            strcpy(state, s->state == HH_SEAT_IN_USE ? "* in use"
+            snprintf(state, sizeof state, "%s", s->state == HH_SEAT_IN_USE ? "* in use"
                         : s->state == HH_SEAT_OFFLINE ? "! OFFLINE" : "  idle");
         cells[0] = state;
         cells[1] = seat_name(s->key);

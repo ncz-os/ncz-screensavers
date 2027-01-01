@@ -1,6 +1,6 @@
 # Generated from meson.build (ncz_ship_bins) by tools/generate-catalog.py
 # id	title	category	group	audio
-blackhole_gles3	Black Hole	Black Hole Simulation	Black Hole Simulation	1
+blackhole_gles3	NCZ Black Hole	Black Hole Simulation	Black Hole Simulation	1
 hyprsaver_arccoil_gles3	Arc Coil	hyprsaver	hyprsaver	0
 hyprsaver_attitude_gles3	Attitude	hyprsaver	hyprsaver	0
 hyprsaver_aurora_gles3	Aurora	hyprsaver	hyprsaver	1
@@ -46,6 +46,7 @@ xshadertoy_fluxcore_gles3	Fluxcore	xshadertoy	xshadertoy	0
 xshadertoy_gimbalharmonics_gles3	Gimbalharmonics	xshadertoy	xshadertoy	0
 xshadertoy_goldenapollian_gles3	Goldenapollian	xshadertoy	xshadertoy	0
 xshadertoy_hexplasma_gles3	Hexplasma	xshadertoy	xshadertoy	0
+xshadertoy_leviathan_gles3	Leviathan	xshadertoy	xshadertoy	0
 xshadertoy_logarithmiccircles_gles3	Logarithmiccircles	xshadertoy	xshadertoy	0
 xshadertoy_neongravity_gles3	Neongravity	xshadertoy	xshadertoy	0
 xshadertoy_neonhorizon_gles3	Neonhorizon	xshadertoy	xshadertoy	1
@@ -75,3 +76,6 @@ voronoi_gles3	Voronoi	Classics	Classics	0
 fractasia_gles3	Fractasia	Fractasia	Fractasia	1
 magmasimplex_gles3	Magmasimplex	Magmasimplex	Magmasimplex	0
 hive_shm	Hive Data Screen	Hive Data Screen	Hive Data Screen	0
+ephemeris_gles3	Ephemeris	Ephemeris	Ephemeris	0
+megacity_gles3	Megacity	Megacity	Megacity	0
+neonspacewar_gles3	Neon Space War	Neon Space War	Neon Space War	0

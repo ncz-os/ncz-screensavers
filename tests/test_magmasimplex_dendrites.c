@@ -25,7 +25,7 @@ int main(void) {
         printf("FAIL dendrites names\n");
         fails++;
     }
-    /* The maintainer recorded the old small Fillmore dish as 0.47; the constant
+    /* The operator recorded the old small Fillmore dish as 0.47; the constant
      * is the single source of that value (the scene uses it too). */
     if (!near(MS_MASK_SIZE_LEGACY_DISH, 0.47f)) {
         printf("FAIL legacy dish constant %f\n", (double)MS_MASK_SIZE_LEGACY_DISH);

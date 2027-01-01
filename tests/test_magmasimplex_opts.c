@@ -1,6 +1,6 @@
 /* test_magmasimplex_opts.c - the refraction optics options (2026-10-10).
  *
- * The maintainer asked for the hardcoded "oil lenses bend the bands" refraction
+ * The operator asked for the hardcoded "oil lenses bend the bands" refraction
  * to be exposed as two real, seeded options. This headless gate checks:
  *   - the schema/source exposes "refraction" (bool, default true) and
  *     "ior" (float, default 1.5, range 1.0..1.9);
@@ -39,6 +39,7 @@ void glAttachShader(unsigned int p, unsigned int s) { (void)p; (void)s; }
 void glBindAttribLocation(unsigned int p, unsigned int i, const char *n) { (void)p; (void)i; (void)n; }
 void glBindBuffer(unsigned int t, unsigned int b) { (void)t; (void)b; }
 void glBindFramebuffer(unsigned int t, unsigned int f) { (void)t; (void)f; }
+void glGetIntegerv(unsigned int e, int *v) { (void)e; *v = 0; }
 void glBindTexture(unsigned int t, unsigned int x) { (void)t; (void)x; }
 void glBufferData(unsigned int t, long size, const void *d, unsigned int u) { (void)t; (void)size; (void)d; (void)u; }
 unsigned int glCheckFramebufferStatus(unsigned int t) { (void)t; return 0x8CD5; }
@@ -139,12 +140,22 @@ static char *read_file(const char *path, size_t *len) {
 }
 
 /* Locate a source-tree-relative file. The test may run from the build dir
- * (meson) or the source dir (direct), so try the path as-is first, then with
+ * (meson), the source dir (direct), or a build dir outside the checkout, so
+ * try NCZ_SOURCE_ROOT first (meson passes it), then the path as-is, then with
  * one, two, three leading "../" — the same pattern the hack uses in
  * load_text to find its shaders. Returns a path (static buffer), or NULL. */
 static const char *find_src(const char *rel) {
     static const char *prefixes[4] = { "", "../", "../../", "../../../" };
     static char found[2400];
+    const char *root = getenv("NCZ_SOURCE_ROOT");
+    if (root && *root) {
+        char candidate[2400];
+        snprintf(candidate, sizeof candidate, "%s/%s", root, rel);
+        if (access(candidate, R_OK) == 0) {
+            snprintf(found, sizeof found, "%s", candidate);
+            return found;
+        }
+    }
     for (int i = 0; i < 4; i++) {
         char candidate[2400];
         snprintf(candidate, sizeof candidate, "%s%s", prefixes[i], rel);

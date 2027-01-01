@@ -33,9 +33,15 @@
 /* ----------------------------------------------------------------- */
 
 float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+    /* Integer mixing: one lattice point gives one value wherever the call is
+     * inlined. A fract() hash amplifies rounding differences between call
+     * sites, which showed as blocks and speckle along the cell edges. */
+    uvec2 q = uvec2(ivec2(p) + 32768);
+    uint h = q.x * 2654435761u + q.y * 2246822519u;
+    h ^= h >> 15; h *= 2246822519u;
+    h ^= h >> 13; h *= 3266489917u;
+    h ^= h >> 16;
+    return float(h >> 8) * (1.0 / 16777216.0);
 }
 
 float vnoise(vec2 p) {
@@ -63,7 +69,8 @@ float fbm(vec2 p, float oct_weight, float lac, float gain) {
         float a = amp * pow(oct_weight, float(i));
         s += a * vnoise(p);
         norm += a;
-        p *= lac;
+        /* Turn each octave so the lattices do not line up. */
+        p = mat2(0.80, 0.60, -0.60, 0.80) * p * lac + vec2(5.3, 1.7);
         amp *= gain;
     }
     return s / norm;
@@ -103,7 +110,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     float cover = mix(0.30, 0.62, fract(iSeed.x * 1.7));
     /* Octave weighting: < 1.0 biases to larger-scale billows, > 1.0
      * biases to finer detail. */
-    float oct_weight = mix(0.55, 1.45, fract(iSeed.y * 2.1));
+    float oct_weight = mix(0.55, 0.95, fract(iSeed.y * 2.1));
     /* Drift direction: an angle in radians, mostly horizontal with
      * slight vertical to avoid a perfectly left-right slide. */
     float drift_angle = mix(-0.18, 0.18, fract(iSeed.z * 1.3))

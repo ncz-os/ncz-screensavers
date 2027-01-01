@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* bh_framing.h - the opening camera: how big the hole's shadow is on frame 1.
  *
- * Maintainer finding: starting from a super far out zoom is not optimal. A
+ * Operator finding: starting from a super far out zoom is not optimal. A
  * playlist preset should open with the hole already filling the frame, so the
  * first second reads as a black hole and not as a speck.
  *

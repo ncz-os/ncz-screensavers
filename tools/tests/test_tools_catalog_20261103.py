@@ -1,4 +1,4 @@
-"""Catalog/chooser tools gate.
+"""Catalog/chooser tools gate (FB151, brief 2026-11-03).
 
 Pins, without a GPU or display:
 
@@ -52,18 +52,22 @@ stj = _module("schema-tsv-to-json")
 MESON_SRC = (ROOT / "meson.build").read_text()
 SHIPS = gen_catalog.ship_list(MESON_SRC)
 
-# Operator-ratified inventory at the base (release/0.8.19-20261029).
+# Operator-ratified inventory at the FB151 base (release/0.8.19-20261029).
 # A deliberate ship-set change updates these numbers with the operator's
 # sign-off, not by loosening the gate.
-EXPECTED_SHIP_COUNT = 75
+EXPECTED_SHIP_COUNT = 79
 EXPECTED_GROUPS = {
     "Black Hole Simulation": 1,
     "hyprsaver": 30,
-    "xshadertoy": 30,
+    "xshadertoy": 31,
     "Classics": 11,
     "Fractasia": 1,
     "Magmasimplex": 1,
     "Hive Data Screen": 1,
+    # Added 2026-12-31 with the operator's sign-off.
+    "Ephemeris": 1,
+    "Megacity": 1,
+    "Neon Space War": 1,
 }
 
 

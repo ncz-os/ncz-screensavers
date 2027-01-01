@@ -79,7 +79,7 @@ def old_timer_wrote(plan, palette):
     """The options as releases before 0.8.40 wrote them."""
     rp = plan.get("flight_periapsis_rs", max(3.4, min(40.0, 3.4 * plan["periapsis_body_radii"])))
     ecc = plan.get(
-        "flight_e", 0.8 if plan["id"] == "parker-perihelion" else 1.2 + 0.4 * plan["speed"]
+        "flight_e", 0.8 if plan["id"] == "sun-diver" else 1.2 + 0.4 * plan["speed"]
     )
     return {
         "randomize": "look",

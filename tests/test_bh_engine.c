@@ -99,14 +99,14 @@ static int test_alternate(void)
 /* Auto on a GPU that always gets the cells: no turns, no return, no switch. */
 static int test_cells_gpu(void)
 {
-    CHECK(bh_engine_mode_for(BHE_AUTO, 0, 1) == BHE_AUTO_CELLS && bh_engine_mode_for(BHE_AUTO, 0, 0) == BHE_AUTO);
-    CHECK(bh_engine_mode_for(BHE_AUTO, 1, 1) == BHE_RAYMARCH && bh_engine_mode_for(BHE_AUTO, 1, 0) == BHE_RAYMARCH);
+    CHECK(bh_engine_mode_for(BHE_AUTO, 0) == BHE_AUTO_CELLS);
+    CHECK(bh_engine_mode_for(BHE_AUTO, 1) == BHE_RAYMARCH);
     for (int i = 0; i < 4; i++) { /* a named engine wins over both */
-        CHECK(bh_engine_mode_for(BHE_RAYMARCH, i & 1, i >> 1) == BHE_RAYMARCH);
-        CHECK(bh_engine_mode_for(BHE_ALTERNATE, i & 1, i >> 1) == BHE_ALTERNATE);
-        CHECK(bh_engine_mode_for(BHE_VOXEL, i & 1, i >> 1) == BHE_VOXEL);
+        CHECK(bh_engine_mode_for(BHE_RAYMARCH, i & 1) == BHE_RAYMARCH);
+        CHECK(bh_engine_mode_for(BHE_ALTERNATE, i & 1) == BHE_ALTERNATE);
+        CHECK(bh_engine_mode_for(BHE_VOXEL, i & 1) == BHE_VOXEL);
     }
-    CHECK(!strcmp(bh_engine_mode_name(BHE_AUTO_CELLS), "auto") && !strcmp(bh_engine_why(BHE_WHY_GPU), "gpu"));
+    CHECK(!strcmp(bh_engine_mode_name(BHE_AUTO_CELLS), "auto") && !strcmp(bh_engine_why(BHE_WHY_GPU), "default"));
     BhEngine e, n;
     double t = 0.;
     bh_engine_start(&e, BHE_AUTO_CELLS, NULL, 0., BHT_NOMINAL, 0, t);
@@ -202,10 +202,14 @@ static int test_pacing_and_heat(void)
     CHECK(!bh_engine_return(&e, 301., BHT_NOMINAL, 1));
     bh_engine_save(&e, 321., line, sizeof line);
     CHECK(bh_engine_load(&carried, line));
-    bh_engine_start(&e, BHE_AUTO, &carried, 100., BHT_NOMINAL, 1, 0.);
+    bh_engine_start(&e, BHE_AUTO, &carried, 100., BHT_NOMINAL, 0, 0.);
     CHECK(e.voxel && e.why == BHE_WHY_HEAT);
     CHECK(!bh_engine_return(&e, 39., BHT_NOMINAL, 1));
     CHECK(bh_engine_return(&e, 40., BHT_NOMINAL, 1));
+    /* A model known to run hot keeps the cells, carried state or not. */
+    bh_engine_start(&e, BHE_AUTO, &carried, 100., BHT_NOMINAL, 1, 0.);
+    CHECK(e.voxel && !bh_engine_return(&e, 1000., BHT_NOMINAL, 1));
+    CHECK(!bh_engine_return(&e, 2000., BHT_NOMINAL, -1));
     bh_engine_start(&e, BHE_AUTO, &carried, 0., BHT_UNKNOWN, 0, 0.);
     CHECK(e.voxel && !bh_engine_return(&e, 90., BHT_UNKNOWN, 1));
     CHECK(!bh_engine_return(&e, 91., BHT_NOMINAL, 1));
@@ -213,6 +217,8 @@ static int test_pacing_and_heat(void)
     CHECK(bh_engine_return(&e, 151., BHT_NOMINAL, 1));
     CHECK(bh_engine_load(&carried, "0 5 1 0 8 60"));
     bh_engine_start(&e, BHE_AUTO, &carried, 0., BHT_NOMINAL, 1, 0.);
+    CHECK(e.voxel && e.why == BHE_WHY_HEAT && e.no_gain == 8);
+    bh_engine_start(&e, BHE_AUTO, &carried, 0., BHT_NOMINAL, 0, 0.);
     CHECK(!e.voxel && e.no_gain == 8);
     CHECK(!bh_engine_load(&carried, "nonsense"));
     CHECK(!bh_engine_load(&carried, "1 2 0 inf"));
@@ -220,8 +226,28 @@ static int test_pacing_and_heat(void)
     return 0;
 }
 
+/* The ray marcher is being built beside the saver: cells now, no return in
+ * this process, and the next process decides afresh. */
+static void test_waiting_for_the_build(void)
+{
+    BhEngine e, loaded, next;
+    char line[64];
+    bh_engine_start(&e, BHE_RAYMARCH, NULL, 0., BHT_NOMINAL, 0, 100.);
+    bh_engine_wait_ray(&e, 101.);
+    assert(e.voxel && e.why == BHE_WHY_WAIT && bh_engine_has_no_ray(&e));
+    assert(!bh_engine_return(&e, 10000., BHT_NOMINAL, 1));
+    assert(!bh_engine_frame(&e, 10000., 16., 0, 1));
+    bh_engine_save(&e, 102., line, sizeof line);
+    assert(bh_engine_load(&loaded, line));
+    bh_engine_start(&next, BHE_RAYMARCH, &loaded, 1., BHT_NOMINAL, 0, 200.);
+    assert(!next.voxel);
+    bh_engine_start(&next, BHE_AUTO, &loaded, 1., BHT_NOMINAL, 0, 200.);
+    assert(!next.voxel);
+}
+
 int main(void)
 {
+    test_waiting_for_the_build();
     if (test_alternate()) return 1;
     if (test_cells_gpu()) return 1;
     CHECK(test_pacing_and_heat() == 0);

@@ -60,6 +60,7 @@
  * PORTED.md alongside the notes below.
  */
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -75,6 +76,7 @@
 #include "ncz_hack_shim.h"
 #include "ncz_harness_cfg.h"
 #include "ncz_audio_uniforms.h"
+#include "hyprsaver_prepare.h"
 
 /* Shared audio/beat layer opt-in (docs/AUDIO-REACTIVITY.md). One driver builds
  * 31 binaries and only the audio hacks in meson.build's hyprsaver_audio_hacks
@@ -180,13 +182,6 @@ typedef struct {
 /* ------------------------------------------------------------------- */
 /* Vertex shader — trivial pass-through that emits a fullscreen quad.  */
 /* ------------------------------------------------------------------- */
-static const char *vert_src =
-    "#version 320 es\n"
-    "precision highp float;\n"
-    "layout(location = 0) in vec2 a_pos;\n"
-    "void main() {\n"
-    "    gl_Position = vec4(a_pos, 0.0, 1.0);\n"
-    "}\n";
 
 /* ------------------------------------------------------------------- */
 /* Trivial pass-through vertex shader + the .frag loaded at init.       */
@@ -197,6 +192,20 @@ now_seconds(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+}
+
+/* Up to an hour, from the system's random source; drawn again for each screen. */
+static double
+random_head_start(void) {
+    uint32_t r = 0;
+    FILE *f = fopen("/dev/urandom", "rb");
+    if (!f || fread(&r, sizeof r, 1, f) != 1) {
+        struct timespec ts;
+        clock_gettime(CLOCK_REALTIME, &ts);
+        r = (uint32_t)ts.tv_nsec ^ (uint32_t)ts.tv_sec * 2654435761u;
+    }
+    if (f) fclose(f);
+    return (double)(r % 36000u) / 10.0;
 }
 
 static char *
@@ -366,242 +375,6 @@ pick_palette_for(const char *basename) {
     return (int)(h % (unsigned long)n);
 }
 
-/* Append a C string to a heap-allocated, growing buffer. The buffer
- * starts NULL; on first call we malloc a reasonable initial size and
- * grow on demand. Returns 0 on success, -1 on OOM (and leaves *buf
- * unchanged). The caller's ownership of *buf is preserved on success
- * (it may be reallocated; the pointer is updated). */
-static int
-strbuf_append(char **buf, size_t *len, size_t *cap, const char *s) {
-    if (!s) return 0;
-    size_t add = strlen(s);
-    size_t need = *len + add + 1;
-    if (need > *cap) {
-        size_t new_cap = (*cap == 0) ? 1024 : *cap;
-        while (new_cap < need) new_cap *= 2;
-        char *nb = (char *)realloc(*buf, new_cap);
-        if (!nb) return -1;
-        *buf = nb;
-        *cap = new_cap;
-    }
-    memcpy(*buf + *len, s, add);
-    *len += add;
-    (*buf)[*len] = '\0';
-    return 0;
-}
-
-/* prepare_shader() — Round 15 preamble injection.
- *
- * Mirrors upstream `maravexa/hyprsaver` `src/shaders.rs::prepare_shader()`
- * verbatim. The vendored .frag is treated as an unprocessed source
- * body; we prepend a generated preamble before compile.
- *
- * Algorithm (from the brief):
- *   1. Split raw source into header (leading #version / precision
- *      lines, including the blank line that usually follows) and body
- *      (the rest). If no #version header, default to
- *      `#version 320 es\nprecision highp float;\n`.
- *   2. Output starts with the header.
- *   3. For each (needle, decl) pair, if needle is NOT a substring of
- *      the ORIGINAL raw source, append decl. Needle granularity
- *      varies deliberately — copy the upstream rule verbatim.
- *   4. If "vec3 palette(" is NOT in raw, append the upstream palette
- *      helper (LUT-sampling version).
- *   5. Shadertoy: skip — none of our 35 use it. (Quick check:
- *      grep -l 'void mainImage' vendor/hyprsaver/shaders/ -r.)
- *   6. Append the body.
- *   7. Wrap main: in the body, rename `void main()` →
- *      `void _hyprsaver_main()`; then append
- *          void main() { _hyprsaver_main(); fragColor *= u_alpha; }
- *
- * Returns a freshly-malloc'd C string the caller must free(), or
- * NULL on allocation failure. */
-static char *
-prepare_shader(const char *raw) {
-    if (!raw) return NULL;
-
-    /* --- step 1: split header vs body. ---
-     *
-     * "Leading #version / precision lines" means: starting at byte 0,
-     * consume any lines whose first non-whitespace token is `#version`
-     * or `precision` (the C preprocessor form `precision highp float;`).
-     * Stop at the first line that isn't either of those. The header
-     * INCLUDES the trailing blank line that almost always follows
-     * (the vendored files all have `#version 320 es\nprecision highp
-     * float;\n\n`). If no leading `#version` exists, fall back to the
-     * canonical GLES 3.2 preamble. */
-    const char *p = raw;
-    int has_version_header = 0;
-    while (1) {
-        /* Skip leading whitespace on this line. */
-        while (*p == ' ' || *p == '\t') p++;
-        const char *line_start = p;
-        /* Find end of this line. */
-        while (*p && *p != '\n') p++;
-        size_t line_len = (size_t)(p - line_start);
-        int is_version_or_precision = 0;
-        if (line_len >= 8 && memcmp(line_start, "#version", 8) == 0) {
-            is_version_or_precision = 1;
-            has_version_header = 1;
-        } else if (line_len >= 9 && memcmp(line_start, "precision", 9) == 0) {
-            is_version_or_precision = 1;
-        }
-        if (!is_version_or_precision) {
-            /* Roll p back to the start of this line — it's body. */
-            p = line_start;
-            break;
-        }
-        /* Consume the newline (if present) and keep scanning. */
-        if (*p == '\n') p++;
-    }
-    const char *header_end = p;
-    const char *body_start = p;
-
-    /* Also consume ONE trailing blank line from the header (vendored
-     * files all have `#version 320 es\nprecision highp float;\n\n`
-     * with a blank line between header and body). This keeps the
-     * GLSL line numbers stable so glGetShaderInfoLog output is
-     * meaningful. */
-    if (*body_start == '\n') {
-        header_end = body_start + 1;
-        body_start = body_start + 1;
-    } else {
-        header_end = body_start;
-    }
-
-    size_t header_len = (size_t)(header_end - raw);
-    size_t body_len   = strlen(body_start);
-
-    /* --- step 7 (split out): build the wrapped body by renaming
-     * `void main()` → `void _hyprsaver_main()`. This is done on a
-     * copy of the body so we can do exact-substring replacement
-     * safely. The replacement target is the literal `void main()`
-     * with no leading/trailing whitespace — the vendored shaders
-     * all have `void main() {` at column 0 of the main function. */
-    char *body_wrapped = (char *)malloc(body_len + 64);
-    if (!body_wrapped) return NULL;
-    /* Worst-case body_wrapped is body_len + strlen("void main()")
-     * → "void _hyprsaver_main()" expansion, which is +14 chars. */
-    {
-        const char *needle_body = "void main()";
-        size_t needle_len = strlen(needle_body);
-        const char *repl_body  = "void _hyprsaver_main()";
-        size_t repl_len   = strlen(repl_body);
-
-        size_t wi = 0;
-        size_t ri = 0;
-        while (ri < body_len) {
-            if (ri + needle_len <= body_len &&
-                memcmp(body_start + ri, needle_body, needle_len) == 0) {
-                memcpy(body_wrapped + wi, repl_body, repl_len);
-                wi += repl_len;
-                ri += needle_len;
-            } else {
-                body_wrapped[wi++] = body_start[ri++];
-            }
-        }
-        body_wrapped[wi] = '\0';
-    }
-
-    /* --- steps 2..6: build the output string. --- */
-    char  *out = NULL;
-    size_t out_len = 0;
-    size_t out_cap = 0;
-
-    /* 2. Header. */
-    if (has_version_header) {
-        if (strbuf_append(&out, &out_len, &out_cap, raw) != 0) goto oom;
-        /* Truncate to header_len only. */
-        out_len = header_len;
-        out[out_len] = '\0';
-    } else {
-        const char *dflt = "#version 320 es\nprecision highp float;\n\n";
-        if (strbuf_append(&out, &out_len, &out_cap, dflt) != 0) goto oom;
-    }
-
-    /* 3. Uniform decls — needle vs decl pair, in upstream order.
-     *    Each needle is checked against the ORIGINAL raw source
-     *    (NOT the body or the in-progress output), per the brief's
-     *    "needle granularity varies deliberately — copy exactly" rule. */
-    struct needle_decl { const char *needle; const char *decl; };
-    static const struct needle_decl pairs[] = {
-        { "u_time",                                 "uniform float u_time;\n"         },
-        { "u_resolution",                           "uniform vec2 u_resolution;\n"    },
-        { "u_mouse",                                "uniform vec2 u_mouse;\n"         },
-        { "u_frame",                                "uniform int u_frame;\n"          },
-        { "out vec4 fragColor;",                    "out vec4 fragColor;\n"           },
-        { "uniform float u_alpha",                  "uniform float u_alpha;\n"        },
-        { "uniform float u_speed_scale",            "uniform float u_speed_scale;\n"  },
-        { "uniform float u_zoom_scale",             "uniform float u_zoom_scale;\n"   },
-        { "uniform sampler2D u_prev_frame",         "uniform sampler2D u_prev_frame;\n"},
-        /* Shared audio/beat bus (docs/AUDIO-REACTIVITY.md). Declared for the
-         * audio hacks only; ncz_audio_uniforms_upload() sets them right after
-         * glUseProgram and skips any name the shader did not keep. The audio
-         * hacks guard every use on u_ncz_audio_on, so they must declare it
-         * unconditionally: a 1.0 that folds away would leave -1 locations. */
-        { "u_ncz_audio_on",                         "uniform int u_ncz_audio_on;\n"  },
-        { "u_ncz_audio",                            "uniform vec4 u_ncz_audio;\n"    },
-        { "u_ncz_beat",                             "uniform vec2 u_ncz_beat;\n"     },
-        { "u_ncz_wave",                             "uniform float u_ncz_wave[64];\n"},
-        /* The integrated audio phase (ncz_audio_layer.h): a speed mapping
-         * adds it to u_time instead of rescaling u_time. */
-        { "u_ncz_audio_phase",                      "uniform vec4 u_ncz_audio_phase;\n"},
-    };
-    for (size_t i = 0; i < sizeof(pairs)/sizeof(pairs[0]); i++) {
-        if (!strstr(raw, pairs[i].needle)) {
-            if (strbuf_append(&out, &out_len, &out_cap, pairs[i].decl) != 0)
-                goto oom;
-        }
-    }
-
-    /* 4. Palette helper — only inject if the raw source doesn't
-     *    already define its own `vec3 palette(...)`. Our 35 vendored
-     *    shaders all CALL palette() but NONE of them define it (it's
-     *    upstream-runtime-injected), so this fires for every one. */
-    if (!strstr(raw, "vec3 palette(")) {
-        const char *palette_block =
-            "uniform sampler2D u_lut_a;\n"
-            "uniform sampler2D u_lut_b;\n"
-            "uniform float u_palette_blend;\n"
-            "vec3 palette(float t) {\n"
-            "    float tc = clamp(t, 0.0, 1.0);\n"
-            "    vec3 col_a = texture(u_lut_a, vec2(tc, 0.5)).rgb;\n"
-            "    vec3 col_b = texture(u_lut_b, vec2(tc, 0.5)).rgb;\n"
-            "    return mix(col_a, col_b, u_palette_blend);\n"
-            "}\n";
-        if (strbuf_append(&out, &out_len, &out_cap, palette_block) != 0)
-            goto oom;
-    }
-
-    /* 5. Shadertoy compat — none of our 35 use `void mainImage`,
-     *    skipped by design. If a future vendored shader does, the
-     *    upstream branch (no main() wrap, add a `void mainImage(out
-     *    vec4 fragColor, in vec2 fragCoord)` pass-through) would go
-     *    here. */
-
-    /* 6. Append the (renamed) body. */
-    if (strbuf_append(&out, &out_len, &out_cap, body_wrapped) != 0) goto oom;
-
-    /* 7. Wrap main(). The body has been renamed so its main is now
-     *    `_hyprsaver_main`; append the real main() that calls it and
-     *    applies u_alpha. */
-    {
-        const char *wrap =
-            "void main() {\n"
-            "    _hyprsaver_main();\n"
-            "    fragColor *= u_alpha;\n"
-            "}\n";
-        if (strbuf_append(&out, &out_len, &out_cap, wrap) != 0) goto oom;
-    }
-
-    free(body_wrapped);
-    return out;
-
-oom:
-    free(body_wrapped);
-    free(out);
-    return NULL;
-}
 
 static GLuint
 compile_shader(GLenum stage, const char *src, const char *tag) {
@@ -669,7 +442,9 @@ hyprsaver_init(ModeInfo *mi) {
         ncz_harness_die(1);
     }
     mi->data = st;
-    st->start_time = now_seconds();
+    /* These shaders are drawn from the time alone, so every start and every
+     * screen would look the same. Begin each at its own random moment. */
+    st->start_time = now_seconds() - random_head_start();
     st->frame = 0;
 
     /* Resolve shader path. The vendor tree lives at vendor/hyprsaver/shaders/
@@ -841,7 +616,7 @@ hyprsaver_draw(ModeInfo *mi) {
     if (st->loc_u_resolution  >= 0) glUniform2f(st->loc_u_resolution,  (float)w, (float)h);
     if (st->loc_u_mouse       >= 0) glUniform2f(st->loc_u_mouse,       (float)w * 0.5f, (float)h * 0.5f);
     if (st->loc_u_frame       >= 0) glUniform1i(st->loc_u_frame,       (int)st->frame);
-    /* Scaling uniforms — fixed defaults; the brief says
+    /* Scaling uniforms — fixed defaults; the operator's brief says
      * "headless/screensaver context has no real value" for these. */
     if (st->loc_u_alpha       >= 0) glUniform1f(st->loc_u_alpha,       1.0f);
     if (st->loc_u_speed_scale >= 0) glUniform1f(st->loc_u_speed_scale, 1.0f);

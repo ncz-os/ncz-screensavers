@@ -99,7 +99,9 @@ int bhc_dump_reference(const BhspTable *t, FILE *fp);
 /* When no GLES3 header was reachable (the pure half's unit test), declare
  * the GL entry points the wrappers forward to with the same fixed-width
  * types the pure half uses. The test supplies the definitions. */
-#ifndef GL_VERSION_ES_CM_1_0
+/* Not with a GL header: a second declaration would drop its import attribute on
+ * Windows, where the calls must go through the import pointers (bh_gl_win32.c). */
+#if !defined(GL_ES_VERSION_2_0) && !defined(GL_VERSION_ES_CM_1_0)
 typedef BhcGLuint GLuint;
 typedef BhcGLint GLint;
 typedef BhcGLsizei GLsizei;

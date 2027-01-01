@@ -93,8 +93,8 @@ def test_emission_tags_and_mass_limits_preserve_display_context():
         assert [(field[0], field[3]) for field in fields] == [
             ("OBSERVED EMISSION", tag or "unverified"), ("EMISSION EPOCH", tag or "unverified"),
         ]
-    assert gen.fmt_mass({"lower_limit_msun": 12, "scope": "remnant"}) == "> 12 Msun (remnant)"
-    assert gen.fmt_mass({"upper_limit_msun": 8, "scope": "compact-object"}) == "< 8 Msun (compact object)"
+    assert gen.fmt_mass({"lower_limit_msun": 12, "scope": "remnant"}) == "> 12 Suns (remnant)"
+    assert gen.fmt_mass({"upper_limit_msun": 8, "scope": "compact-object"}) == "< 8 Suns (compact object)"
 
 
 def test_reviewed_mass_and_redshift_values_reach_the_data_panel():
@@ -105,11 +105,11 @@ def test_reviewed_mass_and_redshift_values_reach_the_data_panel():
     assert "10.054" in uhz1[1] and "10.061" in uhz1[1]
     assert uhz1[2] == "contested"
     ghz9 = {f[0]: f[1:] for f in gen.fields_for(objects["ghz9"])}["MASS"]
-    assert ghz9[0] == "48 (+48/-22) million Msun"
+    assert ghz9[0] == "48 (+48/-22) million Suns"
     assert "bolometric correction" in ghz9[1]
     assert (rows["ghz9"]["mass_lo_msun"], rows["ghz9"]["mass_hi_msun"]) == ("26000000", "96000000")
     assert gen.fmt_z(objects["gw231123"]["redshift"]) == "z = 0.40 (+0.27/-0.25)"
-    assert gen.fmt_mass(objects["gw230529"]["mass"]) == "3.60 (+0.80/-1.20) Msun (primary)"
+    assert gen.fmt_mass(objects["gw230529"]["mass"]) == "3.60 (+0.80/-1.20) Suns (primary)"
 
 
 def test_rejects_incomplete_or_conflicting_redshift_errors():
@@ -323,6 +323,7 @@ def test_withdrawn_source_does_not_establish_a_measurement():
     obj = copy.deepcopy(enr["objects"]["gaia-bh27"])
     obj["refs"] = ["ref-2612.05617"]
     obj["field_confidence"]["summary"] = "measured"
+    refs["ref-2612.05617"]["verify_note"] = "Temporarily withdrawn by its authors."
     assert any("withdrawn evidence" in p for p in _check("gaia-bh27", obj, objs, refs))
 
 
@@ -339,7 +340,7 @@ def test_reviewed_scopes_and_limits_reach_the_data_panel():
         "gw170608": "(remnant)",
     }.items():
         assert gen.fmt_mass(objects[oid]["mass"]).endswith(suffix)
-    assert gen.fmt_mass(objects["gs-1354"]["mass"]) == "> 7.34 Msun"
+    assert gen.fmt_mass(objects["gs-1354"]["mass"]) == "> 7.34 Suns"
     for oid, limit in {"cyg-x1": "0.9985", "grs-1915": "0.98"}.items():
         assert gen.fmt_spin(objects[oid]["spin"]) == "a/M > " + limit
     spin = next(f for f in gen.fields_for(objects["4u-1543"]) if f[0] == "SPIN")
@@ -362,7 +363,7 @@ def test_reviewed_historical_sources_and_prose():
     with (ROOT / "data/blackhole-sources.tsv").open(newline="") as f:
         primary = {r["key"]: r for r in csv.DictReader(f, delimiter="\t")}
     assert "ApJ 930, 9" in primary["src-arxiv-2201.13201"]["citation"]
-    assert "withdrawn" in gen.load_refs(ROOT / "data/blackhole-references.tsv")["ref-2612.05617"]
+    assert "not peer reviewed" in gen.load_refs(ROOT / "data/blackhole-references.tsv")["ref-2612.05617"]
 
 
 def test_spin_errors_allow_null_and_documented_statistical_excursions():
@@ -378,15 +379,15 @@ def test_spin_errors_allow_null_and_documented_statistical_excursions():
 def test_gaia_bh27_exposes_the_unreviewed_fit_and_keeps_withdrawal_context():
     rows, _, data = _data()
     gaia = data["objects"]["gaia-bh27"]
-    assert gaia["mass"]["best_msun"] == 9.19
-    assert gaia["distance"]["value_pc"] == 130.4
-    assert gaia["distance"]["refs"] == ["ref-zenodo-25084091"]
+    assert gaia["mass"]["best_msun"] == 8.9
+    assert gaia["distance"]["value_pc"] == 129.4
+    assert gaia["distance"]["refs"] == ["ref-2612.05617"]
     assert gaia["field_confidence"]["distance"] == "estimated"
-    assert "Mathur 2026" in rows["gaia-bh27"]["distance_method"]
-    assert gaia["mass"]["refs"] == ["ref-zenodo-25084091"]
+    assert "El-Badry" in rows["gaia-bh27"]["distance_method"]
+    assert gaia["mass"]["refs"] == ["ref-2612.05617"]
     assert gaia["field_confidence"]["mass"] == "estimated"
-    assert "temporarily withdrawn" in gaia["science_note"]
-    assert rows["gaia-bh27"]["mass_best_msun"] == "9.19"
+    assert "reposted on 2026-12-24" in gaia["science_note"]
+    assert rows["gaia-bh27"]["mass_best_msun"] == "8.9"
 
 
 def test_catalog_formats_and_audit_history_are_documented():

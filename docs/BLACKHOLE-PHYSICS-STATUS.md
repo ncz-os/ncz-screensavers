@@ -70,7 +70,7 @@ uses a width-to-height bound of 0.94 at about 33 M.
 Kerr mode covers the thin equatorial disk and sky. The display still
 uses prescribed emission, approximate jet chords and optional sky boost.
 The radio volume, thick flow, corona, explicit infall and nucleus
-components, tilted disks, explicit Voyager flight and other scenes keep
+components, tilted disks, an explicitly chosen flight plan and other scenes keep
 their previous ray paths. The atlas covers inward rays within about
 ±99 M on each celestial axis. Schwarzschild handles the rest.
 
@@ -189,11 +189,13 @@ term gives 0.17261 rad. The orbit test uses the exact quadrature at this radius.
 
 The tidal radius is `r_t = R (M_bh/m)^(1/3)` for a body of radius `R` and
 mass `m`. The horizon radius `r_s` grows linearly with black hole mass, so
-`r_t/r_s` falls as `M_bh^(-2/3)` for the same body. The model allows
-disruption outside the horizon when `r_t > r_s`. For a Sun-like star the
-Hills mass is of order 100 million solar masses. The Newtonian tidal radius
-and Schwarzschild horizon used here give about 114 million solar masses.
-Spin shifts the threshold and is omitted from this calculation.
+`r_t/r_s` falls as `M_bh^(-2/3)` for the same body. A parabolic orbit with its
+periapsis inside the marginally bound orbit (`2 r_s` without spin) plunges, so
+the model disrupts a body only when `r_t > 2 r_s`. For a Sun-like star the
+Newtonian tidal radius then gives a limit of about 40 million solar masses.
+Spin, orbit inclination, stellar structure and relativistic tides move the real
+limit (published estimates reach about 100 million solar masses and more for
+spinning holes) and are omitted from this calculation.
 
 The strain is `s = (M_bh/m)(R/r)^3`. Above unity, radial elongation grows
 with strain up to 12×. Each of the two transverse axes scales as the inverse
@@ -202,7 +204,7 @@ show slight deformation close to the horizon.
 
 The visuals are stylised. Stellar-mass holes produce more fragments, longer
 and thinner streams, and brighter disks. The intermediate regime has a
-returning stream. Below the Hills mass a supermassive hole produces a stream
+returning stream. Below that limit a supermassive hole produces a stream
 and a rising flare with a `t^(-5/3)` fallback tail. Above it the star
 plunges with zero tidal fragments and at most a short dim flash.
 The penetration factor `beta = r_t/r_p` sets the debris fraction, small

@@ -6,7 +6,7 @@
 #include <string.h>
 
 /* Simulation seconds per wall second at speed 1. Calibrated against the
- * real-time recording of three lamps (docs/
+ * operator-supplied real-time recording of three lamps (docs/
  * MAGMASIMPLEX-60S.md, "Real lamp vs simulation"): moving free masses there
  * rise at about 0.02 globe heights/s (median) and 0.05 (p90); the simulation
  * (tests/magmasimplex_calib.c) gives 0.0168 and 0.034 heights per simulated
@@ -100,6 +100,7 @@ static int draw_palette(uint32_t seed, int era) {
         const MsPaletteDef *d = ms_palette_def(i);
         /* Dye sets of the Flowerchild light show are not lamp pairings. */
         if (!strcmp(d->source, "light-show")) continue;
+        if (!strcmp(d->source, "holiday")) continue;
         if (!any && era_of(d) != era) continue;
         /* Weight: the sixties and the photos twice as likely as the rest. */
         if (era_of(d) != MS_ERA_1960S && strcmp(d->source, "photos") && u01(&s) < 0.5f) continue;
@@ -125,7 +126,7 @@ void ms_goo_cfg_resolve(MsGooConfig *c, uint32_t seed) {
     }
     if (c->material == MS_UNSET_I) {
         /* jelly (the glossy candy look) is never drawn: it is opt-in, by
-         * material=jelly or the candy-jelly scene. */
+         * material=jelly or the candy-jelly scene (operator, 2026-10-04). */
         static const float w[] = {0.70f, 0.30f, 0.0f};
         c->material = R ? pick(seed, 2, w, 3) : MS_MAT_MILKY;
     }
@@ -133,9 +134,9 @@ void ms_goo_cfg_resolve(MsGooConfig *c, uint32_t seed) {
     if (c->startup == MS_UNSET_I) c->startup = 0; /* explicit only: it is a scene of its own */
     if (c->cap == MS_UNSET_I) c->cap = R ? (urange(seed, 3, 0, 1) < 0.75f) : 1;
     if (c->kaleidoscope == MS_UNSET_I) {
-        /* Mirror sectors are opt-in, exactly like material=jelly: the maintainer
+        /* Mirror sectors are opt-in, exactly like material=jelly: the operator
          * wants realistic asymmetric lava-lamp goo by default, not a mirrored
-         * kaleidoscope light show. Reach it with
+         * kaleidoscope light show (operator, 2026-10-10). Reach it with
          * --kaleidoscope=2..12. */
         static const float w[] = {1.0f, 0.f, 0.f, 0.f};
         static const int k[] = {0, 4, 6, 8};
@@ -153,7 +154,7 @@ void ms_goo_cfg_resolve(MsGooConfig *c, uint32_t seed) {
     if (!FSET(c->chapter)) c->chapter = 1.f;
     if (c->chapter < 0.1f) c->chapter = 0.1f;
     if (!FSET(c->glitter_amount)) c->glitter_amount = 1.f;
-    /* Not drawn: the projector mask is a scene choice. */
+    /* Not drawn: the projector mask is a scene choice (operator, 2026-10-05). */
     if (c->projector_mask == MS_UNSET_I) c->projector_mask = MS_MASK_SOFT;
     if (c->overlay == MS_UNSET_I) c->overlay = MS_OVERLAY_OFF; /* scenes only */
     if (c->poster == MS_UNSET_I) c->poster = 0;

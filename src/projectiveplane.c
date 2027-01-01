@@ -243,7 +243,8 @@ static const char sccsid[] = "@(#)projectiveplane.c  1.1 14/01/03 xlockmore";
 
 #ifdef USE_GL
 
-#ifndef HAVE_JWXYZ
+/* The SDL build takes the keysyms from ncz_hack_shim.h. */
+#if !defined(HAVE_JWXYZ) && !defined(NCZ_SDL)
 # include <X11/keysym.h>
 #endif
 

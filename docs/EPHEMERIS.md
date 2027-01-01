@@ -1,6 +1,6 @@
 # Ephemeris
 
-`ephemeris_gles3` is a screensaver for NCZ-OS. It shows a matte print (charcoal and a little iron oxide on limestone) that slowly reworks itself. Every run is different, and nothing carries over from one run to the next.
+`ephemeris_gles3` is a screensaver for NCZ-OS. It shows a matte print (earth and mineral pigments on limestone) that slowly reworks itself. Every run is different, and nothing carries over from one run to the next.
 
 The design record is `docs/superpowers/specs/2026-09-25-ephemeris-chronicle.md`. This page describes what the program actually does.
 
@@ -10,6 +10,7 @@ The design record is `docs/superpowers/specs/2026-09-25-ephemeris-chronicle.md`.
 * **Workers** live on the CPU, 32 at a time by default. Each lives for a few seconds up to a minute, then its slot gets a new occupant. `spawn()` clears the slot first and fills it only from the run seed, the slot number and the slot's occupant count. A new worker therefore starts with nothing from the one before it.
 * **What a worker can see** is one small mip level of the surface, at most 32x32. It is read back a few times a second through a pixel pack buffer and a fence, so the read never stalls the GPU. That copy is blurred and a little late. Workers continue whatever structure they can make out in it, pushed by a slowly moving curl field. Each worker also remembers a short private trail of where it has been, and that trail is cleared with it.
 * **The evaluator** is a GPU pass. It compares each stroke with the real surface at full resolution and declines strokes that do not match what is actually there. It also declines some for no reason a worker could know. A declined stroke leaves nothing behind. The CPU never reads the evaluator's output.
+* **Pigments:** each worker is born with one pigment (charcoal, iron oxide, yellow ochre, ultramarine ash, green earth, madder, verdigris or burnt sienna), drawn from the run seed, its slot and its occupant count. A second texture keeps which pigment lies on top, so a new mark covers an old one opaquely. Coverage, weathering, lifting and the workers' view are unchanged and stay color-blind. The evaluator also refuses most work laid into an already crowded neighbourhood, so open stone survives a long run. `palette=charcoal` restores the first palette and its rules.
 * **Weathering:** each frame, some surface pixels lose one 8-bit step, chosen at random. Charcoal fades over about seven minutes and iron oxide over about twelve, so the print keeps changing.
 * **A new run** starts from a procedurally generated surface. It has washes, hatching and old contour lines, so it looks as if work has already happened on it, but none has.
 
@@ -20,6 +21,7 @@ Nothing on screen is text, a numeral or a glyph, and nothing flashes.
 | option | default | meaning |
 |---|---|---|
 | `composition` | `auto` | `masses`: three or four substantial masses with open space between them. `drawing`: one continuous drawing across the whole plate. `auto`: chosen per run |
+| `palette` | `pigments` | `pigments`: matte colors, newest on top, crowded ground refuses more. `charcoal`: charcoal and iron oxide only |
 | `tone` | `0.5` | Lightness of the limestone ground (0.25 to 0.85) |
 | `workers` | `32` | Number of concurrent workers (8 to 48) |
 | `pace` | `1` | Multiplier on worker speed and weathering |

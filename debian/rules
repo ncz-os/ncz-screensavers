@@ -11,16 +11,6 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 CARGO_HOME_DIR = $(CURDIR)/debian/cargo-home
 export CARGO_HOME = $(CARGO_HOME_DIR)
 
-# The console programs are built only when their sources are in the tree.
-# DH_OPTIONS is exported, so every dh command in every sequence leaves the two
-# packages out; they produce no .deb in that case.
-ifeq ($(wildcard tools/bh-console/rust),)
-export DH_OPTIONS = -Nncz-bh-console -Nncz-console-saver
-CONSOLE =
-else
-CONSOLE = yes
-endif
-
 %:
 	dh $@
 
@@ -37,7 +27,6 @@ override_dh_auto_configure:
 
 override_dh_auto_build:
 	dh_auto_build --builddirectory=debian/meson-build
-ifdef CONSOLE
 	$(cargo_home_config)
 	# The Rust console pieces (ncz-bh-console, ncz-console-saver) are built
 	# with cargo from the committed Cargo.lock against the Debian system
@@ -49,7 +38,6 @@ ifdef CONSOLE
 	cd tools/bh-console/saver && \
 		CARGO_TARGET_DIR=$(CURDIR)/debian/cargo-target \
 		cargo build --release --locked
-endif
 
 # Three binary packages: install everything into the engine package, move the
 # reference front end (script and desktop entry) into its own package, and
@@ -67,7 +55,6 @@ override_dh_auto_install:
 		debian/ncz-screensavers-gtk4-reference/usr/bin/
 	mv debian/ncz-screensavers/usr/share/applications/dev.ncz.screensaver.desktop \
 		debian/ncz-screensavers-gtk4-reference/usr/share/applications/
-ifdef CONSOLE
 	mkdir -p debian/ncz-bh-console/usr/bin
 	install -m 0755 debian/cargo-target/release/ncz-bh-console \
 		debian/ncz-bh-console/usr/bin/ncz-bh-console
@@ -85,7 +72,6 @@ ifdef CONSOLE
 		debian/ncz-console-saver/etc/ncz/console-saver.conf
 	install -m 0644 tools/bh-console/saver/README.md \
 		debian/ncz-console-saver/usr/share/doc/ncz-console-saver/README.md
-endif
 
 override_dh_auto_clean:
 	dh_auto_clean --builddirectory=debian/meson-build
@@ -101,7 +87,6 @@ override_dh_auto_test:
 	rm -f debian/presets.tsv
 	rm -f debian/hacks.check.tsv
 	dh_auto_test --builddirectory=debian/meson-build
-ifdef CONSOLE
 	$(cargo_home_config)
 	# The console saver's own tests: the idle state machine, the hotplug-aware
 	# evdev watch with socketpair fds, and the poll-rate regression test (a
@@ -109,7 +94,6 @@ ifdef CONSOLE
 	cd tools/bh-console/saver && \
 		CARGO_TARGET_DIR=$(CURDIR)/debian/cargo-target \
 		cargo test --locked
-endif
 
 override_dh_strip:
 	dh_strip --no-automatic-dbgsym

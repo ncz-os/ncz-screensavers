@@ -97,6 +97,17 @@ static inline BhGalaxyHost bhg_host(const bh_object *o)
         {"poniuaena",BHG_BURST,-1,0}, {"apm-08279",BHG_BURST,-1,0},
         {"s5-0014-81",BHG_E1,-1,.015f}, {"ton-618",BHG_E2,-1,.55f},
         {"j0529-4351",BHG_E2,-1,0}, {"smss-j2157",BHG_E2,-1,0},
+        /* Morphological types from RC3 and the discovery papers; the far
+         * quasars and galaxies use illustrative surrogates, as above. */
+        {"m81-star",BHG_SPIRAL,-1,0}, {"circinus-nucleus",BHG_SPIRAL,-1,0},
+        {"ngc-3115",BHG_S0,-1,0}, {"m84",BHG_E1,-1,0},
+        {"ngc-4649",BHG_E2,-1,0}, {"ngc-1600",BHG_E3,-1,0},
+        {"ngc-6166",BHG_ELLIPTICAL,-1,0}, {"abell-1201-bcg",BHG_ELLIPTICAL,-1,0},
+        {"abell-2261-bcg",BHG_ELLIPTICAL,-1,0}, {"cosmic-horseshoe",BHG_ELLIPTICAL,-1,0},
+        {"3c-279",BHG_E1,-1,0}, {"j0313-1806",BHG_BURST,-1,0},
+        {"ulas-j1342",BHG_BURST,-1,0}, {"j0100-2802",BHG_BURST,-1,0},
+        {"j1148-5251",BHG_BURST,-1,0}, {"gn-z11",BHG_MAGELLANIC,-1,0},
+        {"ceers-1019",BHG_MAGELLANIC,-1,0},
         /* Non-nuclear objects only enter the zoom by explicit selection. */
         {"lmc-x1",BHG_MAGELLANIC,-1,0}, {"lmc-x3",BHG_MAGELLANIC,-1,0},
         {"ic10-x1",BHG_BURST,-1,0}, {"m33-x7",BHG_FLOCCULENT,-1,0},

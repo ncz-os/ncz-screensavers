@@ -40,7 +40,7 @@ header):
 |---|---|---|
 | MIT (relicensed by permission) | 13 | bestill0-0..bestill5-0, darktransit, downfall, noxfire, polarnight, rigrekt, trizm, universeball |
 | MIT (original) | 3 | hexplasma, prococean, starnest |
-| CC0 / public domain | 14 | alienbeacon, batteredplanet, bubblecolors, driftclouds, elementalring, fluxcore, gimbalharmonics, goldenapollian, logarithmiccircles, neongravity-1, neontriangulator, protophore, skyline, topologica, trainmandala, truchetzoom |
+| CC0 / public domain | 18 | alienbeacon, batteredplanet, bubblecolors, driftclouds, elementalring, fluxcore, gimbalharmonics, goldenapollian, logarithmiccircles, neongravity-0, neongravity-1, neontriangulator, protophore, selfreflect, skyline, stardome, stripeytorus, topologica, trainmandala, truchetzoom |
 | CC BY 3.0 | 1 | synthwavecity (original shader by Jan Mróz, jaszunio15, under CC BY 3.0; adapted by 3w36zj6 and shipped here under the same terms — attribution required, commercial use allowed) |
 | Drift (3w36zj6 / drift public release) | 2 | bubblecolors (CC0-equivalent public release, see source), driftclouds (drift: "anyone and everyone who wishes to use this shader I give my permission to use it in any way that you choose. Credit would be nice but I won't insist on it.") |
 
@@ -122,7 +122,7 @@ from the output of a previous pass. With multi-pass disabled,
 single-pass shaders that sample `iChannelN` get our 1x1 RGBA8
 dummy black texture, not a previous-pass output. Of the 38
 vendored shaders, 4 reference `iChannel0`:
-`gimbalharmonics`, `protophore`, `skyline`.
+`gimbalharmonics`, `neongravity-0`, `protophore`, `skyline`.
 
 Per-shader observed behavior on NVIDIA RTX 2060:
 
@@ -131,6 +131,18 @@ Per-shader observed behavior on NVIDIA RTX 2060:
 | `gimbalharmonics` | `texture(iChannel0, rayDir)` for env map | Renders normally (uses iChannel0 sparingly, plus procedural cube map) | Functional with the 1x1 dummy |
 | `protophore` | Same as gimbalharmonics | Renders normally | Functional |
 | `skyline` | `texture(iChannel0, ref.xy)` for window reflections | Renders normally (the sky color path dominates; window reflections are a small fraction) | Functional |
+| `neongravity-0` | `fxaa(iChannel0, ...)` post-process | **Renders all-black** | The FXAA helper computes a gradient on the input texture; with a 1x1 zero input the gradient is identically zero, so the output is uniform black |
+
+`neongravity-0` is the only shader in the inventory whose
+rendering depends on the input texture being non-trivial. We
+**ship the binary** (it compiles, links, and runs without GL
+errors at gl_error=0x0), but the on-screen output is the
+uniform-black fallback. This is the same degradation any
+single-pass Shadertoy host would have without a multi-pass
+backbuffer; documenting it explicitly so a future port with
+multi-pass support can pick it up. **This is not an excluded
+shader** — it links and runs cleanly per the project's
+"ported-only-if-LINKS" rule (see PORTED.md header).
 
 Upstream's comment about the 1x1 limitation also explains why
 the other 3 shaders (gimbalharmonics/protophore/skyline) render

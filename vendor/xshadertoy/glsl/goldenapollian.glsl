@@ -60,6 +60,8 @@ vec2 toRect(vec2 p) {
   return vec2(p.x*cos(p.y), p.x*sin(p.y));
 }
 
+// From hg_sdf (https://mercury.sexy/hg_sdf/), MIT License,
+// Copyright (c) 2011-2021 Mercury Demogroup. NOTICES.md section 3.6.
 float modMirror1(inout float p, float size) {
   float halfsize = size*0.5;
   float c = floor((p + halfsize)/size);
@@ -95,6 +97,8 @@ float tanh_approx(float x) {
   return clamp(x*(27.0 + x2)/(27.0+9.0*x2), -1.0, 1.0);
 }
 
+// From Inigo Quilez (https://iquilezles.org/), MIT License,
+// Copyright (c) Inigo Quilez. NOTICES.md section 3.6.
 float pmin(float a, float b, float k) {
   float h = clamp(0.5+0.5*(b-a)/k, 0.0, 1.0);
   
@@ -105,6 +109,8 @@ float circle(vec2 p, float r) {
   return length(p) - r;
 }
 
+// From Inigo Quilez (https://iquilezles.org/), MIT License,
+// Copyright (c) Inigo Quilez. NOTICES.md section 3.6.
 float hex(vec2 p, float r) {
   const vec3 k = vec3(-sqrt(3.0)/2.0,1.0/2.0,sqrt(3.0)/3.0);
   p = p.yx;

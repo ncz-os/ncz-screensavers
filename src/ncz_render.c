@@ -197,6 +197,7 @@ void ncz_render_scale_init(NczRenderScale *c, double scale, double min_scale,
     c->full_max = max_scale;
     c->unlimited = 0.0;
     c->recent_ms = 0.0;
+    c->elapsed_ms = 0.0;
 }
 
 void ncz_render_scale_reserve(NczRenderScale *c, double comfort, double reserve_ms) {
@@ -229,8 +230,14 @@ double ncz_render_rest_ms(double busy_ms, double free_ms, double max_ms) {
 }
 
 #define NCZ_SCALE_SEVERE_AFTER 30UL
+#define NCZ_SCALE_SEVERE_AFTER_MS 4000.0
+#define NCZ_SCALE_WARMUP_MS 12000.0
 int ncz_render_scale_update(NczRenderScale *c, double dt_ms, unsigned long frame) {
     if (!c || !(dt_ms > 0.0) || !(c->target_ms > 0.0)) return 0;
+    /* Time as well as frames: at a few frames a second, counting frames alone
+     * waits far too long. One frame counts a second at most, so that a shader
+     * compile stall does not spend the grace. */
+    c->elapsed_ms += dt_ms < 1000.0 ? dt_ms : 1000.0;
     c->recent_ms = c->recent_ms > 0.0 ? c->recent_ms + NCZ_SCALE_ALPHA * (dt_ms - c->recent_ms) : dt_ms;
     /* Severe overload. The gentle controller below moves in frames: a warm-up
      * of warmup_frames (~120) and one step of at most 1/8 every
@@ -245,7 +252,8 @@ int ncz_render_scale_update(NczRenderScale *c, double dt_ms, unsigned long frame
      * only to dodge the first-frame shader compile. Milder overloads keep the
      * gentle stepping below. */
     if (dt_ms >= NCZ_SCALE_SEVERE * c->target_ms * NCZ_SCALE_SEVERE_TOL) {
-        if (++c->overload_streak >= 3 && frame > NCZ_SCALE_SEVERE_AFTER) {
+        if (++c->overload_streak >= 3 &&
+            (frame > NCZ_SCALE_SEVERE_AFTER || c->elapsed_ms >= NCZ_SCALE_SEVERE_AFTER_MS)) {
             double q = scale_quantise(c->scale / sqrt(dt_ms / scale_aim(c, dt_ms)));
             if (q < c->min_scale) q = c->min_scale;
             c->overload_streak = 0;
@@ -264,7 +272,7 @@ int ncz_render_scale_update(NczRenderScale *c, double dt_ms, unsigned long frame
     } else {
         c->overload_streak = 0;
     }
-    if (frame <= c->warmup_frames) return 0;
+    if (frame <= c->warmup_frames && c->elapsed_ms < NCZ_SCALE_WARMUP_MS) return 0;
     c->frame = frame;
     if (!c->have_sample) {
         c->smoothed_ms = dt_ms;

@@ -3,10 +3,10 @@ palette	enum	auto			auto,native,navy-cream,ink-bone,midnight-amber,deep-teal-pea
 palette-cycle	float	0	0	60		Palette cycle (min)	Minutes between slow cross-fades to another palette of the same family (interpolated in Oklab: lightness moves steadily from one palette to the other, never through grey). 0 = keep one palette.	Look	NCZ_XSHADERTOY_PHYSARUM_PALETTE_CYCLE
 speed	float	1	0.25	3		Speed	Time scale of every motion.	Motion	NCZ_XSHADERTOY_PHYSARUM_SPEED
 evolution	float	1	0	3		Evolution	Pace of the slow director: seeded keyframes about every minute that change structure over minutes. 0 holds the opening structure.	Motion	NCZ_XSHADERTOY_PHYSARUM_EVOLUTION
-density	float	0.5	0	1		Filament density	How much of the frame the forms cover. The director still thickens and thins them regionally over minutes.	Simulation	NCZ_XSHADERTOY_PHYSARUM_DENSITY
+density	float	0.5	0	1		Filament density	How much of the network is grown: thicker veins and more side branches. The director still thickens and thins them regionally over minutes.	Simulation	NCZ_XSHADERTOY_PHYSARUM_DENSITY
 fold	float	0.55	0	1		Stretch and fold	Amplitude of the shear flow that stretches and folds the forms. 0 = only the slow warp drift.	Simulation	NCZ_XSHADERTOY_PHYSARUM_FOLD
-scale	float	1	0.5	2		Form scale	Size of the forms; larger values give fewer, broader strokes.	Simulation	NCZ_XSHADERTOY_PHYSARUM_SCALE
-striation	float	0.65	0	1		Striation	Strength of the fine internal lines inside the strokes.	Look	NCZ_XSHADERTOY_PHYSARUM_STRIATION
+scale	float	1	0.5	2		Form scale	Size of the network; larger values give fewer, broader cells.	Simulation	NCZ_XSHADERTOY_PHYSARUM_SCALE
+striation	float	0.65	0	1		Streaming	Strength of the pulses of material that travel inside the veins.	Look	NCZ_XSHADERTOY_PHYSARUM_STRIATION
 flow	float	1	0	2		Flow rate	Speed of the flow relative to the global speed. 0 freezes the flow; the director's slow parameters (density, fold, heading) still reshape the forms over minutes.	Motion	NCZ_XSHADERTOY_PHYSARUM_FLOW
 depth-drift	float	0.3	0	1		Depth drift	How much faster the finer layers slide than the broad forms.	Motion	NCZ_XSHADERTOY_PHYSARUM_DEPTH_DRIFT
 vignette	float	0.25	0	1		Vignette	Darkening toward the corners.	Look	NCZ_XSHADERTOY_PHYSARUM_VIGNETTE

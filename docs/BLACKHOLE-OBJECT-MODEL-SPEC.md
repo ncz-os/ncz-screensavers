@@ -4,7 +4,7 @@ Status: draft for review, 2026-12-08. Nothing here is implemented yet.
 
 ## 1. Why
 
-Maintainer requirement (2026-12-08): the screensaver must have real educational value, not be only an
+Operator requirement (2026-12-08): the screensaver must have real educational value, not be only an
 interesting toy. Scientists, researchers, educators and students may read it. Different objects must
 look different, and what the HUD says must be defensible.
 
@@ -105,7 +105,7 @@ multiplier, and static paging for reduced motion. Objects without an about text 
 ## 8. Work breakdown
 
 1. Research audit: reconcile preset values with research files, fix drift, source gaps listed
-   (independent review).
+   (Hive, research lane, non-author review).
 2. Scale model and gates (engine, tests).
 3. Scene to object tie and object name in telemetry.
 4. Rotating HUD block and simulated clock.

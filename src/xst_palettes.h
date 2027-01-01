@@ -23,8 +23,8 @@
  * Tags (a shader's //@saver family= picks palettes with any matching tag):
  *   dark light mineral warm cool ink night water stone textile botanical aurora
  *
- * Provenance: set by eye for these savers (2026-09-29), several
- * derived from the lava-lamp pairings collected (cream-on-blue ->
+ * Provenance: set by eye for these savers (2026-09-29, LEAD 27), several
+ * derived from the lava-lamp pairings LEAD 25 collected (cream-on-blue ->
  * ultramarine-cream, lavender/cream -> aubergine-rose) with the liquid
  * darkened into a ground; the stone and marble grounds follow the named
  * stones (travertine, Carrara, Rosso Levanto, Verde Alpi, Nero Marquina).

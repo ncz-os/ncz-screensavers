@@ -63,7 +63,7 @@ HYPRSAVER_BIN="${HYPRSAVER_BIN:-$REPO_ROOT/build/hyprsaver/hyprsaver}"
 PIDDIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 PIDFILE="$PIDDIR/hyprsaver.pid"
 
-# Maintainer commands
+# Operator commands
 if [ "${1:-}" = "--quit" ]; then
     if [ -x "$HYPRSAVER_BIN" ]; then
         "$HYPRSAVER_BIN" --quit 2>/dev/null || true

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* test_magmasimplex_goo.c - headless gate for the magmasimplex wax bodies.
  *
- * The maintainer's requirement: several distinct blobs on screen at any time,
+ * The operator's requirement: several distinct blobs on screen at any time,
  * persisting over minutes, never collapsing into one mass or a wash. For
  * many seeds, the body budgets (12/20 single layer; 9/12 per layer with the
  * cap mass for the sixties views) and the aspects in use, run the cycle

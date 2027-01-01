@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 // hexlattice.glsl - an elastic lattice under traveling strain.
 //
 // What it is: a triangular strut lattice (three families of struts meeting at
@@ -23,7 +24,7 @@
 // layer (a second set of struts). Cost class L (a few analytic fields, about 2-6
 // noise evaluations per pixel) on every tier.
 //
-// Original work (2026-09-26, reworked 2026-09-29), MIT.
+// Original work (2026-09-26, reworked 2026-09-29 by LEAD 27), Apache-2.0.
 
 //@saver id=hexlattice version=2 family=dark+night|dark+ink|dark+cool director=75
 //@palette-native bg=#071a20 body=#5fb8c2 accent=#d8fbff accent2=#e0b070

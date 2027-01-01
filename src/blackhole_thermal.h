@@ -71,6 +71,24 @@ static inline double bh_thermal_luma(double kelvin,const float rgb[BH_THERMAL_SI
     return y;
 }
 #define BH_THERMAL_TARGET .30
+/* The thermal palette is color-coded temperature, not the color an eye would
+ * see: deep red for the coolest gas, then orange, white, and blue-white for the
+ * hottest inner gas, over the ray marcher's own range of temperatures. The
+ * brightness still follows the Planck spectrum; the shader carries the same
+ * five colors (thermalCode). */
+#define BH_THERMAL_STOP_COLD 1800.
+#define BH_THERMAL_STOP_HOT 6500.
+static const double BH_THERMAL_CODE[5][3] = {   /* linear light */
+    {.30, .004, .002}, {.72, .045, .002}, {1., .30, .01}, {1., .90, .74}, {.46, .64, 1.},
+};
+/* Five linear stops for the cell renderers, outer disk to inner rim. */
+static inline void bh_thermal_stops(float stop[5][3]) {
+    for(int i=0;i<5;i++) {
+        const double *c=BH_THERMAL_CODE[i];
+        double scale=(.25+.75*i/4.)/fmax(c[0],fmax(c[1],c[2]));
+        for(int k=0;k<3;k++)stop[i][k]=(float)(c[k]*scale);
+    }
+}
 #define BH_THERMAL_MAX_GAIN 92.
 static inline float bh_thermal_exposure(double kelvin,const float rgb[BH_THERMAL_SIZE][3]) {
     double y=bh_thermal_luma(kelvin,rgb);

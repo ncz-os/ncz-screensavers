@@ -36,7 +36,7 @@ static int init(void)
     static const char *fs = "#version 300 es\n"
         "precision mediump float;\n"
         "in vec2 uv;uniform sampler2D img;out vec4 o;\n"
-        "void main(){o=vec4(texture(img,uv).rgb,1.0);}\n";
+        "void main(){o=texture(img,uv);}\n";
     GLuint v = shader(GL_VERTEX_SHADER, vs), f = shader(GL_FRAGMENT_SHADER, fs);
     if (!v || !f) return 0;
     prog = glCreateProgram();
@@ -54,11 +54,15 @@ static int init(void)
     return 1;
 }
 
-void bhdg_present(const unsigned char *rgba, int w, int h, int vp_w, int vp_h, int upload)
+static void present(const unsigned char *rgba, int w, int h, int x, int y, int vp_w, int vp_h, int upload, int blend)
 {
     if (!init() || !rgba || w < 1 || h < 1) return;
-    glViewport(0, 0, vp_w, vp_h);
-    glDisable(GL_BLEND);
+    glViewport(x, y, vp_w, vp_h);
+    if (blend) { /* premultiplied alpha */
+        glEnable(GL_BLEND);
+        glBlendEquation(GL_FUNC_ADD);
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    } else glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_SCISSOR_TEST);
     glActiveTexture(GL_TEXTURE0);
@@ -85,6 +89,17 @@ void bhdg_present(const unsigned char *rgba, int w, int h, int vp_w, int vp_h, i
     glBindVertexArray(vao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
+    glDisable(GL_BLEND);
+}
+
+void bhdg_present(const unsigned char *rgba, int w, int h, int vp_w, int vp_h, int upload)
+{
+    present(rgba, w, h, 0, 0, vp_w, vp_h, upload, 0);
+}
+
+void bhdg_present_at(const unsigned char *rgba, int w, int h, int x, int y, int out_h, int upload, int blend)
+{
+    present(rgba, w, h, x, out_h - y - h, w, h, upload, blend);
 }
 
 void bhdg_release(void)
@@ -100,5 +115,7 @@ void bhdg_release(void)
 #else
 void bhdg_present(const unsigned char *rgba, int w, int h, int vp_w, int vp_h, int upload)
 { (void)rgba; (void)w; (void)h; (void)vp_w; (void)vp_h; (void)upload; }
+void bhdg_present_at(const unsigned char *rgba, int w, int h, int x, int y, int out_h, int upload, int blend)
+{ (void)rgba; (void)w; (void)h; (void)x; (void)y; (void)out_h; (void)upload; (void)blend; }
 void bhdg_release(void) {}
 #endif

@@ -25,9 +25,9 @@ static void check(const char *name, int ok) {
 
 static void job(hh_job *j, int i, const char *status) {
     static const char *const hosts[] = {"workshop-a", "workshop-b", "lab", "big-builder"};
-    static const char *const repos[] = {"ncz-screensavers", "app-etl", "installer", "app-ops"};
+    static const char *const repos[] = {"ncz-screensavers", "etlantis", "installer", "fleet-ops"};
     static const char *const branches[] = {
-        "hv/hive-saver", "main", "hv/a-rather-long-branch-name-for-one-row-r2"};
+        "hv/la-hive-saver-20261219", "main", "hv/a-rather-long-branch-name-for-one-row-20261218-r2"};
     static const char *const models[] = {"deepseek-flash", "vendor/a-large-model-550b", "m3"};
     memset(j, 0, sizeof *j);
     snprintf(j->short_id, sizeof j->short_id, "01a2%04d", i);

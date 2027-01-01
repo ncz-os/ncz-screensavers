@@ -222,7 +222,11 @@ def function(src, name, arg="a"):
     when the body never dereferences one.
     """
     masked = _mask(src)
-    start = src.index("static void " + name + "(")
+    needle = "static void " + name + "("
+    start = src.index(needle)
+    # Skip forward declarations; the body belongs to the definition.
+    while re.match(r"[^(){};]*\)\s*;", masked[start + len(needle) :]):
+        start = src.index(needle, start + 1)
     open_paren = src.index("(", start)
     depth = 0
     close_paren = -1
@@ -635,6 +639,7 @@ def test_shutdown_dispatch(tmp_path):
 #include <pthread.h>
 #include <time.h>
 #define BHSP_TRIAL_N 30
+#include "@KERR_AUTO@"
 typedef unsigned GLuint;
 typedef int GLint;
 typedef unsigned GLenum;
@@ -650,15 +655,18 @@ typedef struct {char _opaque[64];} BhFlight;
 typedef struct {char _opaque[64];} BhProbe;
 typedef struct {char _opaque[64];} BhSceneFrame;
 typedef struct {char _opaque[32];} BhGalaxyHost;
+typedef struct {int shape, arms; float scale, pitch;} BhGalaxyGeometry;
 typedef struct {char _opaque[64];} BhiPopulation;
 typedef struct {char _opaque[16];} BhiClusterStar;
 typedef struct {char _opaque[64];} BhiBody;
 typedef struct {char _opaque[128];} BhPacerState;
 typedef struct {char _opaque[512];} BhPost;
 typedef struct {bool ready;} BhVoxelScene;
+typedef struct {char _opaque[128];} BhTour;
+typedef struct {char _opaque[128];} BhTourCamera;
 #define BHI_LINE_MAX 48
 #define BH_THERMAL_SIZE 1024
-"""
+""".replace("@KERR_AUTO@", str(ROOT / "src/bh_kerr_auto.h"))
     trial = re.search(r"^#define BHSP_TRIAL_N .*$", (ROOT / "src/bh_specialize.h").read_text(), re.MULTILINE)
     pre += trial.group(0) + "\n"
     pre += state_def + "\n"
@@ -667,9 +675,8 @@ static int current=1, calls=0, terminated=0, joined=0, voxel_freed=0, cells_free
 static void dispatch(void){assert(current && !terminated);calls++;}
 static void bh_cells_free(void){dispatch();cells_freed++;}
 static void bh_voxel_free(BhVoxelScene *voxel){
- assert(voxel->ready);
- dispatch();
- voxel_freed++;
+ dispatch();   /* the second, comparison scene is freed too, set up or not */
+ if(voxel->ready)voxel_freed++;
 }
 static void *bake(void *arg){
  State *s=arg;
@@ -696,6 +703,9 @@ static int join_bake(pthread_t worker,void **result){
 #define glDeleteTextures(n,x) dispatch()
 #define glDeleteBuffers(n,x) dispatch()
 #define bho_release() dispatch()
+#define bh_hud_release() dispatch()
+#define bh_sample_release(q,n) dispatch()
+#define bh_film_free() dispatch()
 #define bh_bench_frame(w,h) dispatch()
 #define bhsp_learner_free(l) ((void)0)
 #define bhsp_table_free(t) ((void)0)

@@ -323,8 +323,11 @@ void bh_heat_update(BhHeatControl *c, BhHeatReading r, double now,
         /* Missing readings keep the current limits and break the cool streak. */
         c->cool_since = -1.0;
     }
-    if (r.level < BHT_HOT) c->hot_since = -1.0;
-    else if (c->hot_since < 0.0) c->hot_since = now;
+    /* A hot reading starts the timer and the held level keeps it: the limits
+     * applied at "hot" cool the part within seconds, long before the voxel
+     * switch is due. A lost sensor or a released level stops it. */
+    if (r.level == BHT_UNKNOWN || c->level < BHT_HOT) c->hot_since = -1.0;
+    else if (r.level >= BHT_HOT && c->hot_since < 0.0) c->hot_since = now;
     if (allow_voxel && (known_hot || (c->hot_since >= 0.0 && now - c->hot_since >= 15.0)))
         c->voxel = 1;
 }

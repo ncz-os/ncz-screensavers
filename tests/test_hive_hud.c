@@ -38,9 +38,9 @@ static void fixture(hh_fields *f) {
     f->completed = 41;
     f->njobs = 4;
     const char *ids[4] = {"01a28fad", "01a28fbc", "01a28fc1", "01a28fd0"};
-    const char *repos[4] = {"ncz-screensavers", "ncz-screensavers", "app-orchestrator", "app-bus"};
-    const char *branches[4] = {"hv/hive-saver-20261219", "hv/hive-saver-20261219",
-                               "hv/queue-fix", "main"};
+    const char *repos[4] = {"ncz-screensavers", "ncz-screensavers", "hive-orchestrator", "hive-bus"};
+    const char *branches[4] = {"hv/la-hive-saver-20261219", "hv/la-hive-saver-20261219",
+                               "hv/la-queue-fix", "main"};
     const char *models[4] = {"deepseek", "deepseek", "deepseek", "deepseek"};
     long el[4] = {0, 95, 600, 3725};
     for (int i = 0; i < 4; i++) {
@@ -104,7 +104,7 @@ static void check_frame(int w, int h) {
     snprintf(name, sizeof name, "%dx%d holds every section", w, h);
     check(name, all);
     snprintf(name, sizeof name, "%dx%d job row fields", w, h);
-    check(name, ROW(find(&l, HH_Q_JOBS), "running", "ncz-screensavers", "hv/hive-saver",
+    check(name, ROW(find(&l, HH_Q_JOBS), "running", "ncz-screensavers", "hv/la-hive-saver",
                     "deepseek", "1:35") > 0);
 }
 

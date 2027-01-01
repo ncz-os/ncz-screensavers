@@ -6,6 +6,8 @@
 #   kind<TAB>name<TAB>value
 # kind scene-cost: milliseconds per million pixels on an Apple M1 Max (measured
 # in a 1920x1080 window; frame time follows the pixel count for every scene).
+# The cells-only scenes (pulsar, magnetar, the binaries, the bursts) cost hardly
+# follows the pixel count; they carry the value of the lightest scene.
 # kind gpu-score: approximate FP32 throughput relative to an M1 Max (10.4
 # TFLOPS), from the vendors' published specifications, reduced for dual-issue
 # parts (Ampere, Ada, Blackwell, RDNA 3 and 4). Unlisted GPUs score 0 and keep
@@ -14,13 +16,28 @@
 # A test (tests/test_blackhole_render_budget_tables.py) fails when this file
 # and the tables in src/gles3_blackhole.c differ, or when the feed carries a
 # copy of its own.
+# birth-collapse and birth-neutron are scaled from tidal-disruption as measured
+# side by side on a Radeon 780M; they have not been timed on an M1 Max yet.
 scene-cost	single	12.0
+scene-cost	pulsar	12.0
+scene-cost	magnetar	12.0
 scene-cost	galaxy-zoom	30.0
 scene-cost	quasar	40.0
+scene-cost	wormhole	30.0
 scene-cost	merger	81.0
 scene-cost	binary	91.0
+scene-cost	birth-collapse	96.0
 scene-cost	tidal-disruption	100.0
 scene-cost	three-body	107.0
+scene-cost	xray-binary	12.0
+scene-cost	precessing-jets	12.0
+scene-cost	colliding-winds	12.0
+scene-cost	birth-neutron	110.0
+scene-cost	supernova-remnant	12.0
+scene-cost	type-ia	12.0
+scene-cost	core-collapse	12.0
+scene-cost	grb	12.0
+scene-cost	grb-far	12.0
 gpu-score	llvmpipe	0.01
 gpu-score	softpipe	0.005
 gpu-score	lavapipe	0.01
@@ -41,6 +58,16 @@ gpu-score	M1	0.25
 gpu-score	M2	0.35
 gpu-score	M3	0.4
 gpu-score	M4	0.43
+gpu-score	Apple A20	0.24
+gpu-score	Apple A19	0.2
+gpu-score	Apple A18	0.17
+gpu-score	Apple A17	0.17
+gpu-score	Apple A16	0.14
+gpu-score	Apple A15	0.12
+gpu-score	Apple A14	0.08
+gpu-score	Apple A13	0.07
+gpu-score	Apple A12	0.06
+gpu-score	Apple A10	0.03
 gpu-score	RTX 5090	7
 gpu-score	RTX 5080	3.8
 gpu-score	RTX 5070 Ti	3

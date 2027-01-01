@@ -4,7 +4,12 @@
 /* Which renderer draws Black Hole: the ray marcher or the cell (voxel)
  * renderer. The setting is auto, alternate, raymarch or voxel.
  *
- *   auto      ray marcher, until it cannot hold BHE_SLOW_MS at its lowest
+ *   auto      the cells on every GPU (BHE_AUTO_CELLS), unless kerr=on. On
+ *             Windows and Linux the ray marcher is built beside the saver
+ *             meanwhile, so that choosing it later starts at once. The ray
+ *             marcher stands in only when the cells cannot be drawn.
+ *   alternate takes turns on every system: ray marcher until it cannot
+ *             hold BHE_SLOW_MS at its lowest
  *             quality for BHE_SLOW_FOR seconds, or until the thermal control
  *             asks for the cool renderer. Then the cells, for at least the
  *             dwell time. It returns to the ray marcher only when the
@@ -12,18 +17,9 @@
  *             The cells must earn a frame-rate switch: when they turn out
  *             no faster than the ray marcher was in that scene on this
  *             GPU, it goes back and that scene is not switched again.
- *             On a fast system the two take turns instead: each scene
- *             change goes to the other renderer. Fast means that the caller
- *             vouches for the GPU (capable) and that a ray-marched scene
- *             held BHE_FAST_MS, with no switch for frame rate or heat.
- *             On weak graphics built into a processor, and on software and
- *             virtual GPUs (bh_gpu_is_weak_igpu), auto always draws the cells
- *             (BHE_AUTO_CELLS). The ray marcher stands in only when the
- *             cells cannot be drawn.
  *             When the ray marcher cannot be built, or takes too long to, the
  *             cells draw for the rest of the session in every mode
  *             (bh_engine_no_ray). The setting is not changed.
- *   alternate takes turns on every system, under the same protections.
  *   raymarch  never leaves the ray marcher for frame rate. Heat still
  *             moves it to the cells while thermal protection is on.
  *   voxel     always the cells.
@@ -44,8 +40,9 @@ typedef enum {
     BHE_WHY_HELD,    /* an earlier switch is still inside its dwell */
     BHE_WHY_COOL,    /* back on the ray marcher after a switch */
     BHE_WHY_TURN,    /* the renderers take turns */
-    BHE_WHY_GPU,     /* auto on a GPU that always gets the cells */
-    BHE_WHY_BUILD    /* there is no ray marcher to go to in this session */
+    BHE_WHY_GPU,     /* auto: the cells */
+    BHE_WHY_BUILD,   /* there is no ray marcher to go to in this session */
+    BHE_WHY_WAIT     /* the ray marcher is still being built beside the saver */
 } BhEngineWhy;
 
 #if defined(__APPLE__) && defined(NCZ_SDL)
@@ -63,7 +60,7 @@ typedef enum {
 #define BHE_STRIKES_MAX 4
 #define BHE_GAIN .8          /* the cells must take at most this share of the frame time */
 #define BHE_GAIN_AFTER 20.   /* seconds on the cells before that is judged */
-#define BHE_SCENES 16
+#define BHE_SCENES 32   /* one bit each in no_gain */
 
 typedef struct {
     BhEngineMode mode;
@@ -82,11 +79,12 @@ typedef struct {
     int capable;        /* the caller rates this GPU as fast enough to take turns */
     int ray;            /* this scene was ray marched and timed */
     int fast;           /* a ray-marched scene held BHE_FAST_MS */
+    int known_hot;      /* this model runs hot: auto and alternate keep the cells */
 } BhEngine;
 
 static inline const char *bh_engine_why(BhEngineWhy why)
 {
-    static const char *const names[] = {"start", "setting", "heat", "frame rate", "dwell", "cool", "alternate", "gpu", "no ray marcher"};
+    static const char *const names[] = {"start", "setting", "heat", "frame rate", "dwell", "cool", "alternate", "default", "no ray marcher", "ray marcher not ready"};
     return names[why];
 }
 
@@ -106,11 +104,11 @@ static inline BhEngineMode bh_engine_mode(const char *name)
 
 /* What auto means here (docs/BLACKHOLE-ENGINE-DEFAULTS.md): a named engine
  * wins, then ray-traced spin (kerr=on), which only the ray marcher has, then
- * the GPU. */
-static inline BhEngineMode bh_engine_mode_for(BhEngineMode mode, int kerr_on, int weak_igpu)
+ * the cells. */
+static inline BhEngineMode bh_engine_mode_for(BhEngineMode mode, int kerr_on)
 {
     if (mode != BHE_AUTO) return mode;
-    return kerr_on ? BHE_RAYMARCH : weak_igpu ? BHE_AUTO_CELLS : BHE_AUTO;
+    return kerr_on ? BHE_RAYMARCH : BHE_AUTO_CELLS;
 }
 
 /* Modes that never leave the cells. */
@@ -130,9 +128,17 @@ static inline void bh_engine_no_ray(BhEngine *e, double now)
     e->ray = e->fast = 0;
 }
 
+/* The ray marcher is being built beside the saver: the cells now, and the next
+ * process decides again. */
+static inline void bh_engine_wait_ray(BhEngine *e, double now)
+{
+    bh_engine_no_ray(e, now);
+    e->why = BHE_WHY_WAIT;
+}
+
 static inline int bh_engine_has_no_ray(const BhEngine *e)
 {
-    return e->voxel && e->why == BHE_WHY_BUILD;
+    return e->voxel && (e->why == BHE_WHY_BUILD || e->why == BHE_WHY_WAIT);
 }
 
 /* Seconds the cells are kept after a switch: doubled by every strike after the first. */
@@ -152,6 +158,8 @@ static inline void bh_engine_start(BhEngine *e, BhEngineMode mode, const BhEngin
 {
     memset(e, 0, sizeof *e);
     e->mode = mode;
+    /* Waiting for a build says nothing about the next process. */
+    if (carried && carried->why == BHE_WHY_WAIT) carried = NULL;
     e->since = now;
     e->slow_since = e->cool_since = -1.;
     if (bh_engine_only_cells(mode)) {
@@ -164,7 +172,8 @@ static inline void bh_engine_start(BhEngine *e, BhEngineMode mode, const BhEngin
         bh_engine_no_ray(e, now - carried->since - age);
         return;
     }
-    if (mode != BHE_RAYMARCH && known_hot && !carried) { e->voxel = 1; e->why = BHE_WHY_HEAT; return; }
+    e->known_hot = known_hot && mode != BHE_RAYMARCH;
+    if (e->known_hot) { e->voxel = 1; e->why = BHE_WHY_HEAT; return; }
     if (carried && mode != BHE_RAYMARCH && (level == BHT_NOMINAL || level == BHT_UNKNOWN)) {
         e->fast = carried->fast && !carried->strikes;
         if (carried->voxel && carried->why == BHE_WHY_TURN) { e->why = BHE_WHY_TURN; return; }
@@ -270,7 +279,7 @@ static inline int bh_engine_paced_frame(BhEngine *e, double now, double frame_ms
  * this one, when it never changes). */
 static inline int bh_engine_return(BhEngine *e, double now, BhHeat level, int boundary)
 {
-    if (!e->voxel || bh_engine_only_cells(e->mode) || bh_engine_has_no_ray(e) || e->why == BHE_WHY_SETTING || e->why == BHE_WHY_TURN) return 0;
+    if (!e->voxel || e->known_hot || bh_engine_only_cells(e->mode) || bh_engine_has_no_ray(e) || e->why == BHE_WHY_SETTING || e->why == BHE_WHY_TURN) return 0;
     /* Cells that were no faster give the scene back at once. */
     if (e->why == BHE_WHY_SLOW && !bh_engine_gains(e)) return 1;
     int cool = level == BHT_NOMINAL || (e->why != BHE_WHY_HEAT && level == BHT_UNKNOWN);
@@ -312,7 +321,7 @@ static inline int bh_engine_load(BhEngine *e, const char *text)
     if (!text[strspn(text, " \t\r\n")]) { e->voxel = 1; e->why = BHE_WHY_HEAT; return 1; }
     int cool = -1, turns = 0;
     int n = sscanf(text, "%d %d %d %lf %u %d %d", &voxel, &why, &strikes, &spent, &no_gain, &cool, &turns);
-    if (n < 4 || (voxel != 0 && voxel != 1) || why < 0 || why > BHE_WHY_BUILD ||
+    if (n < 4 || (voxel != 0 && voxel != 1) || why < 0 || why > BHE_WHY_WAIT ||
         strikes < 0 || !isfinite(spent) || spent < 0. || turns < 0 || turns > 3 || (n >= 6 && (cool < 0 || cool > BHE_COOL_FOR))) return 0;
     e->cool_credit = cool; /* -1 for older four/five-field records */
     e->voxel = voxel != 0;

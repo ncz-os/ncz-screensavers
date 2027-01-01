@@ -42,7 +42,9 @@ Comment: The ported shaders declare their own licence identifier in their
  of the author. The CC0 shaders neontriangulator and neongravity-1 embedded
  helper snippets marked "License: Unknown"; in 0.8.9 those helpers were
  replaced with an Inigo Quilez MIT hash and an in-house filmic tone curve, so
- no unknown-licence snippet remains.
+ no unknown-licence snippet remains. In stardome, selfreflect and
+ stripeytorus the non-commercial and unknown-licence helpers were replaced
+ by NCZ code; see NOTICES.md.
 
 Files: vendor/xshadertoy/glsl/attractor.glsl
  vendor/xshadertoy/glsl/aurora.glsl
@@ -50,6 +52,7 @@ Files: vendor/xshadertoy/glsl/attractor.glsl
  vendor/xshadertoy/glsl/caustictidepool.glsl
  vendor/xshadertoy/glsl/cellmosaic.glsl
  vendor/xshadertoy/glsl/chitin.glsl
+ vendor/xshadertoy/glsl/hexlattice.glsl
  vendor/xshadertoy/glsl/iridescence.glsl
  vendor/xshadertoy/glsl/leviathan.glsl
  vendor/xshadertoy/glsl/marble.glsl
@@ -64,6 +67,16 @@ Copyright: 2026 Jason Perlow and contributors
 License: Apache-2.0
 Comment: Original NCZ work. neonhorizon credits the period prior art
  "Synthwave City" by Jan Mroz (jaszunio15), 2019, CC-BY-3.0, without copying.
+
+Files: vendor/hyprsaver/shaders/starfield.frag
+Copyright: 2026 Jason Perlow and contributors
+License: Apache-2.0
+
+Files: vendor/hyprsaver/shaders/marble.frag
+Copyright: 2026 Mara Vexa
+ 2011 Ashima Arts
+ 2011-2016 Stefan Gustavson
+License: MIT
 
 Files: src/hypertorus.c src/klein.c src/projectiveplane.c
  src/glsl-utils.c src/glsl-utils.h

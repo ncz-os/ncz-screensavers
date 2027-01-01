@@ -3,10 +3,6 @@ Copyright 2026 Jason Perlow and contributors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-The Linux version is fully open source. For the macOS, Windows, iOS and Android
-ports, the engine and visualizations in this repository are open source; the
-apps' user interface is not, and is not part of this repository.
-
 The Apache-2.0 grant covers the original NCZ-authored code in this
 repository: the Wayland/EGL/GLES3 harness, the launcher, the idle timer, the
 Singularity plugin, the development tools and tests, and the original
@@ -21,8 +17,9 @@ NOTICES.md and debian/copyright, which are installed under
 
 - Black Hole: port of Adriwin06/black-hole, Copyright 2015 Otto Seiskari,
   Copyright 2026 Adriwin (MIT). Full text: vendor/blackhole-LICENSE.txt.
-- hyprsaver: 30 shaders, Copyright 2026 Mara Vexa (MIT). Full text:
-  vendor/hyprsaver/LICENSE.
+- hyprsaver: 29 shaders, Copyright 2026 Mara Vexa (MIT). Full text:
+  vendor/hyprsaver/LICENSE. The starfield shader in that directory is an
+  NCZ original (Apache-2.0).
 - xshadertoy: shaders ported from xscreensaver 6.16, each retaining its
   per-file Title/Author/URL/Date/licence header (MIT, CC0-1.0 or CC-BY-3.0).
 - xscreensaver classics: Copyright 1988-2025 Jamie Zawinski and

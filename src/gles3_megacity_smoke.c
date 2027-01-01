@@ -684,6 +684,10 @@ int main(int argc, char **argv) {
     if (ie != 0) { ncz_opts_free(&opts); free(cli_dup); return 3; }
 
     char shader_path[1024];
+    /* The shader lives in the source tree. The build dir may sit outside the
+     * checkout, so the relative candidates alone are not enough: NCZ_SOURCE_ROOT
+     * (meson passes it) names the tree the shader came from. */
+    const char *root = getenv("NCZ_SOURCE_ROOT");
     const char *candidates[] = {
         "vendor/megacity/megacity.glsl",
         "../vendor/megacity/megacity.glsl",
@@ -692,7 +696,17 @@ int main(int argc, char **argv) {
         NULL
     };
     int found = 0;
-    for (int i = 0; candidates[i]; i++) {
+    if (root && *root) {
+        char candidate[1024];
+        snprintf(candidate, sizeof candidate, "%s/vendor/megacity/megacity.glsl", root);
+        FILE *ft = fopen(candidate, "rb");
+        if (ft) {
+            fclose(ft);
+            snprintf(shader_path, sizeof shader_path, "%s", candidate);
+            found = 1;
+        }
+    }
+    for (int i = 0; !found && candidates[i]; i++) {
         FILE *ft = fopen(candidates[i], "rb");
         if (!ft) continue;
         fclose(ft);

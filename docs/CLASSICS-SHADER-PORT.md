@@ -9,7 +9,7 @@ projectiveplane) were already GLSL with retained buffers upstream and are kept a
 
 Binary names, hack ids, `HACK_TABLE` symbols and packaging are unchanged (`<hack>_gles3`).
 The GL1 immediate-mode builds (`<hack>_legacy_gles3`) and the `-Dlegacy-classics` option were retired
-after the review round (project decision); the tables below keep their numbers as the
+after the review round (operator decision 2026-09-29); the tables below keep their numbers as the
 historical baseline. The old GL1 sources stay in the tree because the xscreensaver-shim `_demo` build
 (dev only, not shipped) and other hacks still use them; see "Retiring the GL1 layer".
 
@@ -170,6 +170,37 @@ Not ported (upstream GLSL): hypertorus 60 / 16.8, klein 60 / 16.8, projectivepla
 * Every recorded batch replays as a full flush (index-buffer create/delete per QUADS): the
   reason cubestorm, gibson, geodesic and crackberg were CPU-bound.
 
+## Copyright text for debian/copyright
+
+```
+Files: src/classics_shader/cs_voronoi.c src/classics_shader/cs_gravitywell.c
+ src/classics_shader/cs_hexstrut.c src/classics_shader/cs_cubestorm.c
+ src/classics_shader/cs_cityflow.c src/classics_shader/cs_geodesic.c
+ src/classics_shader/cs_gibson.c
+Copyright: 2003-2025 Jamie Zawinski <jwz@jwz.org>
+           2026 Jason Perlow <jperlow@gmail.com> (shader-engine port)
+License: xscreensaver and GPL-2+
+Comment: Ports of the xscreensaver hacks of the same names; the simulation follows
+ the original and keeps its permission notice. The GLES3 glue is GPL-2+.
+
+Files: src/classics_shader/cs_crackberg.c
+Copyright: 2005 Matus Telgarsky <catachresis@cmu.edu>
+           2026 Jason Perlow <jperlow@gmail.com> (shader-engine port)
+License: xscreensaver and GPL-2+
+Comment: The terrain generator, morph state machine, visibility walk and camera are
+ the unmodified upstream code; only the rendering is replaced.
+
+Files: src/classics_shader/cs_noof.c
+Copyright: 2004-2018 Bill Torzewski <billt@worksitez.com>
+           (ported to xscreensaver by Jamie Zawinski, 2004)
+           2026 Jason Perlow <jperlow@gmail.com> (shader-engine port)
+License: xscreensaver and GPL-2+
+
+Files: src/classics_shader/cs_common.h src/classics_shader/cs_post.h
+Copyright: 2026 Jason Perlow <jperlow@gmail.com>
+License: GPL-2+
+```
+
 ## Gates
 
 `--dump-schema` works without a display; every port passes the frame checks of the harness (not
@@ -180,6 +211,22 @@ software-renderer guard applies unchanged (verified on O6N: llvmpipe refused wit
 compositor's EGL environment is used). No port reads back pixels in its loop, all programs are
 compiled in `init`, and geometry buffers are only written through `glBufferSubData` rings.
 
+## Review record (first round)
+
+An LLM reviewer (no tools, one file per prompt) reviewed every file. Findings were checked
+against the source; fixed: sampler precision in the shared shader head, scissor state and FBO
+completeness re-check after resize in `cs_post.h`, guarded block index and star program in
+voronoi, an off-by-one segment that drew one foot-circle arc twice in gravitywell, a leaked mesh
+on a failed program build in cubestorm, a degenerate-bounds divide in cityflow. Refuted (with
+reason): "apex depth inverted" and "cone scaled in pixel space" in voronoi (glOrtho(0,1,1,0,-1,1)
+maps the apex to the near plane and the original scales the cone to 10 in the same normalized
+space), "option key aa" (the macro registers `antialias`), "NPOT textures with REPEAT and mipmaps
+are incomplete" and "body VAO needs a divisor" in gibson (ES 3.0 allows NPOT mipmapped repeat
+textures, and the body draws through `gl_InstanceID`), "solid mode draws 3 of 4 sub-triangles"
+in geodesic (each sub-triangle is its own instance), and the dead store in the stellated morph
+(it is upstream's code). State left enabled at the end of a draw call is intentional: the
+harness draws one hack per process.
+
 ## Fidelity review
 
 Contact sheets (legacy GL1 build, `classic`, `enhanced`; three timestamps each, same colormap
@@ -188,6 +235,37 @@ notes: in gravitywell and hexstrut the enhanced style is a refinement rather tha
 (softer edges, glow); voronoi, crackberg, cityflow, noof, geodesic and gibson gain most from it.
 The `enhanced` voronoi costs a per-pixel loop over all sites and is therefore not a weak-class
 style.
+
+## Formal review verdicts (final round)
+
+Process: author, review, fix, re-review to APPROVE. Reviewer: an LLM reviewer
+(no tools), one file per prompt. Dates 2026-09-29/30. A run
+that timed out or produced no text was not counted. Every finding was checked against the source;
+the only real one in the final round was in gravitywell (division by zero in the star-depth sum,
+fixed in 6dc6fe7 by adding 1e-3 to the denominator; the re-review of the fixed file approved).
+Refuted in the final round: hexstrut "rotator degrees" (get_rotation returns fractions of a turn,
+the *360 is the original's), gibson "divisor 0 attribute is invalid" (divisor 0 is a per-vertex
+attribute).
+
+| File | Verdict | Final line of review |
+|---|---|---|
+| `cs_common.h` | APPROVE | `APPROVE` |
+| `cs_post.h` | APPROVE | `APPROVE` |
+| `cs_voronoi.c` | APPROVE | `APPROVE` |
+| `cs_gravitywell.c` | APPROVE (after 6dc6fe7) | `APPROVE` |
+| `cs_hexstrut.c` | APPROVE | `No real defects found. APPROVE` |
+| `cs_cubestorm.c` | APPROVE | `APPROVE` |
+| `cs_crackberg.c` | APPROVE | `No real defects found in the criteria you listed. APPROVE` |
+| `cs_cityflow.c` | APPROVE | `No defects found. APPROVE` |
+| `cs_noof.c` | APPROVE (two chunks, a and b) | `APPROVE` each |
+| `cs_geodesic.c` | APPROVE | `APPROVE` |
+| `cs_gibson.c` | APPROVE | `APPROVE` |
+
+Notes: the whole-file noof prompt timed out twice at 900 s, so it was reviewed in two chunks;
+no second-opinion escalation was needed. The
+first gravitywell final-round run failed (no text captured) and was re-run to completion.
+The upstream Carsten Steger hacks (klein, hypertorus, projectiveplane) were only stripped of their
+dead GL1 functions (`*_ff`), not re-authored; that removal is verified by `nm` (no GL1 symbols).
 
 ## Retiring the GL1 layer (version 0.6.0)
 
@@ -199,7 +277,7 @@ hyprsaver, 36 xshadertoy, 12 classics) `ldd` shows only libGLESv2, libEGL, Wayla
 Before the strip, 81 of the 84 already had no GL1 references; hypertorus, klein and
 projectiveplane referenced them through dead `*_ff` paths, which are now removed. `dpkg -c` of a
 `meson install` DESTDIR stage contains exactly these 84 hacks and no `libgl4es`, `libGL.so` or
-compat object. The deb itself is built (the render host has no debhelper).
+compat object. The deb itself is built by LEAD 1 (the render host has no debhelper).
 
 (b) Hacks that still depended on it (all dropped from tree, package, chooser and docs): rubikblocks,
 topblock, tangram, glschool, fliptext, antinspect, antspotlight, beats, blinkbox, blocktube,

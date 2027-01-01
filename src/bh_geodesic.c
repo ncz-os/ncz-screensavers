@@ -7,11 +7,13 @@
  *   dphi/dtau = L/r^2
  *   dt/dtau   = E / (1 - 2/r)
  * The step is classical RK4 with h = 0.02 r^1.5 clamped to [1e-4, 2.0],
- * chosen by the state at the start of the step. The integration itself has
- * no heap state. Its probe planner keeps a bounded resampling record on the
- * heap so a 4096-sample path does not inflate the caller stack. No exp or
- * pow is used; sqrt is correctly rounded, so the trajectory remains
- * bit-identical across targets when built with -ffp-contract=off.
+ * chosen by the state at the start of the step and shortened by bisection
+ * when it would cross the horizon, so the state stops on the exterior
+ * cutoff r = 2.001. The integration itself has no heap state. Its probe
+ * planner keeps a bounded resampling record on the heap so a 4096-sample
+ * path does not inflate the caller stack. No exp or pow is used; sqrt is
+ * correctly rounded, so the result is bit-identical across targets (built
+ * with -ffp-contract=off).
  */
 #include "bh_geodesic.h"
 
@@ -20,12 +22,18 @@
 #include <string.h>
 
 #define GEO_R_PLUNGE 2.001
+/* The horizon itself. No RK4 stage and no recorded sample may sit at or
+ * inside it: dt/dtau = E r / (r - 2) changes sign there, so a stage inside
+ * would subtract coordinate time instead of adding it. */
+#define GEO_HORIZON 2.0
 /* Floor for the (r - 2) denominator of dt/dtau in an RK4 stage. */
 #define GEO_DEN_MIN 1e-6
 #define GEO_STEP_C 0.02
 #define GEO_STEP_MIN 1e-4
 #define GEO_STEP_MAX 2.0
 
+/* Bisection budget for the horizon-crossing step: fixed, so deterministic. */
+#define GEO_HORIZON_ITERS 60
 /* Bisection budget for the potential peak: fixed, so deterministic. */
 #define GEO_PEAK_ITERS 200
 
@@ -51,13 +59,10 @@ static void geo_deriv(double E, double L, double r, double pr,
     *dr = pr;
     *dpr = -1.0 / r2 + L2 / (r2 * r) - 3.0 * L2 / (r2 * r2);
     *dphi = L / r2;
-    /* dt/dtau = E / (1 - 2/r) = E r / (r - 2). An RK4 stage can land on
-     * or inside the horizon even when the step starts outside it (the
-     * step stops the orbit only after the stage); a stage that lands
-     * exactly on r = 2 would divide by zero, so an exact zero is replaced
-     * by a small positive value. Other values, including the small
-     * negative ones a stage just inside the horizon gives, are used as
-     * they are: the fate check discards that state anyway. */
+    /* dt/dtau = E / (1 - 2/r) = E r / (r - 2). The step controller below
+     * keeps every stage outside the horizon, so the denominator stays
+     * positive; a stage exactly on r = 2 would divide by zero, so an exact
+     * zero is replaced by a small positive value as a last-resort guard. */
     {
         double den = r - 2.0;
         if (den == 0.0)
@@ -66,35 +71,87 @@ static void geo_deriv(double E, double L, double r, double pr,
     }
 }
 
-void bh_geo_step(double E, double L, BhGeoState *s)
+/* One classical RK4 step of size h from state s into out. The stage radii
+ * are tracked so the caller can keep them outside the horizon; r_stage_min
+ * receives the smallest of them (NULL to skip). */
+static void geo_rk4(double E, double L, const BhGeoState *s, double h,
+                    BhGeoState *out, double *r_stage_min)
 {
-    double h = bh_geo_step_size(s->r);
     double k1r, k1pr, k1phi, k1t;
     double k2r, k2pr, k2phi, k2t;
     double k3r, k3pr, k3phi, k3t;
     double k4r, k4pr, k4phi, k4t;
     double r2, pr2, r3, pr3, r4, pr4;
-    double tau0 = s->tau, r0 = s->r, pr0 = s->pr, phi0 = s->phi, t0 = s->t;
+    double rmin = s->r;
 
-    geo_deriv(E, L, r0, pr0, &k1r, &k1pr, &k1phi, &k1t);
+    geo_deriv(E, L, s->r, s->pr, &k1r, &k1pr, &k1phi, &k1t);
 
-    r2 = r0 + 0.5 * h * k1r;
-    pr2 = pr0 + 0.5 * h * k1pr;
+    r2 = s->r + 0.5 * h * k1r;
+    pr2 = s->pr + 0.5 * h * k1pr;
     geo_deriv(E, L, r2, pr2, &k2r, &k2pr, &k2phi, &k2t);
 
-    r3 = r0 + 0.5 * h * k2r;
-    pr3 = pr0 + 0.5 * h * k2pr;
+    r3 = s->r + 0.5 * h * k2r;
+    pr3 = s->pr + 0.5 * h * k2pr;
     geo_deriv(E, L, r3, pr3, &k3r, &k3pr, &k3phi, &k3t);
 
-    r4 = r0 + h * k3r;
-    pr4 = pr0 + h * k3pr;
+    r4 = s->r + h * k3r;
+    pr4 = s->pr + h * k3pr;
     geo_deriv(E, L, r4, pr4, &k4r, &k4pr, &k4phi, &k4t);
 
-    s->tau = tau0 + h;
-    s->r = r0 + h * (k1r + 2.0 * k2r + 2.0 * k3r + k4r) / 6.0;
-    s->pr = pr0 + h * (k1pr + 2.0 * k2pr + 2.0 * k3pr + k4pr) / 6.0;
-    s->phi = phi0 + h * (k1phi + 2.0 * k2phi + 2.0 * k3phi + k4phi) / 6.0;
-    s->t = t0 + h * (k1t + 2.0 * k2t + 2.0 * k3t + k4t) / 6.0;
+    if (r_stage_min) {
+        if (r2 < rmin)
+            rmin = r2;
+        if (r3 < rmin)
+            rmin = r3;
+        if (r4 < rmin)
+            rmin = r4;
+        *r_stage_min = rmin;
+    }
+    out->tau = s->tau + h;
+    out->r = s->r + h * (k1r + 2.0 * k2r + 2.0 * k3r + k4r) / 6.0;
+    out->pr = s->pr + h * (k1pr + 2.0 * k2pr + 2.0 * k3pr + k4pr) / 6.0;
+    out->phi = s->phi + h * (k1phi + 2.0 * k2phi + 2.0 * k3phi + k4phi) / 6.0;
+    out->t = s->t + h * (k1t + 2.0 * k2t + 2.0 * k3t + k4t) / 6.0;
+}
+
+/* True when a step of size h from s would end at or inside the exterior
+ * cutoff, or put an RK4 stage at or inside the horizon. */
+static int geo_step_crosses(double E, double L, const BhGeoState *s, double h)
+{
+    BhGeoState end;
+    double rmin;
+    geo_rk4(E, L, s, h, &end, &rmin);
+    return end.r <= GEO_R_PLUNGE || rmin <= GEO_HORIZON;
+}
+
+void bh_geo_step(double E, double L, BhGeoState *s)
+{
+    double h = bh_geo_step_size(s->r);
+    BhGeoState end;
+
+    /* Coordinate time diverges at the horizon, so a step must not cross
+     * it. When the full step would end at or inside the exterior cutoff
+     * (or put a stage inside the horizon), shorten it by bisection to the
+     * last step that ends just outside the cutoff: the state lands on the
+     * cutoff, where bh_geo_fate reports the plunge, and every stage stays
+     * outside the horizon. A state already at or inside the cutoff is
+     * terminal; leave it untouched. */
+    if (s->r <= GEO_R_PLUNGE)
+        return;
+    if (s->pr < 0.0 && geo_step_crosses(E, L, s, h)) {
+        double lo = 0.0, hi = h;
+        int i;
+        for (i = 0; i < GEO_HORIZON_ITERS; i++) {
+            double mid = 0.5 * (lo + hi);
+            if (geo_step_crosses(E, L, s, mid))
+                hi = mid;
+            else
+                lo = mid;
+        }
+        h = hi;
+    }
+    geo_rk4(E, L, s, h, &end, NULL);
+    *s = end;
 }
 
 BhGeoFate bh_geo_fate(const BhGeoState *s, double r_start)
@@ -159,10 +216,13 @@ double bh_geo_capture_L(double E)
 /* Launch radius: 60 rs. */
 #define PROBE_R_START 120.0
 
-/* Feature radii in units of M (r = 2 rs). */
+/* Feature radii in units of M (r = 2 rs). The horizon marker is not the
+ * physical horizon r = 2: the integrator stops a plunge at the exterior
+ * cutoff GEO_R_PLUNGE, so no sample ever reaches r = 2. The marker is the
+ * first sample at or inside the cutoff, the last point with a valid
+ * coordinate time. */
 #define PROBE_R_ISCO 6.0
 #define PROBE_R_PHOTON 3.0
-#define PROBE_R_HORIZON 2.0
 
 /* Step budget for one planned path. A path that neither plunges nor
  * escapes within it ends BH_GEO_BOUND. */
@@ -337,6 +397,16 @@ void bh_probe_plan(const BhProbeLaunch *l, BhProbePath *out)
         k++;
         if (cur.r < r_min)
             r_min = cur.r;
+        /* Check the fate before recording: a terminal state is appended
+         * below, and a running state is sampled on the stride. The step
+         * controller stops a plunge at the exterior cutoff, so the state
+         * recorded here is always outside the horizon and its coordinate
+         * time is valid. */
+        f = bh_geo_fate(&cur, r_start);
+        if (f != BH_GEO_RUNNING) {
+            fate = f;
+            break;
+        }
         if (k % stride == 0 && nraw < BH_PROBE_MAX_SAMPLES) {
             out->s[nraw].x = (float)(cur.r * probe_cos(cur.phi));
             out->s[nraw].y = (float)(cur.r * probe_sin(cur.phi));
@@ -344,15 +414,24 @@ void bh_probe_plan(const BhProbeLaunch *l, BhProbePath *out)
             out->s[nraw].t = (float)cur.t;
             nraw++;
         }
-        f = bh_geo_fate(&cur, r_start);
-        if (f != BH_GEO_RUNNING) {
-            fate = f;
-            break;
-        }
     }
     if (steps >= PROBE_MAX_STEPS)
         fate = BH_GEO_BOUND;
-    if (k % stride != 0) {
+    if (fate != BH_GEO_BOUND) {
+        /* The loop stopped at a terminal state before recording it: append
+         * it so the path ends at the fate. For a plunge this is the state
+         * on the exterior cutoff, the last point with a valid coordinate
+         * time. The clamp keeps the write inside the array if the record
+         * is ever full here; it replaces the last sampled entry in that
+         * case. */
+        if (nraw >= BH_PROBE_MAX_SAMPLES)
+            nraw = BH_PROBE_MAX_SAMPLES - 1;
+        out->s[nraw].x = (float)(cur.r * probe_cos(cur.phi));
+        out->s[nraw].y = (float)(cur.r * probe_sin(cur.phi));
+        out->s[nraw].tau = (float)cur.tau;
+        out->s[nraw].t = (float)cur.t;
+        nraw++;
+    } else if (k % stride != 0) {
         /* The final state was not sampled by the loop: append it. The
          * clamp keeps the write inside the array if the record is ever
          * full here; it replaces the last sampled entry in that case. */
@@ -451,7 +530,10 @@ void bh_probe_plan(const BhProbeLaunch *l, BhProbePath *out)
         free(rec);
     }
 
-    /* Feature markers: the first sample at or inside each radius. */
+    /* Feature markers: the first sample at or inside each radius. The
+     * horizon marker is the plunge's terminal sample on the exterior
+     * cutoff: coordinate time is reported only up to that point, and the
+     * physical horizon r = 2 is never sampled. */
     {
         int i;
         for (i = 0; i < out->n; i++) {
@@ -461,9 +543,9 @@ void bh_probe_plan(const BhProbeLaunch *l, BhProbePath *out)
                 idx_isco = i;
             if (idx_photon < 0 && r <= PROBE_R_PHOTON)
                 idx_photon = i;
-            if (idx_horizon < 0 && r <= PROBE_R_HORIZON)
-                idx_horizon = i;
         }
+        if (fate == BH_GEO_PLUNGE && out->n > 0)
+            idx_horizon = out->n - 1;
     }
 
     out->fate = fate;

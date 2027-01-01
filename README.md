@@ -26,29 +26,32 @@ the in-house row.
 
 ![contact sheet: space](docs/screenshots/contact-sheet-space.jpg)
 
-## What is open source
+## NCZ Black Hole (macOS, Windows, Linux)
 
-The Linux version of this project is fully open source. The macOS, Windows,
-iOS and Android apps are ports: their engine and visualizations are open
-source, their app interface is not, and the app sources are not in this
-repository.
+NCZ Black Hole is an exotic astronomical object simulator and educational software
+toy with screen saver capabilities.
 
-## Black Hole screensaver
-
-`blackhole_gles3` also ships as a standalone real-time black hole screensaver, with apps for macOS and Windows.
-Download it from [ncz-os.com/black-hole](https://ncz-os.com/black-hole/), read
+`blackhole_gles3` also ships on its own for macOS and Windows.
+Download the installers from the [releases page](../../releases), read
 [docs/BLACKHOLE-INSTALL.md](docs/BLACKHOLE-INSTALL.md) for setup, and see
 [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md) for what to expect on your hardware.
 
-The light around a single black hole is computed from general relativity; most of the rest is visualisation.
+On Windows with NVIDIA or AMD graphics, the path through the vendor's own OpenGL
+driver (used to prepare the ray-marched engine) is untested; only Intel Iris Xe
+has been tried. Settings has "Graphics path: Direct3D" to go back, and "Copy
+report" to send what happened to contact@ncz-os.com.
+
+In the ray-traced views the light around a single black hole is computed from general relativity; the voxel
+renderer, multi-hole scenes and most of the rest are visualisation.
 [docs/BLACKHOLE-FIDELITY.md](docs/BLACKHOLE-FIDELITY.md) says what is simulated closely, where we take artistic
 licence, and where the data comes from.
 
-Minimum hardware is a mid-range GPU or iGPU.
-Low-end integrated graphics such as Intel Iris Xe can render it but are slow
-and are not a supported target.
-The first run of each scene compiles shaders for about 10 to 14 minutes. The
-result is cached afterwards, per scene.
+The voxel view is the lighter way of drawing and needs no preparation. Weak
+integrated, software and virtual graphics always use it.
+Ray tracing needs a mid-range GPU or iGPU or better. Low-end integrated
+graphics such as Intel Iris Xe are not a supported target for it. The first
+ray-traced run of a scene compiles shaders, which can take many minutes on slow
+hardware. The result is cached afterwards, per scene.
 
 ![Black Hole](docs/screenshots/blackhole/black-hole-tidal-disruption.jpg)
 
@@ -144,8 +147,8 @@ and the Singularity settings UI in `plugin/`.
 
 ## Licence
 
-The code in this repository is Apache-2.0 (`LICENSE`, `NOTICE`), and that grant
-covers the in-house code only: the harness, the drivers, the launcher, the idle timer,
+The project is Apache-2.0 (`LICENSE`, `NOTICE`), and that grant covers the
+in-house code only: the harness, the drivers, the launcher, the idle timer,
 the plugin, the tools and the in-house engines and shaders. Each screensaver
 is a separate program, and every vendored or ported component keeps its own
 licence and notice — MIT, CC0-1.0, CC-BY-3.0 or the xscreensaver permission

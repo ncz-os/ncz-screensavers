@@ -1,4 +1,4 @@
-"""Gate for the cinematic-disk options.
+"""Gate for the FB1640 cinematic-disk options.
 
 Two layers:
 
@@ -75,7 +75,7 @@ def test_rows_default_off():
     for name in NAMES:
         cols = tsv_row(name)
         assert cols[0] == name
-        assert cols[8] == "Look"
+        assert cols[8] == "Style"
         assert cols[9] == "NCZ_BLACKHOLE_" + name.upper().replace("-", "_")
     assert tsv_row("disk-blackbody")[1] == "enum"
     assert tsv_row("disk-blackbody")[2] == "off"
@@ -231,9 +231,9 @@ def test_render_metric_is_measured_in_one_pinned_scene():
     assert SCENE in names.group(1).split(","), SCENE
     # bh_scene_id() maps that name to the same index the enum gives it, so the
     # pinned scene is the one the metric means, not the index-0 fallback.
-    table = re.search(r"static const char \*t\[\] = \{([^}]*)\}", SCENES_H)
+    table = re.search(r"static const char \*const t\[BH_SC_COUNT\] = \{([^}]*)\}", SCENES_H)
     assert table, "bh_scene_id() no longer names the scenes it maps"
-    mapped = [n.strip().strip('"') for n in table.group(1).split(",")]
+    mapped = re.findall(r'"([^"]*)"', table.group(1))
     assert SCENE in mapped, SCENE
     # The engine consumes the option rather than ignoring it.
     # (scene-rotate may replace the name, so the lookup goes through scene_opt.)

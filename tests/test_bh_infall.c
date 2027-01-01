@@ -241,8 +241,14 @@ static void tidal_tests(void)
     CHECK(bhi_profile(1e5, "auto") == BHI_SUPERMASSIVE);
     double hills = pow(tidal_radius_ratio(1., 1., 1.), 1.5);
     CHECK(tidal_radius_ratio(hills * .999, 1., 1.) > 1.);
+    /* The disruption limit is the capture orbit at 2 r_s, not the horizon. */
+    double limit = hills / pow(BH_TIDAL_CAPTURE_RS, 1.5);
+    CHECK(limit > 3.5e7 && limit < 4.5e7);
+    CHECK(!bh_tde_swallows(limit * .999) && bh_tde_swallows(limit * 1.001));
+    CHECK(tidal_regime(BHI_SUPERMASSIVE, 1.5) == BH_TIDAL_CAPTURE);
+    CHECK(tidal_regime(BHI_SUPERMASSIVE, 2.1) == BHI_SUPERMASSIVE);
     CHECK(tidal_radius_ratio(hills * 1.001, 1., 1.) < 1.);
-    /* About 1.1e8 solar masses: lighter holes tear a Sun-like star apart, heavier ones swallow it whole. */
+    /* The tidal radius reaches the horizon at about 1.1e8 solar masses. */
     CHECK(hills > 1.0e8 && hills < 1.3e8);
     CHECK(!bh_tde_swallows(1e5) && !bh_tde_swallows(4.297e6) && !bh_tde_swallows(1e7));
     CHECK(bh_tde_swallows(6.5e9) && bh_tde_swallows(6.6e10) && !bh_tde_swallows(0.));

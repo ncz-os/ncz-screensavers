@@ -275,23 +275,29 @@ int main(void) {
         int early = 0;
         unsigned long g;
         /* An ordinary overload (under 4.5 times the target) changes nothing in the warm-up. */
-        for (g = 1; g <= NCZ_RENDER_WARMUP_FRAMES; g++)
+        /* 79 frames of 150 ms are 11.85 s: under both ends of the warm-up. */
+        for (g = 1; g <= 79; g++)
             if (ncz_render_scale_update(&c, 150.0, g)) early++;
         CHECKF(early == 0, "controller reacted during the warm-up (%d changes)\n", early);
-        /* A severe one changes nothing in the first 30 frames (compile hitches), and is acted on
-         * at once after them: a GPU drawing two frames a second cannot wait out 120 frames. */
+        /* The warm-up also ends by time: at this rate 120 frames take 18 s. */
+        int timed = 0;
+        for (; g <= 110; g++)
+            if (ncz_render_scale_update(&c, 150.0, g)) timed++;
+        CHECKF(timed >= 1, "no reaction after 12 s of slow frames (%d changes)\n", timed);
+        /* A severe one changes nothing in the first seconds (compile hitches), and is acted on
+         * after 4 s or 30 frames: a GPU drawing two frames a second cannot wait for a count. */
         ncz_render_scale_init(&c, 1.0, NCZ_RENDER_SCALE_MIN, 1.0,
                                NCZ_RENDER_TARGET_MS, NCZ_RENDER_REALLOC_FRAMES,
                                NCZ_RENDER_WARMUP_FRAMES);
         early = 0;
-        for (g = 1; g <= 30; g++)
+        for (g = 1; g <= 7; g++)
             if (ncz_render_scale_update(&c, 500.0, g)) early++;
         CHECKF(early == 0, "controller reacted to the first frames (%d changes)\n", early);
         int late = 0;
-        for (g = 31; g <= 40; g++)
+        for (; g <= 20; g++)
             if (ncz_render_scale_update(&c, 500.0, g)) late++;
         CHECKF(late >= 1 && ncz_render_scale_value(&c) < 0.5,
-               "a severe overload after the first frames was not acted on (%d changes)\n", late);
+               "a severe overload after the first seconds was not acted on (%d changes)\n", late);
     }
 
     /* ---- 8. a shrink step is capped at 1/8, not forced to it ---------- */

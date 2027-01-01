@@ -36,9 +36,16 @@ CLASSICS = {
     "noof",
     "datatowers",
 }
+# In-house savers that form their own group.
+NCZ_GROUPS = {
+    "ephemeris": "Ephemeris",
+    "megacity": "Megacity",
+    "neonspacewar": "Neon Space War",
+}
 TITLES = {
+    "neonspacewar": "Neon Space War",
     "hive": "Hive Data Screen",
-    "blackhole": "Black Hole",
+    "blackhole": "NCZ Black Hole",
     "digitalrain": "Digital Rain",
     "ticker": "Ticker",
     "arccoil": "Arc Coil",
@@ -102,6 +109,8 @@ def classify(target):
         return stem, "Magmasimplex"
     if stem == "hive":
         return stem, "Hive Data Screen"
+    if stem in NCZ_GROUPS:
+        return stem, NCZ_GROUPS[stem]
     if stem in CLASSICS:
         return stem, "Classics"
     raise SystemExit(f"unclassified ship entry: {target}")
@@ -214,7 +223,7 @@ def parse_conf(path):
 
 
 PRESET_TITLES = {
-    "blackhole": ("Black Hole", "Black Hole Simulation"),
+    "blackhole": ("NCZ Black Hole", "Black Hole Simulation"),
     "magmasimplex": ("Magmasimplex", "Magmasimplex"),
     "xshadertoy_neongravity": ("Neongravity", "xshadertoy"),
 }
@@ -439,7 +448,8 @@ def main():
             raise SystemExit("tiers.tsv: " + "; ".join(bad))
     order = {"Black Hole Simulation": 0, "hyprsaver": 1, "xshadertoy": 2,
              "Classics": 3, "Fractasia": 4, "Magmasimplex": 5,
-             "Hive Data Screen": 6}
+             "Hive Data Screen": 6, "Ephemeris": 7, "Megacity": 8,
+             "Neon Space War": 9}
     audio = audio_hacks(src)
     rows = []
     for t in ships:

@@ -23,7 +23,7 @@
 // Cost: 6 waves (sin+cos) + 3 gradient-noise evaluations (warp, regional focus) + 3-5 for
 // the stone (static, faded below the pixel footprint): L on every tier.
 //
-// Original work (wave2-materia 2026-09-26, rebuilt 2026-09-29), MIT.
+// Original work (wave2-materia 2026-09-26, rebuilt 2026-09-29 by LEAD 27), Apache-2.0.
 
 //@saver id=caustics-on-stone version=2 family=light+stone director=70
 //@palette-native bg=#b9a584 body=#e2d3b4 accent=#fff1d2 accent2=#8a7458

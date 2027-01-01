@@ -27,11 +27,17 @@ from pathlib import Path
 
 # What the design document claims for the current tree. Keep in sync with
 # docs/BLACKHOLE-SCENE-ENGINE-DESIGN.md sections 1.5 and 2.3.
-EXPECTED_WARM_ROWS = 19
-EXPECTED_SCENE_VALUES = 7          # BH_SCENES minus "random"
+EXPECTED_WARM_ROWS = 21
+EXPECTED_SCENE_VALUES = 20         # BH_SCENES minus "random"
 EXPECTED_ROWS_PER_SCENE = {
     "single": 6, "binary": 2, "merger": 2, "tidal-disruption": 2,
     "galaxy-zoom": 4, "three-body": 2, "quasar": 1,
+    "birth-collapse": 1, "birth-neutron": 1,
+    # no row of their own in the variant table
+    "pulsar": 0, "magnetar": 0,
+    "xray-binary": 0, "precessing-jets": 0, "colliding-winds": 0,
+    "supernova-remnant": 0, "type-ia": 0, "wormhole": 0,
+    "core-collapse": 0, "grb": 0, "grb-far": 0,
 }
 # BH_MULTI is defined for exactly these scene ids (blackhole.frag).
 MULTI_SCENES = {1, 2, 5}
@@ -64,7 +70,7 @@ def scene_names(repo: Path):
     if not m:
         raise SystemExit("BH_SCENES define not found in src/blackhole_scenes.h")
     names = [n for n in m.group(1).split(",") if n.strip() != ""]
-    enum = re.search(r"enum \{ (BH_SC_[^}]*)\}", text)
+    enum = re.search(r"enum \{\s*(BH_SC_[^}]*)\}", text)
     if not enum:
         raise SystemExit("scene enum not found in src/blackhole_scenes.h")
     ids = [i.strip() for i in enum.group(1).split(",") if i.strip() != "BH_SC_COUNT"]

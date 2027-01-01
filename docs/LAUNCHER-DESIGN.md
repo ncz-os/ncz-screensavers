@@ -1,6 +1,6 @@
 # NCZ-OS screensaver launcher, idle daemon and settings UX - design
 
-Status: MVP design, 2026-09-29. Owner: launcher/, tools/, config/ .
+Status: MVP design, 2026-09-29. Owner: launcher/, tools/, config/ (LEAD 2).
 The hack renderers (src/, vendor/) and packaging are owned by the consolidation
 lead; this document only fixes the interfaces between them.
 
@@ -102,7 +102,7 @@ an isolated config with no dconf. `NCZ_SCREENSAVER_DIRS` overrides the binary se
 `NCZ_SCREENSAVER_CATALOG` the catalog. `ncz-screensaver-idled --dry-run` prints the notification
 plan without acting.
 
-## 3. Out of scope (per maintainer)
+## 3. Out of scope (per operator)
 GPU probing/fidelity tiers, wayshade, ISO builds, kernel changes.
 
 ## 4. As built and verified (2026-09-29)
@@ -110,8 +110,9 @@ GPU probing/fidelity tiers, wayshade, ISO builds, kernel changes.
 Files: `launcher/ncz-screensaver` (Python launcher and CLI), `launcher/ncz-screensaver-idled.c` (idle daemon),
 `launcher/ncz-screensaver-idled.service`,
 `launcher/ncz-screensaver-run-compat` (old `--start/--stop/--preview` interface), `config/dev.ncz.screensaver.gschema.xml`,
-`debian/ncz-screensavers.postinst` (disables the older `ncz-idle-manager` user unit), `tools/wl_poke.py` (raw-wire Wayland client: virtual pointer, virtual keyboard, idle inhibitor,
-registry dump).
+`debian/ncz-screensavers.postinst` (disables the older `ncz-idle-manager` user unit), `tools/host-test.sh` with
+`tools/host-test-agent.py`, `tools/wl_poke.py` (raw-wire Wayland client: virtual pointer, virtual keyboard, idle inhibitor,
+registry dump), `tools/gen-host-results-md.py`. Results: `docs/HOST-TEST-RESULTS.md`.
 
 Decisions confirmed or changed while building:
 
@@ -127,6 +128,8 @@ Decisions confirmed or changed while building:
 - Multi-monitor: hacks bind one output; DPMS covers all outputs. Per-output hack instances need an output option in the
   hack harness (open item for `src/`). All four test hosts have a single output, so this is untested.
 - Not done by design: GPU probing or fidelity tiers, wayshade.
+
+The harness and code review were used to harden startup, shutdown, protocol handling and input parsing.
 
 ## 5. The display stays black: session locked, no lock process
 
@@ -207,7 +210,12 @@ launcher never retries or benches it. The Mesa shader cache stays on, in `$XDG_C
 one-time black-frame check runs once per boot per hack. `ncz-screensaver doctor` prints the hack environment against the
 unit environment, cache size, unit resource limits, the GPU classes and the effective offload plan.
 
-**Drivers.** The test harness records the kernel GPU driver (Mali: `mali_kbase` or `panthor`) in every result
+**Host lock.** `tools/host-lock.sh` takes an exclusive per-host lock (`acquire build|test WHO WHAT`, atomic `mkdir`,
+refresh, release, status; a stale lock is reported and never removed silently). `tools/host-test.sh` takes it in test mode,
+waits for a load below 2, runs the agent under `timeout`, refreshes the lock and cleans up on exit. Builds take it in build
+mode, run under `nice -n 10` with at most six jobs, and never on a host that is being tested.
+
+**Drivers.** The host test harness records the kernel GPU driver (Mali: `mali_kbase` or `panthor`) in every result
 and fails an aarch64 run when only `panthor` is loaded unless `--allow-panthor` is given: the open driver reports GLES 3.1
 and the hacks need 3.2 shader syntax, so numbers from it are not comparable.
 

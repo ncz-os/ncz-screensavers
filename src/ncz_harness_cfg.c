@@ -193,6 +193,7 @@ static int list_presets(const char *group) {
 static void dump_schema(const ncz_opt_def *defs, size_t n, const char *prefix) {
     for (size_t k = 0; k < n; k++) {
         const ncz_opt_def *d = &defs[k];
+        if (d->group && !strcmp(d->group, NCZ_OPT_RETIRED)) continue;
         const char *t = d->type == NCZ_OPT_BOOL ? "bool" : d->type == NCZ_OPT_INT ? "int" :
                         d->type == NCZ_OPT_FLOAT ? "float" : d->type == NCZ_OPT_ENUM ? "enum" : "string";
         char mn[32] = "", mx[32] = "", en[128], *q = en;
@@ -232,6 +233,7 @@ static void dump_schema_json(const ncz_opt_def *defs, size_t n, const char *pref
     printf("{\n  \"options\": [\n");
     for (size_t k = 0; k < n; k++) {
         const ncz_opt_def *d = &defs[k];
+        if (d->group && !strcmp(d->group, NCZ_OPT_RETIRED)) continue;
         const char *t = d->type == NCZ_OPT_BOOL ? "bool" : d->type == NCZ_OPT_INT ? "int" :
                         d->type == NCZ_OPT_FLOAT ? "float" : d->type == NCZ_OPT_ENUM ? "enum" :
                         d->type == NCZ_OPT_LIST ? "list" : "string";

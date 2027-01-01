@@ -91,7 +91,7 @@ count is computed from the same rows that are written out.
 All enumerable values are read from the shipped binary's `--help`, so the
 gate tracks the real option space:
 
-- scenes: `--scene=single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,random`
+- scenes: `--scene=single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,pulsar,magnetar,random`
 - palettes: `--palette=<24 named palettes>`
 - quality: `--quality=auto,low,medium,high,ultra`
 - data role: `--screen-role=scene,data`

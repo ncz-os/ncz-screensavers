@@ -28,7 +28,8 @@ vec3 fragToLocalXYZ(vec2 fragXY){
   float iy = floor(px.y / u_grid_n);
   vec2 local = (px - vec2(ix, iy) * u_grid_n) / u_grid_n;
   float zi = iy * u_atlas_slices + ix;
-  return vec3(clamp(local, 0.0, 1.0), zi);
+  return vec3(clamp(local, 0.0, 1.0),
+              zi / (u_atlas_slices * u_atlas_slices - 1.0));
 }
 
 vec3 hsv2rgb(vec3 c){

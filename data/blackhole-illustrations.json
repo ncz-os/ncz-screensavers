@@ -1,0 +1,1870 @@
+{
+ "schema": 1,
+ "seed": 7,
+ "size": [
+  1600,
+  1000
+ ],
+ "items": [
+  {
+   "id": "single",
+   "kind": "render",
+   "scene": "single",
+   "sheet": "scene-single",
+   "match": [],
+   "t": 20,
+   "args": [
+    "--scene=single",
+    "--infall=off",
+    "--flyby=orbit",
+    "--inclination=8",
+    "--distance-min=12",
+    "--distance-max=12",
+    "--lens=1.6"
+   ],
+   "alt": "A black sphere of shadow ringed by hot gas. The disk runs across the middle and also arches over the top and under the bottom.",
+   "callouts": [
+    {
+     "text": "Shadow",
+     "at": [
+      0.5,
+      0.44
+     ],
+     "basis": "the shadow"
+    },
+    {
+     "text": "Far side of the disk, seen over the top",
+     "at": [
+      0.619,
+      0.307
+     ],
+     "basis": "You see the far side of the disk above and below the shadow"
+    },
+    {
+     "text": "The disk",
+     "at": [
+      0.827,
+      0.583
+     ],
+     "basis": "Hot gas circles the hole"
+    },
+    {
+     "text": "Far side of the disk, seen from below",
+     "at": [
+      0.588,
+      0.737
+     ],
+     "basis": "You see the far side of the disk above and below the shadow"
+    }
+   ]
+  },
+  {
+   "id": "quasar",
+   "kind": "render",
+   "scene": "quasar",
+   "sheet": "scene-quasar",
+   "match": [],
+   "t": 10,
+   "args": [
+    "--scene=quasar",
+    "--preset=apm-08279"
+   ],
+   "alt": "A bright disk around a black shadow. Like most quasars, this one has no jets.",
+   "callouts": [
+    {
+     "text": "Glowing disk",
+     "at": [
+      0.777,
+      0.607
+     ],
+     "basis": "The glowing disk can outshine its whole galaxy."
+    },
+    {
+     "text": "Shadow",
+     "at": [
+      0.527,
+      0.497
+     ],
+     "basis": "fact:shadow-size"
+    }
+   ]
+  },
+  {
+   "id": "binary",
+   "kind": "render",
+   "scene": "binary",
+   "sheet": "scene-binary",
+   "match": [],
+   "t": 10,
+   "args": [
+    "--scene=binary",
+    "--preset=binary",
+    "--lens=0.4"
+   ],
+   "alt": "Two black holes, each with its own ring of gas, one near and one far.",
+   "callouts": [
+    {
+     "text": "One black hole",
+     "at": [
+      0.292,
+      0.667
+     ],
+     "basis": "Two black holes orbit each other."
+    },
+    {
+     "text": "The other",
+     "at": [
+      0.529,
+      0.447
+     ],
+     "basis": "Two black holes orbit each other."
+    },
+    {
+     "text": "Light bent by the other hole",
+     "at": [
+      0.365,
+      0.623
+     ],
+     "basis": "Each hole bends the light of the other."
+    }
+   ]
+  },
+  {
+   "id": "merger-pair",
+   "title": "Inspiral",
+   "kind": "render",
+   "scene": "merger",
+   "sheet": "scene-merger",
+   "match": ["inspiral", "coalescence"],
+   "t": 4,
+   "args": [
+    "--scene=merger",
+    "--preset=merger",
+    "--scene-cycle=30",
+    "--lens=0.7"
+   ],
+   "alt": "Two dark circular shadows against a starry sky. Light bends into golden arcs around each shadow and a broad arch above the pair.",
+   "callouts": [
+    {
+     "text": "Black hole",
+     "at": [
+      0.465,
+      0.453
+     ],
+     "basis": "Two black holes spiral together"
+    },
+    {
+     "text": "Black hole",
+     "at": [
+      0.625,
+      0.613
+     ],
+     "basis": "Two black holes spiral together"
+    }
+   ]
+  },
+  {
+   "id": "merger-after",
+   "title": "Merger remnant",
+   "kind": "render",
+   "scene": "merger",
+   "sheet": "scene-merger",
+   "match": ["ringdown"],
+   "t": 24,
+   "args": [
+    "--scene=merger",
+    "--preset=merger",
+    "--scene-cycle=30",
+    "--lens=0.7"
+   ],
+   "alt": "One dark shadow remains after the merger. Light bends into tight golden curves around it against a starry background.",
+   "callouts": [
+    {
+     "text": "The merged hole",
+     "at": [
+      0.517,
+      0.533
+     ],
+     "basis": "become one"
+    }
+   ]
+  },
+  {
+   "id": "three-body",
+   "kind": "render",
+   "scene": "three-body",
+   "sheet": "scene-three-body",
+   "match": [],
+   "t": 40,
+   "args": [
+    "--scene=three-body"
+   ],
+   "alt": "Three black holes of different apparent size, each ringed by gas.",
+   "callouts": [
+    {
+     "text": "First",
+     "at": [
+      0.379,
+      0.173
+     ],
+     "basis": "Three black holes pull on each other."
+    },
+    {
+     "text": "Second",
+     "at": [
+      0.442,
+      0.317
+     ],
+     "basis": "Three black holes pull on each other."
+    },
+    {
+     "text": "Third",
+     "at": [
+      0.523,
+      0.543
+     ],
+     "basis": "Three black holes pull on each other."
+    }
+   ]
+  },
+  {
+   "id": "tidal-stream",
+   "kind": "render",
+   "scene": "tidal-disruption",
+   "sheet": "scene-tidal",
+   "match": [],
+   "t": 55,
+   "args": [
+    "--scene=tidal-disruption"
+   ],
+   "alt": "A black hole with a small disk and a long stream of gas from a torn star.",
+   "callouts": [
+    {
+     "text": "Stream of gas from the star",
+     "at": [
+      0.525,
+      0.737
+     ],
+     "basis": "stretches the star into a stream of gas"
+    },
+    {
+     "text": "Black hole",
+     "at": [
+      0.477,
+      0.49
+     ],
+     "basis": "part of it falls in"
+    }
+   ]
+  },
+  {
+   "id": "galaxy-far",
+   "title": "The whole galaxy",
+   "kind": "render",
+   "scene": "galaxy-zoom",
+   "sheet": "scene-galaxy-zoom",
+   "match": [],
+   "t": 5,
+   "args": [
+    "--scene=galaxy-zoom"
+   ],
+   "alt": "A glowing galaxy seen whole, brightest at its center.",
+   "callouts": [
+    {
+     "text": "Center of the galaxy",
+     "at": [
+      0.508,
+      0.52
+     ],
+     "basis": "the black hole at its center"
+    }
+   ]
+  },
+  {
+   "id": "galaxy-near",
+   "title": "The central black hole",
+   "kind": "render",
+   "scene": "galaxy-zoom",
+   "sheet": "scene-galaxy-zoom",
+   "match": [],
+   "t": 50,
+   "args": [
+    "--scene=galaxy-zoom"
+   ],
+   "alt": "A black hole and its disk at the end of the flight.",
+   "callouts": [
+    {
+     "text": "The black hole at the center",
+     "at": [
+      0.485,
+      0.503
+     ],
+     "basis": "the black hole at its center"
+    }
+   ]
+  },
+  {
+   "id": "pulsar-nebula",
+   "kind": "render",
+   "scene": "pulsar",
+   "sheet": "pulsar",
+   "match": [
+    "the whole nebula"
+   ],
+   "t": 3,
+   "args": [
+    "--scene=pulsar"
+   ],
+   "alt": "A round nebula of colored filaments with a small bright ring at its center.",
+   "callouts": [
+    {
+     "text": "Filaments",
+     "at": [
+      0.171,
+      0.307
+     ],
+     "basis": "Gas of the dead star hangs around it in filaments."
+    },
+    {
+     "text": "Blue glow: electrons",
+     "at": [
+      0.619,
+      0.423
+     ],
+     "basis": "The blue glow is electrons circling in the magnetic field."
+    }
+   ]
+  },
+  {
+   "id": "pulsar-filaments",
+   "kind": "render",
+   "scene": "pulsar",
+   "sheet": "pulsar",
+   "match": [
+    "supernova filaments"
+   ],
+   "t": 12,
+   "args": [
+    "--scene=pulsar"
+   ],
+   "alt": "Threads of colored gas seen from close among them.",
+   "callouts": [
+    {
+     "text": "Red filaments",
+     "at": [
+      0.117,
+      0.39
+     ],
+     "basis": "Red filaments are gas of the exploded star"
+    }
+   ]
+  },
+  {
+   "id": "pulsar-torus",
+   "kind": "render",
+   "scene": "pulsar",
+   "sheet": "pulsar",
+   "match": [
+    "torus and jets"
+   ],
+   "t": 18,
+   "args": [
+    "--scene=pulsar"
+   ],
+   "alt": "A ring and two jets around a small bright star.",
+   "callouts": [
+    {
+     "text": "Ring",
+     "at": [
+      0.26,
+      0.937
+     ],
+     "basis": "glows as a ring, a torus and two jets."
+    },
+    {
+     "text": "Jet",
+     "at": [
+      0.496,
+      0.173
+     ],
+     "basis": "glows as a ring, a torus and two jets."
+    },
+    {
+     "text": "Pulsar",
+     "at": [
+      0.498,
+      0.5
+     ],
+     "basis": "neutron star lights a nebula"
+    }
+   ]
+  },
+  {
+   "id": "pulsar-wind",
+   "kind": "render",
+   "scene": "pulsar",
+   "sheet": "pulsar",
+   "match": [
+    "striped wind"
+   ],
+   "t": 26,
+   "args": [
+    "--scene=pulsar"
+   ],
+   "alt": "A rippled sheet of wind leaving the spinning star.",
+   "callouts": [
+    {
+     "text": "Current sheet",
+     "at": [
+      0.692,
+      0.46
+     ],
+     "basis": "with an oblique current sheet."
+    },
+    {
+     "text": "Pulsar",
+     "at": [
+      0.5,
+      0.5
+     ],
+     "basis": "neutron star lights a nebula"
+    }
+   ]
+  },
+  {
+   "id": "pulsar-beams",
+   "kind": "render",
+   "scene": "pulsar",
+   "sheet": "pulsar",
+   "match": [
+    "lighthouse beams"
+   ],
+   "t": 50,
+   "args": [
+    "--scene=pulsar"
+   ],
+   "alt": "A blue neutron star wrapped in field lines, with two curved white beams.",
+   "callouts": [
+    {
+     "text": "Neutron star",
+     "at": [
+      0.5,
+      0.5
+     ],
+     "basis": "neutron star lights a nebula"
+    },
+    {
+     "text": "Beam",
+     "at": [
+      0.325,
+      0.11
+     ],
+     "basis": "The beams point along the magnetic poles."
+    },
+    {
+     "text": "Magnetic field",
+     "at": [
+      0.148,
+      0.76
+     ],
+     "basis": "magnetic"
+    }
+   ]
+  },
+  {
+   "id": "magnetar-twist",
+   "kind": "render",
+   "scene": "magnetar",
+   "sheet": "magnetar",
+   "match": [
+    "field twisting up"
+   ],
+   "t": 15,
+   "args": [
+    "--scene=magnetar"
+   ],
+   "alt": "A violet neutron star with blue loops of magnetic field.",
+   "callouts": [
+    {
+     "text": "Twisting field",
+     "at": [
+      0.323,
+      0.643
+     ],
+     "basis": "the field above it twists"
+    },
+    {
+     "text": "Crust",
+     "at": [
+      0.515,
+      0.487
+     ],
+     "basis": "The crust shifts"
+    }
+   ]
+  },
+  {
+   "id": "magnetar-strain",
+   "kind": "render",
+   "scene": "magnetar",
+   "sheet": "magnetar",
+   "match": [
+    "crust under strain"
+   ],
+   "t": 30,
+   "args": [
+    "--scene=magnetar"
+   ],
+   "alt": "The star's surface shows bright cracks and its field loops swell.",
+   "callouts": [
+    {
+     "text": "Crust close to giving way",
+     "at": [
+      0.5,
+      0.503
+     ],
+     "basis": "The crust is close to giving way."
+    }
+   ]
+  },
+  {
+   "id": "magnetar-flare",
+   "kind": "render",
+   "scene": "magnetar",
+   "sheet": "magnetar",
+   "match": [
+    "giant flare"
+   ],
+   "t": 35.5,
+   "args": [
+    "--scene=magnetar"
+   ],
+   "alt": "A bright burst from the cracked star.",
+   "callouts": [
+    {
+     "text": "Burst",
+     "at": [
+      0.5,
+      0.503
+     ],
+     "basis": "A burst outshines the galaxy"
+    }
+   ]
+  },
+  {
+   "id": "magnetar-fireball",
+   "kind": "render",
+   "scene": "magnetar",
+   "sheet": "magnetar",
+   "match": [
+    "tail: trapped fireball"
+   ],
+   "t": 50,
+   "args": [
+    "--scene=magnetar"
+   ],
+   "alt": "A glowing cloud held against one side of the star.",
+   "callouts": [
+    {
+     "text": "Trapped fireball",
+     "at": [
+      0.677,
+      0.68
+     ],
+     "basis": "Hot plasma trapped on the field lines shines"
+    }
+   ]
+  },
+  {
+   "id": "magnetar-quiet",
+   "kind": "render",
+   "scene": "magnetar",
+   "sheet": "magnetar",
+   "match": [
+    "quiet again"
+   ],
+   "t": 95,
+   "args": [
+    "--scene=magnetar"
+   ],
+   "alt": "The neutron star after the burst, with calm field loops.",
+   "callouts": [
+    {
+     "text": "Calm field again",
+     "at": [
+      0.5,
+      0.5
+     ],
+     "basis": "Quiet again"
+    }
+   ]
+  },
+  {
+   "id": "xray-binary",
+   "kind": "render",
+   "scene": "xray-binary",
+   "sheet": "xray-binary",
+   "match": [
+    "day "
+   ],
+   "t": 10,
+   "args": [
+    "--scene=xray-binary"
+   ],
+   "alt": "A large blue star drawn out toward a small black hole with a disk and jets.",
+   "callouts": [
+    {
+     "text": "Blue supergiant",
+     "at": [
+      0.306,
+      0.49
+     ],
+     "basis": "A blue supergiant"
+    },
+    {
+     "text": "Stream of wind",
+     "at": [
+      0.548,
+      0.5
+     ],
+     "basis": "part of it streams into a disk"
+    },
+    {
+     "text": "Black hole and disk",
+     "at": [
+      0.656,
+      0.507
+     ],
+     "basis": "black hole"
+    }
+   ]
+  },
+  {
+   "id": "precessing-jets",
+   "kind": "render",
+   "scene": "precessing-jets",
+   "sheet": "precessing-jets",
+   "match": [
+    "day "
+   ],
+   "t": 5,
+   "args": [
+    "--scene=precessing-jets"
+   ],
+   "alt": "Two jets drawing wavy corkscrews to either side of a star and disk.",
+   "callouts": [
+    {
+     "text": "Jet corkscrew",
+     "at": [
+      0.815,
+      0.457
+     ],
+     "basis": "draw a corkscrew"
+    },
+    {
+     "text": "Disk",
+     "at": [
+      0.498,
+      0.507
+     ],
+     "basis": "The disk, the star"
+    }
+   ]
+  },
+  {
+   "id": "colliding-winds",
+   "kind": "render",
+   "scene": "colliding-winds",
+   "sheet": "colliding-winds",
+   "match": [
+    "/241"
+   ],
+   "t": 60,
+   "args": [
+    "--scene=colliding-winds"
+   ],
+   "alt": "Two massive stars, a curved violet shock front where their winds crash, and dust spiraling away.",
+   "callouts": [
+    {
+     "text": "Star: stronger wind",
+     "at": [
+      0.51,
+      0.443
+     ],
+     "basis": "the stronger wind"
+    },
+    {
+     "text": "Star: weaker wind",
+     "at": [
+      0.483,
+      0.617
+     ],
+     "basis": "the weaker wind"
+    },
+    {
+     "text": "Shock front",
+     "at": [
+      0.37,
+      0.66
+     ],
+     "basis": "the shock front"
+    },
+    {
+     "text": "Dust",
+     "at": [
+      0.938,
+      0.657
+     ],
+     "basis": "dust carried outward in a spiral"
+    }
+   ]
+  },
+  {
+   "id": "remnant",
+   "kind": "render",
+   "scene": "supernova-remnant",
+   "sheet": "supernova-remnant",
+   "match": [
+    "year"
+   ],
+   "t": 15,
+   "args": [
+    "--scene=supernova-remnant"
+   ],
+   "alt": "A ragged shell of colored knots inside a thin blue rim.",
+   "callouts": [
+    {
+     "text": "Blue rim: outer shock",
+     "at": [
+      0.123,
+      0.41
+     ],
+     "basis": "The blue rim is the outer shock."
+    },
+    {
+     "text": "Green: oxygen",
+     "at": [
+      0.306,
+      0.56
+     ],
+     "basis": "Green is oxygen"
+    },
+    {
+     "text": "Gold: silicon",
+     "at": [
+      0.692,
+      0.327
+     ],
+     "basis": "gold is silicon"
+    }
+   ]
+  },
+  {
+   "id": "type-ia-gas",
+   "kind": "render",
+   "scene": "type-ia",
+   "sheet": "type-ia",
+   "match": [
+    "gas falls"
+   ],
+   "t": 10,
+   "args": [
+    "--scene=type-ia"
+   ],
+   "alt": "A small white star with a disk, fed by a stream from a larger star.",
+   "callouts": [
+    {
+     "text": "Companion star",
+     "at": [
+      0.419,
+      0.443
+     ],
+     "basis": "Gas from the companion"
+    },
+    {
+     "text": "Gas stream",
+     "at": [
+      0.531,
+      0.517
+     ],
+     "basis": "falls onto the white dwarf."
+    },
+    {
+     "text": "White dwarf and disk",
+     "at": [
+      0.613,
+      0.567
+     ],
+     "basis": "white dwarf"
+    }
+   ]
+  },
+  {
+   "id": "type-ia-ignition",
+   "kind": "render",
+   "scene": "type-ia",
+   "sheet": "type-ia",
+   "match": [
+    "carbon starts"
+   ],
+   "t": 32,
+   "args": [
+    "--scene=type-ia"
+   ],
+   "alt": "The white dwarf just before it detonates, beside its companion.",
+   "callouts": [
+    {
+     "text": "White dwarf",
+     "at": [
+      0.442,
+      0.41
+     ],
+     "basis": "white dwarf"
+    },
+    {
+     "text": "Companion",
+     "at": [
+      0.598,
+      0.653
+     ],
+     "basis": "companion"
+    }
+   ]
+  },
+  {
+   "id": "type-ia-after",
+   "kind": "render",
+   "scene": "type-ia",
+   "sheet": "type-ia",
+   "match": [
+    "after detonation"
+   ],
+   "t": 40,
+   "args": [
+    "--scene=type-ia"
+   ],
+   "alt": "A ragged fireball expanding past the companion star.",
+   "callouts": [
+    {
+     "text": "Ejecta",
+     "at": [
+      0.379,
+      0.397
+     ],
+     "basis": "The ejecta expand freely"
+    },
+    {
+     "text": "Companion survives",
+     "at": [
+      0.608,
+      0.563
+     ],
+     "basis": "and survives."
+    }
+   ]
+  },
+  {
+   "id": "wormhole-ahead",
+   "kind": "render",
+   "scene": "wormhole",
+   "sheet": "wormhole",
+   "match": [
+    "throat ahead"
+   ],
+   "t": 25,
+   "args": [
+    "--scene=wormhole"
+   ],
+   "alt": "A sphere in space that shows a different sky inside it.",
+   "callouts": [
+    {
+     "text": "Throat: the sky at the other end",
+     "at": [
+      0.498,
+      0.497
+     ],
+     "basis": "the sky at the other end"
+    },
+    {
+     "text": "The sky on this side",
+     "at": [
+      0.106,
+      0.23
+     ],
+     "basis": "two skies"
+    }
+   ]
+  },
+  {
+   "id": "wormhole-throat",
+   "kind": "render",
+   "scene": "wormhole",
+   "sheet": "wormhole",
+   "match": [
+    "in the throat"
+   ],
+   "t": 54,
+   "args": [
+    "--scene=wormhole"
+   ],
+   "alt": "Colored clouds of the other sky, with a distant galaxy, filling the view.",
+   "callouts": [
+    {
+     "text": "The sky at the other end",
+     "at": [
+      0.5,
+      0.55
+     ],
+     "basis": "the sky at the other end"
+    }
+   ]
+  },
+  {
+   "id": "wormhole-far",
+   "kind": "render",
+   "scene": "wormhole",
+   "sheet": "wormhole",
+   "match": [
+    "far side"
+   ],
+   "t": 95,
+   "args": [
+    "--scene=wormhole"
+   ],
+   "alt": "The throat seen as a sphere again, now inside the sky at the other end.",
+   "callouts": [
+    {
+     "text": "The throat, seen from the far side",
+     "at": [
+      0.502,
+      0.47
+     ],
+     "basis": "look back from the other end"
+    }
+   ]
+  },
+  {
+   "id": "birth-c-star",
+   "kind": "render",
+   "scene": "birth-collapse",
+   "sheet": "birth-collapse",
+   "match": [
+    "star"
+   ],
+   "t": 8,
+   "args": [
+    "--scene=birth-collapse"
+   ],
+   "alt": "A single large orange star.",
+   "callouts": [
+    {
+     "text": "Massive star",
+     "at": [
+      0.527,
+      0.53
+     ],
+     "basis": "A massive star near the end of its life."
+    }
+   ]
+  },
+  {
+   "id": "birth-c-core",
+   "kind": "render",
+   "scene": "birth-collapse",
+   "sheet": "birth-collapse",
+   "match": [
+    "core collapse"
+   ],
+   "t": 19,
+   "args": [
+    "--scene=birth-collapse"
+   ],
+   "alt": "The same star as its core collapses; the surface has not changed yet.",
+   "callouts": [
+    {
+     "text": "The core gives way inside",
+     "at": [
+      0.521,
+      0.523
+     ],
+     "basis": "The iron core gives way."
+    }
+   ]
+  },
+  {
+   "id": "birth-c-shock",
+   "kind": "render",
+   "scene": "birth-collapse",
+   "sheet": "birth-collapse",
+   "match": [
+    "shock"
+   ],
+   "t": 24,
+   "args": [
+    "--scene=birth-collapse"
+   ],
+   "alt": "The star with a shock moving outward and jets beginning at the poles.",
+   "callouts": [
+    {
+     "text": "Shock moving out",
+     "at": [
+      0.642,
+      0.523
+     ],
+     "basis": "A shock moves out toward the surface."
+    }
+   ]
+  },
+  {
+   "id": "birth-c-breakout",
+   "kind": "render",
+   "scene": "birth-collapse",
+   "sheet": "birth-collapse",
+   "match": [
+    "breakout"
+   ],
+   "t": 27,
+   "args": [
+    "--scene=birth-collapse"
+   ],
+   "alt": "Twin jets breaking out of a bright expanding cloud.",
+   "callouts": [
+    {
+     "text": "Jet",
+     "at": [
+      0.515,
+      0.09
+     ],
+     "basis": "Twin jets drill out"
+    },
+    {
+     "text": "Jet",
+     "at": [
+      0.515,
+      0.923
+     ],
+     "basis": "Twin jets drill out"
+    },
+    {
+     "text": "The star, blowing apart",
+     "at": [
+      0.427,
+      0.49
+     ],
+     "basis": "A broad-lined supernova"
+    }
+   ]
+  },
+  {
+   "id": "birth-c-ejecta",
+   "kind": "render",
+   "scene": "birth-collapse",
+   "sheet": "birth-collapse",
+   "match": [
+    "ejecta"
+   ],
+   "t": 34,
+   "args": [
+    "--scene=birth-collapse"
+   ],
+   "alt": "A clumpy cloud of ejecta around two jets.",
+   "callouts": [
+    {
+     "text": "Clumpy ejecta",
+     "at": [
+      0.171,
+      0.393
+     ],
+     "basis": "The ejecta are clumpy and filamentary."
+    },
+    {
+     "text": "Jet",
+     "at": [
+      0.471,
+      0.1
+     ],
+     "basis": "Twin jets drill out"
+    }
+   ]
+  },
+  {
+   "id": "birth-c-horizon",
+   "kind": "render",
+   "scene": "birth-collapse",
+   "sheet": "birth-collapse",
+   "match": [
+    "horizon revealed"
+   ],
+   "t": 50,
+   "args": [
+    "--scene=birth-collapse"
+   ],
+   "alt": "The new black hole showing through the thinning ejecta.",
+   "callouts": [
+    {
+     "text": "New black hole",
+     "at": [
+      0.481,
+      0.533
+     ],
+     "basis": "The new black hole comes into view."
+    },
+    {
+     "text": "Jet",
+     "at": [
+      0.481,
+      0.1
+     ],
+     "basis": "Twin jets drill out"
+    }
+   ]
+  },
+  {
+   "id": "birth-c-disk",
+   "kind": "render",
+   "scene": "birth-collapse",
+   "sheet": "birth-collapse",
+   "match": [
+    "fallback disk"
+   ],
+   "t": 75,
+   "args": [
+    "--scene=birth-collapse"
+   ],
+   "alt": "A black hole with a disk of fallen-back gas inside red ejecta.",
+   "callouts": [
+    {
+     "text": "Black hole",
+     "at": [
+      0.504,
+      0.52
+     ],
+     "basis": "the new hole"
+    },
+    {
+     "text": "Fallback disk",
+     "at": [
+      0.677,
+      0.61
+     ],
+     "basis": "falls back into a disk"
+    }
+   ]
+  },
+  {
+   "id": "birth-n-inspiral",
+   "kind": "render",
+   "scene": "birth-neutron",
+   "sheet": "birth-neutron",
+   "match": [
+    "inspiral"
+   ],
+   "t": 10,
+   "args": [
+    "--scene=birth-neutron"
+   ],
+   "alt": "Two small neutron stars with magnetic loops, circling each other.",
+   "callouts": [
+    {
+     "text": "Neutron star",
+     "at": [
+      0.456,
+      0.497
+     ],
+     "basis": "The two stars spiral together."
+    },
+    {
+     "text": "Neutron star",
+     "at": [
+      0.667,
+      0.58
+     ],
+     "basis": "The two stars spiral together."
+    }
+   ]
+  },
+  {
+   "id": "birth-n-tails",
+   "kind": "render",
+   "scene": "birth-neutron",
+   "sheet": "birth-neutron",
+   "match": [
+    "tidal tails"
+   ],
+   "t": 33,
+   "args": [
+    "--scene=birth-neutron",
+    "--render=voxel"
+   ],
+   "alt": "Two neutron stars trailing curved tails of gas.",
+   "callouts": [
+    {
+     "text": "Neutron stars",
+     "at": [
+      0.352,
+      0.623
+     ],
+     "basis": "two neutron stars"
+    },
+    {
+     "text": "Tidal tail",
+     "at": [
+      0.835,
+      0.78
+     ],
+     "basis": "They shed tails of gas."
+    }
+   ]
+  },
+  {
+   "id": "birth-n-remnant",
+   "kind": "render",
+   "scene": "birth-neutron",
+   "sheet": "birth-neutron",
+   "match": [
+    "hypermassive remnant"
+   ],
+   "t": 38,
+   "args": [
+    "--scene=birth-neutron"
+   ],
+   "alt": "One bright heavy star inside a cloud of ejecta.",
+   "callouts": [
+    {
+     "text": "One heavy neutron star",
+     "at": [
+      0.49,
+      0.53
+     ],
+     "basis": "one heavy neutron star held up by its spin"
+    },
+    {
+     "text": "Tidal tails",
+     "at": [
+      0.135,
+      0.597
+     ],
+     "basis": "tails of gas"
+    }
+   ]
+  },
+  {
+   "id": "birth-n-collapse",
+   "kind": "render",
+   "scene": "birth-neutron",
+   "sheet": "birth-neutron",
+   "match": [
+    "collapse"
+   ],
+   "t": 40.5,
+   "args": [
+    "--scene=birth-neutron"
+   ],
+   "alt": "The remnant shrinking into a black hole.",
+   "callouts": [
+    {
+     "text": "Remnant collapsing",
+     "at": [
+      0.483,
+      0.54
+     ],
+     "basis": "The remnant collapses to a black hole."
+    }
+   ]
+  },
+  {
+   "id": "birth-n-jets",
+   "kind": "render",
+   "scene": "birth-neutron",
+   "sheet": "birth-neutron",
+   "match": [
+    "jets"
+   ],
+   "t": 44,
+   "args": [
+    "--scene=birth-neutron"
+   ],
+   "alt": "Two short jets leaving the new black hole.",
+   "callouts": [
+    {
+     "text": "Jet",
+     "at": [
+      0.479,
+      0.123
+     ],
+     "basis": "short pair of jets"
+    },
+    {
+     "text": "Black hole",
+     "at": [
+      0.477,
+      0.54
+     ],
+     "basis": "black hole"
+    }
+   ]
+  },
+  {
+   "id": "birth-n-kilonova",
+   "kind": "render",
+   "scene": "birth-neutron",
+   "sheet": "birth-neutron",
+   "match": [
+    "kilonova"
+   ],
+   "t": 52,
+   "args": [
+    "--scene=birth-neutron"
+   ],
+   "alt": "A cloud of ejecta, blue toward the poles and red around the middle.",
+   "callouts": [
+    {
+     "text": "Blue toward the poles",
+     "at": [
+      0.365,
+      0.173
+     ],
+     "basis": "blue toward the poles"
+    },
+    {
+     "text": "Red in the orbital plane",
+     "at": [
+      0.198,
+      0.657
+     ],
+     "basis": "red in the orbital plane"
+    }
+   ]
+  },
+  {
+   "id": "birth-n-disk",
+   "kind": "render",
+   "scene": "birth-neutron",
+   "sheet": "birth-neutron",
+   "match": [
+    "fallback disk"
+   ],
+   "t": 75,
+   "args": [
+    "--scene=birth-neutron"
+   ],
+   "alt": "A black hole with a disk of gas.",
+   "callouts": [
+    {
+     "text": "Black hole",
+     "at": [
+      0.504,
+      0.533
+     ],
+     "basis": "around the hole"
+    },
+    {
+     "text": "Disk of bound gas",
+     "at": [
+      0.765,
+      0.627
+     ],
+     "basis": "forms a disk around the hole."
+    }
+   ]
+  },
+  {
+   "id": "cc-star",
+   "kind": "render",
+   "scene": "core-collapse",
+   "sheet": "core-collapse",
+   "match": [
+    "star with hydrogen",
+    "no hydrogen left",
+    "no H, no helium"
+   ],
+   "t": 5,
+   "args": [
+    "--scene=core-collapse"
+   ],
+   "alt": "A large blue-white star.",
+   "callouts": [
+    {
+     "text": "Massive star",
+     "at": [
+      0.498,
+      0.493
+     ],
+     "basis": "massive star"
+    }
+   ]
+  },
+  {
+   "id": "cc-shells",
+   "kind": "render",
+   "scene": "core-collapse",
+   "sheet": "core-collapse",
+   "match": [
+    "silicon burns"
+   ],
+   "t": 18,
+   "args": [
+    "--scene=core-collapse"
+   ],
+   "alt": "The star cut open, showing colored shells around a small core.",
+   "callouts": [
+    {
+     "text": "Iron core",
+     "at": [
+      0.49,
+      0.5
+     ],
+     "basis": "iron core"
+    },
+    {
+     "text": "Shells of heavier and heavier elements",
+     "at": [
+      0.312,
+      0.36
+     ],
+     "basis": "Shells of heavier and heavier elements"
+    }
+   ]
+  },
+  {
+   "id": "cc-fall",
+   "kind": "render",
+   "scene": "core-collapse",
+   "sheet": "core-collapse",
+   "match": [
+    "core falls in"
+   ],
+   "t": 27,
+   "args": [
+    "--scene=core-collapse"
+   ],
+   "alt": "The inner shells as the core falls in.",
+   "callouts": [
+    {
+     "text": "Core falling in",
+     "at": [
+      0.5,
+      0.503
+     ],
+     "basis": "The core falls in within a second"
+    }
+   ]
+  },
+  {
+   "id": "cc-bounce",
+   "kind": "render",
+   "scene": "core-collapse",
+   "sheet": "core-collapse",
+   "match": [
+    "core bounces"
+   ],
+   "t": 28.7,
+   "args": [
+    "--scene=core-collapse"
+   ],
+   "alt": "A bright flash at the center of the shells.",
+   "callouts": [
+    {
+     "text": "Core bounce",
+     "at": [
+      0.5,
+      0.497
+     ],
+     "basis": "The core bounces at nuclear density."
+    }
+   ]
+  },
+  {
+   "id": "cc-heating",
+   "kind": "render",
+   "scene": "core-collapse",
+   "sheet": "core-collapse",
+   "match": [
+    "neutrinos heat"
+   ],
+   "t": 32,
+   "args": [
+    "--scene=core-collapse"
+   ],
+   "alt": "Sparks streaming outward from the center through the shells.",
+   "callouts": [
+    {
+     "text": "Stalled shock, pushed on",
+     "at": [
+      0.498,
+      0.38
+     ],
+     "basis": "neutrinos push it on"
+    },
+    {
+     "text": "Sparks stand for neutrinos",
+     "at": [
+      0.229,
+      0.297
+     ],
+     "basis": "Neutrinos are drawn as sparks."
+    }
+   ]
+  },
+  {
+   "id": "cc-climb",
+   "kind": "render",
+   "scene": "core-collapse",
+   "sheet": "core-collapse",
+   "match": [
+    "shock climbs"
+   ],
+   "t": 40,
+   "args": [
+    "--scene=core-collapse"
+   ],
+   "alt": "A bright shock moving out through the shells.",
+   "callouts": [
+    {
+     "text": "Shock climbing",
+     "at": [
+      0.5,
+      0.373
+     ],
+     "basis": "The shock climbs to the surface"
+    }
+   ]
+  },
+  {
+   "id": "cc-explosion",
+   "kind": "render",
+   "scene": "core-collapse",
+   "sheet": "core-collapse",
+   "match": [
+    "Type II,",
+    "Type Ib,",
+    "Type Ic,"
+   ],
+   "t": 55,
+   "args": [
+    "--scene=core-collapse"
+   ],
+   "alt": "A bright expanding cloud of gas.",
+   "callouts": [
+    {
+     "text": "Gas of the star flying apart",
+     "at": [
+      0.5,
+      0.423
+     ],
+     "basis": "The gas of the star flies apart."
+    }
+   ]
+  },
+  {
+   "id": "cc-left",
+   "kind": "render",
+   "scene": "core-collapse",
+   "sheet": "core-collapse",
+   "match": [
+    "left:"
+   ],
+   "t": 100,
+   "args": [
+    "--scene=core-collapse"
+   ],
+   "alt": "A small star left at the center.",
+   "callouts": [
+    {
+     "text": "What is left",
+     "at": [
+      0.5,
+      0.497
+     ],
+     "basis": "A neutron star or a black hole is left."
+    }
+   ]
+  },
+  {
+   "id": "grb-star",
+   "kind": "render",
+   "scene": "grb",
+   "sheet": "grb-long",
+   "match": [
+    "a stripped star"
+   ],
+   "t": 5,
+   "args": [
+    "--scene=grb",
+    "--grb-kind=long"
+   ],
+   "alt": "A star cut open to show its shells.",
+   "callouts": [
+    {
+     "text": "Star without its outer layers",
+     "at": [
+      0.619,
+      0.293
+     ],
+     "basis": "A star that lost its outer layers."
+    }
+   ]
+  },
+  {
+   "id": "grb-core",
+   "kind": "render",
+   "scene": "grb",
+   "sheet": "grb-long",
+   "match": [
+    "core becomes"
+   ],
+   "t": 12,
+   "args": [
+    "--scene=grb",
+    "--grb-kind=long"
+   ],
+   "alt": "A black sphere at the center of the cut-open star.",
+   "callouts": [
+    {
+     "text": "Black hole",
+     "at": [
+      0.498,
+      0.5
+     ],
+     "basis": "The core becomes a black hole"
+    }
+   ]
+  },
+  {
+   "id": "grb-drill",
+   "kind": "render",
+   "scene": "grb",
+   "sheet": "grb-long",
+   "match": [
+    "jets drill out"
+   ],
+   "t": 20,
+   "args": [
+    "--scene=grb",
+    "--grb-kind=long"
+   ],
+   "alt": "Two jets pushing out from the center of the star.",
+   "callouts": [
+    {
+     "text": "Jets drilling out",
+     "at": [
+      0.5,
+      0.36
+     ],
+     "basis": "The jets need about 10 seconds to drill out"
+    }
+   ]
+  },
+  {
+   "id": "grb-gamma",
+   "kind": "render",
+   "scene": "grb",
+   "sheet": "grb",
+   "match": [
+    "gamma rays hit us",
+    "gamma rays miss us",
+    "faint gamma rays"
+   ],
+   "t": 28,
+   "args": [
+    "--scene=grb",
+    "--grb-kind=long"
+   ],
+   "alt": "Two jets far outside the star.",
+   "callouts": [
+    {
+     "text": "Narrow jet",
+     "at": [
+      0.5,
+      0.23
+     ],
+     "basis": "Two narrow jets carry the gamma rays"
+    }
+   ]
+  },
+  {
+   "id": "grb-glow",
+   "kind": "render",
+   "scene": "grb",
+   "sheet": "grb",
+   "match": [
+    "X-ray glow",
+    "visible glow",
+    "radio glow",
+    "supernova",
+    "late afterglow"
+   ],
+   "t": 55,
+   "args": [
+    "--scene=grb",
+    "--grb-kind=long"
+   ],
+   "alt": "The fading glow at the two jet ends.",
+   "callouts": [
+    {
+     "text": "Fading glow",
+     "at": [
+      0.5,
+      0.253
+     ],
+     "basis": "The glow fades from X-rays through visible light to radio"
+    }
+   ]
+  },
+  {
+   "id": "grb-spiral",
+   "kind": "render",
+   "scene": "grb",
+   "sheet": "grb-short",
+   "match": [
+    "neutron stars spiral in",
+    "short burst: two stars"
+   ],
+   "t": 10,
+   "args": [
+    "--scene=grb",
+    "--grb-kind=short"
+   ],
+   "alt": "Two neutron stars closing on each other.",
+   "callouts": [
+    {
+     "text": "Neutron star",
+     "at": [
+      0.48,
+      0.31
+     ],
+     "basis": "Two neutron stars close on each other."
+    },
+    {
+     "text": "Neutron star",
+     "at": [
+      0.52,
+      0.74
+     ],
+     "basis": "Two neutron stars close on each other."
+    }
+   ]
+  },
+  {
+   "id": "grb-merge",
+   "kind": "render",
+   "scene": "grb",
+   "sheet": "grb-short",
+   "match": [
+    "they merge"
+   ],
+   "t": 23,
+   "args": [
+    "--scene=grb",
+    "--grb-kind=short"
+   ],
+   "alt": "The two neutron stars merging.",
+   "callouts": [
+    {
+     "text": "The two stars merging",
+     "at": [
+      0.5,
+      0.5
+     ],
+     "basis": "They merge"
+    },
+    {
+     "text": "Debris stream",
+     "at": [
+      0.75,
+      0.32
+     ],
+     "basis": "Debris of the merger"
+    }
+   ]
+  },
+  {
+   "id": "grb-kilonova",
+   "kind": "render",
+   "scene": "grb",
+   "sheet": "grb-short",
+   "match": [
+    "kilonova"
+   ],
+   "t": 60,
+   "args": [
+    "--scene=grb",
+    "--preset=grb-170817a",
+    "--grb-kind=short"
+   ],
+   "alt": "Glowing debris of the merger.",
+   "callouts": [
+    {
+     "text": "Debris of the merger",
+     "at": [
+      0.44,
+      0.49
+     ],
+     "basis": "Debris of the merger glows"
+    }
+   ]
+  },
+  {
+   "id": "grb-far-galaxy",
+   "kind": "render",
+   "scene": "grb-far",
+   "sheet": "grb-far",
+   "match": [
+    "a galaxy far away"
+   ],
+   "t": 5,
+   "args": [
+    "--scene=grb-far"
+   ],
+   "alt": "A small distant galaxy before the burst.",
+   "callouts": []
+  },
+  {
+   "id": "grb-far",
+   "kind": "render",
+   "scene": "grb-far",
+   "sheet": "grb-far",
+   "match": [
+    "a gamma-ray flash"
+   ],
+   "t": 13,
+   "args": [
+    "--scene=grb-far"
+   ],
+   "alt": "A small distant galaxy with a point of light and two short jets in it.",
+   "callouts": [
+    {
+     "text": "Jets, drawn far too large",
+     "at": [
+      0.5,
+      0.4
+     ],
+     "basis": "The jets are drawn far too large"
+    }
+   ]
+  },
+  {
+   "id": "grb-far-glow",
+   "kind": "render",
+   "scene": "grb-far",
+   "sheet": "grb-far",
+   "match": [
+    "late afterglow"
+   ],
+   "t": 60,
+   "args": [
+    "--scene=grb-far"
+   ],
+   "alt": "The distant galaxy with the light of the burst fading.",
+   "callouts": []
+  }
+ ],
+ "diagrams": [
+  "hole-anatomy",
+  "collapse-timeline",
+  "neutron-timeline",
+  "remnant-shells",
+  "cygnus-scale",
+  "crab-scale"
+ ]
+}

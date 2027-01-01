@@ -42,7 +42,7 @@ static const ncz_opt_def MC_OPTS[] = {
   "Mega-structures", "How many blocks are mega-structures (arcology slabs, terraced masses, spire clusters with sky bridges). 0 is an ordinary skyscraper city.", "Look"},
  {"weather", NCZ_OPT_ENUM, "auto", 0, 0, "auto," MC_WX_CHOICES, "", NULL,
   "Weather", "auto: seeded regimes of 3 to 8 minutes drawn from the weather set, each blended into the next along a quintic curve. Any other value holds that weather.", "Weather"},
- {"weather-set", NCZ_OPT_LIST, "clear,rain,storm,snow,sleet,fog,smog,dust,ash", 0, 0, MC_WX_CHOICES, "", NULL,
+ {"weather-set", NCZ_OPT_LIST, "clear,rain,storm,snow,fog,smog,dust,ash", 0, 0, MC_WX_CHOICES, "", NULL,
   "Weather set", "Comma separated weather types the automatic regimes may use.", "Weather"},
  {"weather-intensity", NCZ_OPT_FLOAT, "1", 0, 1.5, "", "", NULL,
   "Weather intensity", "Multiplier on precipitation and fog density.", "Weather"},

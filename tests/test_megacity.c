@@ -66,10 +66,13 @@ static void test_weather(void) {
         for (double t = 0.1; t < T; t += 0.1) {
             a = mc_weather(&w, t, NULL, NULL);
             b = mc_weather(&w, t, NULL, NULL);
+            CHECK((a.rain > 1e-4f) + (a.snow > 1e-4f) + (a.sleet > 1e-4f) <= 1, "two kinds of precipitation at t=%.1f", t);
+            CHECK(a.rain >= 0.f && a.snow >= 0.f && a.sleet >= 0.f, "negative precipitation at t=%.1f", t);
             CHECK(memcmp(&a, &b, sizeof a) == 0, "weather not deterministic");
             const float *A = (const float *)&a, *P = (const float *)&p;
             for (int i = 0; i < 11; i++)
-                CHECK(fabsf(A[i] - P[i]) <= 0.1f * 1.875f / 45.f * 1.05f + 1e-5f, "weather param %d jumps %f at t=%.1f", i, A[i] - P[i], t);
+                /* rain, snow and sleet hand over in half the blend window */
+                CHECK(fabsf(A[i] - P[i]) <= (i < 3 ? 2.f : 1.f) * 0.1f * 1.875f / 45.f * 1.05f + 1e-5f, "weather param %d jumps %f at t=%.1f", i, A[i] - P[i], t);
             p = a;
         }
     }

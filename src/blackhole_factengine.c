@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* blackhole_factengine.c - see blackhole_factengine.h. Pure C, no GL. */
+#include "bh_mass_source.h"
+#include "blackhole_estimates_gen.h"
 #include "blackhole_factengine.h"
 #include "blackhole_datapanel.h"
 #include "blackhole_facts.h"
@@ -255,7 +257,8 @@ void bhf_pool_build(bhf_pool *p, const bh_object *o)
     char b[BHF_BLOCK_MAX], b2[200];
 
     /* CAPTION: the shot line for each phase, the object caption, the summary's first sentence */
-    for (int ph = 0; ph < BHF_PH_N; ph++) add_item(p, BHF_K_CAPTION, LOOK[ph].shortt, 1u << ph);
+    const int no_hole = bh_object_no_hole(o);
+    for (int ph = 0; ph < BHF_PH_N && !no_hole; ph++) add_item(p, BHF_K_CAPTION, LOOK[ph].shortt, 1u << ph);
     if (o && o->caption[0]) add_item(p, BHF_K_CAPTION, o->caption, BHF_PH_ALL);
     if (e && e->summary[0]) {
         first_sentence(e->summary, b, sizeof b);
@@ -263,7 +266,7 @@ void bhf_pool_build(bhf_pool *p, const bh_object *o)
     }
 
     /* LOOK: per shot, then lines about this object */
-    for (int ph = 0; ph < BHF_PH_N; ph++) add_item(p, BHF_K_LOOK, LOOK[ph].longt, 1u << ph);
+    for (int ph = 0; ph < BHF_PH_N && !no_hole; ph++) add_item(p, BHF_K_LOOK, LOOK[ph].longt, 1u << ph);
     if (o) {
         const bh_object_data *d = (const bh_object_data *)p->data;
         char dist[96] = "";
@@ -275,9 +278,9 @@ void bhf_pool_build(bhf_pool *p, const bh_object *o)
         (void)low;
         add_item(p, BHF_K_LOOK, b, BHF_PH_ALL);
         const char *aw = accretion_words(o->accretion);
-        if (aw[0]) {
+        if (aw[0] && !no_hole) {
             if (o->group && !strcmp(o->group, "gw"))
-                copy_str(b, sizeof b, "The gas and ripples illustrate the merger. Detectors measured gravitational waves.");
+                copy_str(b, sizeof b, "The background glow and ripples illustrate the merger. Detectors measured gravitational waves.");
             else if (!strcmp(o->accretion, "none"))
                 copy_str(b, sizeof b, "This model has no luminous accretion disk.");
             else
@@ -482,13 +485,22 @@ int bhf_rows(const bhf_pool *p, const bhf_scene_info *si, int method_chars, bhf_
                 bhd_fmt_mass(lo, sizeof lo, o->mass_lo_msun);
                 bhd_fmt_mass(hi, sizeof hi, o->mass_hi_msun);
                 size_t l = strlen(lo);
-                if (l > 5 && !strcmp(lo + l - 5, " Msun")) lo[l - 5] = 0;
+                if (l > 5 && !strcmp(lo + l - 5, " Suns")) lo[l - 5] = 0;
                 snprintf(b2, sizeof b2, "%.60s (range %.30s to %.30s)", b1, lo, hi);
             } else copy_str(b2, sizeof b2, b1);
             add_row(out, &n, max, "MASS", b2, ctag, d ? d->mass_method : NULL, method_chars);
-        } else if (si && si->mass_msun > 0) {
+        } else if (si && si->mass_msun > 0 && !si->mass_illustrative) {
             bhd_fmt_mass(b1, sizeof b1, si->mass_msun);
-            add_row(out, &n, max, "MASS", b1, "illustrative", "drawn for this scene", method_chars);
+            add_row(out, &n, max, "MASS", b1, "illustrative", "set by the user", method_chars);
+        } else if (o && !bh_object_no_hole(o)) {
+            bh_mass_note(b1, sizeof b1, o->mass_lo_msun, o->mass_hi_msun);
+            const char *est = o->preset ? bh_mass_estimate_line(o->preset) : "";
+            int bounded = o->mass_lo_msun > 0 || o->mass_hi_msun > 0;
+            if (est[0]) snprintf(b2, sizeof b2, "%s%s%s Suns", bounded ? b1 + 5 : "", bounded ? ", " : "", est);
+            add_row(out, &n, max, "MASS", est[0] ? b2 : b1 + 5,
+                    bounded ? ctag : est[0] ? "estimated" : "unverified",
+                    bounded ? "published range or limit" : est[0] ? "no dynamical mass available" : "no published value",
+                    method_chars);
         }
     }
 
@@ -526,9 +538,9 @@ int bhf_rows(const bhf_pool *p, const bhf_scene_info *si, int method_chars, bhf_
 
     /* flow and jets */
     const char *acc = o ? o->accretion : (si ? si->accretion : NULL);
-    if (acc && accretion_words(acc)[0])
+    if (acc && accretion_words(acc)[0] && !bh_object_no_hole(o))
         add_row(out, &n, max, "ACCRETION", accretion_words(acc), "illustrative", "rendering model", method_chars);
-    if (!add_enriched(out, &n, max, e, "JETS", method_chars)) {
+    if (!bh_object_no_hole(o) && !add_enriched(out, &n, max, e, "JETS", method_chars)) {
         int jet = o ? o->jet : (si ? si->jet : -1);
         if (jet >= 0) add_row(out, &n, max, "JETS", jet ? "jet model enabled" : "none prescribed", "illustrative", NULL, 0);
     }

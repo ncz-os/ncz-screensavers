@@ -15,7 +15,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef NCZ_MAGMA_METAL
+#include "magma_gl_shim.h"
+#else
 #include "ncz_gl.h"
+#endif
 #ifdef NCZ_SDL
 #include "ncz_platform.h"
 #endif
@@ -77,6 +81,9 @@ static float urandf(uint32_t *s) {
 }
 static float frandg(MsGoo *g, float a, float b) { return a + (b - a) * urandf(&g->rng); }
 
+#ifdef NCZ_MAGMA_METAL
+__attribute__((unused))
+#endif
 static char *load_goo_shader(void) {
 #ifdef NCZ_SDL
     char path[1024];
@@ -163,7 +170,7 @@ static double chapter_len(MsGoo *g, int mode) {
 static int next_mode(MsGoo *g, int m) {
     float r = frandg(g, 0, 1);
     /* Mostly realistic lamps over a long run: leaving a show returns to the
-     * lamp, and leaving a lamp rarely steps into a show. */
+     * lamp, and leaving a lamp rarely steps into a show (operator, 2026-10-10). */
     if (is_show(m)) return r < 0.80f ? MS_VIEW_INSIDE : (r < 0.95f ? MS_VIEW_GLASS : MS_VIEW_FIELD);
     if (r < 0.12f) return r < 0.08f ? MS_VIEW_SHOW : MS_VIEW_BUTTERFLY;
     if (m == MS_VIEW_INSIDE) return r < 0.8f ? MS_VIEW_GLASS : MS_VIEW_FIELD;
@@ -212,7 +219,7 @@ MsGoo *ms_goo_create(uint32_t seed, const MsGooConfig *cfg, int palette_fixed) {
         g->pool[2] = p2 * 6.2831853f;       /* wave/cap phase */
         g->heat_r = (p0 - 0.5f) * 0.30f;    /* hot spot x: +-0.15 */
     }
-    /* The radial world (amber-glow) is the liked hot-centre look and
+    /* The radial world (amber-glow) is the operator's liked hot-centre look and
      * its realism gate is sensitive to the liquid geometry: keep it exactly as
      * it was, and draw only the tank/dish/drift lamps from the seed. */
     if (g->cfg.world == MS_WORLD_RADIAL) {
@@ -221,12 +228,16 @@ MsGoo *ms_goo_create(uint32_t seed, const MsGooConfig *cfg, int palette_fixed) {
     }
     float r0 = frandg(g, 0, 1);
     /* Favour the realistic lamp views: INSIDE is the clear majority and the
-     * light shows are rare. Reach any view with --view=. */
+     * light shows are rare (operator, 2026-10-10). Reach any view with --view=. */
     g->modeA = g->cfg.view >= 0 ? g->cfg.view
                                 : (r0 < 0.78f ? MS_VIEW_INSIDE : (r0 < 0.94f ? MS_VIEW_GLASS : MS_VIEW_SHOW));
     g->modeB = -1;
 
+#ifdef NCZ_MAGMA_METAL
+    char *fs = strdup(""); /* the Metal shader is built into the app */
+#else
     char *fs = load_goo_shader();
+#endif
     if (!fs) { free(g); return NULL; }
     static const char *vs = "#version 300 es\nlayout(location=0) in vec2 a_pos;\nvoid main(){gl_Position=vec4(a_pos,0.0,1.0);}\n";
     GLuint v = compile(GL_VERTEX_SHADER, vs), f = compile(GL_FRAGMENT_SHADER, fs);
@@ -249,7 +260,11 @@ MsGoo *ms_goo_create(uint32_t seed, const MsGooConfig *cfg, int palette_fixed) {
         free(g);
         return NULL;
     }
+#ifdef NCZ_MAGMA_METAL
+#define L(n) g->n = GU_##n
+#else
 #define L(n) g->n = glGetUniformLocation(g->prog, #n)
+#endif
     L(u_res); L(u_time); L(u_seed); L(u_quality); L(u_exposure); L(u_flicker); L(u_ball); L(u_shape);
     L(u_sa); L(u_sb); L(u_nl); L(u_ns); L(u_cam); L(u_world); L(u_pool); L(u_cap); L(u_liquid); L(u_wax);
     L(u_secondary); L(u_bulb); L(u_modeA); L(u_modeB); L(u_mmix); L(u_kal); L(u_look); L(u_look2); L(u_mist);
@@ -294,7 +309,8 @@ static void init_sims(MsGoo *g, float sasp) {
         uint32_t sd = g->seed * (uint32_t)(l * 2 + 1) + LAYER_SALT * (uint32_t)l;
         int multi = frandg(g, 0, 1) < 0.6f;
         if (g->cfg.startup) ms_goo_sim_init_cold(s, sd, per, multi, asp, g->cfg.cap, WARM_SIM_S * (1.f + 0.25f * l));
-        else ms_goo_sim_init_cap(s, sd, per, multi, asp, 90.f, g->cfg.cap);
+        /* Each start joins the lamp at another point in its life. */
+        else ms_goo_sim_init_cap(s, sd, per, multi, asp, 45.f + (float)(sd % 150u), g->cfg.cap);
         s->visc_k = g->cfg.viscosity;
         s->heat_k = g->cfg.heat;
         s->wax_k = g->cfg.wax;
@@ -342,6 +358,10 @@ void ms_goo_draw(MsGoo *g, int w, int h) {
     g->el += dt;
     float sasp = (float)w / (float)(h > 0 ? h : 1);
     if (!g->sim_ready) init_sims(g, sasp);
+    /* The caller's target is not framebuffer 0 while the render size is scaled
+     * down; drawing into 0 then leaves the shown picture undrawn. */
+    GLint target = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &target);
     /* The beat/audio layer: update before the simulation so a flow burst can
      * speed the wax and the dye for this frame. */
     const MsBeatDrive *bd = ms_beat_drive(g->beat);
@@ -438,7 +458,7 @@ void ms_goo_draw(MsGoo *g, int w, int h) {
     float flick = 1.f + 0.015f * sinf(t * 6.2831853f * 0.23f + g->phase[7]) + 0.01f * sinf(t * 6.2831853f * 0.61f);
     float warm = g->sim[0].warm;
 
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)target);
     glViewport(0, 0, w, h);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);

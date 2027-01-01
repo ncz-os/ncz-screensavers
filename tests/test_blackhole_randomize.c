@@ -91,9 +91,10 @@ static const BhRandomPreset CAT[] = {
 #define NCAT (sizeof CAT / sizeof CAT[0])
 
 static int palette_ok(const char *p) {
-    static const char *P[10] = {"stylized","kipthorne","thermal","singularity","slingshot",
-                                "whitehole","eht","psychedelic","synthwave","cygnus"};
-    for (int i = 0; i < 10; i++) if (!strcmp(p, P[i])) return 1;
+    static const char *P[13] = {"stylized","kipthorne","thermal","singularity","slingshot",
+                                "whitehole","eht","psychedelic","synthwave","cygnus",
+                                "ember","frost","lilac"};
+    for (int i = 0; i < 13; i++) if (!strcmp(p, P[i])) return 1;
     return 0;
 }
 
@@ -352,9 +353,9 @@ static void test_catalogue_scene(void) {
     }
     fprintf(stderr, "catalogue scene: %zu presets, %d composition-changing\n", ns_shipped, real_scenes);
     if (have_shipped && ns_shipped != BH_RANDOMIZE_CATALOGUE_FAIL) {
-        /* 6 shipped scene presets (binary, binary-quasars, galaxy-zoom,
-         * merger, three-body, tidal-disruption) + the fx-scene fixture. */
-        CHECK(real_scenes >= 7, "expected the 6 shipped scene presets + fixture, got %d", real_scenes);
+        /* 8 shipped scene presets (binary, binary-quasars, galaxy-zoom,
+         * magnetar, merger, pulsar, three-body, tidal-disruption) + the fx-scene fixture. */
+        CHECK(real_scenes >= 9, "expected the 8 shipped scene presets + fixture, got %d", real_scenes);
     }
 cleanup:
     free(shipped);

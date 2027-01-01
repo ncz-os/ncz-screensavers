@@ -392,29 +392,47 @@ static void test_observer_readouts(void) {
     char buf[512];joined(corner(&l,BHO_Q_TR),buf,sizeof buf);
     ok(strstr(buf,"R_s ") && !strstr(buf,"horizon"),"spin-independent scale is Schwarzschild radius");
     ok(strstr(buf,"shadow diam 12.3 deg")!=NULL,"angular shadow is a diameter");
-    ok(strstr(buf,"10 solar masses")&&!strstr(buf,"total"),"one hole: the mass is not called a total");
+    ok(strstr(buf,"10 Suns")&&!strstr(buf,"total"),"one hole: the mass is not called a total");
     /* Several holes: the mass is the total, the radius is one hole's. */
     f.shadow_deg=0;f.mass=5.26e6;f.rs_km=5.17e6;f.holes=3;f.holes_equal=1;
     bho_layout_build(&l,&f,1920,1080);joined(corner(&l,BHO_Q_TR),buf,sizeof buf);
-    ok(strstr(buf,"5.26M solar masses total")!=NULL,"several holes: total mass is labelled");
-    ok(strstr(buf,"R_s 5.17M km each")!=NULL,"equal holes: R_s of each");
+    ok(strstr(buf,"5.26 million Suns total")!=NULL,"several holes: total mass is labelled");
+    ok(strstr(buf,"R_s 5.17 million km each")!=NULL,"equal holes: R_s of each");
     f.holes=2;f.holes_equal=0;
     bho_layout_build(&l,&f,1920,1080);joined(corner(&l,BHO_Q_TR),buf,sizeof buf);
-    ok(strstr(buf,"R_s 5.17M km largest")!=NULL,"unequal holes: R_s of the largest");
+    ok(strstr(buf,"Rs 5.17e+06 km largest")!=NULL,"unequal holes: R_s of the largest");
+    /* A retrograde disk keeps the spin's size; a pair's mass says what it is. */
+    {bho_fields g;sample(&g);g.holes=1;g.has_spin=1;g.spin=-.998f;
+     bho_layout_build(&l,&g,1920,1080);joined(corner(&l,BHO_Q_TR),buf,sizeof buf);
+     ok(strstr(buf,"|a/M| 0.998 retro disk")!=NULL,"retrograde spin is shown as a size");
+     g.holes=2;g.mass=63.1;g.mass_is_remnant=1;
+     bho_layout_build(&l,&g,1920,1080);joined(corner(&l,BHO_Q_TL),buf,sizeof buf);
+     char top[512];joined(corner(&l,BHO_Q_TR),top,sizeof top);
+     ok(strstr(buf,"Suns remnant")||strstr(top,"Suns remnant"),"a remnant mass is not a total");}
     /* The spin line keeps the edge value and its unit at every length. */
     {static const char*const basis[]={"set","est","drawn","model",""};
      static const float spins[]={0.f,.9f,-.9f,.837f,-.837f,.998f,-.998f};
      static const float edges[]={3.f,1.16f,4.36f,1.5f,4.23f,1.001f,4.5f};
      for(int k=0;k<5;k++)for(int i=0;i<7;i++){
       bho_fields g;sample(&g);g.mass=10.;g.rs_km=29.53;g.tg=4.9e-5;g.sim_s=-1.;g.has_spin=1;
-      g.spin=spins[i];g.isco_rs=edges[i];snprintf(g.spin_basis,sizeof g.spin_basis,"%s",basis[k]);
+      g.spin=spins[i];g.disk_edge_rs=g.isco_rs=edges[i];snprintf(g.spin_basis,sizeof g.spin_basis,"%s",basis[k]);
+      if(i==5)g.isco_rs=.62f;
       bho_layout_build(&l,&g,1920,1080);joined(corner(&l,BHO_Q_BR),buf,sizeof buf);
+      if(i==5)ok(strstr(buf,"drawn edge 1.001 Rs")!=NULL,"cutoff labeled separately");
       const char*e=strstr(buf,"edge ");
       ok(e&&strstr(e,"Rs")!=NULL,"edge keeps its unit");
       double shown=e?strtod(e+5,NULL):0.;
       ok(fabs(shown-edges[i])<=.06,"edge value is not cut short");
       ok(!strstr(buf,"spin 1.0")&&!strstr(buf,"spin -1.0"),"a shortened spin is not rounded up to 1");
      }}
+    f.disk_edge_rs=f.isco_rs=4.36f;f.spin=-.837f;f.sim_s=120;f.time_rate=10;
+    f.promo_visible=1;
+    bho_layout_build(&l,&f,640,1080);joined(corner(&l,BHO_Q_BR),buf,sizeof buf);
+    ok(strstr(buf,"retro")&&strstr(buf,"4.36 Rs")&&strstr(buf,"0.837"),"narrow clock keeps disk direction, spin and edge");
+    int narrow=corner(&l,BHO_Q_BR)->max_chars;
+    f.promo_visible=0;
+    bho_layout_build(&l,&f,640,1080);
+    ok(corner(&l,BHO_Q_BR)->max_chars>narrow,"no website reservation when hidden");
     f.mass=6.6e10;f.rs_km=1.949e11;
     bho_layout_build(&l,&f,1920,1080);joined(corner(&l,BHO_Q_TR),buf,sizeof buf);
     ok(strstr(buf,"R_s 1.3K AU")!=NULL,"a radius above 1,000 AU is not printed in exponent form");
@@ -648,6 +666,7 @@ static void test_promo_line(void) {
         ok(b->px >= BHO_PROMO_SCALE * BHO_CELL_H, "promo is larger than the telemetry text");
         bho_fields f;
         sample(&f);
+        f.promo_visible = 1;
         bho_layout t;
         ok(bho_layout_build(&t, &f, w, h) == 0, "telemetry still builds");
         for (int k = 0; k < t.n; k++) {
@@ -666,7 +685,7 @@ static void test_trajectory_label(void) {
     bho_layout l;
     char buf[512];
     sample(&f);
-    snprintf(f.encounter, sizeof f.encounter, "Voyager 2 / Neptune");
+    snprintf(f.encounter, sizeof f.encounter, "Deep Dive");
     snprintf(f.phase, sizeof f.phase, "plunge approach 40s");
     f.has_periapsis = 1; f.periapsis_rs = 4.08f; f.traj_e = 1.8f;
     bho_layout_build(&l, &f, 1920, 1080);
@@ -674,7 +693,7 @@ static void test_trajectory_label(void) {
     ok(tl != NULL, "the encounter corner is drawn for a flight");
     if (tl) {
         joined(tl, buf, sizeof buf);
-        ok(strstr(buf, "traj Voyager 2 / Neptune") != NULL, "the plan name is labeled as the trajectory");
+        ok(strstr(buf, "guide Deep Dive") != NULL, "the plan name is labeled as the guide");
         ok(strstr(buf, "e 1.80 r_p 4.1 R_s") != NULL, "the Kepler elements follow the label");
         ok(strstr(buf, "plunge approach") != NULL, "the shot phase is kept");
     }
@@ -684,7 +703,7 @@ static void test_trajectory_label(void) {
     tl = corner(&l, BHO_Q_TL);
     if (tl) {
         joined(tl, buf, sizeof buf);
-        ok(strstr(buf, "traj Voyager 2 / Neptune") != NULL, "label without elements");
+        ok(strstr(buf, "guide Deep Dive") != NULL, "label without elements");
         ok(strstr(buf, "e 1.80") == NULL, "no invented elements");
     }
     f.encounter[0] = 0;
@@ -769,7 +788,7 @@ int main(void) {
         static const float scene[] = {1.f, .7f, .5f};
         bho_fields f = {0};
         snprintf(f.renderer, sizeof f.renderer, "AMD Radeon 780M (radeonsi, phoenix, ACO, DRM 3.64, 7.3.10)");
-        f.mass = 5.28; f.rs_km = 15.6; f.tg = 2.6e-5; f.sim_s = -1; f.scene_time_s = 45; f.isco_rs = 3;
+        f.mass = 5.28; f.rs_km = 15.6; f.tg = 2.6e-5; f.sim_s = -1; f.scene_time_s = 45; f.disk_edge_rs = f.isco_rs = 3;
         snprintf(f.spin_basis, sizeof f.spin_basis, "model");
         f.has_fps = 1; f.fps = 60;
         for (size_t i = 0; i < sizeof size / sizeof size[0]; i++)
@@ -807,7 +826,10 @@ int main(void) {
         ok(bho_bottom_band(&none, 1920, 1080) <= 0.f, "no corner blocks, no band");
     }
     /* Every scene reaches the actual production lookup; quasar was OOB. */
-    const char *expected[] = {"", "binary", "merger", "tde", "galaxy", "three-body", "quasar"};
+    const char *expected[] = {"", "binary", "merger", "tde", "galaxy", "three-body", "quasar", "pulsar", "magnetar",
+                              "x-ray binary", "microquasar", "wind binary", "remnant", "supernova", "hypothetical",
+                              "birth", "birth", "supernova", "gamma-ray burst",
+                              "gamma-ray burst"};
     for (int scene = -1; scene <= BH_SC_COUNT; ++scene) {
         const char *name = bh_object_class(scene);
         ok(!strcmp(name, scene >= 0 && scene < BH_SC_COUNT ? expected[scene] : ""), "scene name lookup");

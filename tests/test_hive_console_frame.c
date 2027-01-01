@@ -338,6 +338,67 @@ static void coverage(int w, int h, int busy) {
     free(run);
 }
 
+/* panel_text places the reading's value in a column starting at out[20].
+ * The source range is clamped to the buffer, but that alone only bounds the
+ * read: with a short label the copy still had to be clamped to the room left
+ * after the pad, or its destination ran past the end of out. A canary after
+ * the array catches any such write, and every out must stay terminated. */
+typedef struct { char out[HH_PANEL_CHARS + 20]; char canary[16]; } panel_buf;
+
+static int canary_ok(const panel_buf *b) {
+    for (size_t i = 0; i < sizeof b->canary; i++)
+        if ((unsigned char)b->canary[i] != 0x5A) return 0;
+    return 1;
+}
+
+static int terminated_in(const char *s, size_t cap) {
+    for (size_t i = 0; i < cap; i++)
+        if (!s[i]) return 1;
+    return 0;
+}
+
+static void panel_bounds(void) {
+    panel_buf buf;
+    char line[HH_PANEL_CHARS];
+
+    /* A short label ("up", the smallest in the table) with a value that
+     * fills the whole source line. */
+    memset(line, 'v', sizeof line - 1);
+    line[sizeof line - 1] = 0;
+    memcpy(line, "up ", 3);
+    memset(buf.canary, 0x5A, sizeof buf.canary);
+    memset(buf.out, 0, sizeof buf.out);
+    int label = panel_text(buf.out, line, 0, 0, 200);
+    check("panel: short label still places its value", label == 18);
+    check("panel: moved value never crosses the buffer end",
+          canary_ok(&buf) && terminated_in(buf.out, sizeof buf.out));
+    check("panel: label pad stays in its own columns", buf.out[0] == ' ' && buf.out[1] == ' ' &&
+          buf.out[18] == ':');
+
+    /* The widest label in the table leaves the least source room. */
+    memset(line, 'w', sizeof line - 1);
+    line[sizeof line - 1] = 0;
+    memcpy(line, "network storage ", 16);
+    memset(buf.canary, 0x5A, sizeof buf.canary);
+    memset(buf.out, 0, sizeof buf.out);
+    label = panel_text(buf.out, line, 0, 0, 200);
+    check("panel: long label keeps its pad and colon", label == 18 && buf.out[18] == ':');
+    check("panel: long label's value never crosses the buffer end",
+          canary_ok(&buf) && terminated_in(buf.out, sizeof buf.out));
+
+    /* A reading longer than the panel line: the copy and the value move must
+     * both stay inside out and leave it terminated. */
+    char big[HH_PANEL_CHARS + 200];
+    memset(big, 'x', sizeof big - 1);
+    big[sizeof big - 1] = 0;
+    memcpy(big, "up ", 3);
+    memset(buf.canary, 0x5A, sizeof buf.canary);
+    memset(buf.out, 0, sizeof buf.out);
+    label = panel_text(buf.out, big, 0, 0, 200);
+    check("panel: an over-long reading is truncated, never overrun",
+          label == 18 && canary_ok(&buf) && terminated_in(buf.out, sizeof buf.out));
+}
+
 /* Feed optional fields through the real parser. A missing model list must
  * not pull the heartbeat up, or an alarm push the RAM value sideways. */
 static void refresh(void) {
@@ -382,6 +443,7 @@ static void refresh(void) {
 }
 
 int main(void) {
+    panel_bounds();
     refresh();
     const int sizes[][2] = {{80,25}, {170,48}, {320,90}};
     for (int i = 0; i < 3; i++) {

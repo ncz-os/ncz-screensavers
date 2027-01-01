@@ -1,0 +1,104 @@
+{
+ "version": 1,
+ "comment": "Featured views of Black Hole, shared by the apps. preset and options are the engine's own; scene is the engine scene name.",
+ "featured": [
+  {
+   "id": "m87-eht",
+   "title": "M87* as the telescope saw it",
+   "detail": "The first black hole ever imaged, blurred to the Event Horizon Telescope's resolution.",
+   "scene": "single",
+   "preset": "m87-star",
+   "options": {
+    "eht-beam": "20"
+   },
+   "readouts": false
+  },
+  {
+   "id": "sgr-a",
+   "title": "Sagittarius A*",
+   "detail": "The black hole at the center of our own galaxy.",
+   "scene": "single",
+   "preset": "sagittarius-a-star",
+   "options": {},
+   "readouts": false
+  },
+  {
+   "id": "ton-618",
+   "title": "TON 618, to scale",
+   "detail": "One of the heaviest black holes known, with our solar system drawn beside it.",
+   "scene": "quasar",
+   "preset": "ton-618",
+   "options": {},
+   "readouts": true
+  },
+  {
+   "id": "cygnus-x-1",
+   "title": "Cygnus X-1",
+   "detail": "The first black hole candidate, feeding in the constellation of the Swan.",
+   "scene": "single",
+   "preset": "cygnus-x-1",
+   "options": {},
+   "readouts": false
+  },
+  {
+   "id": "gw150914",
+   "title": "GW150914",
+   "detail": "The first merger heard by its gravitational waves.",
+   "scene": "merger",
+   "preset": "gw150914",
+   "options": {},
+   "readouts": false
+  },
+  {
+   "id": "amber-ring",
+   "title": "The amber ring",
+   "detail": "A fast-spinning hole seen nearly edge on, its far side lifted over the top by gravity.",
+   "scene": "single",
+   "options": {
+    "palette": "kipthorne",
+    "inclination": "85",
+    "spin": "0.99",
+    "jet": "0",
+    "flyby": "drift"
+   },
+   "readouts": false
+  },
+  {
+   "id": "crab",
+   "title": "The Crab pulsar",
+   "detail": "A spinning neutron star and the nebula its wind lights.",
+   "scene": "pulsar",
+   "preset": "pulsar",
+   "options": {},
+   "readouts": false
+  },
+  {
+   "id": "type-ii",
+   "title": "A star explodes",
+   "detail": "A Type II supernova, the kind seen in 1987, cut open. It leaves a neutron star.",
+   "scene": "core-collapse",
+   "options": {
+    "supernova-type": "ii"
+   },
+   "readouts": false
+  },
+  {
+   "id": "at2022cmc",
+   "title": "A star torn apart",
+   "detail": "AT2022cmc: a black hole shreds a star and fires a jet.",
+   "scene": "tidal-disruption",
+   "preset": "at2022cmc",
+   "options": {},
+   "readouts": false
+  },
+  {
+   "id": "grb-170817a",
+   "title": "GRB 170817A",
+   "detail": "The gamma-ray burst that followed two neutron stars merging.",
+   "scene": "grb",
+   "preset": "grb-170817a",
+   "options": {},
+   "readouts": false
+  }
+ ]
+}

@@ -92,6 +92,8 @@ vec3 neonPick(float r) {
     return r < 0.34 ? gNeon0 : (r < 0.62 ? gNeon1 : (r < 0.88 ? gNeon2 : gNeon3));
 }
 
+vec3 gGlowFace(float k) { return mix(palGlowNight() * 8.0, vec3(0.5, 0.45, 0.8), 0.3) * k; }
+
 // ---- city -------------------------------------------------------------------
 struct Bld { float h1, w1, h2, w2, b0, b1, wb, id, mega; };
 
@@ -223,7 +225,7 @@ float odSky(float y0, float dy) {
 
 vec3 horizonCol(vec3 rd) {
     vec3 hn = palGlowNight();
-    vec3 hd = vec3(0.86, 0.90, 0.94);
+    vec3 hd = vec3(0.66, 0.73, 0.82);
     vec3 h = mix(hn, hd, gL);
     float tw = 4.0 * gL * gN;
     vec3 sd = normalize(vec3(u_sundir.x, 0.0, u_sundir.z) + 1e-4);
@@ -257,7 +259,7 @@ vec3 skyBase(vec3 rd) {
     /* zenith: a deep navy-violet over the noir city, a clear pale blue in
      * pale-reach. The blue-channel boost is small in pale-reach so the haze stays
      * near-white. */
-    vec3 zen = mix(vec3(0.006, 0.012, 0.042), vec3(0.36, 0.52, 0.80), gL);
+    vec3 zen = mix(vec3(0.006, 0.012, 0.042), vec3(0.13, 0.27, 0.58), gL);
     vec3 c = mix(horizonCol(rd), zen, pow(y, mix(0.45, 0.55, gL)));
     float cl = gCloud;
     // sun
@@ -281,8 +283,8 @@ vec3 skyBase(vec3 rd) {
 
 // ---- shading of the city ----------------------------------------------------
 vec3 ambient(vec3 n) {
-    vec3 sa = mix(vec3(0.020, 0.025, 0.060), vec3(0.50, 0.58, 0.70), gL);
-    vec3 ga = mix(palGlowNight() * 0.55, vec3(0.44, 0.43, 0.41), gL);
+    vec3 sa = mix(vec3(0.020, 0.025, 0.060), vec3(0.24, 0.31, 0.46), gL);
+    vec3 ga = mix(palGlowNight() * 0.55, vec3(0.20, 0.18, 0.16), gL);
     return mix(ga, sa, 0.5 + 0.5 * n.y);
 }
 float sunAmount() { return smoothstep(-0.02, 0.35, u_sundir.y) * (1.0 - 0.75 * gCloud); }
@@ -297,7 +299,7 @@ vec3 shadeBuilding(vec3 p, vec3 n, vec3 rd, float t, float pxa) {
     float pxw = max(t * pxa, 0.02);
     float wetK = u_wx2.x * u_look.z;
     // albedo
-    vec3 pastel = id < 0.33 ? vec3(0.80, 0.78, 0.72) : (id < 0.66 ? vec3(0.72, 0.77, 0.82) : vec3(0.82, 0.74, 0.76));
+    vec3 pastel = id < 0.33 ? vec3(0.66, 0.56, 0.40) : (id < 0.66 ? vec3(0.32, 0.45, 0.56) : vec3(0.60, 0.36, 0.34));
     vec3 alb = mix(vec3(0.085, 0.09, 0.115) * (0.8 + 0.4 * fract(id * 13.0)), pastel, gL);
     vec3 col;
     vec3 sun = vec3(1.0, 0.96, 0.88) * (3.0 * sunAmount());
@@ -363,9 +365,14 @@ vec3 shadeBuilding(vec3 p, vec3 n, vec3 rd, float t, float pxa) {
         vec3 nc = neonPick(fract(id * 29.0));
         if (nr > 0.78) {
             float per = 14.0 + 12.0 * fract(id * 41.0);
-            float s = smoothstep(0.014 + pxw / per, 0.003, abs(fract(along / per + id * 7.0) - 0.5) - 0.495);
+            /* x is the distance to the nearest period edge (0 on the edge, the same
+             * on both sides). When a pixel is wider than the line, the footprint
+             * widens and the brightness drops in proportion, keeping the total light. */
+            float sw = min(pxw / per, 0.2);
+            float x = 0.5 - abs(fract(along / per + id * 7.0) - 0.5);
+            float s = (1.0 - smoothstep(0.006, 0.020 + sw, x)) * (0.013 / (0.013 + 0.5 * sw));
             s *= step(p.y, gTop * 0.85) * step(8.0, p.y);
-            emis += nc * s * (0.55 * gN * gN + 0.08) * (0.7 + 0.3 * sin(u_time * 0.31 + id * 40.0));
+            emis += nc * s * (0.90 * gN * gN + 0.08) * (0.7 + 0.3 * sin(u_time * 0.31 + id * 40.0));
             alb = mix(alb, nc * 0.45, s * gL * 0.4);
         }
         if (nr > 0.45 && gTop - p.y < 2.0 && gTop > 60.0) {
@@ -379,6 +386,31 @@ vec3 shadeBuilding(vec3 p, vec3 n, vec3 rd, float t, float pxa) {
         emis += sg * base * 0.07 * gN * (0.35 + 0.65 * wetK);
         // vertical fins on some faces
         if (style == 2.0) alb *= 0.9 + 0.1 * smoothstep(0.3, 0.7, fract(along / 2.4));
+        /* Relief, painted: a ledge at every floor (lit lip, shadow under it),
+         * piers every few bays, and a set-back plant floor with a lit rim every
+         * dozen floors. Each fades to flat once it is finer than a pixel. */
+        float far = smoothstep(0.12, 0.45, pxw / pitch.y);
+        float fy = fract(p.y / pitch.y);
+        float lip = smoothstep(0.86, 0.90, fy) * (1.0 - far);
+        float under = smoothstep(0.70, 0.86, fy) * (1.0 - smoothstep(0.86, 0.90, fy)) * (1.0 - far);
+        float relief = 1.0 + 0.85 * lip - 0.45 * under;
+        float bay = pitch.x * (2.0 + floor(fract(id * 11.7) * 3.0));
+        float fx = abs(fract(along / bay + id * 3.0) - 0.5) * bay;
+        float farx = smoothstep(0.1, 0.4, pxw / bay);
+        float pier = (1.0 - smoothstep(0.45, 0.65 + pxw, fx)) * (1.0 - farx);
+        float side = smoothstep(0.65 + pxw, 0.9 + pxw, fx) * (1.0 - smoothstep(1.3, 1.8 + pxw, fx)) * (1.0 - farx);
+        relief *= 1.0 + 0.55 * pier - 0.40 * side;
+        float deck = 34.0 + 22.0 * fract(id * 3.3);
+        float dy = fract(p.y / deck + id) * deck;
+        float farD = smoothstep(0.1, 0.4, pxw / 4.0);
+        float plant = (1.0 - smoothstep(3.6, 4.0 + pxw, dy)) * (1.0 - farD);
+        float rim = smoothstep(3.6, 4.0, dy) * (1.0 - smoothstep(4.6, 5.0 + pxw, dy)) * (1.0 - farD);
+        relief *= (1.0 - 0.6 * plant) * (1.0 + 1.1 * rim);
+        emis *= 1.0 - 0.85 * max(plant, pier);
+        emis += neonPick(id * 29.0) * rim * 0.05 * gN;
+        // the two wall directions take the light differently, so corners read
+        ao *= (abs(n.x) > 0.5 ? 0.68 : 1.16) * relief * mix(0.75, 1.15, smoothstep(0.0, max(gTop, 60.0), p.y));
+        emis += (abs(n.x) > 0.5 ? gGlowFace(0.004) : gGlowFace(0.012)) * gN * (relief - 0.4);
     } else {
         // roof: plant boxes, faint grid
         float rg = smoothstep(0.02, 0.06, abs(fract(along / 9.0) - 0.5)) * 0.15 + 0.85;
@@ -405,7 +437,7 @@ vec3 shadeGround(vec3 p, vec3 rd, float t) {
     ivec2 ic = ivec2(fl) + u_cell;
     float e = min(min(f.x, CS - f.x), min(f.y, CS - f.y));
     float wetK = u_wx2.x * u_look.z;
-    vec3 alb = mix(vec3(0.028, 0.028, 0.034), vec3(0.50, 0.50, 0.49), gL);
+    vec3 alb = mix(vec3(0.028, 0.028, 0.034), vec3(0.13, 0.13, 0.14), gL);
     float puddle = smoothstep(0.38, 0.62, fbm(p.xz * 0.045 + 3.0, 3));
     float wm = clamp(wetK * (0.55 + 0.45 * puddle), 0.0, 1.0);
     // lane markings along the boulevards (rim cells)
@@ -566,9 +598,9 @@ void main() {
     gCloud = u_wx1.w;
     // haze: pale and heavy in pale-reach, clean and glowing in night, plus the weather
     float haze = u_look.y;
-    gK = haze * mix(1.0 / 7000.0, 1.0 / 3000.0, gL);
+    gK = haze * mix(1.0 / 7000.0, 1.0 / 7500.0, gL);
     gK += u_wx0.w / 1100.0 + u_wx1.x / 1500.0 + u_wx1.y / 2200.0 + u_wx1.z / 2000.0 + u_wx0.x / 3800.0 + u_wx0.y / 2200.0 + u_wx0.z / 2800.0;
-    gKu = haze * mix(1.0 / 40000.0, 1.0 / 16000.0, gL);
+    gKu = haze / 40000.0;   // floor haze: the same by night and in pale-reach
     gHf = mix(430.0, 240.0, clamp(u_wx0.w + u_wx1.x * 0.6, 0.0, 1.0));
 
     float asp = u_res.x / u_res.y;
@@ -598,6 +630,12 @@ void main() {
         tHit = gT;
         vec3 p = ro + rd * gT;
         vec3 surf = gKind == 1 ? shadeBuilding(p, gNrm, rd, gT, pxa) : shadeGround(p, rd, gT);
+        /* Clear nights: with no wet streets or lit haze to carry the neon, the
+         * streets and walls fall to black. Give them a soft share of the city's
+         * own glow. Fades out in any weather and toward pale-reach. */
+        float clearK = gN * gN * (1.0 - clamp(4.0 * (dot(u_wx0, vec4(1.0)) + dot(u_wx1.xyz, vec3(1.0))), 0.0, 1.0));
+        float face = gKind != 1 ? 0.85 : (gNrm.y > 0.5 ? 1.0 : (abs(gNrm.x) > 0.5 ? 0.6 : 1.15));
+        surf += palGlowNight() * (0.45 * face * clearK);
         float T = exp(-odFog(ro.y, rd.y, gT));
         col = mix(fc, surf, T);
     }
@@ -768,7 +806,7 @@ void main() {
     }
 
     // tone map
-    float expo = u_look.x * mix(1.0, 1.22, gL);
+    float expo = u_look.x * mix(1.0, 0.80, gL);
     col = aces(col * expo);
     col = pow(col, vec3(1.0 / 2.2));
     // lightning: added in display space with a spatial profile <= 1, so the frame

@@ -44,7 +44,7 @@ void main(){
   float mu = pC * pC * pC - pC - u_surface_tension * lap;
 
   /* Update. Mobility M is constant (= u_dt). */
-  float phi_new = pC + u_dt * 8.0 * mu;
+  float phi_new = pC - u_dt * 8.0 * mu;
 
   /* Clamp so the field stays numerically stable. */
   phi_new = clamp(phi_new, -1.5, 1.5);

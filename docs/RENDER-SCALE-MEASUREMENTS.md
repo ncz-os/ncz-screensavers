@@ -6,7 +6,7 @@ An earlier version of this document (package 0.4.0) measured on O6N and said tha
 
 ## Method
 
-Host MS-R1, package 0.5.3 binaries (unpacked, not installed) plus the test knob `NCZ_TEST_SURFACE_SIZE`, 72 shader hacks (Black Hole, 35 hyprsaver, 36 xshadertoy), each run 12 s under `timeout` with `--render-scale-mode=fixed`, under the host lock, in the maintainer's session. fps is the steady-state frame count over the last 7 s; p95 is the 95th percentile frame interval in ms (the `[stats]` line). Three operating points:
+Host MS-R1, package 0.5.3 binaries (unpacked, not installed) plus the test knob `NCZ_TEST_SURFACE_SIZE`, 72 shader hacks (Black Hole, 35 hyprsaver, 36 xshadertoy), each run 12 s under `timeout` with `--render-scale-mode=fixed`, under the host lock, in the operator's session. fps is the steady-state frame count over the last 7 s; p95 is the 95th percentile frame interval in ms (the `[stats]` line). Three operating points:
 
 | Point | Surface | Render size at scale 1 | How |
 |---|---|---|---|
@@ -60,6 +60,7 @@ Image quality: reduced renders are upscaled with the compositor's linear filter 
 | xshadertoy_prococean | 17 (60) | 29 (35) | 60 (17) | - |
 | xshadertoy_protophore | 33 (32) | 54 (19) | 60 (17) | - |
 | xshadertoy_rigrekt | 8 (132) | 13 (76) | 30 (34) | 57 (18) |
+| xshadertoy_selfreflect | 25 (43) | 41 (25) | 60 (17) | - |
 | xshadertoy_skyline | 4 (271) | 8 (156) | 17 (72) | 32 (39) |
 | xshadertoy_starnest | 18 (57) | 31 (32) | 60 (17) | - |
 | xshadertoy_topologica | 10 (105) | 17 (60) | 37 (27) | 60 (17) |

@@ -6,7 +6,484 @@ form, plus every release before 0.8.10.
 
 ## Unreleased
 
+## ncz-screensavers 0.8.53 (2026-12-31)
+
+- One Linux version: the NCZ apt package and the Black Hole download from the
+  website are built from the same source and carry the same number.
+- NCZ Black Hole on Linux: 20 scenes and 279 presets, including colliding
+  winds and the two gamma-ray burst views.
+- The thermal palette is a color code for temperature (deep red, orange,
+  white, blue-white) drawn at the blackbody brightness.
+- Hyper and liquid savers start at a random moment on every system.
+
 - polarnight: the aurora is replaced with an original one.
+
+## ncz-screensavers 0.8.51+ncz1 (2026-12-28)
+
+- NCZ Black Hole on Linux: the data page is the apps' Info content in large
+  type, turning its own pages, with a term defined on each pass. On two or more
+  screens it has its own screen; on one it sits over the picture. It also works
+  on the lock screen. `data-screen` turns it off.
+- NCZ Black Hole on Linux: the wormhole is offered only once this computer has
+  built its ray tracer, and when another scene has to stand in for the one asked
+  for, a note on screen says why.
+- NCZ Black Hole on Linux: the color choice is called Palette and has a new
+  choice, Random; the other appearance options are grouped under Style.
+
+- Black Hole: cell-renderer jets no longer appear to slow or run backward.
+  Their length was taken from the camera distance, so zooming in or flying
+  closer pulled the knots back toward the hole. Jets now have a fixed length
+  by class that reaches far past the frame (marked not to scale), and their
+  knots are irregular ejections that differ between the two sides and do not
+  repeat. The ray marcher's quasar beams and radio lobes reach past the frame
+  too.
+
+- Black Hole: ray-marched jets follow the same irregular ejections. They were
+  evenly spaced, repeated every few seconds and matched on both sides; in the
+  quasar scene their spacing also changed with the view angle, the straight-ray
+  knots stopped moving after about a day, and radio lobes moved with the camera
+  distance. Knots now move at the cell renderer's pace (the quasar's feeding
+  beams keep the pace of the disk), and the lobes end at a fixed distance.
+
+- Black Hole: the binary, merger and three-body scenes, and the single hole in
+  the ray marcher, draw smooth disks with fine spiral streaks after the quasar
+  disk, instead of ragged debris. In a pair each disk follows its hole's mass:
+  size, turning rate, light, temperature and thickness (Shakura and Sunyaev
+  1973), with the difference exaggerated on purpose: the lighter disk is drawn
+  smaller still (radius as mass to the 1.4) and the two are colored apart,
+  amber and blue-white. The pair also shows the streams that feed each disk
+  from the circumbinary gas (Farris et al. 2014) and soft tidal spiral arms
+  (Ryan and MacFadyen 2017), brighter than to scale. The three-body holes are
+  equal in mass, so only tilt and spin differ. Tilts and spins are
+  illustrative.
+- Black Hole: a merger with no disk (the gravitational-wave events) bends a
+  fine-grained distant galaxy instead of large square blocks and grey
+  blotches, and in the ray marcher one with dust lanes instead of a smooth
+  fog. The galaxy is put there to show the lensing, and the readout says so.
+  Its stars no longer pile into bright closed lines.
+- Black Hole: stellar-mass black holes get a streaked, spiralling disk, a
+  shaded companion star and a continuous gas stream (a wind for hot, massive
+  companions) instead of a smooth glow and a band of dots. An illustration.
+- Black Hole: jets are larger, brighter and knotted, sized by the kind of
+  object, so a quasar's dwarfs a stellar hole's; radio galaxies end in lobes
+  inside the frame. An illustration: jets are not drawn to scale.
+- Black Hole: the ray marcher no longer cuts the lensed far side of the disk
+  off with a hard notch near edge-on, and a time-averaged disk has a smooth
+  rim instead of ragged streaks.
+- Black Hole: the long gamma-ray burst holds its cut-open star, at one size,
+  until the jets break out at second 26, and the cut stays toward the camera
+  through tours and drags.
+- Black Hole: the burst scene says whether it shows a long or a short burst,
+  names a long burst's supernova and brightens it near day 13 (Cano et al.
+  2017), and no longer says "seen from the side" while nearly on the jet axis.
+
+
+- Black Hole: every scene has named flight tours (the single black hole keeps
+  its flight plans). The autotour deals them at random: which tour, where on it
+  to start and which way round.
+
+## Windows builds of this line
+
+The sections below, down to 0.1.16, are the Windows test builds and release
+candidates.
+
+## Black Hole 0.1.43 (test build, Windows) (2026-12-31)
+
+- Manual flight: W A S D, Q and E, the arrow keys, a game controller or two
+  sticks on screen, with flight speed and Back to the start. Roll is now [ and ].
+- Ask (Info, or Ctrl+K): typed questions answered from the app's own sourced
+  sentences, on this computer. No model is used and nothing is sent.
+- Settings, Soundtrack: listen to the eight finished pieces.
+- As on the Mac, the object name, facts and web address start off.
+- Tour captions are translated, and more of the wording matches the Mac app.
+- A scale tour goes to the destination chosen (it went to Sagittarius A*).
+- The picture no longer stops on a computer that has built Ray once.
+
+## Black Hole 0.1.42 (test build, Windows) (2026-12-31)
+
+- The galaxy zoom has its two kinds of dive under its tile: Fast zoom and Scale
+  tour, with the places the tour can go.
+- The window speaks Spanish, French, German, Italian, Japanese, Brazilian
+  Portuguese and Simplified Chinese, following Windows. Machine drafts.
+- Info shows a dot while there are articles not yet seen.
+- "Open a code" (Ctrl+O, and under Featured) opens a share card's code.
+- Settings, Flight: change the scene by itself, and keep the screen on.
+
+## Black Hole 0.1.41 (test build, Windows) (2026-12-30)
+
+- A Gyroscope button on computers with a motion sensor: tilting turns the view.
+- Info shows recent news about the object and all news, downloaded at most once
+  a day. A switch under Settings turns the download off.
+- About says why the app was built and how the pictures are made.
+- Every view axis moves the picture, as on iPhone and iPad.
+
+## Black Hole 0.1.40 (test build, Windows) (2026-12-27)
+
+- On graphics chips without ray tracing the wormhole is no longer listed anywhere. A saved wormhole choice is changed to the scene rotation, and the app says so.
+- Settings lists scenes by the names the Scenes panel uses.
+- Space pauses after a panel or the Info page is closed.
+- A narrow window leaves the readouts off so they do not run under the controls.
+- Full-screen data pages leave out the Articles section some data sheets carry.
+
+## Black Hole 0.1.39 (test build, Windows) (2026-12-27)
+
+- The product is now NCZ Black Hole: an exotic astronomical object simulator and educational software toy with screen saver capabilities.
+- One window. The data page takes a second display in full screen, or lies over the picture with one; the separate data screen window is gone.
+- Data pages: large type, pages that turn by themselves, a definition on each pass, no sources or articles.
+- The Info page and the data pages show a still of the picture as it is.
+- Appearance: Theme (with Random) and Style. Voxel or Ray at the top of the Scenes panel. The dice always changes the scene.
+
+## Black Hole 0.1.38 (test build) (2026-12-27)
+
+- Windows: the zoom, turn and reset buttons are on their own curved row just inside the Scenes, Appearance and Settings arc, as on the iPad. The top left has the speaker, Autopilot and Manual, the tour card with its Choose tour list, then Info, Randomize, Take a picture and Share. An open panel takes these off the picture.
+- The readout spacing changes made for the Windows arc now apply to Windows only.
+
+## Black Hole 0.1.37 (test build) (2026-12-27)
+
+- Windows: the main window is laid out as on the iPad and Mac: a row at the top
+  left, the tour bar under it, and Scenes, Appearance and Settings on a dock at
+  the right edge, in place of the two rows of buttons.
+- Windows: Info is a page over the picture with a labeled picture, figures and
+  sections.
+- Windows: the readouts keep clear of the controls.
+- Windows: flying by hand is not available yet.
+
+## Black Hole 0.1.36 (release candidate) (2026-12-26)
+
+- Windows: the data screen has tabs: the live screen, About (with "If it were
+  here"), Other estimates, Articles and Sources with their links.
+- Windows: How to use opens a help window with About, How to use, What RS means
+  and Privacy.
+- Windows: a card says which Farsail Tour is flying and what the camera is
+  doing, with Choose tour, Pause and the flight speed.
+- Windows: this test build reads its update feed from www.ncz-os.com.
+- Shared data and tables brought up to date; the desktop versions show the
+  contact address.
+
+## Black Hole 0.1.35 (release candidate) (2026-12-26)
+
+- Windows: no change in behavior; the first version offered as an update.
+
+## Black Hole 0.1.34 (release candidate) (2026-12-26)
+
+- Windows: Settings has "Play sound in screen saver", off by default. One screen plays, and mute is respected.
+- Windows: the app can update itself. It reads a signed manifest, asks before
+  installing, checks the download's size and SHA-256, closes, installs and
+  opens again. Update checks can be turned off in Settings
+  (docs/WINDOWS-UPDATES.md).
+
+## Black Hole 0.1.33 (release candidate) (2026-12-26)
+
+- Windows: Preview shows the settings being tried, also after the picture
+  restarts. Revert, Cancel and closing the panel bring back what was on screen.
+- Windows: the app keeps the engine and spinning-hole choices of Settings.
+- Windows: spin 0 stays 0. A black hole mass is checked before it is saved.
+- Windows: lists such as the readouts take more than one choice. A typed preset
+  name counts, and an empty box means none. Capture and screen-role settings
+  are no longer in Settings.
+- Windows: button sound and update check change on Save.
+- Windows: a shared code carries the view's turn and the colors.
+- Windows: "Single screen" uses the chosen display, and a chosen layout is not
+  changed by an older data screen setting. The Start menu preview runs the
+  installed screen saver.
+- Windows: the object search, mute with a sleep timer, standing credits music
+  and photo capture during a scene change behave as shown.
+- The data screen shows no one event's figures for a generic scene.
+- Corrected figures on the data screens and scene captions: horizon width,
+  shadow ratio, Crab nebula and neutron star size, flare energy, an exponent
+  and a binary's total mass.
+
+## Black Hole 0.1.32 (release candidate) (2026-12-26)
+
+- Windows: with a second monitor, the app's data screen opens on the monitor
+  the app is not on, and fills it. Move or resize it and it opens there again.
+- Windows: on graphics that are offered no ray marcher, the app's Settings no
+  longer lists ray march engines.
+
+## Black Hole 0.1.31 (release candidate) (2026-12-26)
+
+- The Windows installer now requires Windows 10 version 22H2 (build 19045) or
+  Windows 11, and says so on anything older.
+- Windows: the screen saver covers every monitor unless you pick otherwise,
+  including a monitor attached after the install. A one-monitor machine no
+  longer stores "single screen" for good.
+- Windows: Preview in the screen saver's settings runs the screen saver with
+  the screen layout shown, so it matches what the screen saver will do.
+- Windows: Settings shows the version of the app.
+
+## Black Hole 0.1.30 (release candidate) (2026-12-26)
+
+- Windows: the Sound button opens a panel laid out as on Apple: Music, Astro
+  Chill or Off, one volume, the sounds with how each is made, a sleep timer,
+  Dim screen and "No slow movement". M still mutes.
+
+## Black Hole 0.1.29 (release candidate) (2026-12-26)
+
+- Windows: a Diagnostics box (Views menu, Ctrl+Shift+D): frame rate and times,
+  memory, power and GPU, to photograph when something is slow.
+
+## Black Hole 0.1.28 (release candidate) (2026-12-25)
+
+- Windows: "Why two engines?" (in the Views menu), and game controllers: sticks
+  turn and move, triggers zoom, shoulders change the scene, A pauses.
+
+## Black Hole 0.1.27 (release candidate) (2026-12-25)
+
+- Windows: the object list shows the articles about the object picked; one
+  opens in the browser.
+
+## Black Hole 0.1.26 (release candidate) (2026-12-25)
+
+- Windows: a Share button (Ctrl+Shift+S) makes the Apple apps' share card: the
+  picture, the scene, its code and a QR code of the link.
+
+## Black Hole 0.1.25 (release candidate) (2026-12-25)
+
+- Windows: "How to use", a short walk past the controls on the first launch and
+  on F1 or the question-mark button.
+
+## Black Hole 0.1.24 (release candidate) (2026-12-25)
+
+- Windows: a Tour button picks the camera flight: each scene's named tours, or
+  the single black hole's flight plans, or the scene's own camera.
+
+## Black Hole 0.1.23 (release candidate) (2026-12-25)
+
+- Windows: a Views button with the featured views, and a searchable list of all
+  objects (Ctrl+F).
+
+## Black Hole 0.1.22 (release candidate) (2026-12-25)
+
+- Windows: the data screen on one monitor too, as a window beside the picture
+  (Data button, Ctrl+D). It follows the viewer's scene.
+
+## Black Hole 0.1.21 (release candidate) (2026-12-25)
+
+- Windows can look for updates (WinSparkle), if you say yes when it asks or
+  press "Check now" in Settings. An installer is run only if it carries our
+  Ed25519 signature.
+
+## Black Hole 0.1.20 (release candidate) (2026-12-25)
+
+- Windows: a Photo button (Ctrl+S) saves the picture, with the website line and
+  no menus or readouts, to Pictures\Black Hole and to the clipboard.
+
+## Black Hole 0.1.19 (release candidate) (2026-12-25)
+
+- Windows has sound, as the Apple apps do: the soundtrack follows the scene,
+  Astro Chill (nine loops and live noise colors), a mute button (M), volumes,
+  a track and sound choice, a sleep timer and the sources' credits. The
+  screensaver stays quiet unless "Sound in the screensaver" is on. Windows N
+  editions need the Media Feature Pack for sound.
+
+## Black Hole 0.1.18 (release candidate) / ncz-screensavers 0.8.51 (2026-12-25)
+
+- Windows: on Intel, NVIDIA and AMD graphics the engine draws with the graphics
+  maker's own OpenGL, so the ray marcher can be prepared (about a minute and a
+  half for one scene on an Iris Xe). A driver that fails twice goes back to
+  Direct3D. NVIDIA and AMD are not yet tested on this path.
+- Windows: Settings has a "Graphics path" choice and a "Copy report" button.
+
+## Black Hole 0.1.17 (release candidate) / ncz-screensavers 0.8.51 (2026-12-25)
+
+- Windows: the settings are a Settings button and panel in the Black Hole window,
+  with native controls on one scrolling page; "Settings..." in Windows opens the
+  same panel. The separate settings program and its shortcut are removed.
+- Windows, Intel graphics other than Arc: the ray marcher is no longer offered or
+  compiled; the voxel engine draws.
+
+## Black Hole 0.1.16 (release candidate) / ncz-screensavers 0.8.51 (2026-12-25)
+
+- Black Hole on Windows: an interactive window ("Black Hole" in the Start menu),
+  in a window or full screen, that stays open on input. Turn, pan and zoom with
+  mouse, keyboard, touch or pen; on-screen controls for scene, engine, view,
+  speed and readouts. The screen saver is unchanged.
+
+## Black Hole 0.1.15 (release candidate) / ncz-screensavers 0.8.50 (2026-12-25)
+
+- Black Hole: more variety between visits. The wormhole has four invented
+  far-side skies and three camera paths; the pulsar and magnetar have new
+  camera paths, color sets and axis angles, and the magnetar may show short
+  bursts before the flare; the binaries and both explosions have three camera
+  paths each.
+- No invented masses: a mass nobody published is never shown, and no width in km,
+  time or size comparison is worked out from it. An object with only a range
+  shows the range; one with nothing says the mass is not measured.
+
+- Black Hole: a Randomize button in the settings (Linux, Windows, Mac) picks a
+  new scene, colors and view. Settings you chose yourself stay.
+- Black Hole: every catalog object has its own default look in both engines:
+  palette, view, disk, jet, companion star and sky, the same every time. A
+  palette or look you set still wins. The looks are illustrations.
+- Black Hole: where both engines draw a scene, the voxel view flies the same
+  camera as the ray-marched one, so the distance, inclination, redshift and
+  path figures agree. Not yet matched: the lensing boost and infall figures,
+  the galaxy scene's camera and the X-ray binary.
+- Black Hole: the picture follows the record. A jet in the record is drawn for
+  a lone hole too (M87* among them), a dormant hole has no gas falling in, and
+  an object's data sheet says what its picture leaves out.
+
+## Black Hole 0.1.15 (release candidate) / ncz-screensavers 0.8.49 (2026-12-25)
+
+- Black Hole: the quasar always has jets, with both ends in frame, so it no
+  longer looks like the plain black hole.
+- Black Hole: the autotour visibly moves. Event timing and Reduce Motion are
+  unchanged.
+- Black Hole: on the far side of the wormhole the view turns back sooner, and
+  the status line says which stage it is.
+- Black Hole: voxel and ray views state the same spin, inner disk edge and
+  disk clock. Camera figures still differ: the two fly different cameras.
+- Black Hole: a host can ask where the scene's event cycle stands.
+
+## Black Hole 0.1.15 (release candidate) / ncz-screensavers 0.8.48 (2026-12-25)
+
+- Black Hole: in a long gamma-ray burst the camera no longer goes inside the
+  star, where one flat haze filled the screen. Its status line names it a
+  collapsar.
+- Black Hole: the burst gas is rebuilt when the kind of star or burst changes
+  within one run.
+
+## Black Hole 0.1.15 (release candidate) / ncz-screensavers 0.8.47 (2026-12-24)
+
+- Black Hole: where the voxel engine cannot draw and the ray marcher is still
+  being built, a star field and a short note are shown, and the view switches
+  to the ray marcher when it is ready. The older cube view appears only with
+  the voxel setting.
+- Black Hole: captions, facts, scale labels and the web address use the same
+  stroke type as the title, without the dark box behind labels. A caption no
+  longer repeats a name the title already shows. The classic readout
+  style keeps its bitmap corners, and telemetry-font=classic keeps the bitmap
+  font for captions and scale labels.
+- Black Hole: the data screen is drawn with the readouts' own type, line
+  weights, colors and anti-aliasing, at the display's own resolution.
+- Black Hole on macOS: after Settings restarts the view, the data screen comes
+  back in front of other windows on its display.
+- Black Hole: a hot machine is held to 15 frames a second (8 when critical)
+  with the voxel renderer too, including on the lock screen; it could run at up
+  to 30.
+- Black Hole Birth: the collapse takes longer and each stage eases into the
+  next, and the readout says it is slowed down.
+- Black Hole: the gamma-ray burst scene no longer opens like the core collapse
+  scene. Its jets start within seconds, inside a plain cut-open star.
+- Black Hole: the distance readout says it is measured from the center, and
+  the hole's width (horizon diameter, 2 r_s) is shown beside it in km and miles.
+- Black Hole: the data screen keeps its 15 frames a second at the display's
+  full size. It was drawn at about a third of the size and 9 frames a second.
+- Black Hole: text no longer says the same thing twice. The data screen ticker
+  carries a general fact instead of the text already shown above it, and the
+  object record on the scene screen drops restated type, mass and environment.
+- Black Hole: the voxel engine is the default on every GPU, on Linux, Windows
+  and macOS, and draws from the first frame.
+- Black Hole: the ray marcher is compiled only by a separate low priority
+  process, never in the running saver. Until it is ready a saved ray march
+  choice draws with voxels and the wormhole stays out of the rotation. Settings
+  shows whether it is ready. The builder waits to start while the machine is
+  hot, busy or low on battery.
+- Black Hole on Windows: the new scenes build again.
+- Mac: new app icon.
+- Mac: Apply and Restart in a data screen's Settings window restarts the whole
+  view, not only that screen.
+- Mac: a scene change no longer closes a data screen whose Settings window is
+  open.
+- Mac: start as a screen saver also works while the view or Settings is open in
+  a window.
+- Settings page: a wheel turn over a slider or a number box scrolls the page
+  and leaves the value alone.
+- Settings page: Randomize is a choice of Off, Look only, and Look and scene;
+  switching it off and on no longer loses "Look only".
+- Black Hole: the words of the scale reference move below the readouts instead
+  of crossing them.
+- Black Hole: the flash of the supernova and burst scenes is left out when the
+  system asks to reduce motion (macOS, Windows, Linux) or to dim flashing
+  lights (macOS). The Type Ia ignition then comes up slowly and dimmer, and the
+  core collapse stays dimmer. "Birth flash: off" does the same.
+- Black Hole: a Readout style setting. Orbit (the new default), Rail, Chrono,
+  Minimal, Classic (the four corners of earlier releases) and Off.
+- Black Hole: a ship clock and a far-away clock, computed from the camera's
+  distance, with the readouts marked as true of the view, of a model or
+  illustrative.
+- Black Hole: settings for which readouts are shown, units, position, size,
+  opacity, color, tag length and an "If you were closer" figure (off by
+  default).
+- Black Hole: the two birth scenes are titled "Black Hole Birth: Collapse" and
+  "Black Hole Birth: Neutron Collision".
+- Black Hole: autotour. The camera moves through named views of the object in
+  every scene on both engines, with options `autotour`, `autotour-pace`,
+  `autotour-objects` and `reduce-motion`.
+- `pulsar`: a dive through the filaments of a Crab-like nebula, past the ring,
+  torus and jets of its wind, to a spinning neutron star with two beams, and
+  back out.
+- `magnetar`: the field lines of the star twist, snap and reconnect in a giant
+  flare, and a trapped fireball fades while it turns with the star.
+- `xray-binary`: a hole like Cygnus X-1 and its companion star, with the stream
+  of gas between them.
+- `precessing-jets`: a microquasar like SS 433, whose jets trace a corkscrew.
+- `colliding-winds`: two massive stars whose winds meet in a dust spiral.
+- `supernova-remnant`: a flight through the shell of a remnant like
+  Cassiopeia A, threads and knots of gas colored by element inside a broken
+  outer shock.
+- `type-ia`: a white dwarf draws gas from a companion until it detonates; the
+  companion is stripped and survives.
+- `wormhole`, labeled hypothetical: another sky through the throat of an Ellis
+  wormhole, traced along its light paths.
+- `birth-collapse`: a massive star with a convecting surface collapses. The
+  shock lights the surface from below, twin jets break out, filaments of
+  ejecta expand and thin, and the new hole is left with its shadow, lensing
+  and a disk of gas that fell back.
+- `birth-neutron`: two spinning neutron stars with magnetic loops and polar
+  beams spiral together, are drawn out by tides, shed spiral tails and merge
+  into a short-lived star that collapses. A jet pair, a kilonova (blue toward
+  the poles, red in the orbital plane) and a disk follow.
+- `core-collapse`: a massive star is cut open to its shells and iron core. The
+  core falls in and bounces, the shock stalls until neutrinos revive it, and
+  the star flies apart. `supernova-type` picks Type II, Ib or Ic.
+- `grb`: a gamma-ray burst from a collapsing star or from two merging neutron
+  stars (`grb-kind`), with a kilonova and an afterglow that cools from blue to
+  red. `grb-view` is `random` (any direction; the beam nearly always misses us)
+  or `aimed-at-us`. Presets for GRB 221009A and GRB 170817A.
+- Engines: pulsar, magnetar, the three binaries, the two supernovae and the
+  burst are drawn by the voxel engine only; the wormhole by the ray marcher
+  only; the two birth scenes by either. A GPU that cannot draw a scene shows
+  the single black hole or the block view.
+- No strobe and no white screen: flashes rise and fade over seconds, and
+  `grb-burst` sets them to off, low (default) or on.
+- The scene rotation includes all of them. With a look preset (ember, christmas
+  and so on) it stays with the seven scenes that can wear the look.
+
+- Black Hole: the galaxy-zoom camera starts its logarithmic dive sooner and
+  lingers at the hole after the dive.
+- Black Hole: `--warm-cache=all`, `--warm-cache=light`, `--warm-cache=lite` and
+  `--warm-cache=<scene list>` prepare every shipped scene variant in a hidden
+  window with the splash off. `--warm-cache` keeps its single-program meaning,
+  and the Windows installer uses it. A malformed scene list or a name the saver
+  does not ship is refused with exit 2.
+
+## Black Hole 0.1.14 (Windows installer, Linux download, macOS) / ncz-screensavers 0.8.44 (2026-12-24)
+
+- Black Hole: several errors in the models and the on-screen wording are
+  corrected.
+- macOS, Linux and Windows: the screen shown while graphics are prepared is
+  titled Scene Compiler.
+- Black Hole: the ten flight plans have their own names (Long Swing, Ring
+  Crossing, Over the Pole, Deep Dive, Grand Arrival, High Pass, Fast and Far,
+  Slow Capture, Polar Skim, Sun Diver) with a one line description each. Saved
+  settings and presets with the earlier values still work.
+- Black Hole on Windows and Linux: when the ray marcher is not built yet, the
+  voxel engine draws at once, for every GPU and every engine setting, without a
+  compile screen. The ray marcher is built by a separate low priority process
+  that keeps running after the saver is dismissed; a later start uses it.
+- Black Hole on Windows: the installer no longer compiles shaders.
+  `/WARMCACHE` is accepted and does nothing.
+- Black Hole: the Linux packages keep the built ray marcher per user instead of
+  relying on the graphics driver's cache alone.
+- Console screen saver: the saver now uses the same font as the console it
+  replaces. On a high-density screen it no longer covers only about half of
+  the width in a small font.
+- Black Hole: `--warm-cache=all`, `--warm-cache=light`, `--warm-cache=lite` and
+  `--warm-cache=<scene list>` prepare every shipped scene variant in a hidden
+  window with the splash off. `--warm-cache` keeps its single-program meaning.
+  A malformed scene list or a name the saver
+  does not ship is refused with exit 2.
 
 ## ncz-screensavers 0.8.42 (2026-12-24)
 
@@ -195,7 +672,7 @@ form, plus every release before 0.8.10.
 - The macOS app, its libraries and the screen saver are built for macOS 26.0.
   The app needed the macOS of the build machine before. `build-deps.sh` builds
   the bundled libraries, and packaging stops when a file needs a newer macOS
-  than the Info.plist says.
+  than the Info.plist says (`ports/macos/check-min-macos.sh`).
 - "Start as a screen saver after" works again after the app was replaced by a
   copy with another kind of signature, such as TestFlight by a direct download.
   The app checks its background helper at launch and when the setting is
@@ -321,7 +798,7 @@ form, plus every release before 0.8.10.
   restarts keep the window mode; Help menu with support and privacy links.
 - Mac App Store edition (NCZ Black Hole): the same app, sandboxed, with its
   own screen saver mode that starts it after an idle time you choose.
-- Minimum hardware is a mid-range GPU or iGPU (project decision).
+- Minimum hardware is a mid-range GPU or iGPU (operator decision, 2026-12-13).
   Low-end integrated graphics such as Intel Iris Xe can render it but are
   slow and are not a supported target.
 - Windows: the first run of each scene compiles shaders for about 10 to 14
@@ -477,6 +954,11 @@ form, plus every release before 0.8.10.
 
 ## Unreleased
 
+- Refresh: the hermetic pytest coverage for `tools/bh-body-volumes.py`
+  (`tools/tests/test_bh_body_volumes.py`) and its review verdict were refreshed
+  onto `master` at edf6c7a5. The branch keeps its coverage and incorporates the
+  target's newer code. The `tools/tests/` suite shows the same pre-existing
+  failures before and after; failures did not grow versus the target.
 - Black Hole: restore the telemetry overlay pieces a stacked-line carry had
   dropped from `src/blackhole_overlay.c`: the ANGLE device-name parser, the
   plain-unit readout formatters, the scene-size glyph scaling, the marquee and

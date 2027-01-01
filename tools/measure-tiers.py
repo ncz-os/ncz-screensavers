@@ -6,7 +6,7 @@ usage: measure-tiers.py OUT.tsv --uhd630 DIR [--uhd630-scaled DIR] --mali DIR
                         [--navi14 DIR] [--rtx2060 DIR] --commit SHA
 
 Each DIR is a host-test.sh result directory (or its host subdirectory) from a run with the
-perf phase. Rule (maintainer requirement: weak systems show what works well on them):
+perf phase. Rule (operator requirement: weak systems show what works well on them):
   weak    the hack holds >= 30 fps with p95 frame time <= 40 ms on the Intel UHD 630 at its
           DEFAULT render scale for the weak class: 0.5 for shader hacks (--uhd630-scaled),
           native resolution for the others, AND on the Mali-G720 (a faster class must never

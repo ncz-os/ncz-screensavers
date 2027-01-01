@@ -61,6 +61,8 @@ cat > "$T/schemas/dev.sinty.lockscreen.gschema.xml" <<'XML'
 <schemalist>
   <schema id="dev.sinty.lockscreen" path="/dev/sinty/lockscreen/">
     <key name="lock-on-suspend" type="b"><default>true</default></key>
+    <key name="lock-enabled" type="b"><default>true</default></key>
+    <key name="idle-delay" type="i"><default>300</default></key>
   </schema>
 </schemalist>
 XML
@@ -75,6 +77,43 @@ else
 fi
 gsettings set dev.sinty.lockscreen lock-on-suspend true
 check "shell lock-on-suspend on: suspend lock kept" '{"saver":300,"lock":360,"dpms":null,"lock_on_suspend":true}'
+# The shell's screen lock off ("Lock the Screen: never"): no lock will ever host
+# the saver, so the daemon runs its own, and arms no lock. Suspend locking is a
+# separate switch and stays.
+gsettings set $S lock-enabled false
+off='{"saver":300,"lock":null,"dpms":null,"lock_on_suspend":true}'
+gsettings set dev.sinty.lockscreen lock-enabled false
+got=$(NCZ_LOCKSAVER_ENABLE=1 "$BIN" --dry-run)
+if [ "$got" = "$off" ]; then echo "PASS delegated + screen lock off: idle saver, no lock"
+else echo "FAIL delegated + screen lock off: got $got"; fail=1; fi
+gsettings set dev.sinty.lockscreen lock-enabled true
+gsettings set dev.sinty.lockscreen idle-delay 0
+got=$(NCZ_LOCKSAVER_ENABLE=1 "$BIN" --dry-run)
+if [ "$got" = "$off" ]; then echo "PASS delegated + lock delay never: idle saver, no lock"
+else echo "FAIL delegated + lock delay never: got $got"; fail=1; fi
+gsettings set $S mode off
+got=$(NCZ_LOCKSAVER_ENABLE=1 "$BIN" --dry-run)
+if [ "$got" = '{"saver":null,"lock":null,"dpms":null,"lock_on_suspend":true}' ]; then
+    echo "PASS delegated + screen lock off + mode off: nothing on idle"
+else echo "FAIL delegated + screen lock off + mode off: got $got"; fail=1; fi
+gsettings set $S mode one
+gsettings set dev.sinty.lockscreen idle-delay 300
+gsettings set $S lock-enabled true
+# The shell's schema may be on the daemon's path only through its own directory.
+mkdir -p "$T/shell-schemas" "$T/own-schemas"
+mv "$T/schemas/dev.sinty.lockscreen.gschema.xml" "$T/shell-schemas/"
+glib-compile-schemas "$T/shell-schemas"
+glib-compile-schemas "$T/schemas"
+gsettings_shell() { GSETTINGS_SCHEMA_DIR="$T/shell-schemas" gsettings "$@"; }
+gsettings_shell set dev.sinty.lockscreen lock-enabled false
+got=$(NCZ_SHELL_SCHEMA_DIR="$T/shell-schemas" NCZ_LOCKSAVER_ENABLE=1 "$BIN" --dry-run)
+case "$got" in
+'{"saver":300,"lock":360,"dpms":null,"lock_on_suspend":true}') echo "PASS shell schema found in its own directory" ;;
+*) echo "FAIL shell schema directory: got $got"; fail=1 ;;
+esac
+gsettings_shell set dev.sinty.lockscreen lock-enabled true
+mv "$T/shell-schemas/dev.sinty.lockscreen.gschema.xml" "$T/schemas/"
+glib-compile-schemas "$T/schemas"
 # When the shell holds its own sleep-lock inhibitor (who=Singularity, delay,
 # what includes sleep, same uid) the daemon leaves the suspend lock to the shell.
 cls() { printf '%s\n' "$@" | "$BIN" --classify-inhibitors; }

@@ -45,6 +45,9 @@ typedef struct {
     int jet;                    /* catalog jet model flag, -1 unknown */
     char rendered_flow[12];     /* resolved flow uniform, empty for old state files */
     int rendered_jet;           /* resolved jet layer, -1 unknown */
+    int burst;                  /* short -1, long 1, unspecified 0 */
+    char phase_id[24], phase_variant[16];
+    double phase_value, phase_period;
     char shot[48];              /* current shot / phase text */
     char encounter[48];         /* flight plan name */
     double traj_e, traj_rp_rs;   /* flight camera Kepler hyperbola: eccentricity and periapsis in R_s; 0 = none */
@@ -59,7 +62,7 @@ typedef struct {
     long writer_pid;
 } bhd_state;
 
-typedef struct { char label[24]; char value[200]; char detail[176]; int group; } bhd_row;   /* detail: method text, shown when it fits */
+typedef struct { char label[64]; char value[200]; char detail[176]; int group; } bhd_row;   /* detail: method text, shown when it fits */
 #define BHD_MAX_ROWS 32
 #define BHD_MAX_BLOCKS 4
 typedef struct { char head[32]; char text[640]; } bhd_block;
@@ -81,7 +84,7 @@ typedef struct {
 } bhd_view;
 
 /* --- text formatting (exposed for tests) --- */
-void bhd_fmt_mass(char *out, size_t n, double msun);        /* "4.297 million Msun" */
+void bhd_fmt_mass(char *out, size_t n, double msun);        /* "4.297 million Suns" */
 void bhd_fmt_distance(char *out, size_t n, double pc);      /* "8,277 pc (27,000 ly)" */
 void bhd_fmt_duration(char *out, size_t n, double s);       /* "2.4 ms", "3.1 s", "1.2 h" */
 
@@ -106,6 +109,12 @@ void bhd_state_remove(const char *path);
 /* Unix time in ms. */
 long long bhd_wall_ms(void);
 
+/* Cited figures of the data sheet for this object, or else for this scene
+ * (either may be NULL). Figure i as a label, a value and its confidence word.
+ * Returns 0 past the last one. */
+int bhd_figure(const char *preset, const char *scene, int i, char *label, size_t ln,
+               char *value, size_t vn, char *confidence, size_t cn);
+
 /* --- composition and rendering --- */
 /* st may be NULL or !valid (standby sheet). age_s = seconds since the state was
  * written (extrapolates the clocks); uptime_s = panel process uptime; t selects
@@ -129,6 +138,9 @@ int bhd_logical_scale(int w, int h);
 /* Draw the w x h panel over the whole viewport vp_w x vp_h of the currently bound
  * framebuffer (it does not rebind one), nearest filtered. upload nonzero re-sends the pixels. */
 void bhdg_present(const unsigned char *rgba, int w, int h, int vp_w, int vp_h, int upload);
+/* The w x h image at its own size with its top left at (x, y) of an output out_h
+ * rows high; blend: premultiplied alpha over what is there. */
+void bhdg_present_at(const unsigned char *rgba, int w, int h, int x, int y, int out_h, int upload, int blend);
 void bhdg_release(void);
 
 #endif

@@ -51,6 +51,7 @@ def capture(tmp_path_factory):
     spec.loader.exec_module(decoder)
     env = {key: value for key, value in os.environ.items()
            if not key.startswith("NCZ_BLACKHOLE_")}
+    env["NCZ_BLACKHOLE_BACKGROUND"] = "off"  # ray march in this process
     env.update(LIBGL_ALWAYS_SOFTWARE="1", NCZ_ALLOW_SOFTWARE="1",
                EGL_PLATFORM="surfaceless", NCZ_GPU_CLASS="weak",
                NCZ_HARNESS_HEADLESS=f"{WIDTH}x{HEIGHT}",

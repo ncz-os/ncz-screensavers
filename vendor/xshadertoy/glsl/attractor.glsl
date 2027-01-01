@@ -25,11 +25,11 @@
 //     direction, mixing the palette roles.
 //
 // Cost per pixel: trajectories x (burn-in + drawn steps) map iterations, each 4 sin
-// and 4 cos (reused for the Jacobian): 6 x (4 + 10) at quality 0, 8 x (4 + 12) at 1,
-// 10 x (4 + 16) at 2, i.e. 84, 128 and 200 iterations. Pixels outside the attractor's
+// and 4 cos (reused for the Jacobian): 6 x (4 + 10) at quality 0, 8 x (4 + 16) at 1,
+// 10 x (4 + 22) at 2, i.e. 84, 160 and 260 iterations. Pixels outside the attractor's
 // extent skip the loop.
 //
-// Original work (2026-09-30), MIT. Parameter sets: Paul Bourke,
+// Original work (LEAD 27, 2026-09-30), Apache-2.0. Parameter sets: Paul Bourke,
 // "Clifford Attractors" (paulbourke.net/fractals/clifford).
 
 //@saver id=attractor version=2 family=dark director=90
@@ -60,10 +60,10 @@
 #define NSTEP 10
 #elif NCZ_QUALITY == 1
 #define NTRAJ 8
-#define NSTEP 12
+#define NSTEP 16
 #else
 #define NTRAJ 10
-#define NSTEP 16
+#define NSTEP 22
 #endif
 #define BURN 4
 
@@ -103,8 +103,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 p = xst_rot(ang) * uv * S + ctr;
     float pixS = xst_px() * S;                       // one pixel in map space
 
-    float w = max(mix(0.006, 0.026, OPT_THICKNESS) * S, 1.4 * pixS);
-    float L = mix(0.012, 0.10, OPT_WHISKER) * S;   // sigma along the strand
+    float w = max(mix(0.008, 0.028, OPT_THICKNESS) * S, 1.4 * pixS);
+    float L = mix(0.05, 0.16, OPT_WHISKER) * S;    // sigma along the strand
     float halo = mix(0.0, 1.0, OPT_GLOW);
 
     int nt = NTRAJ;
@@ -117,7 +117,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     // Pixels outside the attractor's extent (with slack for drift and the halo) cannot
     // be touched by any strand: skip the orbit loop there. Whole tiles take the same
     // branch, so this halves the work for most forms.
-    vec2 off = abs(p - ctr) / (hext * 1.10 + 0.5 * L + 3.0 * w);
+    vec2 off = abs(p - ctr) / (hext * 1.10 + 0.5 * L + 16.0 * w);
     if (max(off.x, off.y) > 1.0) {
         vec3 bg0 = PAL_BG * (1.0 + 0.9 * (1.0 - smoothstep(0.0, 1.4, length(uv))));
         fragColor = xst_output(bg0, fragCoord);
@@ -127,7 +127,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     float rho = 0.0, halo_rho = 0.0;
     vec3 tint = vec3(0.0);
     float invw2 = 1.0 / (w * w);
-    float invh2 = 1.0 / (9.0 * w * w);
+    float invh2 = 1.0 / (64.0 * w * w);
 
     for (int k = 0; k < NTRAJ; k++) {
         if (k >= nt) break;
@@ -164,8 +164,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 
     float norm = 1.0 / (float(nt) * float(NSTEP) * 0.05);   // ~ fills a pixel-wide strand at 1
     float dens = rho * norm * OPT_BRIGHTNESS;
-    float lum = 1.0 - exp(-1.6 * dens);
-    float hl = 1.0 - exp(-0.55 * halo_rho * norm * OPT_BRIGHTNESS);
+    float lum = 1.0 - exp(-2.2 * dens);
+    float hl = 1.0 - exp(-0.40 * halo_rho * norm * OPT_BRIGHTNESS);
 
     vec3 tc = tint / max(rho, 1e-4);
     // orientation mixes body and accent; iterate age adds the second accent
@@ -175,6 +175,6 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     col = mix(col, vec3(1.0), smoothstep(0.65, 1.0, lum) * 0.35);
 
     vec3 bg = PAL_BG * (1.0 + 0.9 * (1.0 - smoothstep(0.0, 1.4, length(uv))));
-    vec3 lit = col * lum * 1.15 + mix(PAL_BODY, PAL_ACCENT2, 0.5) * hl * (0.16 + 0.34 * halo);
+    vec3 lit = col * lum * 1.15 + mix(PAL_BODY, PAL_ACCENT2, 0.5) * hl * (0.22 + 0.42 * halo);
     fragColor = xst_output(bg + lit, fragCoord);
 }

@@ -4,17 +4,12 @@
 #if defined(__linux__) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L
 #endif
-#ifndef _WIN32
 #include "ncz_linux_relaunch.h"
 extern char **environ;
-#endif
 #include <SDL3/SDL_events.h>
 #include <string.h>
-#ifdef _WIN32
-#include "ncz_windows_parent.h"
-#else
+#include <signal.h>
 #include <unistd.h>
-#endif
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_hints.h>
@@ -32,19 +27,38 @@ extern char **environ;
 #include "ncz_harness_cfg.h"
 #include "gles3_harness_hooks.h"
 #include "ncz_audio_layer.h"
+#ifdef NCZ_SDL
+/* The engine half of the shader warm-up: the multi-variant pass the harness
+ * starts once its context is live. Declared here so the harness and the engine
+ * cannot drift apart. */
+#include "ncz_sdl_warm.h"
+void ncz_bh_warm_all(const NczWarmPlan *plan);
+#endif
 #define NCZ_RELAY_ENGINE 1
 #include "ncz_saver_relay.h"
 #include "blackhole_about.h"
+#ifdef BH_APP_VIEW
+#include "bh_app_host.h"
+#endif
 #include "blackhole_overlay.h"
 
-#ifdef _WIN32
-/* Hybrid laptops: these exported symbols ask the NVIDIA (Optimus) and AMD
- * (PowerXpress) drivers to run this process on the discrete GPU. */
-__declspec(dllexport) unsigned long NvOptimusEnablement = 1;
-__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
-#endif
 #include "ncz_render.h"
 #include "blackhole_readback.h"
+
+/* This harness serves Black Hole and, built with NCZ_COLLECTION, the other
+ * savers, which carry none of Black Hole's name, menus or about text. */
+#ifdef NCZ_COLLECTION
+#define HARNESS_IS_BLACKHOLE 0
+#else
+#define HARNESS_IS_BLACKHOLE 1
+#endif
+
+static const char *window_title(void)
+{
+    if (HARNESS_IS_BLACKHOLE) return "Black Hole";
+    const char *name = SDL_getenv("NCZ_WINDOW_TITLE");
+    return name && *name ? name : "NCZ Screensavers";
+}
 #ifndef NCZ_NO_PNG
 #include "gles3_harness_png.h"
 #endif
@@ -123,16 +137,7 @@ static void put_env(const char *name, const char *value)
  * process; Windows takes back the rest. */
 static void leave_at_once(int code)
 {
-#ifdef _WIN32
-    if (app.window) SDL_HideWindow(app.window);
-    kill_children();
-    if (ncz_relay_active()) ncz_relay_close(1);
-    ncz_audio_layer_shutdown();
-    fflush(NULL);
-    TerminateProcess(GetCurrentProcess(), (UINT)code);
-#else
     (void)code;
-#endif
 }
 
 void ncz_harness_die(int code)
@@ -312,6 +317,14 @@ static void report_framebuffer(unsigned long frame)
 }
 
 static bool saver_mode;
+/* Shader warm-up (see ncz_sdl_warm.h). --warm-cache keeps its old meaning: the
+ * engine compiles the program of this launch and exits. A warm-up that lists
+ * scenes compiles them one after another in this process, in a window that is
+ * never shown, so the pass cannot cover the screen. */
+static NczWarmArgs warm_args;
+static NczWarmMode warm_mode = NCZ_WARM_OFF;
+static NczWarmPlan warm_plan;
+static bool warm_hidden;     /* a warm-up window must stay hidden */
 /* Frame relay (macOS saver): render at relay_w x relay_h in a hidden window and
  * hand every finished frame to the saver view through shared memory, instead
  * of showing a window. See ncz_saver_relay.h. */
@@ -386,20 +399,11 @@ static void draw_about(int w, int h)
 }
 static ncz_sdl_window_args window_args = { .fullscreen = true, .mode = NCZ_DISP_ALL };
 static bool watch_parent;
-#ifdef _WIN32
-static HANDLE parent_at_start;
-static void close_parent(void) { CloseHandle(parent_at_start); }
-#else
 static pid_t parent_at_start;
-#endif
 
 static bool parent_gone(void)
 {
-#ifdef _WIN32
-    return watch_parent && !ncz_windows_parent_alive(parent_at_start);
-#else
     return watch_parent && getppid() != parent_at_start;
-#endif
 }
 #define MAX_CHILD_DISPLAYS 15
 static SDL_Process *child_procs[MAX_CHILD_DISPLAYS];
@@ -414,6 +418,7 @@ static bool children_alive_all(void)
     return true;
 }
 
+
 static void kill_children(void)
 {
     for (int i = 0; i < n_children; i++) {
@@ -423,9 +428,7 @@ static void kill_children(void)
             /* Windows graceful stop may only post WM_CLOSE. Don't block our
              * own exit: the child also watches our process handle. */
             SDL_KillProcess(child_procs[i], false);
-#ifndef _WIN32
             SDL_WaitProcess(child_procs[i], true, &code);
-#endif
         }
         SDL_DestroyProcess(child_procs[i]);
         child_procs[i] = NULL;
@@ -543,6 +546,14 @@ static int launch_settings(void)
     return 0;
 }
 
+/* Started by the store app's idle watcher (the app), not by the system screen
+ * saver: the window takes the input that ends it, so no click reaches the apps below. */
+static bool idle_viewer(void)
+{
+    const char *v = SDL_getenv("NCZ_IDLE_VIEWER");
+    return saver_mode && v && !strcmp(v, "1");
+}
+
 static bool saver_exit_event(const SDL_Event *e)
 {
     if (!saver_mode) return false;
@@ -560,6 +571,9 @@ static bool saver_exit_event(const SDL_Event *e)
     }
 }
 
+static bool saver_hid_exit(void) { return false; }
+
+
 int ncz_harness_splash_frame(int *w, int *h)
 {
     SDL_Event event;
@@ -569,6 +583,7 @@ int ncz_harness_splash_frame(int *w, int *h)
             saver_exit_event(&event))
             return 0;
     }
+    if (saver_hid_exit()) return 0;
     if (parent_gone()) return 0;
     if (n_children && !children_alive_all()) return 0;
     if (!SDL_GetWindowSizeInPixels(app.window, w, h) || *w <= 0 || *h <= 0) {
@@ -652,6 +667,9 @@ static void draw_and_swap(unsigned long frame)
         ncz_hack_overlay_native_draw();
     if (ncz_hack_cover_native_draw)
         ncz_hack_cover_native_draw(app.native_w, app.native_h);
+#ifdef BH_APP_VIEW
+    bh_app_draw(app.window, app.native_w, app.native_h);
+#endif
     if (ncz_diag_sample_frame(frame, 60) ||
         (app.dump_dir && frame > 0 && frame % app.dump_every == 0))
         report_framebuffer(frame);
@@ -667,20 +685,18 @@ static void draw_and_swap(unsigned long frame)
     glFinish();
     pace_before_swap();
     if (!SDL_GL_SwapWindow(app.window)) sdl_failed("swap window");
+#ifdef BH_APP_VIEW
+    bh_app_presented(app.window);
+#endif
 }
 
-#ifndef _WIN32
 static char **g_relaunch_argv, **g_relaunch_env;
 static size_t g_last_slot;
-#endif
 
 /* Replace this process with a fresh copy of itself (same pid and arguments), used by
  * scene=random to move on to another scene. Returns only on failure. */
 int ncz_harness_relaunch(void)
 {
-#ifdef _WIN32
-    return 0;
-#else
     if (!g_relaunch_env) return 0;
     const char *exe = "/proc/self/exe";
     char values[3][128];
@@ -689,13 +705,15 @@ int ncz_harness_relaunch(void)
     perror("gles3_harness_sdl: relaunch");
     g_relaunch_env[g_last_slot] = NULL;
     return 0;
-#endif
 }
 
 int main(int argc, char **argv)
 {
+#ifdef BH_APP_VIEW
+    bh_app_args(&argc, &argv);
+#endif
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--about")) {
+        if (HARNESS_IS_BLACKHOLE && !strcmp(argv[i], "--about")) {
             fputs(blackhole_about_text(), stdout);
             return 0;
         }
@@ -720,7 +738,19 @@ int main(int argc, char **argv)
             int f = atoi(argv[i] + 12);
             if (f >= 1 && f <= 120) relay_fps = f;
         }
-        else if (!strcmp(argv[i], "--warm-cache")) put_env("NCZ_BLACKHOLE_WARM", "1");
+        else if (!strcmp(argv[i], "--warm-cache") || !strncmp(argv[i], "--warm-cache=", 13)) {
+            int rc = ncz_sdl_warm_arg(&warm_args, &warm_mode, argv[i]);
+            if (rc < 0) {
+                fprintf(stderr, "gles3_harness_sdl: malformed warm-cache option '%s'\n", argv[i]);
+                free(engine);
+                return 2;
+            }
+            if (rc) {
+                /* The engine reads NCZ_BLACKHOLE_WARM for its own pass. */
+                put_env("NCZ_BLACKHOLE_WARM", "1");
+                continue;
+            }
+        }
         else if (!strncmp(argv[i], "/p", 2) || !strncmp(argv[i], "/P", 2)) { free(engine); return 0; }
         else if (!strncmp(argv[i], "/c", 2) || !strncmp(argv[i], "/C", 2) || !strcmp(argv[i], "--configure")) { free(engine); return launch_settings(); }
         else engine[n++] = argv[i];
@@ -730,26 +760,38 @@ int main(int argc, char **argv)
     saver_mode = window_args.saver;
     if (relay_path) { fullscreen = false; saver_mode = false; watch_parent = true; }
     if (saver_mode && window_args.have_rect) watch_parent = true;
-    if (watch_parent) {
-#ifdef _WIN32
-        parent_at_start = ncz_windows_open_parent();
-        if (!parent_at_start) {
-            fprintf(stderr, "gles3_harness_sdl: cannot watch parent; exiting\n");
+    if (warm_mode == NCZ_WARM_ALL) {
+        /* A warm-up pass compiles shaders; it never shows a window and never
+         * covers the screen with the splash. */
+        warm_hidden = true;
+        if (ncz_warm_plan_init(&warm_plan, warm_mode, warm_args.light, warm_args.lite,
+                               warm_args.scenes)) {
+            fprintf(stderr, "gles3_harness_sdl: cannot build the warm-cache plan "
+                            "(use --warm-cache=all, --warm-cache=light, --warm-cache=lite "
+                            "or a scene list)\n");
             free(engine);
-            return 1;
+            return 2;
         }
-        atexit(close_parent);
-#else
+        put_env("NCZ_BLACKHOLE_WARM", "1");
+        put_env("NCZ_BLACKHOLE_SPLASH", "off");
+        fullscreen = false;
+        saver_mode = false;
+        window_args.mode = NCZ_DISP_SINGLE;
+    }
+    if (warm_mode == NCZ_WARM_ONE) {
+        /* The long-standing single-program warm-cache mode also never shows a
+         * window: it compiles one program and exits. */
+        warm_hidden = true;
+        put_env("NCZ_BLACKHOLE_SPLASH", "off");
+    }
+    if (watch_parent) {
         parent_at_start = getppid();
-#endif
     }
     saver_start_ns = SDL_GetTicksNS();
     if (ncz_hack_preinit) {
-#ifndef _WIN32
         g_relaunch_argv = argv;
         g_relaunch_env = ncz_linux_relaunch_env(environ, &g_last_slot);
         if (!g_relaunch_env) fprintf(stderr, "gles3_harness_sdl: cannot save relaunch environment\n");
-#endif
         ncz_hack_preinit(n, engine);
     }
     int early = ncz_harness_cfg_init(n, engine);
@@ -757,11 +799,13 @@ int main(int argc, char **argv)
     if (early >= 0) return early;
 
     ncz_audio_layer_configure_optin(ncz_harness_opts(), ncz_hack_audio_optin ? (ncz_hack_audio_optin() != 0) : 0);
-    SDL_SetHintWithPriority(SDL_HINT_OPENGL_ES_DRIVER, "1", SDL_HINT_OVERRIDE);
-    SDL_SetHintWithPriority(SDL_HINT_VIDEO_FORCE_EGL, "1", SDL_HINT_OVERRIDE);
+    bool egl = true;
+    SDL_SetHintWithPriority(SDL_HINT_OPENGL_ES_DRIVER, egl ? "1" : "0", SDL_HINT_OVERRIDE);
+    SDL_SetHintWithPriority(SDL_HINT_VIDEO_FORCE_EGL, egl ? "1" : "0", SDL_HINT_OVERRIDE);
     /* A saver must not keep the display awake: SDL otherwise holds a
      * PreventUserIdleDisplaySleep assertion for as long as it runs. */
     if (relay_path || saver_mode) SDL_SetHintWithPriority(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1", SDL_HINT_OVERRIDE);
+    if (!HARNESS_IS_BLACKHOLE) SDL_SetHint(SDL_HINT_APP_NAME, "NCZ Screensavers");
     if (!SDL_Init(SDL_INIT_VIDEO)) sdl_failed("initialize video");
     fprintf(stderr, "[diag] SDL video driver=%s\n", SDL_GetCurrentVideoDriver());
     if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES) ||
@@ -781,13 +825,13 @@ int main(int argc, char **argv)
     atexit(kill_children);
     SDL_DisplayID want_display = pick_display();
     SDL_PropertiesID wp = SDL_CreateProperties();
-    SDL_SetStringProperty(wp, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "Black Hole");
+    SDL_SetStringProperty(wp, SDL_PROP_WINDOW_CREATE_TITLE_STRING, window_title());
     SDL_SetNumberProperty(wp, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, relay_path ? relay_w : 960);
     SDL_SetNumberProperty(wp, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, relay_path ? relay_h : 540);
     SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, true);
     SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
     SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, !relay_path);
-    if (relay_path) {
+    if (relay_path || warm_hidden) {
         SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
         SDL_SetBooleanProperty(wp, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, false);
     }
@@ -796,6 +840,9 @@ int main(int argc, char **argv)
         SDL_SetNumberProperty(wp, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(want_display));
         SDL_SetNumberProperty(wp, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(want_display));
     }
+#ifdef BH_APP_VIEW
+    bh_app_window(wp);
+#endif
     app.window = SDL_CreateWindowWithProperties(wp);
     SDL_DestroyProperties(wp);
     if (!app.window) sdl_failed("create window");
@@ -856,6 +903,16 @@ int main(int argc, char **argv)
     app.scale = ncz_render_scale_value(&app.controller);
     configure_dump();
 
+    if (warm_mode == NCZ_WARM_ALL) {
+        /* The multi-variant warm-up pass (see ncz_sdl_warm.h). The window is
+         * hidden, the splash is off, and every variant is compiled in this
+         * process, one after another, each in the cache before the next starts.
+         * The pass ends the process: there is no frame loop to run. */
+        ncz_bh_warm_all(&warm_plan);
+        app_fini();
+        return 0;
+    }
+
     unsigned long frame = 0;
     bool scene_scale_done = false;
     Uint64 previous = 0;
@@ -863,9 +920,16 @@ int main(int argc, char **argv)
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
-            bool about_key = event.type == SDL_EVENT_KEY_DOWN && !saver_mode &&
+            bool about_key = HARNESS_IS_BLACKHOLE && event.type == SDL_EVENT_KEY_DOWN && !saver_mode &&
                 (event.key.key == SDLK_F1 ||
                  (event.key.key == SDLK_SLASH && (event.key.mod & SDL_KMOD_SHIFT)));
+#ifdef BH_APP_VIEW
+            /* The app has its own help and credits; this text is another system's. */
+            about_key = false;
+#endif
+#ifdef BH_APP_VIEW
+            if (!about_open && !about_key && bh_app_event(&event, app.window)) continue;
+#endif
             if (about_key) {
                 about_open = !about_open;
                 about_scroll = 0;
@@ -895,6 +959,10 @@ int main(int argc, char **argv)
             }
             if (age > 1000.0) { previous = 0; SDL_Delay(50); continue; }
         }
+        if (saver_hid_exit()) break;
+#ifdef BH_APP_VIEW
+        if (bh_app_done()) break;
+#endif
         if (parent_gone()) break;
         if (n_children && !children_alive_all()) break;
         int w, h;
@@ -1003,6 +1071,9 @@ int main(int argc, char **argv)
         ncz_relay_stats(&rf, &rd, &cp);
         fprintf(stderr, "[diag] relay frames=%lu read_ms=%.2f copy_ms=%.2f size=%dx%d\n", rf, rd, cp, relay_w, relay_h);
     }
+#ifdef BH_APP_VIEW
+    bh_app_leaving();
+#endif
     leave_at_once(0);
     app_fini();
     return 0;

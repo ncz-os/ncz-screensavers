@@ -5,13 +5,16 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include "blackhole_flight_plans.h"
 #include "blackhole_datapanel.h"
 #include "blackhole_traj.h"
 #include "blackhole_overlay.h"
 #include "blackhole_objects.h"
 #include "blackhole_objects_data_gen.h"
+#include "bh_compact.h"
 #include "blackhole_facts.h"
 #include "blackhole_factengine.h"
+#include "blackhole_screens_gen.h"
 #include "ncz_preset_io.h"
 
 #include <math.h>
@@ -67,10 +70,10 @@ static void fmt_count(char *out, size_t n, double v)
 void bhd_fmt_mass(char *out, size_t n, double m)
 {
     if (!(m > 0)) { if (n) out[0] = 0; return; }
-    if (m < 1e3) snprintf(out, n, "%.4g Msun", m);
-    else if (m < 1e6) snprintf(out, n, "%.4g thousand Msun", m / 1e3);
-    else if (m < 1e9) snprintf(out, n, "%.4g million Msun", m / 1e6);
-    else snprintf(out, n, "%.4g billion Msun", m / 1e9);
+    if (m < 1e3) snprintf(out, n, "%.4g Suns", m);
+    else if (m < 1e6) snprintf(out, n, "%.4g thousand Suns", m / 1e3);
+    else if (m < 1e9) snprintf(out, n, "%.4g million Suns", m / 1e6);
+    else snprintf(out, n, "%.4g billion Suns", m / 1e9);
 }
 
 void bhd_fmt_distance(char *out, size_t n, double pc)
@@ -140,9 +143,11 @@ static void clean_value(char *dst, size_t n, const char *src)
 
 size_t bhd_state_format(const bhd_state *st, char *out, size_t n)
 {
-    char pre[48], sc[24], sh[48], en[48], pal[16], gc[16], rd[64], sb[8], ac[8], flow[12];
+    char pre[48], sc[24], id[24], variant[16], sh[48], en[48], pal[16], gc[16], rd[64], sb[8], ac[8], flow[12];
     clean_value(pre, sizeof pre, st->preset);
     clean_value(sc, sizeof sc, st->scene);
+    clean_value(id, sizeof id, st->phase_id);
+    clean_value(variant, sizeof variant, st->phase_variant);
     clean_value(sh, sizeof sh, st->shot);
     clean_value(en, sizeof en, st->encounter);
     clean_value(pal, sizeof pal, st->palette);
@@ -158,12 +163,13 @@ size_t bhd_state_format(const bhd_state *st, char *out, size_t n)
         "accretion=%s\njet=%d\nshot=%s\nencounter=%s\ntraj_e=%.6g\ntraj_rp=%.6g\npalette=%s\n"
         "sim_s=%.9g\ntime_rate=%.9g\nhas_fps=%d\nfps=%.4g\n"
         "render_w=%d\nrender_h=%d\nrender_scale=%.4g\ngpu_class=%s\nrenderer=%s\n"
-        "scene_time=%.4f\nwall_ms=%lld\npid=%ld\nrendered_flow=%s\nrendered_jet=%d\nend\n",
+        "scene_time=%.4f\nwall_ms=%lld\npid=%ld\nrendered_flow=%s\nrendered_jet=%d\nburst=%d\nphase_id=%s\nphase_variant=%s\nphase_value=%.9g\nphase_period=%.9g\nend\n",
         BHD_STATE_VERSION, pre, sc, st->seed, st->mass_msun, st->mass_illustrative,
         st->has_spin, (double)st->spin, sb, st->has_view, (double)st->view_deg,
         ac, st->jet, sh, en, st->traj_e, st->traj_rp_rs, pal, st->sim_s, st->time_rate, st->has_fps, (double)st->fps,
         st->render_w, st->render_h, (double)st->render_scale, gc, rd,
-        st->scene_time_s, st->wall_ms, st->writer_pid, flow, st->rendered_jet);
+        st->scene_time_s, st->wall_ms, st->writer_pid, flow, st->rendered_jet, st->burst,
+        id, variant, st->phase_value, st->phase_period);
     return (k > 0 && (size_t)k < n) ? (size_t)k : 0;
 }
 
@@ -203,6 +209,11 @@ int bhd_state_parse(bhd_state *st, const char *text)
         else if (!strcmp(k, "jet")) s.jet = atoi(v);
         else if (!strcmp(k, "rendered_flow")) copy_str(s.rendered_flow, sizeof s.rendered_flow, v);
         else if (!strcmp(k, "rendered_jet") && (!strcmp(v, "0") || !strcmp(v, "1"))) s.rendered_jet = v[0] - '0';
+        else if (!strcmp(k, "burst")) s.burst = atoi(v);
+        else if (!strcmp(k, "phase_id")) copy_str(s.phase_id, sizeof s.phase_id, v);
+        else if (!strcmp(k, "phase_variant")) copy_str(s.phase_variant, sizeof s.phase_variant, v);
+        else if (!strcmp(k, "phase_value")) s.phase_value = atof(v);
+        else if (!strcmp(k, "phase_period")) s.phase_period = atof(v);
         else if (!strcmp(k, "shot")) copy_str(s.shot, sizeof s.shot, v);
         else if (!strcmp(k, "encounter")) copy_str(s.encounter, sizeof s.encounter, v);
         else if (!strcmp(k, "traj_e")) s.traj_e = atof(v);
@@ -396,15 +407,16 @@ static void add_system_rows(bhd_view *v, const bh_object *o, const bh_object_dat
     if (bh_object_local_distance(o)) {
         double ly = o->distance_pc * 3.26156;
         fmt_years(t, sizeof t, ly);
-        if (ly >= 1e6) snprintf(b, sizeof b, "%.3g million light-years; its light takes about %s to reach Earth", ly / 1e6, t);
+        /* The distance is a length conversion (light travel time in the local
+         * universe), not a cosmological travel time. */
+        if (ly >= 1e6) snprintf(b, sizeof b, "%.3g million light-years; light took about %s to arrive [derived]", ly / 1e6, t);
         else {
             char n[32];
             long long w = (long long)(ly + 0.5);
             if (w >= 1000) snprintf(n, sizeof n, "%lld,%03lld", w / 1000, w % 1000);
             else snprintf(n, sizeof n, "%lld", w);
-            snprintf(b, sizeof b, "%s light-years; its light takes about %s to reach Earth", n, t);
+            snprintf(b, sizeof b, "%s light-years; light took about %s to arrive [derived]", n, t);
         }
-        strncat(b, " [derived]", sizeof b - strlen(b) - 1);
         add_row(v, BHD_GROUP_OBJECT, "LIGHT TRAVEL", b);
     }
 }
@@ -418,6 +430,19 @@ static const char *scene_words(const char *scene)
     if (!strcmp(scene, "galaxy-zoom")) return "galaxy zoom";
     if (!strcmp(scene, "three-body")) return "three black holes";
     if (!strcmp(scene, "quasar")) return "quasar";
+    if (!strcmp(scene, "pulsar")) return "pulsar and its wind nebula";
+    if (!strcmp(scene, "magnetar")) return "magnetar giant flare";
+    if (!strcmp(scene, "xray-binary")) return "X-ray binary";
+    if (!strcmp(scene, "precessing-jets")) return "precessing jets";
+    if (!strcmp(scene, "colliding-winds")) return "colliding stellar winds";
+    if (!strcmp(scene, "birth-collapse")) return "Black Hole Birth: Collapse";
+    if (!strcmp(scene, "birth-neutron")) return "Black Hole Birth: Neutron Star Merger";
+    if (!strcmp(scene, "supernova-remnant")) return "supernova remnant";
+    if (!strcmp(scene, "type-ia")) return "Type Ia supernova";
+    if (!strcmp(scene, "wormhole")) return "hypothetical wormhole";
+    if (!strcmp(scene, "core-collapse")) return "core collapse supernova";
+    if (!strcmp(scene, "grb")) return "gamma-ray burst";
+    if (!strcmp(scene, "grb-far")) return "Burst from Afar";
     return scene;
 }
 
@@ -455,6 +480,29 @@ void bhd_compose(const bhd_state *st, double age_s, double uptime_s, double t, b
     bhd_compose_ex(st, age_s, uptime_s, t, BHF_WIDE, v);
 }
 
+/* Seconds one page of a sheet stays before the next. */
+#define BHD_PAGE_S 24.0
+
+/* The long text of the panel comes from the generated sheets (the same data the
+ * apps show): one section at a time under its own heading, one item to a line.
+ * It takes the place of the running note. */
+static void add_sheet_page(bhd_view *v, const bh_screen_sheet *sh, double t)
+{
+    if (!sh || sh->npages <= 0) return;
+    const bh_screen_page *p = &sh->pages[(long)(fmax(t, 0.0) / BHD_PAGE_S) % sh->npages];
+    int i = 0;
+    while (i < v->nblocks && strcmp(v->blocks[i].head, "SCIENCE NOTE")) i++;
+    if (i == v->nblocks) {
+        if (v->nblocks >= BHD_MAX_BLOCKS) return;
+        /* second place, where the note sits: the layout gives it the most lines */
+        i = v->nblocks > 0 ? 1 : 0;
+        memmove(&v->blocks[i + 1], &v->blocks[i], (size_t)(v->nblocks - i) * sizeof v->blocks[0]);
+        v->nblocks++;
+    }
+    copy_str(v->blocks[i].head, sizeof v->blocks[0].head, p->head);
+    copy_str(v->blocks[i].text, sizeof v->blocks[0].text, p->text);
+}
+
 void bhd_compose_ex(const bhd_state *st, double age_s, double uptime_s, double t, int aspect, bhd_view *v)
 {
     memset(v, 0, sizeof *v);
@@ -477,6 +525,10 @@ void bhd_compose_ex(const bhd_state *st, double age_s, double uptime_s, double t
     }
 
     const bh_object *o = st->preset[0] ? bh_object_find(st->preset) : NULL;
+    if (!o && st->preset[0]) { /* the neutron stars keep their records with their scenes */
+        for (int i = 0; i < 2; i++)
+            if (!strcmp(BHC_OBJECTS[i].preset, st->preset)) o = &BHC_OBJECTS[i];
+    }
     const bh_object_data *d = data_for(o);
 
     if (o) {
@@ -518,15 +570,37 @@ void bhd_compose_ex(const bhd_state *st, double age_s, double uptime_s, double t
         }
         if (st->has_view) { v->has_view = 1; v->view_deg = st->view_deg; }
         const char *acc0 = o && o->accretion ? o->accretion : st->accretion;
-        if (acc0 && *acc0 && accretion_words(acc0)[0]) copy_str(v->accretion, sizeof v->accretion, acc0);
+        if (!bh_object_no_hole(o) && acc0 && *acc0 && accretion_words(acc0)[0]) copy_str(v->accretion, sizeof v->accretion, acc0);
         int jet0 = o ? o->jet : st->jet;
-        if (jet0 >= 0) v->jet = jet0;
+        if (jet0 >= 0 && !bh_object_no_hole(o)) v->jet = jet0;
         bhf_block blk[4];
         int nb = bhf_data_blocks(&g_fe.sched, &g_fe.pool, aspect, bhf_phase_of(st->shot), t, blk, 4);
         for (int i = 0; i < nb && v->nblocks < BHD_MAX_BLOCKS; i++) {
+            /* The title and the rows above already name the object and its class. */
+            if (!strncmp(blk[i].text, "You are looking at ", 19)) continue;
             copy_str(v->blocks[v->nblocks].head, sizeof v->blocks[0].head, blk[i].head);
             copy_str(v->blocks[v->nblocks].text, sizeof v->blocks[0].text, blk[i].text);
             v->nblocks++;
+        }
+    }
+
+    {
+        const char *preset = st->preset;
+        if (st->burst && !strcmp(st->scene, "grb") && (!*preset || !strcmp(preset, "grb")))
+            preset = st->burst < 0 ? "grb-short" : "grb-long";
+        const bh_screen_sheet *sh = bh_screen_find(preset, st->scene);
+        /* The scenes that stand for no one system show an object's figures only
+         * (as the HUD does): a generic merger is not the event its sheet cites. */
+        const int generic = !st->preset[0] && (!strcmp(st->scene, "binary") || !strcmp(st->scene, "merger") ||
+                                               !strcmp(st->scene, "three") || !strcmp(st->scene, "galaxy"));
+        if (sh) {
+            for (int i = 0; !generic && i < sh->nfigures; i++) {
+                int known = 0;   /* the fact engine's row of the same name stands */
+                for (int j = 0; j < v->nrows; j++)
+                    if (!strcmp(v->rows[j].label, sh->figures[i].label)) known = 1;
+                if (!known) add_row(v, BHD_GROUP_OBJECT, sh->figures[i].label, sh->figures[i].value);
+            }
+            add_sheet_page(v, sh, t);
         }
     }
 
@@ -534,24 +608,28 @@ void bhd_compose_ex(const bhd_state *st, double age_s, double uptime_s, double t
     add_row(v, BHD_GROUP_LIVE, "SCENE", scene_words(st->scene));
     if (st->rendered_flow[0]) add_row(v, BHD_GROUP_LIVE, "RENDERED FLOW", st->rendered_flow);
     if (st->rendered_jet >= 0)
-        add_row(v, BHD_GROUP_LIVE, "JET LAYER", st->rendered_jet ? "enabled" : "off");
+        add_row(v, BHD_GROUP_LIVE, "JET LAYER", st->rendered_jet ? "on, length not to scale" : "off");
     if (st->shot[0]) add_row(v, BHD_GROUP_LIVE, "SHOT", st->shot);
     else if (st->encounter[0] && st->traj_e <= 1.0) add_row(v, BHD_GROUP_LIVE, "SHOT", st->encounter);
     bhkep_orbit kp;
     if (st->encounter[0] && bhkep_hyperbola(st->traj_e, st->traj_rp_rs, &kp) == 0) {
-        /* The camera's own path, as numbers. The plan name only borrows the shape of a real flyby. */
+        /* The Newtonian guide conic, as numbers. The powered camera steers toward it and lags it, so
+         * these are not the camera's measured path or speed. The plan name only borrows the shape of
+         * a real flyby. */
         snprintf(b1, sizeof b1, "%s flyby profile", st->encounter);
-        add_row(v, BHD_GROUP_LIVE, "TRAJECTORY", b1);
+        add_row(v, BHD_GROUP_LIVE, "GUIDE PLAN", b1);
+        const BhFlightPlan *plan = bhf_plan_named(st->encounter);
+        if (plan && v->nrows > 0) copy_str(v->rows[v->nrows - 1].detail, sizeof v->rows[0].detail, plan->desc);
         snprintf(b2, sizeof b2, "Kepler hyperbola, e %.2f, r_p %.2f R_s", kp.e, kp.rp_rs);
-        add_row(v, BHD_GROUP_LIVE, "PATH", b2);
+        add_row(v, BHD_GROUP_LIVE, "GUIDE PATH", b2);
         if (v->nrows > 0) copy_str(v->rows[v->nrows - 1].detail, sizeof v->rows[0].detail,
-                                   "r = r_p(1+e) / (1+e cos v)");
+                                   "Newtonian guide; the powered camera lags it");
         snprintf(b1, sizeof b1, "%.2f c at r_p, %.2f c far away", kp.vperi_c, kp.vinf_c);
-        add_row(v, BHD_GROUP_LIVE, "PATH SPEED", b1);
+        add_row(v, BHD_GROUP_LIVE, "GUIDE SPEED", b1);
         if (v->nrows > 0) copy_str(v->rows[v->nrows - 1].detail, sizeof v->rows[0].detail,
-                                   "v = c sqrt((1+e) / (2 r_p/R_s))");
+                                   "Newtonian estimate, not relativistic");
         snprintf(b2, sizeof b2, "%.0f deg (2 asin 1/e)", kp.turn_deg);
-        add_row(v, BHD_GROUP_LIVE, "PATH BEND", b2);
+        add_row(v, BHD_GROUP_LIVE, "GUIDE BEND", b2);
         if (st->mass_msun > 0 && st->mass_msun < 1e13) {
             char km[40];
             double rs_km = 2.9532500765 * st->mass_msun;   /* 2 G Msun / c^2 = 2.95325 km */
@@ -560,15 +638,20 @@ void bhd_compose_ex(const bhd_state *st, double age_s, double uptime_s, double t
             else if (rp_km >= 1e6) snprintf(km, sizeof km, "%.3g million km", rp_km / 1e6);
             else snprintf(km, sizeof km, "%.0f km", rp_km);
             snprintf(b1, sizeof b1, "%s from the center", km);
-            add_row(v, BHD_GROUP_LIVE, "CLOSEST", b1);
+            add_row(v, BHD_GROUP_LIVE, "GUIDE CLOSEST", b1);
+            if (v->nrows > 0) copy_str(v->rows[v->nrows - 1].detail, sizeof v->rows[0].detail,
+                                       "Newtonian guide radius, not the camera's closest approach");
         }
     }
-    if (st->sim_s >= 0 && st->time_rate > 0) {
+    if (age >= BHD_STALE_S && st->sim_s >= 0 && st->time_rate > 0) {
+        add_row(v, BHD_GROUP_LIVE, "PHYSICAL TIME", "unavailable");
+        add_row(v, BHD_GROUP_LIVE, "TIME RATE", "unavailable");
+    } else if (st->sim_s >= 0 && st->time_rate > 0) {
         bhd_fmt_duration(b1, sizeof b1, st->sim_s + age * st->time_rate);
         add_row(v, BHD_GROUP_LIVE, "PHYSICAL TIME", b1);
         if (v->nrows && !strcmp(v->rows[v->nrows - 1].label, "PHYSICAL TIME"))
             copy_str(v->rows[v->nrows - 1].detail, sizeof v->rows[0].detail,
-                     "from the model disk rotation");
+                     "disk-equivalent coordinate time; other clocks may differ");
         snprintf(b2, sizeof b2, "%.3g x real time", st->time_rate);
         add_row(v, BHD_GROUP_LIVE, "TIME RATE", b2);
     }
@@ -591,12 +674,17 @@ void bhd_compose_ex(const bhd_state *st, double age_s, double uptime_s, double t
     snprintf(b1, sizeof b1, "%lx", st->seed);
     add_row(v, BHD_GROUP_LIVE, "SEED", b1);
 
-    const char *about = o ? bh_object_about(o) : NULL;
-    if (about) v->marquee = about;
-    else if (o && o->caption[0]) v->marquee = o->caption;
-    else {
-        unsigned long slot = (unsigned long)(t / 40.0) + st->seed;
-        v->marquee = bh_facts[slot % BH_FACT_COUNT].text;
+    /* The ticker carries a general fact. The object's own text is in the rows,
+     * the blocks and on the scene screen, so the ticker does not say it again. */
+    unsigned long slot = (unsigned long)(t / 40.0) + st->seed;
+    for (size_t i = 0; i < BH_FACT_COUNT; i++) {
+        size_t k = (slot + i) % BH_FACT_COUNT;
+        int said = !strncmp(bh_facts[k].id, "o-", 2);
+        for (int j = 0; j < v->nblocks && !said; j++)
+            said = !strcmp(v->blocks[j].text, bh_facts[k].text);
+        if (said) continue;
+        v->marquee = bh_facts[k].text;
+        break;
     }
 }
 
@@ -699,6 +787,24 @@ static int wrap_text(const char *text, int max_chars, char lines[][240], int max
     return nl;
 }
 
+/* wrap_text for a text of several lines: every "\n" starts a new one. */
+static int wrap_lines(const char *text, int max_chars, char lines[][240], int maxlines)
+{
+    int nl = 0;
+    while (*text && nl < maxlines) {
+        const char *end = strchr(text, '\n');
+        char part[640];
+        size_t len = end ? (size_t)(end - text) : strlen(text);
+        if (len >= sizeof part) len = sizeof part - 1;
+        memcpy(part, text, len);
+        part[len] = 0;
+        nl += wrap_text(part, max_chars, lines + nl, maxlines - nl);
+        if (!end) break;
+        text = end + 1;
+    }
+    return nl;
+}
+
 /* The disk-orientation sketch: ring for the disk (flattened by the view angle),
  * a dark hole, and the jet axis. cx,cy centre; r radius. */
 static void draw_schematic(canvas *c, int cx, int cy, int r, const bhd_view *v, int k)
@@ -763,24 +869,28 @@ static int draw_rows(canvas *c, const ctx *x, int group, int x0, int colw, int y
         int n = (int)strlen(x->v->rows[i].label) + 1;
         if (x->v->rows[i].group == group && n > label_chars) label_chars = n;
     }
+    int limit = colw / ADV(bs) * 2 / 5;
+    if (limit >= 5 && label_chars > limit) label_chars = limit;
     int lab_w = label_chars * ADV(bs);
     int val_chars = (colw - lab_w) / ADV(bs);
     if (val_chars < 8) val_chars = 8;
     for (int i = 0; i < x->v->nrows; i++) {
         const bhd_row *r = &x->v->rows[i];
         if (r->group != group) continue;
-        char lines[6][240];
+        char lines[6][240], labels[16][240];
+        int count = wrap_text(r->label, label_chars - 1, labels, 16);
         char full[420];
         if (r->detail[0] && x->det) snprintf(full, sizeof full, "%s - %s", r->value, r->detail);
         else copy_str(full, sizeof full, r->value);
         int nl = wrap_text(full, val_chars, lines, maxlines < 6 ? maxlines : 6);
         if (nl < 1) continue;
         if (!dry) {
-            draw_text(c, x0, y, bs, COL_DIM, r->label, 0, c->w);
+            for (int l = 0; l < count; l++)
+                draw_text(c, x0, y + l * LINE_H(bs), bs, COL_DIM, labels[l], 0, c->w);
             for (int l = 0; l < nl; l++)
                 draw_text(c, x0 + lab_w, y + l * LINE_H(bs), bs, COL_BRIGHT, lines[l], 0, c->w);
         }
-        y += nl * LINE_H(bs) + bs * 3;
+        y += (nl > count ? nl : count) * LINE_H(bs) + bs * 3;
     }
     return y;
 }
@@ -790,8 +900,8 @@ static int one_block(canvas *c, const ctx *x, int idx, int left, int width, int 
 {
     const bhd_block *b = &x->v->blocks[idx];
     int bb = x->bb;
-    char lines[8][240];
-    int nl = wrap_text(b->text, width / ADV(bb), lines, idx == 1 ? 8 : 4);
+    char lines[10][240];
+    int nl = wrap_lines(b->text, width / ADV(bb), lines, idx == 1 ? 10 : 4);
     if (nl < 1) return 0;
     int y0 = y;
     if (!dry) draw_text(c, left, y, bb, COL_DIM, b->head, 0, c->w);
@@ -998,4 +1108,18 @@ int bhd_render(const bhd_view *v, int w, int h, double t, unsigned char *rgba)
     x.b = best_bs; x.bb = best_bb; x.nshow = best_n; x.det = best_det;
     layout_pass(&c, &x, 0, NULL);
     return 0;
+}
+
+int bhd_figure(const char *preset, const char *scene, int i, char *label, size_t ln,
+               char *value, size_t vn, char *confidence, size_t cn)
+{
+    const bh_screen_sheet *s = bh_screen_find(preset, scene);
+    if (!s || i < 0 || i >= s->nfigures) return 0;
+    const char *v = s->figures[i].value, *tag = strstr(v, " [");
+    int n = tag ? (int)(tag - v) : (int)strlen(v);
+    snprintf(label, ln, "%s", s->figures[i].label);
+    snprintf(value, vn, "%.*s", n, v);
+    confidence[0] = 0;
+    if (tag) snprintf(confidence, cn, "%.*s", (int)strcspn(tag + 2, "]"), tag + 2);
+    return 1;
 }

@@ -1,7 +1,7 @@
-# How real is the Black Hole screensaver?
+# How real is NCZ Black Hole?
 
-Short answer: the light is physically computed for a single black hole, and almost everything around it is a
-visualization. These are not photographs. The Event Horizon Telescope images of M87* and Sagittarius A* are
+Short answer: in the ray-traced views the light is physically computed for a single black hole, and almost
+everything around it is a visualization. The voxel renderer and the multi-hole scenes are illustrations. These are not photographs. The Event Horizon Telescope images of M87* and Sagittarius A* are
 reconstructed from 1.3 mm radio data, not visible light, and the colors here are display choices, not
 wavelengths mapped to RGB.
 
@@ -10,8 +10,9 @@ The per-effect table is in [BLACKHOLE-PHYSICS-STATUS.md](BLACKHOLE-PHYSICS-STATU
 ## What is simulated as closely as we can
 
 - **Light bending around one black hole.** Each pixel follows a ray of light backwards through the curved space.
-  Non-spinning holes use Schwarzschild trajectories. Spinning holes use the Kerr geodesics (the separated Carter
-  equations), following Bardeen (1973) and Gralla and Lupsasca (2020). The shadow, the secondary images and the
+  Non-spinning holes use Schwarzschild trajectories. Spinning holes use the Kerr geodesics where the Kerr image is
+  active (Schwarzschild trajectories while it is being prepared or if it is unavailable), from the separated Carter
+  equations, following Bardeen (1973) and Gralla and Lupsasca (2020). The shadow, the secondary images and the
   photon ring come from these rays.
 - **The shadow of a spinning hole** matches the Kerr capture boundary, tested against the published Bardeen curve.
 - **Orbits of infalling bodies and cloud and star motion** are test-particle Schwarzschild geodesics in double
@@ -33,7 +34,8 @@ darkening, no corona spectrum, no full radiative transfer.
   spacetime. The merger chirp follows a quadrupole inspiral law (Peters 1964) and a damped ringdown, compressed
   in time. The three-body scene is a fitted figure-eight curve, not an N-body integration.
 - **Tidal disruption and galaxy zoom.** Analytic stand-ins: a parabolic orbit with a t^(-5/3) fallback rate, and a
-  procedural galaxy scaled down by many orders of magnitude.
+  procedural galaxy. The dives to Sgr A* and to the holes in data/blackhole-dive.tsv are at true size (docs/design/galaxy-truescale/DESIGN.md); the dive into any
+  other host still scales the galaxy down by many orders of magnitude.
 - **Quasar and galactic nucleus.** Dust lanes, line-emitting clouds, the star cluster, synchrotron glow and jets
   are display models with no dust microphysics, gas dynamics or radiative transfer. See "The feeding quasar" below.
 - **Color, exposure and motion.** Palettes (including the holiday ones), tone mapping, automatic exposure and
@@ -98,7 +100,8 @@ et al. 2021, arXiv:2111.06409). The pair drawn here is modeled on the objects ab
 
 ## The scale reference
 
-`scale-reference` (on by default) draws something familiar at its true size inside the shadow. The scale is the drawn
+`scale-reference` (on by default) draws something familiar to scale inside the shadow. It is a flat size
+comparison, not an object placed at the hole: it is not lensed. The scale is the drawn
 shadow, 3 sqrt(3) r_s across for a distant observer. The count in the label is across the event horizon, 2 r_s, which is
 the same around the equator at every spin. The dark disk on screen is the shadow, about 2.6 times as wide, and the last
 label line says so ("shadow is 2.6x the horizon"; a little less with the Kerr image, whose shadow is narrower). With

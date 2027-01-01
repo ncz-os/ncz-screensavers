@@ -90,6 +90,10 @@ SOFTWARE.
 - xshadertoy MIT ports retain their per-file header (Title/Author/URL/Date and
   the "Relicensed as MIT License, by permission" line).
 
+- "Hash without Sine" functions in the hyprsaver shaders `circuit.frag`,
+  `sonar.frag` and `fireflies.frag`, in the style of
+  <https://www.shadertoy.com/view/4djSRW>: MIT, `Copyright (c) 2014 David Hoskins`.
+
 ### 3.2 CC0-1.0 (xshadertoy ports by otaviogood and mrange)
 
 CC0 1.0 Universal (Public Domain Dedication):
@@ -132,6 +136,24 @@ Full text in the repository `LICENSE` and at
 `/usr/share/common-licenses/Apache-2.0`. The `NOTICE` file carries the
 attribution convention.
 
+### 3.6 MIT helper functions inside other shaders
+
+These functions are used under the MIT License (text in §3.1); the files that
+contain them carry the same notice at the function.
+
+- `vendor/hyprsaver/shaders/marble.frag`, 2D simplex noise (`mod289`,
+  `permute`, `snoise`) from webgl-noise
+  (<https://github.com/ashima/webgl-noise>):
+  `Copyright (C) 2011 by Ashima Arts (Simplex noise)`,
+  `Copyright (C) 2011-2016 by Stefan Gustavson (Classic noise and others)`.
+- `goldenapollian.glsl` (`modMirror1`) and `batteredplanet.glsl` (`mod2`),
+  domain repetition from hg_sdf (<https://mercury.sexy/hg_sdf/>):
+  `Copyright (c) 2011-2021 Mercury Demogroup`. Older releases of hg_sdf were
+  CC BY-NC; the MIT release is the one relied on.
+- `goldenapollian.glsl` (`pmin`, `hex`) and `batteredplanet.glsl` (`egg`,
+  `raySphere`): `Copyright (c) Inigo Quilez`; <https://iquilezles.org/> states
+  that the technical code snippets there are under the MIT License.
+
 ## 4. Previously flagged licences — status in 0.8.9
 
 The 0.8.7 audit flagged seven items; five are resolved, two concern only
@@ -151,15 +173,26 @@ unshipped files and remain as described.
    `MIT OR CC-BY-NC-4.0` and this distribution relies on the **MIT** option
    (the header now says so). No unknown-licence or non-commercial-only code
    remains.
-3. **`trainmandala_gles3` — shipped, cleared.** Its mercury snippet was dual
+3. **`stardome` — cleared; still not in the main package.** The CC BY-NC-SA
+   black-body function and the `License: Unknown` helpers (sRGB encoding, tone
+   curve, `tanh` approximation, hash) were removed and replaced by NCZ code
+   written from the underlying math (Planck's law, IEC 61966-2-1, the
+   Naka-Rushton response curve, integer mixing). The rest of the shader stays
+   CC0 (mrange), with WTFPL (sam hocevar) and MIT (Inigo Quilez) helpers as
+   marked in the file.
+4. **`selfreflect`, `stripeytorus` — cleared; still not in the main package.**
+   Their `License: Unknown` helpers were replaced by NCZ code: the polyhedron
+   folding by the Wythoff construction, the tone curve, and the built-in
+   `tanh`.
+5. **`trainmandala_gles3` — shipped, cleared.** Its mercury snippet was dual
    `MIT OR CC-BY-NC-4.0`; the MIT option is available and is the one this
    distribution relies on, and the header now states that. No action required.
-4. **In-house originals with no licence line in the file header.**
+6. **In-house originals with no licence line in the file header.**
    `cellmosaic.glsl`, `chitin.glsl`, `iridescence.glsl` and `stratus.glsl`
    state "Original work" but carry no third-party header; in 0.8.9 they carry
    `SPDX-License-Identifier: Apache-2.0`. None of the four is shipped.
    `neonhorizon.glsl` is shipped and also now carries the SPDX header.
-5. **`debian/copyright` attribution — corrected.** The old file misattributed
+7. **`debian/copyright` attribution — corrected.** The old file misattributed
    `src/hypertorus.c`, `src/klein.c` and `src/projectiveplane.c` to Jamie
    Zawinski; the headers show Carsten Steger (2003–2026). The DEP-5 rewrite
    records the correct attribution and no longer calls the project licence
@@ -174,7 +207,8 @@ conflict.
 
 - **Black Hole** — based on Adriwin06/black-hole (MIT), © 2015 Otto Seiskari,
   © 2026 Adriwin; ported and rewritten by NCZ.
-- **hyprsaver** — 30 shaders by Mara Vexa (MIT).
+- **hyprsaver** — 29 shaders by Mara Vexa (MIT); `starfield.frag` is an NCZ
+  original (Apache-2.0).
 - **xshadertoy** — Shadertoy-API shaders from xscreensaver 6.16 (commit
   `b99f621`), each retaining its Title/Author/URL/Date/licence header; authors
   include otaviogood, mrange, Matt Vianueva, Nemerix, afl_ext, Kali and

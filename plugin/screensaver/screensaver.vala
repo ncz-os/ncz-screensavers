@@ -10,6 +10,10 @@ public void peas_register_types (TypeModule module) {
     objmodule.register_extension_type (typeof (Singularity.Plugin), typeof (ScreensaverPlugin));
 }
 
+// plugin/screensaver/shuffle.c
+extern uint32 ncz_bh_next_shuffle (uint32 previous, string? scene, string? preset, string? palette,
+                                   string? cycle, string? inclination, string? seed, uint32 entropy);
+
 public class ScreensaverPlugin : Object, Singularity.Plugin {
     private ScreensaverBackend backend = create_screensaver_backend ();
     private PluginContext? context;
@@ -256,6 +260,18 @@ public class CategorySection : Object {
 }
 
 // A simple-mode slider: title, reset, 0..100 scale with the centre mark, end words, warning.
+// A wheel turn over a slider or a number box belongs to the page: it scrolls, and the
+// value stays. GtkRange and GtkSpinButton each add their scroll controller to
+// themselves (not to a child), so switching it off here is enough; the gear test checks.
+public static void ncz_ignore_wheel (Gtk.Widget w) {
+    var controllers = w.observe_controllers ();
+    for (uint i = 0; i < controllers.get_n_items (); i++) {
+        var scroll = controllers.get_item (i) as Gtk.EventControllerScroll;
+        if (scroll != null)
+            scroll.propagation_phase = Gtk.PropagationPhase.NONE;
+    }
+}
+
 public class SliderRow : Gtk.ListBoxRow {
     public SimpleAxis axis;
     public Scale scale;
@@ -290,6 +306,7 @@ public class SliderRow : Gtk.ListBoxRow {
         scale.draw_value = false;
         scale.hexpand = true;
         scale.add_mark (50, PositionType.BOTTOM, null);
+        ncz_ignore_wheel (scale);
         scale.update_property (Gtk.AccessibleProperty.LABEL, axis.label, -1);
         scale.update_property (Gtk.AccessibleProperty.DESCRIPTION, "%s: %s to %s, centre is the shipped look".printf (axis.label, axis.low_word, axis.high_word), -1);
         scale.value_changed.connect (() => moved (scale.get_value ()));
@@ -341,6 +358,7 @@ public class AudioDepthRow : Gtk.ListBoxRow {
         scale.draw_value = true;
         scale.hexpand = true;
         scale.set_value (initial);
+        ncz_ignore_wheel (scale);
         scale.update_property (Gtk.AccessibleProperty.LABEL, label, -1);
         scale.value_changed.connect (() => {
             if (!updating)
@@ -370,6 +388,7 @@ public class SwatchRow : Gtk.ListBoxRow {
     // Representative colours per palette (docs/PALETTES.md): swatches are hints, the render decides.
     private static string[] colours_for (string id) {
         switch (id) {
+        case "random": return { "#ff2bd6", "#ffb347", "#35e0ff" };
         case "stylized": return { "#ff6a00", "#ffd36b", "#7aa7ff" };
         case "kipthorne": return { "#8a5a10", "#e0a83a", "#fff2d8" };
         case "faithful": return { "#ff8c42", "#ffe8c0", "#9fc3ff" };
@@ -378,24 +397,25 @@ public class SwatchRow : Gtk.ListBoxRow {
         case "whitehole": return { "#10334a", "#4fd0c8", "#eaf8ff" };
         case "eht": return { "#3a0600", "#d94a00", "#ffd060" };
         case "psychedelic": return { "#ff2d95", "#2dff6a", "#2d9bff" };
-        case "synthwave": return { "#2b1b6b", "#ff2bd6", "#7df9ff" };
+        case "synthwave": return { "#00c8e0", "#ff27c4", "#ffd04a" };
         case "cygnus": return { "#14061f", "#ff2bd6", "#35e0ff" };
         case "thermal": return { "#ff8c42", "#ffe8c0", "#9fc3ff" };
         case "ember": return { "#3a0a02", "#e0501a", "#ffc27a" };
         case "frost": return { "#1a3a66", "#7fc4ff", "#f0faff" };
         case "lilac": return { "#3a2460", "#b48ae0", "#f3e2ff" };
+        case "holidays": return { "#1f0633", "#9e0d0f", "#ffdb70" };
         case "halloween": return { "#1f0633", "#8c2138", "#ff9436" };
-        case "winter": return { "#0d1a47", "#abdbff", "#fff0c7" };
+        case "winter": return { "#08474c", "#38ad9e", "#e65c57" };
         case "valentine": return { "#2b0524", "#a81c5c", "#ffd1e8" };
         case "stpatrick": return { "#052117", "#1a7d36", "#ffdb69" };
-        case "independence": return { "#172ea8", "#f0f5ff", "#ff5c57" };
+        case "independence": return { "#eb0d1a", "#ffffff", "#1a47ff" };
         case "pride": return { "#4a0fc7", "#1cc761", "#ff3b4a" };
-        case "lunarnew": return { "#290509", "#b8140f", "#ffd959" };
-        case "diwali": return { "#331109", "#c94a0b", "#ffe066" };
-        case "thanksgiving": return { "#240708", "#872e12", "#f2a645" };
+        case "lunarnew": return { "#73000d", "#ff0a0f", "#ffb81f" };
+        case "diwali": return { "#4d05b3", "#ff1a8c", "#ff9e0d" };
+        case "thanksgiving": return { "#45300a", "#6b5c14", "#a8450d" };
         case "easter": return { "#33214f", "#6ebd9c", "#ffeba8" };
         case "hanukkah": return { "#0a123d", "#265eb0", "#deedff" };
-        case "christmas": return { "#051f0d", "#9e0d0f", "#ffdb70" };
+        case "christmas": return { "#0a992b", "#eb080d", "#0fcc38" };
         default: return { "#404040", "#808080", "#c0c0c0" };
         }
     }
@@ -622,6 +642,10 @@ public class StillRow : Gtk.ListBoxRow {
 // The settings of one hack: simple mode (sliders, swatches, scene, presets) when the engine ships
 // a simple-mode file, else the simple option set, and everything else under Advanced.
 public class HackOptionsPanel : Gtk.Box {
+    private const string SHUFFLE_HINT = "New scene, colors and view. Settings you chose yourself stay.";
+    private const string[] RANDOMIZE_IDS = { "off", "look", "everything" };
+    private const string[] RANDOMIZE_LABELS = { "Off", "Theme and style", "Theme, style and scene" };
+    private SelectionRow? randomize_row = null;
     private const string[] SHOWN_FIRST = { "palette", "scene", "preset", "eht-look" };
     private ScreensaverBackend backend;
     private ScreensaverHack hack;
@@ -718,6 +742,18 @@ public class HackOptionsPanel : Gtk.Box {
         case "tidal-disruption": return "Tidal disruption";
         case "galaxy-zoom": return "Galaxy zoom";
         case "three-body": return "Three black holes";
+        case "pulsar": return "Pulsar and its nebula";
+        case "magnetar": return "Magnetar giant flare";
+        case "xray-binary": return "X-ray binary (Cygnus X-1)";
+        case "precessing-jets": return "Precessing jets (SS 433)";
+        case "colliding-winds": return "Colliding stellar winds";
+        case "birth-collapse": return "Black Hole Birth: stellar collapse";
+        case "birth-neutron": return "Black Hole Birth: neutron stars";
+        case "type-ia": return "Type Ia supernova";
+        case "wormhole": return "Wormhole (hypothetical)";
+        case "core-collapse": return "Core collapse supernova";
+        case "grb": return "Gamma-ray burst";
+        case "grb-far": return "Burst from Afar";
         default: return pretty (id);
         }
     }
@@ -732,9 +768,10 @@ public class HackOptionsPanel : Gtk.Box {
             string[] labels = new string[0];
             foreach (unowned string id in palette_opt.choices) {
                 int i = index_of (backend.color_ids, id);
-                labels += i >= 0 ? backend.color_labels[i] : pretty (id);
+                labels += id == "holidays" ? "Holiday colors, by date"
+                    : i >= 0 ? backend.color_labels[i] : pretty (id);
             }
-            swatches = new SwatchRow ("Look", "Colour palette of the disk, halo and sky", palette_opt.choices, labels);
+            swatches = new SwatchRow ("Palette", "Colors of the disk, halo and sky", palette_opt.choices, labels);
             swatches.chosen.connect ((id) => {
                 if (refreshing)
                     return;
@@ -809,36 +846,47 @@ public class HackOptionsPanel : Gtk.Box {
             group.add_row (row);
             basic_content = true;
         }
+        if (find (options, "shuffle") != null) {
+            var shuffle = new ActionRow ("Randomize", SHUFFLE_HINT);
+            var shuffle_btn = new Button.with_label ("Randomize");
+            shuffle_btn.valign = Align.CENTER;
+            shuffle_btn.clicked.connect (() => {
+                uint32 next = ncz_bh_next_shuffle (
+                    (uint32) uint64.parse (backend.option_value (hack.id, "shuffle")),
+                    stored_value ("scene"), stored_value ("preset"),
+                    backend.color_mode != "stylized" ? backend.color_mode : stored_value ("palette"),
+                    stored_value ("cycle-palettes"), stored_value ("inclination"), stored_value ("seed"),
+                    GLib.Random.next_int ());
+                if (next == 0) {
+                    shuffle.subtitle = "Everything shown is your own choice. Reset a setting to randomize it.";
+                    return;
+                }
+                shuffle.subtitle = SHUFFLE_HINT;
+                backend.set_option (hack.id, "shuffle", next.to_string ());
+                schedule_still (300);
+            });
+            shuffle.add_suffix (shuffle_btn);
+            group.add_row (shuffle);
+            basic_content = true;
+        }
         // Randomize: only shown when the engine exposes the option (0.8.9+).
         if (find (options, "randomize") != null) {
-            var rnd = new SwitchRow ("Randomize everything",
-                "Re-roll the look and the scene type at each start, inside the safe ranges; the sliders still adjust it",
-                backend.option_value (hack.id, "randomize") == "everything");
-            rnd.switch_btn.notify["active"].connect (() => {
+            randomize_row = new SelectionRow ("Randomize", RANDOMIZE_LABELS, randomize_label ());
+            randomize_row.tooltip_text = "Roll the look, or the look and the scene type, at each start, inside the safe ranges; the sliders still adjust it";
+            randomize_row.selected.connect ((label) => {
                 if (refreshing)
                     return;
-                backend.set_option (hack.id, "randomize", rnd.switch_btn.active ? "everything" : "off");
-                schedule_still (300);
+                int i = index_of (RANDOMIZE_LABELS, label);
+                if (i >= 0) {
+                    backend.set_option (hack.id, "randomize", RANDOMIZE_IDS[i]);
+                    schedule_still (300);
+                }
             });
-            group.add_row (rnd);
-            var roll = new ActionRow ("Roll now", "Draw one random configuration now; keep it by leaving Randomize off afterwards");
-            var roll_btn = new Button.with_label ("Roll");
-            roll_btn.valign = Align.CENTER;
-            roll_btn.clicked.connect (() => {
-                // A fresh seed makes the engine roll a new configuration; it is
-                // reproducible and can be kept by turning Randomize off.
-                var values = new Gee.HashMap<string, string> ();
-                values["randomize"] = "everything";
-                values["seed"] = GLib.Random.next_int ().to_string ();
-                backend.set_options (hack.id, values);
-                schedule_still (300);
-            });
-            roll.add_suffix (roll_btn);
-            group.add_row (roll);
+            group.add_row (randomize_row);
             // Pinning is visible and undoable: a pinned value is never rolled.
             if (backend.option_is_stored (hack.id, "preset")) {
                 var fixed = new ActionRow ("Scene fixed: %s".printf (backend.option_value (hack.id, "preset")),
-                    "Randomize rolls only the look; unpin to include the scene type");
+                    "Randomize rolls only the theme and style; unpin to include the scene type");
                 var unpin = new Button.with_label ("Unpin");
                 unpin.valign = Align.CENTER;
                 unpin.clicked.connect (() => {
@@ -856,8 +904,8 @@ public class HackOptionsPanel : Gtk.Box {
                 var popt = find (options, "palette");
                 string pname = popt != null ? popt.display (backend.option_value (hack.id, "palette"))
                                             : backend.option_value (hack.id, "palette");
-                var fixed = new ActionRow ("Palette fixed: %s".printf (pname),
-                    "The palette is pinned (your setting or the system colour mode); unpin to let Randomize roll it");
+                var fixed = new ActionRow ("Theme fixed: %s".printf (pname),
+                    "The theme is pinned (your setting or the system color mode); unpin to let Randomize roll it");
                 var unpin = new Button.with_label ("Unpin");
                 unpin.valign = Align.CENTER;
                 unpin.clicked.connect (() => {
@@ -906,6 +954,7 @@ public class HackOptionsPanel : Gtk.Box {
         var shown = new Gee.HashSet<string> ();
         foreach (unowned string n in SHOWN_FIRST)
             shown.add (n);
+        shown.add ("shuffle"); // the Randomize button owns it
         add_advanced (options, shown, "Every option by group; the sliders above move several of them at once");
         add_footer ("Reset all", "Forget every stored option of %s".printf (hack.title));
     }
@@ -1099,8 +1148,20 @@ public class HackOptionsPanel : Gtk.Box {
         return -1;
     }
 
+    // Only what the user stored counts as their choice.
+    private string? stored_value (string name) {
+        return backend.option_is_stored (hack.id, name) ? backend.option_value (hack.id, name) : null;
+    }
+
+    private string randomize_label () {
+        int i = index_of (RANDOMIZE_IDS, backend.option_value (hack.id, "randomize"));
+        return RANDOMIZE_LABELS[i >= 0 ? i : 0];
+    }
+
     public void refresh () {
         refreshing = true;
+        if (randomize_row != null)
+            randomize_row.current_value = randomize_label ();
         foreach (var b in bindings)
             b.refresh (backend);
         if (swatches != null && palette_opt != null)
@@ -1171,6 +1232,7 @@ public class HackOptionsPanel : Gtk.Box {
             double hi = double.parse (option.max_value);
             double step = is_float ? ((hi - lo) <= 10 ? 0.05 : 0.5) : 1;
             var row = new SpinRow (option.label, option.description, lo, hi, step, double.parse (current));
+            ncz_ignore_wheel (row.spin_btn);
             if (is_float)
                 row.spin_btn.digits = 2;
             if (option.name == "seed" && !is_float) {
@@ -1380,6 +1442,7 @@ public class ScreensaverSettings : Gtk.Box {
         group.add_row (current_row);
 
         start_row = new SpinRow ("Start after (minutes)", "Idle time before the screensaver starts", 1, 240, 1, 5);
+        ncz_ignore_wheel (start_row.spin_btn);
         start_row.spin_btn.value_changed.connect (() => {
             if (!refreshing)
                 backend.start_delay = (int) start_row.spin_btn.value * 60;
@@ -1387,6 +1450,7 @@ public class ScreensaverSettings : Gtk.Box {
         group.add_row (start_row);
 
         rotate_row = new SpinRow ("Change every (minutes)", "How long each screensaver runs in random mode", 1, 240, 1, 10);
+        ncz_ignore_wheel (rotate_row.spin_btn);
         rotate_row.spin_btn.value_changed.connect (() => {
             if (!refreshing)
                 backend.rotate_delay = (int) rotate_row.spin_btn.value * 60;
@@ -1407,7 +1471,7 @@ public class ScreensaverSettings : Gtk.Box {
         // targets. The title is "Graphics chips" (plural) so the per-GPU verdict
         // ("GPU0 (Weak), GPU1 (Strong)") reads naturally for hybrid-graphics hosts;
         // a single-GPU host shows "GPU0 (Strong)" etc. (UX requirement,
-        // maintainer 2026-09-30).
+        // operator 2026-09-30).
         class_info_row = new ActionRow ("Graphics chips", backend.gpu_verdict_label);
         var again = new Button.with_label ("Measure again");
         again.valign = Align.CENTER;
@@ -1986,6 +2050,7 @@ public class ScreensaverSettings : Gtk.Box {
         group.add_row (lock_row);
 
         lock_delay_row = new SpinRow ("Lock after (minutes)", "Minutes after the screensaver starts; 0 locks at once", 0, 240, 1, 1);
+        ncz_ignore_wheel (lock_delay_row.spin_btn);
         lock_delay_row.spin_btn.value_changed.connect (() => {
             if (!refreshing)
                 backend.lock_delay = (int) lock_delay_row.spin_btn.value * 60;
@@ -2005,6 +2070,7 @@ public class ScreensaverSettings : Gtk.Box {
         append (group);
 
         display_row = new SpinRow ("Turn display off after (minutes)", "0 keeps the display on", 0, 240, 1, 0);
+        ncz_ignore_wheel (display_row.spin_btn);
         display_row.spin_btn.value_changed.connect (() => {
             if (!refreshing)
                 backend.display_off_delay = (int) display_row.spin_btn.value * 60;
@@ -2027,6 +2093,7 @@ public class ScreensaverSettings : Gtk.Box {
         group.add_row (render_row);
 
         render_height_row = new SpinRow ("Maximum render height (advanced)", "Pixels; 0 lets Auto decide (choose High for no cap)", 0, 8192, 10, 0);
+        ncz_ignore_wheel (render_height_row.spin_btn);
         render_height_row.spin_btn.value_changed.connect (() => {
             if (!refreshing)
                 backend.max_render_height = (int) render_height_row.spin_btn.value;
@@ -2137,10 +2204,10 @@ public class ScreensaverSettings : Gtk.Box {
 
     // Older engines without per-hack options: the Black Hole palette through the legacy key.
     private void build_color_group () {
-        var group = new PreferencesGroup ("Color model");
+        var group = new PreferencesGroup ("Palette");
         append (group);
 
-        color_row = new SelectionRow ("Color model", backend.color_labels, backend.color_labels[0]);
+        color_row = new SelectionRow ("Palette", backend.color_labels, backend.color_labels[0]);
         color_row.selected.connect ((label) => {
             if (refreshing)
                 return;
@@ -2179,7 +2246,7 @@ public class ScreensaverSettings : Gtk.Box {
         // reference app's pattern (see _prime_row in
         // contrib/gtk4-reference-app/ncz-screensaver-settings). The launcher
         // explains unsupported single-GPU layouts too; older launchers may
-        // omit the field.
+        // omit the field. (UX requirement, operator 2026-09-30.)
         prime_info_row = new ActionRow ("PRIME render offload", "");
         prime_info_row.valign = Align.START;
         prime_info_row.visible = false;

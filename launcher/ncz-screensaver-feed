@@ -110,11 +110,16 @@ MIN_RENDER_W, MIN_RENDER_H = 960, 540   # the auto budget never renders below th
 #   bh_scene_cost(scene) is milliseconds per million pixels on an Apple M1 Max
 #   and bh_scene_max_mpix() is (1000/18 fps) * gpu_score / cost. Scenes whose
 #   cost is at or above BH_HEAVY_COST (merger, binary, tidal-disruption,
-#   three-body) take BH_HEAVY_BUDGET on GPU classes that are not "strong";
+#   three-body, the two birth scenes) take BH_HEAVY_BUDGET on GPU classes that are not "strong";
 #   the remaining budget is 1080 lines at the panel aspect.
 BH_SCENE_COST = {
     "single": 12.0, "galaxy-zoom": 30.0, "quasar": 40.0,
+    "pulsar": 12.0, "magnetar": 12.0,
+    "birth-collapse": 96.0, "birth-neutron": 110.0,
     "merger": 81.0, "binary": 91.0, "tidal-disruption": 100.0, "three-body": 107.0,
+    "xray-binary": 12.0, "precessing-jets": 12.0, "colliding-winds": 12.0,
+    "wormhole": 30.0,
+    "supernova-remnant": 12.0, "type-ia": 12.0, "core-collapse": 12.0, "grb": 12.0, "grb-far": 12.0,
 }
 BH_HEAVY_COST = 81.0
 BH_HEAVY_BUDGET = 1_300_000
@@ -124,7 +129,8 @@ BH_TARGET_FPS = 18.0
 # budget of the heaviest one unless the GPU class is strong.
 BH_ROTATION_SCENES = (
     "single", "binary", "merger", "tidal-disruption", "galaxy-zoom",
-    "three-body", "quasar",
+    "three-body", "quasar", "pulsar", "magnetar", "xray-binary", "precessing-jets", "colliding-winds",
+    "supernova-remnant", "type-ia", "wormhole", "birth-collapse", "birth-neutron", "core-collapse", "grb", "grb-far",
 )
 # The hack that rotates scenes and therefore needs a rotation budget when no
 # scene is pinned (the hack_id of the Black Hole GLES3 saver).
@@ -142,6 +148,9 @@ BH_GPU_SCORE = {
     "M2 Ultra": 2.6, "M2 Max": 1.3, "M2 Pro": 0.65,
     "M3 Max": 1.5, "M3 Pro": 0.55, "M4 Max": 1.7, "M4 Pro": 0.9,
     "M1": 0.25, "M2": 0.35, "M3": 0.4, "M4": 0.43,
+    "Apple A20": 0.24, "Apple A19": 0.2, "Apple A18": 0.17, "Apple A17": 0.17,
+    "Apple A16": 0.14, "Apple A15": 0.12, "Apple A14": 0.08, "Apple A13": 0.07,
+    "Apple A12": 0.06, "Apple A10": 0.03,
     "RTX 5090": 7.0, "RTX 5080": 3.8, "RTX 5070 Ti": 3.0, "RTX 5070": 2.1,
     "RTX 5060 Ti": 1.5, "RTX 5060": 1.25, "RTX 4090": 5.5, "RTX 4080": 3.3,
     "RTX 4070 Ti": 2.7, "RTX 4070": 2.0, "RTX 4060 Ti": 1.5, "RTX 4060": 1.0,
@@ -736,6 +745,14 @@ def recv_packet(sock, maxlen=LFS_MAX_MSG):
     return data, fds
 
 
+def lfs_name_hash(name):
+    """FNV-1a over an output name, as include/lock_framesrc_proto.h."""
+    h = 2166136261
+    for byte in name.encode():
+        h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
+    return h
+
+
 def encode_msg(mtype, payload=b"", flags=0):
     return _MSG.pack(LFS_MAGIC, mtype, flags, len(payload)) + payload
 
@@ -817,6 +834,7 @@ class Renderer:
         self.feed.sel.register(self.listen, selectors.EVENT_READ, ("listen", self))
 
         env = LAUNCHER.build_child_env(self.hack_id, self.feed.settings)
+        role = self.feed.data_role(self, env)
         cls = None
         if software:
             self.fps = 1
@@ -828,6 +846,18 @@ class Renderer:
                 self.feed.settings, cls)
             if self.feed.hive_guard.restricted():
                 return True
+        if role:
+            env = LAUNCHER.Supervisor.second_screen_env(
+                self.hack_id, env, str(self.index), role, self.feed.bh_session, 0,
+                dual=role == "scene")
+            env.pop("NCZ_OUTPUT", None)   # off-screen: this renderer has no output to pick
+        if role == "data":
+            # A page of text: the lock's own size, and it changes rarely.
+            self.fps, self.render_div, self.render_div_reason = 10, 1, "data page"
+            env["NCZ_FEED_RENDER_DIV_WARM"] = "1"
+            env["NCZ_FEED_FPS_WARM"] = "5"
+            env["NCZ_MAX_RENDER_HEIGHT"] = "0"
+            env["NCZ_RENDER_SCALE"] = "1"
         env["NCZ_FEED_SOCKET"] = spath
         if self.hack_id == "blackhole_gles3":
             env["NCZ_BH_VOXEL_SESSION"] = str(self.feed.voxel_latch)
@@ -1054,6 +1084,9 @@ class Feed:
         self.running = True
         self.lock_fd = None
         self.outputs = []            # list[Renderer]
+        self.primary_index = 0
+        # One Black Hole data session per lock, across rotations and restarts.
+        self.bh_session = f"feed{os.getpid():x}{int(time.time()):x}"
         self.lock_seq = 0
         self.awaiting = None         # Renderer whose frame the lock is acking
         self.awaiting_child_seq = None  # the child seq to ack (None for hold frames)
@@ -1192,10 +1225,18 @@ class Feed:
             off += _OUTPUT.size
             outs.append({"name_hash": h, "bw": w, "bh": hh, "scale_120": s120})
         self.hive_forced = self.hive_wanted()
+        hacks = [self.hive_forced or self.selector.pick() for _ in outs]
+        self.primary_index = 0 if self.hive_forced else self.find_primary(outs, hacks)
+        if not self.hive_forced and LAUNCHER.is_blackhole(hacks[self.primary_index]):
+            env = LAUNCHER.build_child_env(hacks[self.primary_index], self.settings)
+            if (str(self.settings.get("second-screen", "data")) == "data"
+                    and LAUNCHER.data_page_wanted(env)):
+                # One Black Hole and its data page, not a saver per screen.
+                hacks = [hacks[self.primary_index]] * len(outs)
         for i, o in enumerate(outs):
-            hack = self.hive_forced or self.selector.pick()
-            r = Renderer(self, i, o, hack, self.fps)
+            r = Renderer(self, i, o, hacks[i], self.fps)
             self.outputs.append(r)
+        for r in self.outputs:
             self._start_renderer(r)
         if not self.hive_forced:
             self.arm_rotation()
@@ -1233,6 +1274,36 @@ class Feed:
             "renderers stopped, lock keeps the last frame")
 
     # -- scheduling --
+    def find_primary(self, outs, hacks):
+        """Index of the lock output that shows the scene: primary-output, else the
+        one at the layout origin, else the first the lock listed."""
+        binary = next((LAUNCHER.find_binary(h) for h in hacks if LAUNCHER.is_blackhole(h)), None)
+        if len(outs) < 2 or not binary:
+            return 0
+        env = LAUNCHER.build_child_env(BH_ROTATION_HACK, self.settings)
+        real = LAUNCHER.list_outputs(binary, env)
+        chosen = LAUNCHER.choose_primary(real, str(self.settings.get("primary-output", "")))
+        if chosen:
+            want = lfs_name_hash(chosen["name"])
+            for i, o in enumerate(outs):
+                if o["name_hash"] == want:
+                    return i
+        return 0
+
+    def data_role(self, renderer, env):
+        """"scene", "data", "overlay" or None (leave the child as it is) for one
+        lock output, by the launcher's second-screen rules."""
+        if not LAUNCHER.is_blackhole(renderer.hack_id):
+            return None
+        primary = self.outputs[self.primary_index]
+        if not LAUNCHER.is_blackhole(primary.hack_id):
+            return None
+        names = [{"name": str(i), "x": int(i != self.primary_index), "y": 0}
+                 for i in range(len(self.outputs))]
+        plan = dict(LAUNCHER.second_screen_plan(names, self.settings, LAUNCHER.data_page_wanted(env)))
+        role = plan.get(str(renderer.index))
+        return role if role in ("scene", "data", "overlay") else None
+
     def arm_rotation(self):
         mode = self.selector.mode
         if mode in ("random", "playlist"):
@@ -1530,6 +1601,7 @@ class Feed:
             self.logfile.close()
         with contextlib.suppress(OSError):
             self.voxel_latch.unlink()
+        LAUNCHER.forget_definitions(getattr(self, "bh_session", ""), os.environ)
 
 
 class _Selector:

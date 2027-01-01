@@ -25,18 +25,23 @@ def row(**over):
             "group",
             "class",
             "host",
-            "redshift",
+            "constellation",
             "distance_pc",
+            "distance_method",
+            "redshift",
             "mass_best_msun",
             "mass_lo_msun",
             "mass_hi_msun",
+            "mass_method",
             "confidence",
             "spin_best",
+            "spin_basis",
             "inclination_lo_deg",
             "inclination_hi_deg",
-            "confidence",
+            "environment",
             "scene",
             "caption",
+            "caveats",
             "sources",
         ]
     }
@@ -101,16 +106,28 @@ def test_every_catalog_row_is_covered():
     with open(gen.OBJECTS_TSV, newline="") as f:
         rows = list(csv.DictReader(f, delimiter="\t"))
     files, objs, _ = gen.generated_files()
-    assert len(rows) == 194
-    assert len(objs) == 188
-    assert len([p for p in files if p.suffix == ".conf"]) == 188
+    assert len(rows) == 224
+    assert len(objs) == 218
+    assert len([p for p in files if p.suffix == ".conf"]) == 218
+
+
+def missing_confidence(**over):
+    """A fixture row with the required confidence column removed entirely."""
+    r = row(**over)
+    del r["confidence"]
+    return r
 
 
 def test_missing_confidence_is_an_error():
-    r = row()
-    del r["confidence"]
+    r = missing_confidence()
     with pytest.raises(KeyError, match="required column 'confidence' is missing"):
         gen.about_text(r, {})
+
+
+def test_missing_confidence_is_an_error_in_build():
+    r = missing_confidence()
+    with pytest.raises(KeyError, match="required column 'confidence' is missing"):
+        gen.build_object(r, {}, [])
 
 
 def test_massless_row_gets_no_mass():
@@ -221,6 +238,8 @@ def test_scenes_and_environments_are_in_the_schema():
         "galaxy-zoom",
         "three-body",
         "quasar",
+        "pulsar",
+        "magnetar",
     }
     environments = {"stellar", "intermediate", "supermassive"}
     for o in objs:
@@ -232,7 +251,7 @@ def test_scenes_and_environments_are_in_the_schema():
 
 import os
 
-COLUMNS = list(row().keys()) + ["distance_pc", "redshift"]
+COLUMNS = list(row().keys())
 CATALOG_COLUMNS = [
     "id",
     "name",
@@ -440,7 +459,7 @@ def test_non_ascii_catalog_reads_under_the_c_locale(sandbox):
     )
     assert done.returncode == 0, done.stderr
     assert (
-        done.stdout.split()[0] == "194"
+        done.stdout.split()[0] == "224"
     )  # the shipped catalog, read with no locale help
 
 
@@ -737,6 +756,110 @@ g.main()
         assert "not a regular file" in str(proc.stderr)
 
 
+# ---- rebase onto f18aea68: pin the about-table properties the review questioned ----
+
+
+def test_about_table_covers_every_catalog_row():
+    """Every catalog row keeps its about entry in the committed header. A
+    regeneration must never drop a candidate (e.g. the Gaia DR4 dormant
+    holes gaia-bh22..gaia-bh26); a contiguous replace hunk is not a deletion."""
+    header = gen.HEADER_OUT.read_text(encoding="utf-8")
+    for row in gen.read_catalog():
+        assert '{"%s",' % row["id"] in header, row["id"]
+
+
+def test_about_orbital_period():
+    row = next(r for r in gen.read_catalog() if r["id"] == "gaia-bh3")
+    about = gen.about_text(row, gen.read_sources())
+    assert "12-year orbit" in about and "Orbital period: 12 years" in about
+    assert gen.orbital_period(48) == "2 days"
+    assert gen.orbital_period(24) == "24 hours"
+
+
+def test_about_strings_have_balanced_parentheses():
+    """No about line may leave a parenthesis unclosed: the distance-method
+    wrapper and every nested citation must balance."""
+    sources = gen.read_sources()
+    for row in gen.read_catalog():
+        about = gen.about_text(row, sources)
+        assert about.count("(") == about.count(")"), row["id"]
+
+
+def test_distance_method_with_nested_citation_is_not_double_wrapped():
+    """A distance method that already closes its own parenthesis (a nested
+    arXiv citation) is rendered without a redundant outer wrapper, exactly
+    as the catalog generator intends; a plain method is still wrapped."""
+    rows = {r["id"]: r for r in gen.read_catalog()}
+    sources = gen.read_sources()
+    for rid in ("gaia-bh4", "gaia-bh5"):
+        row = rows[rid]
+        method = row["distance_method"]
+        assert method.endswith(")")
+        about = gen.about_text(row, sources)
+        dist = next(p for p in about.split(gen.ABOUT_SEP) if p.startswith("Distance:"))
+        assert method in dist
+        assert "(" + method not in dist  # no redundant outer wrapper
+        assert dist.count("(") == dist.count(")")
+    # A method that does not close its own parenthesis keeps the wrapper.
+    plain = next(
+        r for r in rows.values()
+        if r["distance_pc"].strip() and r["distance_method"].strip()
+        and not r["distance_method"].endswith(")")
+        and "verif" not in r["distance_method"].lower()
+    )
+    about = gen.about_text(plain, sources)
+    dist = next(p for p in about.split(gen.ABOUT_SEP) if p.startswith("Distance:"))
+    assert "(" + plain["distance_method"] + ")" in dist
+
+
+def test_strip_verify_notes_preserves_science_status_case_insensitively():
+    """A science-status caveat ("UNVERIFIED: ...") is a fact about the object
+    and survives in any case; a curator note about what was re-checked does
+    not. The status exception must be case-insensitive like the rest of the
+    verification handling."""
+    for token in ("UNVERIFIED", "unverified", "Unverified"):
+        text = "Mass: 1e9. %s: pending review." % token
+        assert gen.strip_verify_notes(text) == text
+    # A curator note with no science-status token is still dropped.
+    assert gen.strip_verify_notes("Mass: 1e9. Not re-verified by us.") == "Mass: 1e9."
+    # A parenthesised verification note is stripped.
+    assert gen.strip_verify_notes("Mass: 1e9 (not re-verified).") == "Mass: 1e9."
+
+
+def test_about_text_keeps_lowercase_unverified_science_status():
+    """apm-08279 carries a lowercase science-status caveat ('... value:
+    unverified here.'); it must survive into the about line, not be dropped
+    as a curator note."""
+    rows = {r["id"]: r for r in gen.read_catalog()}
+    about = gen.about_text(rows["apm-08279"], gen.read_sources())
+    assert "unverified here" in about
+
+
+def test_gaia_distance_field_exact_rendering():
+    """Lock the exact approved Distance rendering for the Gaia DR4 holes: a
+    method that already closes its own parenthesis is appended after a single
+    space with no outer wrapper, leaving exactly one balanced paren pair."""
+    rows = {r["id"]: r for r in gen.read_catalog()}
+    sources = gen.read_sources()
+    for rid in ("gaia-bh4", "gaia-bh5"):
+        row = rows[rid]
+        method = row["distance_method"]
+        expected = "Distance: %s light years %s" % (
+            gen.compact(gen.parse_float(row["distance_pc"], rid, "distance_pc") * 3.26156),
+            method,
+        )
+        about = gen.about_text(row, sources)
+        dist = next(p for p in about.split(gen.ABOUT_SEP) if p.startswith("Distance:"))
+        assert dist == expected
+        assert dist.count("(") == dist.count(")") == 1
+
+
+def test_all_gaia_dr4_candidates_present_in_header():
+    """The full Gaia DR4 candidate set gaia-bh1..gaia-bh27 stays in the
+    generated about table; a contiguous replace hunk is not a deletion."""
+    header = gen.HEADER_OUT.read_text(encoding="utf-8")
+    for i in range(1, 28):
+        assert '{"gaia-bh%d",' % i in header, i
 def test_gro_j1719_uses_the_inferred_mass_and_orbit():
     obj = next(o for o in gen.generated_files()[1] if o["id"] == "gro-j1719")
     assert (obj["mass_lo"], obj["mass"], obj["mass_hi"]) == (4.4, 6.4, 9.6)

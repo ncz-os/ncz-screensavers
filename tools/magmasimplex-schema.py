@@ -144,8 +144,8 @@ SCENES = {
         "The earlier glossy, clear jelly look of this saver, kept as a scene (opt-in: never drawn).",
         {"material": "jelly", "view": "field"},
     ),
-    # The two looks the maintainer photographed and liked on 2026-10-05 (ref 8246,
-    # ref 8248): kept reachable, and the regression baseline for the wax shading.
+    # The two looks the operator photographed and liked on 2026-10-05 (IMG_8246,
+    # IMG_8248): kept reachable, and the regression baseline for the wax shading.
     "amber-glow": (
         "Amber glow",
         "Suspended over the hot centre: pale blue and milky-white wax merging and stretching in a warm amber-to-rose glow.",
@@ -167,7 +167,7 @@ SCENES = {
         },
     ),
     # Flowerchild (view=butterfly): the overhead-projector liquid light show
-    # names approved by the maintainer on 2026-10-05.
+    # (operator, 2026-10-05). Names approved by the operator on 2026-10-05.
     # "Haight-Ashbury" marks the authentic light-show set in the description
     # (the scene JSON has no group field).
     "conspiracy": (
@@ -304,7 +304,7 @@ SCENES = {
     # as the boundary between two dyes and as an ink tree. All three use the
     # layer, so min-gpu-class is mid; the weak tier turns the layer off rather
     # than breaking. The dish/disc masks now default to a large size that fills
-    # most of the screen (maintainer addendum, 2026-10-05).
+    # most of the screen (operator addendum, 2026-10-05).
     "inkwell": (
         "Inkwell",
         "Haight-Ashbury: a black ink tree branching over a white-hot dish, red droplets along the fingers, projector-mask dish, dendrites=ink.",
@@ -341,7 +341,7 @@ SCENES = {
         },
         "mid",
     ),
-    # The 1969 Fillmore dish at its original small size (the 0.47
+    # The 1969 Fillmore dish at its original small size (the operator's 0.47
     # reading): fillmore's dish default is now the large size, so this keeps
     # the old look reachable.
     "fillmore-small": (
@@ -372,12 +372,12 @@ SCENES = {
         "Silver and teal inks in an electric-blue field: a cooler, electronic light show.",
         {
             "view": "butterfly",
-            "palette": "show-silver-apple",
+            "palette": "footage-cyan-in-blue",
             "kaleidoscope": "0",
             "projector-mask": "off",
         },
     ),
-    # "Swinging London" set (moods and names approved by the maintainer, 2026-10-05;
+    # "Swinging London" set (moods and names approved by the operator, 2026-10-05;
     # names only, nothing implies an endorsement). A 4th element is the
     # min-gpu-class; scenes without one are "weak".
     "technicolor": (
@@ -475,7 +475,7 @@ SCENES = {
         },
         "mid",
     ),
-    # The maintainer's first refraction-optics slice (2026-10-10): translucent
+    # The operator's first refraction-optics slice (2026-10-10): translucent
     # wax with clear-glass droplet lenses bending the dye bands harder than
     # the default (ior 1.55 over 1.5).
     "clear-glass": (
@@ -491,7 +491,7 @@ SCENES = {
 }
 
 
-# Old scene ids (2026-10-05, before the maintainer named the set): each resolves
+# Old scene ids (2026-10-05, before the operator named the set): each resolves
 # to its new scene through a .conf alias file, so saved settings keep working.
 # No .json is generated for an alias, so the chooser lists each scene once.
 ALIASES = {
@@ -521,7 +521,9 @@ def schema(binary):
     ).stdout
     opts = []
     pals = palette_table()
-    n_ids = len(re.findall(r'^    \{"', PAL_SRC.read_text(), re.MULTILINE))
+    # The table only: the removed-id aliases after it have the same row shape.
+    table = PAL_SRC.read_text().split("} ALIASES[]")[0].rsplit("static const", 1)[0]
+    n_ids = len(re.findall(r'^    \{"', table, re.MULTILINE))
     if len(pals) != n_ids:
         raise SystemExit(
             f"palette table parse found {len(pals)} of {n_ids} entries in {PAL_SRC.name}"

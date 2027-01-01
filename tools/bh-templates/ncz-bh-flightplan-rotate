@@ -111,7 +111,7 @@ def locked():
 
 def camera_options(plan):
     rp = plan.get("flight_periapsis_rs", max(3.4, min(40., 3.4*plan["periapsis_body_radii"])))
-    eccentricity = plan.get("flight_e", .8 if plan["id"] == "parker-perihelion" else 1.2+.4*plan["speed"])
+    eccentricity = plan.get("flight_e", .8 if plan["id"] == "sun-diver" else 1.2+.4*plan["speed"])
     return {
         "flyby": plan["flyby"],
         "flightplan": plan["id"], "flightcam": "on",

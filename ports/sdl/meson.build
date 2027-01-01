@@ -24,8 +24,19 @@ if angle_libraries.length() == 0
 endif
 
 src = '../../src'
+mac_src = []
+mac_link = []
+mac_min = []
 if host_machine.system() == 'darwin'
-    error('The macOS app is not part of this source tree; build on Linux')
+    add_languages('objc', native: false, required: true)
+    mac_src = [src / 'bh_settings_mac.m', src / 'bh_idle_mac.m', src / 'bh_thermal_mac.m', src / 'bh_desktop_mac.m',
+        src / 'bh_score_mac.m', src / 'bh_score.c', src / 'bh_score_player.c', src / 'bh_score_apple.c']
+    # Without it the compiler targets the macOS of the build machine.
+    mac_min = ['-mmacosx-version-min=' + import('fs').read('../macos/min-macos').strip()]
+    c_flags += mac_min + ['-Werror=unguarded-availability-new']
+    mac_link = mac_min + ['-framework', 'Cocoa', '-framework', 'ServiceManagement', '-framework', 'Security',
+        '-framework', 'AVFoundation', '-framework', 'AudioToolbox', '-framework', 'CoreMedia', '-framework', 'CoreVideo',
+        '-framework', 'ImageIO', '-framework', 'Photos', '-framework', 'IOKit']
 endif
 bh_voxel_density = custom_target('bh-voxel-disk-density',
     input: '../../vendor/blackhole/blackhole.frag',
@@ -41,18 +52,57 @@ sdl_common = files(
     src / 'ncz_audio_layer.c', src / 'ncz_audio_uniforms.c',
     src / 'blackhole_overlay.c', src / 'bho_glyphs.c',
 )
-sdl_link = angle_libraries
-blackhole = executable('blackhole_gles3', sdl_common + [
-    src / 'gles3_blackhole.c', src / 'bh_infall.c', src / 'bh_noise_bake.c',
-    src / 'bh_thermal.c', src / 'bh_voxel_scene.c', src / 'bh_voxel_points.c', src / 'bh_vox.c', src / 'bh_atlas.c',
+foreach file : mac_src
+    sdl_common += files(file)
+endforeach
+# Windows calls GL through bh_gl_win32.c, which finds each function at run time;
+# libGLESv2.dll is not in the import table.
+gl_libraries = []
+foreach lib : angle_libraries
+    if host_machine.system() != 'windows' or not lib.contains('GLESv2')
+        gl_libraries += lib
+    endif
+endforeach
+sdl_link = gl_libraries + (host_machine.system() == 'darwin' ?
+    ['-lobjc', '-framework', 'ApplicationServices'] + mac_link : [])
+# Windows: the vendor's own OpenGL or ANGLE, chosen at run time (bh_gl_win32.h).
+if host_machine.system() == 'windows'
+    sdl_common += files(src / 'bh_gl_win32.c')
+    # Sound: the soundtrack and the ambience (bh_audio_win.h), decoded by
+    # Windows' own Media Foundation.
+    sdl_common += files(src / 'bh_audio_win.c', src / 'bh_audio_prefs_win.c', src / 'bh_caf_win.c',
+        src / 'bh_score.c', src / 'bh_score_player.c', src / 'ncz_noise.c')
+    sdl_link += ['-lmfuuid', '-lshlwapi', '-lole32', '-ladvapi32', '-lpsapi']
+endif
+blackhole_engine = files(
+    src / 'gles3_blackhole.c', src / 'bh_bg_build.c', src / 'bh_infall.c', src / 'bh_noise_bake.c',
+    src / 'bh_warm_variants.c',
+    src / 'bh_thermal.c', src / 'bh_voxel_scene.c', src / 'bh_voxel_points.c', src / 'bh_voxel_bursts.c', src / 'bh_traveler.c', src / 'bh_vox.c', src / 'bh_atlas.c',
     src / 'bh_tde_gpu.c', src / 'bh_tde_particles.c',
     src / 'bh_specialize.c', src / 'bh_capture.c', src / 'bh_capture_gl.c',
     src / 'blackhole_randomize.c', src / 'blackhole_splash.c',
-    src / 'blackhole_datapanel.c', src / 'blackhole_factengine.c', src / 'blackhole_datapanel_gl.c',
-] + [bh_voxel_density], include_directories: include_directories('../../include', src),
-   dependencies: deps, c_args: c_flags + ['-DHACK_TABLE=blackhole_xscreensaver_function_table'],
-   link_args: sdl_link,
+    src / 'blackhole_datapanel.c', src / 'blackhole_factengine.c', src / 'blackhole_datapanel_gl.c'
+)
+blackhole = executable('blackhole_gles3', sdl_common + blackhole_engine
+    + [bh_voxel_density], include_directories: include_directories('../../include', src),
+   dependencies: deps, c_args: c_flags + ['-DHACK_TABLE=blackhole_xscreensaver_function_table']
+       + (host_machine.system() == 'darwin' ? ['-DBH_SCORE_MAC'] : []),
+   objc_args: c_flags + ['-fobjc-arc'], link_args: sdl_link,
    win_subsystem: 'windows', install: true)
+
+# The engine behind the Windows app (ports/winui, "Black Hole" in the Start
+# menu): the same engine with the viewer's turn, drawing onto the app's
+# surface. The app itself is built on Windows with MSBuild. The screen saver
+# above is built without any of this.
+if host_machine.system() == 'windows'
+    executable('blackhole_view', sdl_common + blackhole_engine
+       + [files(src / 'bh_host_view_win.c', src / 'bh_app_photo.c',
+                src / 'bh_app_share_win.c', src / 'bh_qr.c', src / 'bh_share_code.c'), bh_voxel_density],
+       include_directories: include_directories('../../include', src),
+       dependencies: deps, c_args: c_flags + ['-DHACK_TABLE=blackhole_xscreensaver_function_table',
+                                              '-DBH_TOUCH_VIEW=1', '-DBH_APP_VIEW=1', '-DBH_APP_VERSION="@0@"'.format(bh_version)],
+       link_args: sdl_link, win_subsystem: 'windows', install: true)
+endif
 
 if meson.version().version_compare('>=1.10.0')
     configure_file(input: '../../vendor/blackhole/blackhole.frag', output: '@PLAINNAME@',
@@ -73,6 +123,16 @@ endif
 if not meson.is_cross_build()
     test('sdl-packaged-config', find_program('python3'),
          args: [files('../../tests/sdl_config.py'), blackhole])
+    if host_machine.system() == 'darwin'
+        test('sdl-settings-mac', blackhole,
+             args: ['--settings-selftest=' + meson.current_build_dir() / 'settings-selftest.conf'])
+        min_check = find_program('../macos/check-min-macos.sh')
+        test('sdl-min-macos', min_check, args: ['--min', mac_min[0].split('=')[1], blackhole])
+        test('sdl-min-macos-check', find_program('python3'),
+             args: [files('../../tests/test_macos_min.py'), min_check])
+        test('sdl-macos-site', find_program('python3'),
+             args: [files('../../tests/test_macos_site.py'), meson.current_source_dir() / '../macos'])
+    endif
     test('sdl-about', find_program('python3'),
          args: [files('../../tests/sdl_about.py'), blackhole,
                 files('../../ports/bh-version.sh')])

@@ -69,6 +69,7 @@ class RenderUnavailable(RuntimeError):
 def render(directory, binary, only=None):
     directory.mkdir(parents=True, exist_ok=True)
     env = {k: v for k, v in os.environ.items() if not k.startswith('NCZ_BLACKHOLE_')}
+    env["NCZ_BLACKHOLE_BACKGROUND"] = "off"  # ray march in this process
     env.update(LIBGL_ALWAYS_SOFTWARE='1', GALLIUM_DRIVER='llvmpipe',
                NCZ_ALLOW_SOFTWARE='1', EGL_PLATFORM='surfaceless',
                NCZ_HARNESS_HEADLESS='320x180', NCZ_GPU_CLASS='weak',

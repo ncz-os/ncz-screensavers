@@ -26,7 +26,7 @@ ExecStartPre=-/usr/bin/ncz-bh-flightplan-rotate --clean
 ExecStart=/usr/libexec/ncz-screensaver-idled
 # Bound the savers with the daemon: they are its children, so this cgroup
 # limit contains a leak instead of letting it reach the OOM killer. The
-# test laptop C 7.3.0 boot died at 26 h uptime when the saver grew shmem until the
+# laptop-a 7.3.0 boot died at 26 h uptime when the saver grew shmem until the
 # kernel killed 46 processes, singularity-desktop among them. Warm-up needs
 # about 112 MB, so 1G leaves ample headroom while keeping the session alive.
 MemoryMax=1G

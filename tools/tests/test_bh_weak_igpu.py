@@ -20,7 +20,8 @@ def start(tmp_path, renderer, *args, warm=False):
         pytest.skip('set NCZ_BH_TEST_BINARY to the built Black Hole binary')
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(('NCZ_BLACKHOLE_', 'NCZ_BH_')) and k != 'NCZ_GPU_CLASS'}
-    env.update({'force_gl_renderer': renderer, 'LIBGL_ALWAYS_SOFTWARE': '1', 'GALLIUM_DRIVER': 'llvmpipe',
+    env.update({'NCZ_BLACKHOLE_BACKGROUND': 'off',  # ray march in this process
+                'force_gl_renderer': renderer, 'LIBGL_ALWAYS_SOFTWARE': '1', 'GALLIUM_DRIVER': 'llvmpipe',
                 'NCZ_ALLOW_SOFTWARE': '1', 'EGL_PLATFORM': 'surfaceless', 'NCZ_HARNESS_HEADLESS': '160x90',
                 'NCZ_BH_DUMP_SHADERS': str(tmp_path / 'shaders'), 'XDG_RUNTIME_DIR': str(tmp_path),
                 'XDG_CONFIG_HOME': str(tmp_path / 'config'), 'XDG_CACHE_HOME': str(tmp_path / 'cache')})
@@ -43,7 +44,10 @@ def start(tmp_path, renderer, *args, warm=False):
 @pytest.mark.parametrize('renderer', NAMES)
 def test_auto_draws_the_cells_and_builds_no_ray_marcher(tmp_path, renderer):
     err, largest = start(tmp_path, renderer)
-    assert 'engine=voxel reason=gpu setting=auto' in err
+    # On Windows (Direct3D) a small Intel chip has no ray marcher at all, so the
+    # cells are the setting there rather than the default's choice.
+    why = 'setting setting=voxel' if 'Direct3D' in renderer else 'default setting=auto'
+    assert 'engine=voxel reason=' + why in err
     assert 'render=voxel' in err
     assert largest < 20000, 'the ray marcher was built'
 
@@ -63,7 +67,7 @@ def test_a_named_choice_still_wins(tmp_path, args):
 
 @pytest.mark.parametrize('renderer', ('Mesa Intel(R) Arc(tm) A770 Graphics (DG2)',
                                       'ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)'))
-def test_another_gpu_starts_on_the_ray_marcher(tmp_path, renderer):
+def test_another_gpu_starts_on_the_cells_too(tmp_path, renderer):
     err, largest = start(tmp_path, renderer)
-    assert 'render=voxel' not in err
-    assert largest > 100000
+    assert 'render=voxel' in err
+    assert largest < 20000, 'the ray marcher was built'

@@ -13,12 +13,16 @@ static inline double tidal_radius_ratio(double hole, double mass, double radius)
     return (695700. / 2.953250076) * radius * cbrt(hole / mass) / hole;
 }
 
-/* A Sun-like star reaches the horizon of a hole this heavy before the tide can
- * tear it apart (the Hills mass, about 1.1e8 solar masses with the Newtonian
- * tidal radius and the Schwarzschild horizon): it is swallowed whole. */
+/* A parabolic orbit whose periapsis is inside the marginally bound orbit plunges
+ * instead of coming back: 2 r_s for a hole without spin, not the horizon at r_s. */
+#define BH_TIDAL_CAPTURE_RS 2.
+
+/* A Sun-like star reaches that boundary around a hole this heavy before the tide
+ * can tear it apart (about 4e7 solar masses with the Newtonian tidal radius; spin
+ * and relativistic tides move the real limit): it is swallowed whole. */
 static inline int bh_tde_swallows(double hole)
 {
-    return hole > 0 && tidal_radius_ratio(hole, 1., 1.) <= 1.;
+    return hole > 0 && tidal_radius_ratio(hole, 1., 1.) <= BH_TIDAL_CAPTURE_RS;
 }
 
 /* Size and distance share units. Exaggerate the strain above onset. */
@@ -40,7 +44,7 @@ static inline double tidal_transverse(double stretch)
 static inline int tidal_regime(int profile, double ratio)
 {
     if (profile == BHI_OFF) return BHI_OFF;
-    return ratio > 1. ? profile : BH_TIDAL_CAPTURE;
+    return ratio > BH_TIDAL_CAPTURE_RS ? profile : BH_TIDAL_CAPTURE;
 }
 
 static inline double tidal_fraction(double beta)

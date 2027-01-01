@@ -25,16 +25,47 @@ static const char *const e_1e_1740_r[] = {
 };
 static const bhe_field e_3c_273_f[] = {
     {"DISTANCE", "550 Mpc", "value adopted in the GRAVITY paper (550 million parsecs)", "estimated"},
-    {"MASS", "260 +/- 110 million Msun", "dynamical model of spectro-astrometric rotation of the broad-line region (VLTI/GRAVITY); interval: unstated", "measured"},
+    {"MASS", "260 +/- 110 million Suns", "dynamical model of spectro-astrometric rotation of the broad-line region (VLTI/GRAVITY); interval: unstated", "measured"},
     {"INCLINATION", "12.0 +/- 2.0 deg", "other (BLR rotation axis; 90% interval)", "measured"},
     {"JETS", "observed", "BLR rotation axis aligns in position angle with the radio jet (PA 222 deg per the paper).", "unverified"},
 };
 static const char *const e_3c_273_r[] = {
     "GRAVITY Collaboration 2018, Nature 563 657; doi:10.1038/s41586-018-0731-9",
 };
+static const bhe_field e_3c_279_f[] = {
+    {"REDSHIFT", "z = 0.538", "", "measured"},
+    {"MASS", "790 (+1710/-540) million Suns", "host-galaxy luminosity relation (log M = 8.9 +/- 0.5)", "estimated"},
+    {"INCLINATION", "2.1 +/- 1.1 deg", "jet viewing angle", "estimated"},
+    {"JETS", "observed", "", "unverified"},
+};
+static const char *const e_3c_279_r[] = {
+    "Nilsson et al. 2009, A&A; doi:10.1051/0004-6361/200912820",
+    "Jorstad et al. 2005, AJ; doi:10.1086/444593",
+    "Mueller et al. 2026, arXiv preprint; arXiv:2607.16104",
+};
+static const bhe_field e_3xmm_j2150_f[] = {
+    {"DISTANCE", "247 Mpc", "as stated in the cited paper", "estimated"},
+    {"REDSHIFT", "z = 0.055", "", "measured"},
+    {"MASS", "50000 to 100000 Suns", "thermal disk fits to the X-ray outburst", "unverified"},
+    {"DISCOVERY", "2018", "X-ray outburst", "unverified"},
+};
+static const char *const e_3xmm_j2150_r[] = {
+    "Lin et al. 2018, Nature Astronomy; doi:10.1038/s41550-018-0493-1",
+    "Lin et al. 2020, ApJL; doi:10.3847/2041-8213/ab745b",
+};
+static const bhe_field e_47_tuc_imbh_f[] = {
+    {"DISTANCE", "4.34 kpc", "as stated in the cited paper", "measured"},
+    {"MASS", "< 578 Suns", "pulsar timing claim of 2300; stellar kinematics upper limit of 578", "contested"},
+    {"DISCOVERY", "2017", "pulsar dynamics", "unverified"},
+};
+static const char *const e_47_tuc_imbh_r[] = {
+    "K?z?ltan et al. 2017, Nature; doi:10.1038/nature21361",
+    "Croce et al. 2023, arXiv preprint; arXiv:2310.15221",
+    "Paduano et al. 2024, ApJ; doi:10.3847/1538-4357/ad0e68",
+};
 static const bhe_field e_4c_37_11_f[] = {
     {"REDSHIFT", "z = 0.055", "Redshift adopted by Surti et al. for their distance calculation, without a quoted uncertainty.", "estimated"},
-    {"MASS", "28.0 +/- 8.0 billion Msun", "Jeans anisotropic modeling of integral-field stellar kinematics (total binary mass); interval: unstated", "estimated"},
+    {"MASS", "28.0 +/- 8.0 billion Suns (system total)", "Jeans anisotropic modeling of integral-field stellar kinematics (total binary mass); interval: unstated", "estimated"},
     {"LUMINOSITY", "radio galaxy hosting a candidate binary", "", "unverified"},
     {"JETS", "observed", "compact flat-spectrum cores with VLBI jets; core shift used to infer magnetic fields", "measured"},
 };
@@ -57,7 +88,7 @@ static const char *const e_4u_1543_r[] = {
 };
 static const bhe_field e_a0620_00_f[] = {
     {"DISTANCE", "1.06 +/- 0.12 kpc", "dynamical-model distance from zero-disk stellar magnitudes (Cantrell et al. 2010)", "measured"},
-    {"MASS", "6.60 +/- 0.25 Msun", "dynamical: ellipsoidal light curves with variable disk light modeled, inclination 51 +/- 0.9 deg; interval: unstated", "measured"},
+    {"MASS", "6.60 +/- 0.25 Suns", "dynamical: ellipsoidal light curves with variable disk light modeled, inclination 51 +/- 0.9 deg; interval: unstated", "measured"},
     {"SPIN", "a/M = 0.12 +/- 0.19", "X-ray continuum fitting of a single 1975 OSO-8 spectrum; 3 sigma range -0.59 to 0.49", "estimated"},
     {"INCLINATION", "51.00 +/- 0.90 deg", "orbital", "measured"},
     {"JETS", "observed", "A radio counterpart with jet properties exists in outburst and quiescence (Gou et al. 2010).", "unverified"},
@@ -67,9 +98,27 @@ static const char *const e_a0620_00_r[] = {
     "Cantrell A. G. et al. 2010, ApJ 710 1127; doi:10.1088/0004-637X/710/2/1127",
     "Gou L. et al. 2010, ApJ 718 L122; doi:10.1088/2041-8205/718/2/L122",
 };
+static const bhe_field e_abell_1201_bcg_f[] = {
+    {"REDSHIFT", "z = 0.169", "", "measured"},
+    {"MASS", "33 +/- 21 billion Suns", "strong-lensing model of a background galaxy (3 sigma range)", "estimated"},
+    {"DISCOVERY", "2023", "strong gravitational lensing", "unverified"},
+};
+static const char *const e_abell_1201_bcg_r[] = {
+    "Nightingale et al. 2023, MNRAS; doi:10.1093/mnras/stad587",
+};
+static const bhe_field e_abell_2261_bcg_f[] = {
+    {"REDSHIFT", "z = 0.2233", "", "measured"},
+    {"MASS", "10 billion Suns", "extrapolated from the core size; no dynamical or accretion detection", "unverified"},
+    {"JETS", "observed", "", "unverified"},
+    {"DISCOVERY", "2012", "Hubble imaging of the core", "unverified"},
+};
+static const char *const e_abell_2261_bcg_r[] = {
+    "Postman et al. 2012, ApJ; doi:10.1088/0004-637X/756/2/159",
+    "Gultekin et al. 2020, ApJ; doi:10.3847/1538-4357/abc483",
+};
 static const bhe_field e_ansky_f[] = {
     {"REDSHIFT", "z = 0.024", "", "measured"},
-    {"MASS", "1 million Msun", "scaling with host galaxy stellar mass (as quoted by Hernandez-Garcia et al.); interval: unstated", "estimated"},
+    {"MASS", "1 million Suns", "scaling with host galaxy stellar mass (as quoted by Hernandez-Garcia et al.); interval: unstated", "estimated"},
     {"LUMINOSITY", "turn-on AGN candidate with QPEs", "", "unverified"},
 };
 static const char *const e_ansky_r[] = {
@@ -84,17 +133,51 @@ static const char *const e_ansky_n[] = {
 };
 static const bhe_field e_apm_08279_f[] = {
     {"REDSHIFT", "z = 3.911", "", "measured"},
-    {"MASS", "10 billion Msun", "reverberation mapping of C IV and Si IV emission lines, lag about 900 rest-frame days, with the size-luminosity relation; interval: unstated", "estimated"},
+    {"MASS", "10 billion Suns", "reverberation mapping of C IV and Si IV emission lines, lag about 900 rest-frame days, with the size-luminosity relation; interval: unstated", "estimated"},
     {"LUMINOSITY", "BAL quasar, gravitationally lensed", "Lens magnification below about 8 per Saturni et al.", "unverified"},
     {"JETS", "none observed", "No jet reported. X-ray spectrum like a typical radio-quiet quasar; X-ray absorption lines show a fast wind.", "unverified"},
 };
 static const char *const e_apm_08279_r[] = {
     "Saturni et al. 2016, A&A 587, A43; doi:10.1051/0004-6361/201527152",
 };
+static const bhe_field e_asassn_14li_f[] = {
+    {"DISTANCE", "90.3 Mpc", "as stated in the cited paper", "estimated"},
+    {"REDSHIFT", "z = 0.0206", "", "measured"},
+    {"MASS", "1.9 million Suns", "X-ray disk emitting area (assumes no spin)", "estimated"},
+    {"JETS", "observed", "", "unverified"},
+    {"DISCOVERY", "2014", "ASAS-SN optical survey", "unverified"},
+};
+static const char *const e_asassn_14li_r[] = {
+    "Holoien et al. 2015, MNRAS; doi:10.1093/mnras/stv2486",
+    "Miller et al. 2015, Nature; doi:10.1038/nature15708",
+    "Velzen et al. 2015, Science; doi:10.1126/science.aad1182",
+    "Pasham et al. 2018, Science; doi:10.1126/science.aar7480",
+};
+static const bhe_field e_at2018hyz_f[] = {
+    {"DISTANCE", "204 Mpc", "as stated in the cited paper", "estimated"},
+    {"REDSHIFT", "z = 0.0457", "", "measured"},
+    {"MASS", "3.55 (+1.65/-0.95) million Suns", "light curve fit (log M = 6.55)", "estimated"},
+    {"DISCOVERY", "2018", "optical survey", "unverified"},
+};
+static const char *const e_at2018hyz_r[] = {
+    "Hung et al. 2020, ApJ; doi:10.3847/1538-4357/abb606",
+    "Cendes et al. 2022, ApJ; doi:10.3847/1538-4357/ac88d0",
+};
+static const bhe_field e_at2019dsg_f[] = {
+    {"DISTANCE", "230 Mpc", "as stated in the cited paper", "estimated"},
+    {"REDSHIFT", "z = 0.051", "", "measured"},
+    {"MASS", "30 million Suns", "scaling from the host galaxy bulge mass", "estimated"},
+    {"JETS", "observed", "", "unverified"},
+    {"DISCOVERY", "2019", "Zwicky Transient Facility", "unverified"},
+};
+static const char *const e_at2019dsg_r[] = {
+    "Stein et al. 2020, Nature Astronomy; doi:10.1038/s41550-020-01295-8",
+    "Cendes et al. 2021, ApJ; doi:10.3847/1538-4357/ac110a",
+};
 static const bhe_field e_at2022cmc_f[] = {
     {"DISTANCE", "8.444 Gpc", "luminosity distance from redshift", "estimated"},
     {"REDSHIFT", "z = 1.1932 +/- 0.00024", "", "measured"},
-    {"MASS", "< 500 million Msun", "bulge-mass relation with galaxy-mass upper limit (text 4.7e8; summary table <5e8); interval: upper limit", "estimated"},
+    {"MASS", "< 500 million Suns", "bulge-mass relation with galaxy-mass upper limit (text 4.7e8; summary table <5e8); interval: upper limit", "estimated"},
     {"SPIN", "a/M > 0.3", "jet power, magnetically arrested disk assumed", "estimated"},
     {"JETS", "observed", "On-axis relativistic jet with peak X-ray luminosity above 1e48 erg/s", "measured"},
     {"DISCOVERY", "2022", "optical (ZTF) rapidly fading transient", "unverified"},
@@ -110,9 +193,17 @@ static const char *const e_at2022cmc_n[] = {
     "2022 Optical discovery of an on-axis jetted TDE",
     "2026 Late-time optical follow-up: thermal component like featureless luminous TDEs",
 };
+static const bhe_field e_ceers_1019_f[] = {
+    {"REDSHIFT", "z = 8.679", "", "measured"},
+    {"MASS", "8.9 (+12.1/-5.1) million Suns", "broad H-beta virial estimate (log M = 6.95)", "estimated"},
+    {"DISCOVERY", "2023", "JWST spectroscopy", "unverified"},
+};
+static const char *const e_ceers_1019_r[] = {
+    "Larson et al. 2023, ApJL; doi:10.3847/2041-8213/ace619",
+};
 static const bhe_field e_centaurus_a_f[] = {
     {"DISTANCE", "3.80 +/- 0.10 Mpc", "weighted mean of several distance indicators (recommended value)", "measured"},
-    {"MASS", "55 +/- 30 million Msun", "stellar kinematics (SINFONI integral-field), axisymmetric three-integral models; interval: 3 sigma", "measured"},
+    {"MASS", "55 +/- 30 million Suns", "stellar kinematics (SINFONI integral-field), axisymmetric three-integral models; interval: 3 sigma", "measured"},
     {"INCLINATION", "34 deg", "disk (mean inclination of the warped nuclear gas disk)", "estimated"},
     {"JETS", "observed", "EHT observations of jet launching and collimation.", "unverified"},
 };
@@ -124,11 +215,28 @@ static const char *const e_centaurus_a_r[] = {
 };
 static const bhe_field e_cid_947_f[] = {
     {"REDSHIFT", "z = 3.328", "", "measured"},
-    {"MASS", "6.90 (+0.80/-1.20) billion Msun", "single-epoch virial, H-beta FWHM 11330 km/s; interval: 1sigma (16th/84th percentile of simulations)", "estimated"},
+    {"MASS", "6.90 (+0.80/-1.20) billion Suns", "single-epoch virial, H-beta FWHM 11330 km/s; interval: 1sigma (16th/84th percentile of simulations)", "estimated"},
     {"JETS", "none observed", "No jet reported. Broad absorption lines show gas flowing out at up to about 12,000 km/s.", "unverified"},
 };
 static const char *const e_cid_947_r[] = {
     "Trakhtenbrot et al. 2015, Science 349, 168; doi:10.1126/science.aaa4506",
+};
+static const bhe_field e_circinus_nucleus_f[] = {
+    {"DISTANCE", "4.20 +/- 0.80 Mpc", "as stated in the cited paper", "estimated"},
+    {"MASS", "1.70 +/- 0.30 million Suns", "water maser disk kinematics", "measured"},
+};
+static const char *const e_circinus_nucleus_r[] = {
+    "Greenhill et al. 2003, ApJ; doi:10.1086/374862",
+    "McConnell et al. 2012, ApJ; doi:10.1088/0004-637X/764/2/184",
+    "Stalevski et al. 2019, MNRAS; doi:10.1093/mnras/stz220",
+};
+static const bhe_field e_cosmic_horseshoe_f[] = {
+    {"REDSHIFT", "z = 0.44", "", "measured"},
+    {"MASS", "36.3 (+6.4/-6.1) billion Suns", "joint lensing and stellar dynamics model (log M = 10.56)", "estimated"},
+    {"DISCOVERY", "2025", "lensing plus stellar dynamics", "unverified"},
+};
+static const char *const e_cosmic_horseshoe_r[] = {
+    "Melo-Carneiro et al. 2025, MNRAS; doi:10.1093/mnras/staf1036",
 };
 static const bhe_field e_cxou_j132527_f[] = {
     {"LUMINOSITY", "outburst L ~ 1-2e38 erg/s (0.5-7 keV, unabsorbed)", "sub-Eddington for a ~10 Msun black hole", "unverified"},
@@ -139,7 +247,7 @@ static const char *const e_cxou_j132527_r[] = {
 };
 static const bhe_field e_cyg_x1_f[] = {
     {"DISTANCE", "2.22 (+0.18/-0.17) kpc", "radio parallax (VLBA)", "measured"},
-    {"MASS", "21.2 +/- 2.2 Msun", "dynamical: optical light curve and O-star radial velocities refit with the parallax distance as a constraint; interval: 1sigma", "measured"},
+    {"MASS", "21.2 +/- 2.2 Suns", "dynamical: optical light curve and O-star radial velocities refit with the parallax distance as a constraint; interval: 1sigma", "measured"},
     {"SPIN", "a/M > 0.9985", "X-ray continuum fitting; published as a lower limit a* > 0.9985 (3 sigma), so the number is a limit, not a best value", "estimated"},
     {"DISCOVERY", "1972", "optical identification of the X-ray source with HDE 226868 and detection of an unseen heavy companion (Webster & Murdin; Bolton)", "unverified"},
 };
@@ -152,7 +260,7 @@ static const char *const e_cyg_x1_r[] = {
 };
 static const bhe_field e_cyg_x3_f[] = {
     {"DISTANCE", "9.67 (+0.53/-0.48) kpc", "VLBA trigonometric parallax at 43 GHz (Reid & Miller-Jones 2023); 3D kinematic distance 8.95 +/- 0.96 kpc", "measured"},
-    {"MASS", "2.4 (+2.1/-1.1) Msun (compact object)", "indirect: Wolf-Rayet mass-loss relation, infrared and X-ray data, and period change; allows a neutron star or a low-mass black hole; interval: unstated", "estimated"},
+    {"MASS", "2.4 (+2.1/-1.1) Suns (compact object)", "indirect: Wolf-Rayet mass-loss relation, infrared and X-ray data, and period change; allows a neutron star or a low-mass black hole; interval: unstated", "estimated"},
     {"JETS", "observed", "Microquasar with radio jets; 7.4 kpc (McCollough et al. 2016) is an older distance.", "unverified"},
 };
 static const char *const e_cyg_x3_r[] = {
@@ -161,7 +269,7 @@ static const char *const e_cyg_x3_r[] = {
 };
 static const bhe_field e_cygnus_a_f[] = {
     {"REDSHIFT", "z = 0.056", "", "measured"},
-    {"MASS", "2.50 +/- 0.70 billion Msun", "gas kinematics from near-IR and HST/STIS spectroscopy of the nuclear region; interval: unstated", "measured"},
+    {"MASS", "2.50 +/- 0.70 billion Suns", "gas kinematics from near-IR and HST/STIS spectroscopy of the nuclear region; interval: unstated", "measured"},
     {"JETS", "observed", "Two-sided jet resolved with 7 mm VLBI down to about 400 Schwarzschild radii.", "unverified"},
 };
 static const char *const e_cygnus_a_r[] = {
@@ -169,7 +277,7 @@ static const char *const e_cygnus_a_r[] = {
 };
 static const bhe_field e_g1_imbh_f[] = {
     {"DISTANCE", "750 kpc", "adopted M31 distance", "estimated"},
-    {"MASS", "18000 +/- 5000 Msun", "axisymmetric orbit models, Keck and HST data (spherical models give 1.7+/-0.3e4); interval: unstated", "estimated"},
+    {"MASS", "18000 +/- 5000 Suns", "axisymmetric orbit models, Keck and HST data (spherical models give 1.7+/-0.3e4); interval: unstated", "estimated"},
 };
 static const char *const e_g1_imbh_r[] = {
     "Gebhardt et al. 2005, ApJ 634 1093; doi:10.1086/497023",
@@ -184,7 +292,7 @@ static const char *const e_g1_imbh_n[] = {
 };
 static const bhe_field e_gaia_bh1_f[] = {
     {"DISTANCE", "480 pc", "Gaia parallax (El-Badry 2023 quotes d = 480 pc)", "measured"},
-    {"MASS", "8.69 +/- 0.20 Msun", "Gaia DR4 astrometric orbit with RVs (Gaia Collaboration 2026 Table 1); DR3-era joint fit gave 9.62 +/- 0.18; interval: unstated (DR4 Table 1 +/-)", "measured"},
+    {"MASS", "8.69 +/- 0.20 Suns", "Gaia DR4 astrometric orbit with RVs (Gaia Collaboration 2026 Table 1); DR3-era joint fit gave 9.62 +/- 0.18; interval: unstated (DR4 Table 1 +/-)", "measured"},
     {"LUMINOSITY", "dormant, non-accreting", "P = 185.6 d, e = 0.45 (DR3 solution; DR4 P = 185.425 d).", "unverified"},
     {"JETS", "none observed", "Non-accreting.", "unverified"},
     {"DISCOVERY", "2022", "Gaia DR3 astrometric orbit, confirmed with radial velocities", "unverified"},
@@ -199,7 +307,7 @@ static const char *const e_gaia_bh1_n[] = {
 };
 static const bhe_field e_gaia_bh10_f[] = {
     {"DISTANCE", "2.278 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.439 mas)", "estimated"},
-    {"MASS", "8.9 (+2.0/-1.5) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.45 +/- 0.10 (assumed sdB mass) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "8.9 (+2.0/-1.5) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.45 +/- 0.10 (assumed sdB mass) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh10_r[] = {
@@ -210,7 +318,7 @@ static const char *const e_gaia_bh10_n[] = {
 };
 static const bhe_field e_gaia_bh11_f[] = {
     {"DISTANCE", "1.142 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.876 mas)", "estimated"},
-    {"MASS", "7.87 (+1.05/-0.92) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.94 (+0.04/-0.01) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "7.87 (+1.05/-0.92) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.94 (+0.04/-0.01) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh11_r[] = {
@@ -218,7 +326,7 @@ static const char *const e_gaia_bh11_r[] = {
 };
 static const bhe_field e_gaia_bh12_f[] = {
     {"DISTANCE", "550 pc", "inverse of bias-corrected Gaia DR4 parallax (1.818 mas)", "estimated"},
-    {"MASS", "9.40 (+0.42/-0.41) Msun", "Gaia DR4 orbit (type A) astrometric mass function plus luminous-star mass 1.15 (+0.09/-0.09) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "9.40 (+0.42/-0.41) Suns", "Gaia DR4 orbit (type A) astrometric mass function plus luminous-star mass 1.15 (+0.09/-0.09) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (AstroSpectroSB1 (joint astrometric + RV))", "unverified"},
 };
 static const char *const e_gaia_bh12_r[] = {
@@ -226,7 +334,7 @@ static const char *const e_gaia_bh12_r[] = {
 };
 static const bhe_field e_gaia_bh13_f[] = {
     {"DISTANCE", "2.155 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.464 mas)", "estimated"},
-    {"MASS", "6.0 (+1.5/-1.1) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 1.42 (+0.09/-0.08) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "6.0 (+1.5/-1.1) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 1.42 (+0.09/-0.08) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh13_r[] = {
@@ -234,7 +342,7 @@ static const char *const e_gaia_bh13_r[] = {
 };
 static const bhe_field e_gaia_bh14_f[] = {
     {"DISTANCE", "1.802 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.555 mas)", "estimated"},
-    {"MASS", "9.74 (+0.83/-0.73) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 2.03 (+0.10/-0.07) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "9.74 (+0.83/-0.73) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 2.03 (+0.10/-0.07) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh14_r[] = {
@@ -242,7 +350,7 @@ static const char *const e_gaia_bh14_r[] = {
 };
 static const bhe_field e_gaia_bh15_f[] = {
     {"DISTANCE", "2.71 kpc", "Inverse of bias-corrected Gaia DR4 parallax (0.369 mas). Section 4.2 gives 2.76 kpc.", "estimated"},
-    {"MASS", "37.4 +/- 1.7 Msun", "Gaia DR4 orbit (type A) astrometric mass function plus luminous-star mass 0.80 +/- 0.10 Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "37.4 +/- 1.7 Suns", "Gaia DR4 orbit (type A) astrometric mass function plus luminous-star mass 0.80 +/- 0.10 Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (AstroSpectroSB1 (joint astrometric + RV))", "unverified"},
 };
 static const char *const e_gaia_bh15_r[] = {
@@ -253,7 +361,7 @@ static const char *const e_gaia_bh15_n[] = {
 };
 static const bhe_field e_gaia_bh16_f[] = {
     {"DISTANCE", "810 pc", "inverse of bias-corrected Gaia DR4 parallax (1.235 mas)", "estimated"},
-    {"MASS", "7.59 (+0.98/-0.88) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.91 (+0.05/-0.05) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "7.59 (+0.98/-0.88) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.91 (+0.05/-0.05) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh16_r[] = {
@@ -261,7 +369,7 @@ static const char *const e_gaia_bh16_r[] = {
 };
 static const bhe_field e_gaia_bh17_f[] = {
     {"DISTANCE", "781 pc", "inverse of bias-corrected Gaia DR4 parallax (1.281 mas)", "estimated"},
-    {"MASS", "7.8 (+1.5/-1.3) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 2.18 (+0.20/-0.02) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "7.8 (+1.5/-1.3) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 2.18 (+0.20/-0.02) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh17_r[] = {
@@ -269,7 +377,7 @@ static const char *const e_gaia_bh17_r[] = {
 };
 static const bhe_field e_gaia_bh18_f[] = {
     {"DISTANCE", "1.11 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.901 mas)", "estimated"},
-    {"MASS", "17.23 (+0.71/-0.68) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 1.01 (+0.08/-0.08) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "17.23 (+0.71/-0.68) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 1.01 (+0.08/-0.08) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh18_r[] = {
@@ -277,7 +385,7 @@ static const char *const e_gaia_bh18_r[] = {
 };
 static const bhe_field e_gaia_bh19_f[] = {
     {"DISTANCE", "1.218 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.821 mas)", "estimated"},
-    {"MASS", "7.05 (+0.76/-0.66) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.86 (+0.07/-0.02) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "7.05 (+0.76/-0.66) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.86 (+0.07/-0.02) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh19_r[] = {
@@ -285,7 +393,7 @@ static const char *const e_gaia_bh19_r[] = {
 };
 static const bhe_field e_gaia_bh2_f[] = {
     {"DISTANCE", "1.16 kpc", "Gaia parallax (El-Badry 2023 quotes 1.16 kpc)", "measured"},
-    {"MASS", "8.89 +/- 0.15 Msun", "Gaia DR4 astrometric orbit with RVs; El-Badry 2023 gave 8.9 +/- 0.3 from DR3; interval: unstated (DR4 Table 1 +/-)", "measured"},
+    {"MASS", "8.89 +/- 0.15 Suns", "Gaia DR4 astrometric orbit with RVs; El-Badry 2023 gave 8.9 +/- 0.3 from DR3; interval: unstated (DR4 Table 1 +/-)", "measured"},
     {"LUMINOSITY", "dormant, non-accreting", "P = 1277 d (DR3) / 1276.85 d (DR4), e = 0.52. X-ray and radio non-detections near periastron.", "unverified"},
     {"JETS", "none observed", "No detections in X-ray or radio.", "unverified"},
     {"DISCOVERY", "2023", "Gaia DR3 astrometric orbit plus RV follow-up", "unverified"},
@@ -300,7 +408,7 @@ static const char *const e_gaia_bh2_n[] = {
 };
 static const bhe_field e_gaia_bh20_f[] = {
     {"DISTANCE", "1.202 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.832 mas)", "estimated"},
-    {"MASS", "7.82 (+0.81/-0.71) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.71 (+0.03/-0.00) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "7.82 (+0.81/-0.71) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.71 (+0.03/-0.00) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh20_r[] = {
@@ -308,7 +416,7 @@ static const char *const e_gaia_bh20_r[] = {
 };
 static const bhe_field e_gaia_bh21_f[] = {
     {"DISTANCE", "199 pc", "inverse of bias-corrected Gaia DR4 parallax (5.019 mas)", "estimated"},
-    {"MASS", "10.24 (+0.79/-0.73) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.37 +/- 0.03 (white dwarf) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "10.24 (+0.79/-0.73) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.37 +/- 0.03 (white dwarf) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh21_r[] = {
@@ -319,7 +427,7 @@ static const char *const e_gaia_bh21_n[] = {
 };
 static const bhe_field e_gaia_bh22_f[] = {
     {"DISTANCE", "958 pc", "inverse of bias-corrected Gaia DR4 parallax (1.044 mas)", "estimated"},
-    {"MASS", "12.1 (+2.0/-1.8) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.93 (+0.05/-0.07) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "12.1 (+2.0/-1.8) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.93 (+0.05/-0.07) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh22_r[] = {
@@ -327,7 +435,7 @@ static const char *const e_gaia_bh22_r[] = {
 };
 static const bhe_field e_gaia_bh23_f[] = {
     {"DISTANCE", "1.37 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.730 mas)", "estimated"},
-    {"MASS", "7.5 (+2.1/-1.8) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.83 (+0.03/-0.03) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "7.5 (+2.1/-1.8) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.83 (+0.03/-0.03) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh23_r[] = {
@@ -335,7 +443,7 @@ static const char *const e_gaia_bh23_r[] = {
 };
 static const bhe_field e_gaia_bh24_f[] = {
     {"DISTANCE", "1.506 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.664 mas)", "estimated"},
-    {"MASS", "9.2 (+1.4/-1.1) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.86 (+0.07/-0.07) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "9.2 (+1.4/-1.1) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.86 (+0.07/-0.07) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh24_r[] = {
@@ -343,7 +451,7 @@ static const char *const e_gaia_bh24_r[] = {
 };
 static const bhe_field e_gaia_bh25_f[] = {
     {"DISTANCE", "1.451 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.689 mas)", "estimated"},
-    {"MASS", "7.37 (+0.67/-0.61) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.92 (+0.34/-0.08) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "7.37 (+0.67/-0.61) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.92 (+0.34/-0.08) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh25_r[] = {
@@ -351,23 +459,23 @@ static const char *const e_gaia_bh25_r[] = {
 };
 static const bhe_field e_gaia_bh26_f[] = {
     {"DISTANCE", "295 pc", "inverse of bias-corrected Gaia DR4 parallax (3.387 mas)", "estimated"},
-    {"MASS", "8.13 (+0.87/-0.79) Msun", "Gaia DR4 orbit (type A) astrometric mass function plus luminous-star mass 0.83 (+0.02/-0.02) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "8.13 (+0.87/-0.79) Suns", "Gaia DR4 orbit (type A) astrometric mass function plus luminous-star mass 0.83 (+0.02/-0.02) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (AstroSpectroSB1 (joint astrometric + RV))", "unverified"},
 };
 static const char *const e_gaia_bh26_r[] = {
     "Gaia Collaboration et al. 2026, A&A (in press/proofs; manuscript aa62927-26); arXiv:2612.04279",
 };
 static const bhe_field e_gaia_bh27_f[] = {
-    {"DISTANCE", "130.4 +/- 1.1 pc", "Orbital parallax from the unreviewed public-data reanalysis.", "estimated"},
-    {"MASS", "9.19 (+0.53/-0.49) Msun", "Unreviewed reanalysis of Gaia DR4 epoch astrometry and ZTF spin timing (Mathur 2026).", "estimated"},
+    {"DISTANCE", "129.4 +/- 1.3 pc", "Orbit fit in the discovery preprint (not peer reviewed).", "estimated"},
+    {"MASS", "8.90 +/- 0.30 Suns", "Orbit fit in the discovery preprint (El-Badry et al. 2026, not peer reviewed).", "estimated"},
 };
 static const char *const e_gaia_bh27_r[] = {
-    "El-Badry K. 2026, withdrawn preprint; arXiv:2612.05617",
+    "El-Badry K. 2026, preprint (not peer reviewed); arXiv:2612.05617",
     "Mathur V. 2026, Zenodo preprint; doi:10.5281/zenodo.25084091",
 };
 static const bhe_field e_gaia_bh3_f[] = {
     {"DISTANCE", "590 pc", "Gaia parallax (Gaia Collaboration 2024)", "measured"},
-    {"MASS", "31.11 (+0.62/-0.60) Msun", "Gaia DR4 astrometric orbit (Table 1: P = 4399.63 d); pre-release value 32.70 +/- 0.82; interval: unstated (DR4 Table 1 +/-)", "measured"},
+    {"MASS", "31.11 (+0.62/-0.60) Suns", "Gaia DR4 astrometric orbit (Table 1: P = 4399.63 d); pre-release value 32.70 +/- 0.82; interval: unstated (DR4 Table 1 +/-)", "measured"},
     {"LUMINOSITY", "dormant, non-accreting", "Gaia DR4: P = 4399.63 d (12.05 yr), e = 0.7393. The 2024 pre-release orbit gave 11.6 yr.", "unverified"},
     {"JETS", "none observed", "Non-accreting.", "unverified"},
     {"DISCOVERY", "2024", "Gaia pre-release astrometric binary solution plus RV validation", "unverified"},
@@ -382,7 +490,7 @@ static const char *const e_gaia_bh3_n[] = {
 };
 static const bhe_field e_gaia_bh4_f[] = {
     {"DISTANCE", "754 pc", "inverse of bias-corrected Gaia DR4 parallax (1.327 mas)", "estimated"},
-    {"MASS", "8.89 (+0.71/-0.28) Msun", "Gaia DR4 orbit (type S) astrometric mass function plus luminous-star mass 1.12 (+0.02/-0.03) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "8.89 (+0.71/-0.28) Suns", "Gaia DR4 orbit (type S) astrometric mass function plus luminous-star mass 1.12 (+0.02/-0.03) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (SB1 (spectroscopic))", "unverified"},
 };
 static const char *const e_gaia_bh4_r[] = {
@@ -393,7 +501,7 @@ static const char *const e_gaia_bh4_n[] = {
 };
 static const bhe_field e_gaia_bh5_f[] = {
     {"DISTANCE", "1.42 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.704 mas)", "estimated"},
-    {"MASS", "12.8 (+7.6/-4.8) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.71 (+0.01/-0.00) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "12.8 (+7.6/-4.8) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.71 (+0.01/-0.00) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh5_r[] = {
@@ -401,7 +509,7 @@ static const char *const e_gaia_bh5_r[] = {
 };
 static const bhe_field e_gaia_bh6_f[] = {
     {"DISTANCE", "799 pc", "inverse of bias-corrected Gaia DR4 parallax (1.251 mas)", "estimated"},
-    {"MASS", "9.8 (+1.7/-1.6) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.45 +/- 0.10 (assumed sdB mass) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "9.8 (+1.7/-1.6) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.45 +/- 0.10 (assumed sdB mass) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh6_r[] = {
@@ -409,7 +517,7 @@ static const char *const e_gaia_bh6_r[] = {
 };
 static const bhe_field e_gaia_bh7_f[] = {
     {"DISTANCE", "2.119 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.472 mas)", "estimated"},
-    {"MASS", "14.3 (+1.9/-1.6) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 1.11 (+0.09/-0.08) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "14.3 (+1.9/-1.6) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 1.11 (+0.09/-0.08) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh7_r[] = {
@@ -417,7 +525,7 @@ static const char *const e_gaia_bh7_r[] = {
 };
 static const bhe_field e_gaia_bh8_f[] = {
     {"DISTANCE", "1.524 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.656 mas)", "estimated"},
-    {"MASS", "11.01 (+0.64/-0.61) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 1.31 (+0.08/-0.08) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "11.01 (+0.64/-0.61) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 1.31 (+0.08/-0.08) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh8_r[] = {
@@ -425,7 +533,7 @@ static const char *const e_gaia_bh8_r[] = {
 };
 static const bhe_field e_gaia_bh9_f[] = {
     {"DISTANCE", "2.632 kpc", "inverse of bias-corrected Gaia DR4 parallax (0.380 mas)", "estimated"},
-    {"MASS", "10.2 (+3.4/-2.3) Msun", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.92 (+0.07/-0.06) Msun, Monte Carlo errors; interval: unstated", "estimated"},
+    {"MASS", "10.2 (+3.4/-2.3) Suns", "Gaia DR4 orbit (type O) astrometric mass function plus luminous-star mass 0.92 (+0.07/-0.06) Msun, Monte Carlo errors; interval: unstated", "estimated"},
     {"DISCOVERY", "2026", "Gaia DR4 Non-Single-Star orbital solution (Orbital (astrometric))", "unverified"},
 };
 static const char *const e_gaia_bh9_r[] = {
@@ -433,7 +541,7 @@ static const char *const e_gaia_bh9_r[] = {
 };
 static const bhe_field e_ghz9_f[] = {
     {"REDSHIFT", "z = 10.145 +/- 0.01", "", "measured"},
-    {"MASS", "48 (+48/-22) million Msun", "Napolitano et al. X-ray estimate at the Eddington limit (Gamma=1.8); interval: X-ray flux error and factor-of-two bolometric correction", "estimated"},
+    {"MASS", "48 (+48/-22) million Suns", "Napolitano et al. X-ray estimate at the Eddington limit (Gamma=1.8); interval: X-ray flux error and factor-of-two bolometric correction", "estimated"},
     {"LUMINOSITY", "X-ray AGN candidate (AGN or star formation by line ratios); about 1 of the Eddington rate", "fEdd = 1 is assumed to get the mass, not measured. Lbol 2.0e46 erg/s (Gamma=2.3) or 0.6e46 (Gamma=1.8).", "unverified"},
     {"DISCOVERY", "2024", "Chandra X-ray source coincident with a JWST z~10 galaxy", "unverified"},
 };
@@ -441,8 +549,16 @@ static const char *const e_ghz9_r[] = {
     "Kovacs et al. 2024, ApJ Letters 965, L21; doi:10.3847/2041-8213/ad391f",
     "Napolitano et al. 2025, ApJ 989, 75; doi:10.3847/1538-4357/ade706",
 };
+static const bhe_field e_gn_z11_f[] = {
+    {"REDSHIFT", "z = 10.603", "", "measured"},
+    {"MASS", "1.58 (+1.58/-0.79) million Suns", "virial relations from JWST spectra (log M = 6.2)", "estimated"},
+    {"DISCOVERY", "2023", "JWST spectroscopy", "unverified"},
+};
+static const char *const e_gn_z11_r[] = {
+    "Maiolino et al. 2023, arXiv preprint; arXiv:2305.12492",
+};
 static const bhe_field e_gro_j0422_f[] = {
-    {"MASS", "2.70 (+0.70/-0.50) Msun", "inclination from H-alpha trough depth (i = 55.6 +/- 4.1 deg) applied to the mass function; method empirically calibrated (Casares et al. 2022); interval: unstated", "estimated"},
+    {"MASS", "2.70 (+0.70/-0.50) Suns", "inclination from H-alpha trough depth (i = 55.6 +/- 4.1 deg) applied to the mass function; method empirically calibrated (Casares et al. 2022); interval: unstated", "estimated"},
     {"INCLINATION", "55.6 +/- 4.1 deg", "orbital", "estimated"},
 };
 static const char *const e_gro_j0422_r[] = {
@@ -450,7 +566,7 @@ static const char *const e_gro_j0422_r[] = {
     "Casares J. et al. 2022, MNRAS 516 2023; doi:10.1093/mnras/stac1881",
 };
 static const bhe_field e_gro_j1655_f[] = {
-    {"MASS", "6.30 +/- 0.50 Msun", "dynamical: quiescent ellipsoidal light curves, inclination 70.2 +/- 1.9 deg, mass ratio 2.6 +/- 0.3 (all 95%); interval: 95%", "estimated"},
+    {"MASS", "6.30 +/- 0.50 Suns", "dynamical: quiescent ellipsoidal light curves, inclination 70.2 +/- 1.9 deg, mass ratio 2.6 +/- 0.3 (all 95%); interval: 95%", "estimated"},
     {"SPIN", "a/M = 0.700 +/- 0.050", "X-ray continuum fitting: a* ~ 0.75 (ASCA) and 0.65-0.75 (RXTE); shown: the midpoint of the quoted 0.65-0.75 range", "estimated"},
     {"INCLINATION", "70.2 +/- 1.9 deg", "orbital", "measured"},
     {"JETS", "observed", "Microquasar; whether the jet motion is superluminal depends on the distance (not superluminal at 1.7 kpc or less).", "unverified"},
@@ -462,7 +578,7 @@ static const char *const e_gro_j1655_r[] = {
 };
 static const bhe_field e_gro_j1719_f[] = {
     {"DISTANCE", "6.9 +/- 1.1 kpc", "from companion luminosity (K6 star) and inclination constraints", "estimated"},
-    {"MASS", "6.4 (+3.2/-2.0) Msun", "mass function f(M)=4.1 +/- 1.2 Msun from FWHM-K2 correlation for the H-alpha line (K2=521 +/- 52 km/s), i=61 +/- 15 deg, q<=0.25; interval: 68%", "estimated"},
+    {"MASS", "6.4 (+3.2/-2.0) Suns", "mass function f(M)=4.1 +/- 1.2 Msun from FWHM-K2 correlation for the H-alpha line (K2=521 +/- 52 km/s), i=61 +/- 15 deg, q<=0.25; interval: 68%", "estimated"},
     {"SPIN", "a/M = 0.4640 (+0.0160/-0.0070)", "continuum plus reflection fitting at assumed 6.9 kpc and 6.4 Msun (90%; statistical only; strong distance dependence)", "estimated"},
     {"INCLINATION", "61 +/- 15 deg", "orbital", "estimated"},
 };
@@ -473,7 +589,7 @@ static const char *const e_gro_j1719_r[] = {
 };
 static const bhe_field e_grs_1009_f[] = {
     {"DISTANCE", "3.80 +/- 0.30 kpc", "BlackCAT compilation", "estimated"},
-    {"MASS", "> 4.2 Msun", "Dynamical bound for i < 80 deg across the nominal 0.50-0.65 Msun donor range; interval: lower limit only", "estimated"},
+    {"MASS", "> 4.2 Suns", "Dynamical bound for i < 80 deg across the nominal 0.50-0.65 Msun donor range; interval: lower limit only", "estimated"},
     {"INCLINATION", "37 to 80 deg", "orbital; range only (BlackCAT, poorly constrained)", "unverified"},
     {"LUMINOSITY", "transient, quiescent", "Two outbursts after the 1993 discovery per BlackCAT.", "unverified"},
     {"JETS", "not known", "", "unverified"},
@@ -488,7 +604,7 @@ static const char *const e_grs_1009_n[] = {
 };
 static const bhe_field e_grs_1124_f[] = {
     {"DISTANCE", "4.95 (+0.69/-0.65) kpc", "radius of the secondary star (Wu et al. 2016)", "estimated"},
-    {"MASS", "11.0 (+2.1/-1.4) Msun", "dynamical: ellipsoidal light curves with simultaneous disk-light constraint plus earlier mass function and mass ratio; interval: unstated", "estimated"},
+    {"MASS", "11.0 (+2.1/-1.4) Suns", "dynamical: ellipsoidal light curves with simultaneous disk-light constraint plus earlier mass function and mass ratio; interval: unstated", "estimated"},
     {"SPIN", "a/M = 0.63 (+0.16/-0.19)", "X-ray continuum fitting of Ginga spectra (1 sigma); disputed by a reflection-based retrograde claim", "estimated"},
     {"INCLINATION", "43.2 (+2.1/-2.7) deg", "orbital", "measured"},
     {"DISCOVERY", "1991", "X-ray nova; outburst observed with Ginga for about 8 months", "unverified"},
@@ -499,7 +615,7 @@ static const char *const e_grs_1124_r[] = {
 };
 static const bhe_field e_grs_1915_f[] = {
     {"DISTANCE", "8.6 (+2.0/-1.6) kpc", "VLBA trigonometric parallax (Reid et al. 2014); a 2023 3D kinematic distance of 9.4 +/- 0.6 (stat) +/- 0.8 (syst) kpc is higher", "measured"},
-    {"MASS", "12.4 (+2.0/-1.8) Msun", "dynamical: Steeghs et al. donor radial-velocity curve combined with parallax distance and jet-based inclination (Reid et al. 2014); interval: unstated", "estimated"},
+    {"MASS", "12.4 (+2.0/-1.8) Suns", "dynamical: Steeghs et al. donor radial-velocity curve combined with parallax distance and jet-based inclination (Reid et al. 2014); interval: unstated", "estimated"},
     {"SPIN", "a/M > 0.98", "X-ray continuum fitting; published as a lower limit a* > 0.98", "estimated"},
     {"INCLINATION", "60.0 +/- 5.0 deg", "jet", "estimated"},
     {"JETS", "observed", "Superluminal motion seen on one epoch; jet inclination to the line of sight 60 +/- 5 deg with variable flow speed 0.65c to 0.81c (Reid et al. 2014).", "unverified"},
@@ -514,7 +630,7 @@ static const char *const e_grs_1915_n[] = {
     "1994 Superluminal jet motion",
 };
 static const bhe_field e_gs_1354_f[] = {
-    {"MASS", "> 7.34 Msun", "minimum only: M1 sin^3 i = 7.34 +/- 0.46 Msun and f(M)=5.75 +/- 0.30 Msun (Casares 2004); interval: unstated", "estimated"},
+    {"MASS", "> 7.34 Suns", "minimum only: M1 sin^3 i = 7.34 +/- 0.46 Msun and f(M)=5.75 +/- 0.30 Msun (Casares 2004); interval: unstated", "estimated"},
 };
 static const char *const e_gs_1354_r[] = {
     "Casares J. et al. 2004, ApJ 613, L133; doi:10.1086/425145",
@@ -540,7 +656,7 @@ static const char *const e_gs_2000_n[] = {
 static const bhe_field e_gw150914_f[] = {
     {"DISTANCE", "440 (+150/-170) Mpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination); GWTC-1 value", "measured"},
     {"REDSHIFT", "z = 0.09 +/- 0.03", "", "estimated"},
-    {"MASS", "63.1 (+3.4/-3.0) Msun (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. GWTC-1 reanalysis.; interval: 90%", "measured"},
+    {"MASS", "63.1 (+3.4/-3.0) Suns (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. GWTC-1 reanalysis.; interval: 90%", "measured"},
     {"SPIN", "a/M = 0.690 (+0.050/-0.040)", "Remnant dimensionless spin from waveform inference plus numerical-relativity fit (GWTC-1)", "measured"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "Peak GW luminosity about 3.6e56 erg/s (GWTC-1 Table III).", "unverified"},
     {"JETS", "none observed", "Binary black hole merger; no electromagnetic counterpart is expected or reported in the cited paper.", "unverified"},
@@ -557,7 +673,7 @@ static const char *const e_gw150914_n[] = {
 static const bhe_field e_gw151226_f[] = {
     {"DISTANCE", "450 (+180/-190) Mpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination); GWTC-1 value", "measured"},
     {"REDSHIFT", "z = 0.09 +/- 0.04", "", "estimated"},
-    {"MASS", "20.5 (+6.4/-1.5) Msun (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. GWTC-1 reanalysis.; interval: 90%", "measured"},
+    {"MASS", "20.5 (+6.4/-1.5) Suns (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. GWTC-1 reanalysis.; interval: 90%", "measured"},
     {"SPIN", "a/M = 0.740 (+0.070/-0.050)", "Remnant dimensionless spin from waveform inference plus numerical-relativity fit (GWTC-1)", "measured"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "Peak GW luminosity about 3.4e56 erg/s (GWTC-1 Table III).", "unverified"},
     {"JETS", "none observed", "Binary black hole merger; no electromagnetic counterpart is expected or reported in the cited paper.", "unverified"},
@@ -573,7 +689,7 @@ static const char *const e_gw151226_n[] = {
 static const bhe_field e_gw170104_f[] = {
     {"DISTANCE", "990 (+440/-430) Mpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination); GWTC-1 value", "measured"},
     {"REDSHIFT", "z = 0.2 +/- 0.08", "", "estimated"},
-    {"MASS", "48.9 (+5.1/-4.0) Msun (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. GWTC-1 reanalysis.; interval: 90%", "measured"},
+    {"MASS", "48.9 (+5.1/-4.0) Suns (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. GWTC-1 reanalysis.; interval: 90%", "measured"},
     {"SPIN", "a/M = 0.660 (+0.080/-0.110)", "Remnant dimensionless spin from waveform inference plus numerical-relativity fit (GWTC-1)", "measured"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "Peak GW luminosity about 3.3e56 erg/s (GWTC-1 Table III).", "unverified"},
     {"JETS", "none observed", "Binary black hole merger; no electromagnetic counterpart is expected or reported in the cited paper.", "unverified"},
@@ -589,7 +705,7 @@ static const char *const e_gw170104_n[] = {
 static const bhe_field e_gw170608_f[] = {
     {"DISTANCE", "320 (+120/-110) Mpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination); GWTC-1 value", "measured"},
     {"REDSHIFT", "z = 0.07 +/- 0.02", "", "estimated"},
-    {"MASS", "17.80 (+3.40/-0.70) Msun (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. GWTC-1 reanalysis.; interval: 90%", "measured"},
+    {"MASS", "17.80 (+3.40/-0.70) Suns (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. GWTC-1 reanalysis.; interval: 90%", "measured"},
     {"SPIN", "a/M = 0.690 +/- 0.040", "Remnant dimensionless spin from waveform inference plus numerical-relativity fit (GWTC-1)", "measured"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "Peak GW luminosity about 3.5e56 erg/s (GWTC-1 Table III).", "unverified"},
     {"JETS", "none observed", "Binary black hole merger; no electromagnetic counterpart is expected or reported in the cited paper.", "unverified"},
@@ -605,7 +721,7 @@ static const char *const e_gw170608_n[] = {
 static const bhe_field e_gw170814_f[] = {
     {"DISTANCE", "600 (+150/-220) Mpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination); GWTC-1 value", "measured"},
     {"REDSHIFT", "z = 0.12 +/- 0.04", "", "estimated"},
-    {"MASS", "53.2 (+3.2/-2.4) Msun (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. GWTC-1 reanalysis.; interval: 90%", "measured"},
+    {"MASS", "53.2 (+3.2/-2.4) Suns (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. GWTC-1 reanalysis.; interval: 90%", "measured"},
     {"SPIN", "a/M = 0.720 (+0.070/-0.050)", "Remnant dimensionless spin from waveform inference plus numerical-relativity fit (GWTC-1)", "measured"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "Peak GW luminosity about 3.7e56 erg/s (GWTC-1 Table III).", "unverified"},
     {"JETS", "none observed", "Binary black hole merger; no electromagnetic counterpart is expected or reported in the cited paper.", "unverified"},
@@ -621,7 +737,7 @@ static const char *const e_gw170814_n[] = {
 static const bhe_field e_gw190412_f[] = {
     {"DISTANCE", "740 (+140/-170) Mpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination); GWOSC GWTC-2 listing", "measured"},
     {"REDSHIFT", "z = 0.15 +/- 0.03", "", "estimated"},
-    {"MASS", "37.3 (+3.8/-4.0) Msun (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit.; interval: 90%", "measured"},
+    {"MASS", "37.3 (+3.8/-4.0) Suns (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit.; interval: 90%", "measured"},
     {"SPIN", "a/M = 0.670 (+0.060/-0.050)", "Remnant dimensionless spin from waveform inference plus numerical-relativity fit", "measured"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "", "unverified"},
     {"JETS", "none observed", "Binary black hole merger; no electromagnetic counterpart is expected or reported in the cited paper.", "unverified"},
@@ -636,7 +752,7 @@ static const char *const e_gw190412_n[] = {
 static const bhe_field e_gw190521_f[] = {
     {"DISTANCE", "5.3 (+2.4/-2.6) Gpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination); discovery-paper value (5.3 +2.4/-2.6 Gpc)", "measured"},
     {"REDSHIFT", "z = 0.82 +/- 0.31", "", "estimated"},
-    {"MASS", "142 (+28/-16) Msun (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. Discovery-paper value; GWTC-2 gives about 156 Msun.; interval: 90%", "estimated"},
+    {"MASS", "142 (+28/-16) Suns (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. Discovery-paper value; GWTC-2 gives about 156 Msun.; interval: 90%", "estimated"},
     {"SPIN", "a/M = 0.720 (+0.090/-0.120)", "Remnant dimensionless spin from waveform inference plus numerical-relativity fit", "estimated"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "Peak GW luminosity 3.7 +0.7/-0.9 e56 erg/s; radiated energy 7.6 +2.2/-1.9 Msun c^2.", "unverified"},
     {"JETS", "not known", "A candidate flare in an active galactic nucleus has been reported in the sky region; its association is not established.", "unverified"},
@@ -652,7 +768,7 @@ static const char *const e_gw190521_n[] = {
 static const bhe_field e_gw190814_f[] = {
     {"DISTANCE", "241 (+41/-45) Mpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination)", "measured"},
     {"REDSHIFT", "z = 0.053 +/- 0.01", "", "estimated"},
-    {"MASS", "25.60 (+1.10/-0.90) Msun (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. Secondary component is 2.59 +0.08/-0.09 Msun.; interval: 90%", "measured"},
+    {"MASS", "25.60 (+1.10/-0.90) Suns (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. Secondary component is 2.59 +0.08/-0.09 Msun.; interval: 90%", "measured"},
     {"SPIN", "a/M = 0.280 +/- 0.020", "Remnant dimensionless spin from waveform inference plus numerical-relativity fit; primary spin chi_1 <= 0.07", "measured"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "", "unverified"},
     {"JETS", "not known", "Binary merger; no jet or counterpart is established.", "unverified"},
@@ -667,7 +783,7 @@ static const char *const e_gw190814_n[] = {
 static const bhe_field e_gw230529_f[] = {
     {"DISTANCE", "201 (+102/-96) Mpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination)", "measured"},
     {"REDSHIFT", "z = 0.04 +/- 0.02", "", "estimated"},
-    {"MASS", "3.60 (+0.80/-1.20) Msun (primary)", "Source-frame primary mass from the published combined binary-black-hole waveform analysis; interval: 90%", "estimated"},
+    {"MASS", "3.60 (+0.80/-1.20) Suns (primary)", "Source-frame primary mass from the published combined binary-black-hole waveform analysis; interval: 90%", "estimated"},
     {"SPIN", "a/M = 0.44 (+0.40/-0.37)", "Primary spin magnitude chi_1 (not a remnant spin); high-spin prior analysis", "estimated"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "Not applicable; companion m2 = 1.4 +0.6/-0.2 Msun, total 5.1 +/-0.6 Msun.", "unverified"},
     {"JETS", "not known", "Binary merger; no jet or counterpart is established.", "unverified"},
@@ -680,10 +796,20 @@ static const char *const e_gw230529_r[] = {
 static const char *const e_gw230529_n[] = {
     "2024 First compact binary with a primary in the lower mass gap (2.5 to 4.5 Msun)",
 };
+static const bhe_field e_gw230814_f[] = {
+    {"DISTANCE", "289 (+183/-130) Mpc", "as stated in the cited paper", "measured"},
+    {"REDSHIFT", "z = 0.06", "", "estimated"},
+    {"MASS", "59.2 Suns (remnant)", "matched-filter waveform parameter estimation (gravitational waves); source-frame remnant derived from detector-frame mass and redshift", "estimated"},
+    {"SPIN", "a/M = 0.680 +/- 0.020", "remnant spin from waveform fit", "measured"},
+    {"DISCOVERY", "2023", "LIGO Livingston detector", "unverified"},
+};
+static const char *const e_gw230814_r[] = {
+    "LIGO et al. 2025, ApJL; doi:10.3847/2041-8213/ae2ad3",
+};
 static const bhe_field e_gw231123_f[] = {
     {"DISTANCE", "2.2 (+1.9/-1.5) Gpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination)", "estimated"},
     {"REDSHIFT", "z = 0.40 (+0.27/-0.25)", "Updated combined waveform inference, 90% credible interval.", "estimated"},
-    {"MASS", "222 (+28/-42) Msun (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. Total mass is 236 +30/-47 Msun.; interval: 90%", "measured"},
+    {"MASS", "222 (+28/-42) Suns (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit. Total mass is 236 +30/-47 Msun.; interval: 90%", "measured"},
     {"SPIN", "a/M = 0.840 (+0.080/-0.160)", "Remnant dimensionless spin from waveform inference plus numerical-relativity fit", "estimated"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "", "unverified"},
     {"JETS", "none observed", "Binary black hole merger; no electromagnetic counterpart is expected or reported in the cited paper.", "unverified"},
@@ -698,7 +824,7 @@ static const char *const e_gw231123_n[] = {
 static const bhe_field e_gw250114_f[] = {
     {"DISTANCE", "403 (+74/-70) Mpc", "gravitational-wave luminosity distance from matched-filter waveform inference (degenerate with inclination)", "measured"},
     {"REDSHIFT", "z = 0.09 +/- 0.01", "", "estimated"},
-    {"MASS", "62.7 (+1.0/-1.1) Msun (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit.; interval: 90%", "measured"},
+    {"MASS", "62.7 (+1.0/-1.1) Suns (remnant)", "Final (remnant) source-frame mass from waveform inference plus numerical-relativity fit.; interval: 90%", "measured"},
     {"SPIN", "a/M = 0.680 +/- 0.010", "Remnant dimensionless spin from waveform inference plus numerical-relativity fit", "measured"},
     {"LUMINOSITY", "Gravitational-wave transient, not an accreting source", "", "unverified"},
     {"JETS", "none observed", "Binary black hole merger; no electromagnetic counterpart is expected or reported in the cited paper.", "unverified"},
@@ -724,7 +850,7 @@ static const char *const e_gx_339_4_r[] = {
 };
 static const bhe_field e_h1705_250_f[] = {
     {"DISTANCE", "8.6 +/- 2.1 kpc", "BlackCAT compilation", "estimated"},
-    {"MASS", "4.9 to 7.9 Msun", "mass function 4.86 +/- 0.13 Msun, q < 0.053, inclination 48 to 80 deg (Harlaftis et al. 1997; BlackCAT); interval: range only; no single best value", "estimated"},
+    {"MASS", "4.9 to 7.9 Suns", "mass function 4.86 +/- 0.13 Msun, q < 0.053, inclination 48 to 80 deg (Harlaftis et al. 1997; BlackCAT); interval: range only; no single best value", "estimated"},
     {"LUMINOSITY", "transient, quiescent", "One recorded outburst, 1977.", "unverified"},
     {"JETS", "not known", "", "unverified"},
     {"DISCOVERY", "1977", "X-ray nova outburst (BlackCAT cites Kaluzienski 1977, Griffiths 1977)", "unverified"},
@@ -758,7 +884,7 @@ static const char *const e_hercules_a_n[] = {
 static const bhe_field e_hlx_1_f[] = {
     {"DISTANCE", "95 Mpc", "host galaxy redshift", "measured"},
     {"REDSHIFT", "z = 0.0224", "", "measured"},
-    {"MASS", "> 500 Msun", "Eddington argument (>500); disk-spectral fit 3e3-3e5; radio-flare estimate 9e3-9e4; interval: 90% (Davis spectral fit)", "estimated"},
+    {"MASS", "> 500 Suns", "Eddington argument (>500); disk-spectral fit 3e3-3e5; radio-flare estimate 9e3-9e4; interval: 90% (Davis spectral fit)", "estimated"},
     {"LUMINOSITY", "hyperluminous X-ray source", "Peak 0.2-10 keV L up to 1.2e42 erg/s; late state ~few e39 erg/s since 2017", "unverified"},
     {"JETS", "observed", "Transient radio emission consistent with a discrete jet ejection during state transitions", "estimated"},
     {"DISCOVERY", "2009", "variable ultraluminous X-ray source, XMM-Newton", "unverified"},
@@ -777,9 +903,10 @@ static const char *const e_hlx_1_n[] = {
 };
 static const bhe_field e_holm_15a_f[] = {
     {"DISTANCE", "227.2 Mpc", "angular-diameter distance adopted by Mehrgan et al. (D_L = 252.8 Mpc)", "estimated"},
-    {"MASS", "40.0 +/- 8.0 billion Msun", "axisymmetric Schwarzschild orbit models of MUSE stellar kinematics; interval: unstated", "measured"},
+    {"MASS", "21.6 (+2.3/-1.8) billion Suns", "triaxial Schwarzschild orbit models of Keck KCWI stellar kinematics; interval: 68%", "measured"},
 };
 static const char *const e_holm_15a_r[] = {
+    "Liepold et al. 2025, accepted for ApJ; arXiv:2501.01493",
     "Mehrgan et al. 2019, ApJ 887 195; doi:10.3847/1538-4357/ab5856",
     "Lopez-Cruz et al. 2014, ApJL 795 L31; doi:10.1088/2041-8205/795/2/L31",
 };
@@ -801,9 +928,34 @@ static const char *const e_igr_j17091_n[] = {
     "2011 Heartbeat variability like GRS 1915+105 seen in RXTE data",
     "2022 Outburst shows two heartbeat-like classes with tied absorption lines",
 };
+static const bhe_field e_irs_13e_f[] = {
+    {"DISTANCE", "8 kpc", "as stated in the cited paper", "estimated"},
+    {"DISCOVERY", "2004", "adaptive optics imaging", "unverified"},
+};
+static const char *const e_irs_13e_r[] = {
+    "Maillard et al. 2004, A&A; doi:10.1051/0004-6361:20034147",
+    "Schoedel et al. 2005, ApJ; doi:10.1086/431307",
+};
+static const bhe_field e_j0100_2802_f[] = {
+    {"REDSHIFT", "z = 6.327", "", "measured"},
+    {"MASS", "10 billion Suns", "rest-frame UV and optical virial estimates", "estimated"},
+    {"DISCOVERY", "2015", "discovery spectroscopy", "unverified"},
+};
+static const char *const e_j0100_2802_r[] = {
+    "Wu et al. 2015, Nature; doi:10.1038/nature14241",
+    "Eilers et al. 2022, ApJ; doi:10.3847/1538-4357/acd776",
+};
+static const bhe_field e_j0313_1806_f[] = {
+    {"REDSHIFT", "z = 7.6423", "", "measured"},
+    {"MASS", "1.60 +/- 0.40 billion Suns", "single-epoch Mg II virial estimate", "estimated"},
+    {"DISCOVERY", "2021", "spectroscopy of a high-redshift quasar", "unverified"},
+};
+static const char *const e_j0313_1806_r[] = {
+    "Wang et al. 2021, ApJL; doi:10.3847/2041-8213/abd8c6",
+};
 static const bhe_field e_j0529_4351_f[] = {
     {"REDSHIFT", "z = 3.962", "", "measured"},
-    {"MASS", "17.40 +/- 0.80 billion Msun", "mean of single-epoch virial estimates (C IV, Mg II) and a disk-continuum fit; log M = 10.24 +/- 0.02; interval: unstated (scatter between methods)", "estimated"},
+    {"MASS", "17.40 +/- 0.80 billion Suns", "mean of single-epoch virial estimates (C IV, Mg II) and a disk-continuum fit; log M = 10.24 +/- 0.02; interval: unstated (scatter between methods)", "estimated"},
     {"LUMINOSITY", "most luminous known quasar", "log Lbol = 48.27 (about 1.9e48 erg/s) averaged; accretion rate about 1 Msun/day assumes radiative efficiency 0.1. Not lensed only to the extent argued in the paper.", "estimated"},
     {"JETS", "none observed", "Radio-quiet: not detected in the RACS survey, radio loudness R below 1. No jet reported.", "unverified"},
     {"DISCOVERY", "2024", "identified as the most luminous known quasar in all-sky survey data (SkyMapper/Gaia candidates)", "unverified"},
@@ -811,6 +963,13 @@ static const bhe_field e_j0529_4351_f[] = {
 static const char *const e_j0529_4351_r[] = {
     "Wolf et al. 2024, Nature Astronomy 8, 520; doi:10.1038/s41550-024-02195-x",
     "Aggarwal et al. 2025, arXiv preprint (not peer reviewed); arXiv:2510.19258",
+};
+static const bhe_field e_j1148_5251_f[] = {
+    {"REDSHIFT", "z = 6.41", "", "measured"},
+    {"MASS", "3 billion Suns", "Mg II virial estimate", "estimated"},
+};
+static const char *const e_j1148_5251_r[] = {
+    "Willott et al. 2003, ApJL; doi:10.1086/375126",
 };
 static const bhe_field e_lb_1_f[] = {
     {"LUMINOSITY", "no compact object", "Not accreting; no black hole.", "unverified"},
@@ -829,7 +988,7 @@ static const char *const e_lb_1_n[] = {
 };
 static const bhe_field e_lmc_x1_f[] = {
     {"DISTANCE", "49.59 +/- 0.55 kpc", "distance to the host galaxy (LMC) from eclipsing binaries, 49.59 +/- 0.09 (stat) +/- 0.54 (syst) kpc; the quoted error is the two terms added linearly", "measured"},
-    {"MASS", "10.9 +/- 1.4 Msun", "dynamical: optical spectroscopy and optical/NIR light curves; inclination 36.38 +/- 1.92 deg, donor 31.79 +/- 3.48 solar masses; interval: 1sigma", "measured"},
+    {"MASS", "10.9 +/- 1.4 Suns", "dynamical: optical spectroscopy and optical/NIR light curves; inclination 36.38 +/- 1.92 deg, donor 31.79 +/- 3.48 solar masses; interval: 1sigma", "measured"},
     {"SPIN", "a/M = 0.920 (+0.050/-0.070)", "X-ray continuum fitting of 18 RXTE spectra", "estimated"},
     {"INCLINATION", "36.4 +/- 1.9 deg", "orbital", "measured"},
     {"DISCOVERY", "1969", "first extragalactic X-ray binary, discovered 1969", "unverified"},
@@ -841,7 +1000,7 @@ static const char *const e_lmc_x1_r[] = {
     "Pietrzynski G. et al. 2019, Nature 567 200; doi:10.1038/s41586-019-0999-4",
 };
 static const bhe_field e_lmc_x3_f[] = {
-    {"MASS", "6.98 +/- 0.56 Msun", "dynamical: K2 = 241.1 +/- 6.2 km/s, ellipsoidal light-curve inclination; interval: 1sigma (quoted +/-; includes systematic estimate for K2)", "measured"},
+    {"MASS", "6.98 +/- 0.56 Suns", "dynamical: K2 = 241.1 +/- 6.2 km/s, ellipsoidal light-curve inclination; interval: 1sigma (quoted +/-; includes systematic estimate for K2)", "measured"},
     {"SPIN", "a/M = 0.21 (+0.18/-0.22)", "X-ray continuum fitting, 90% confidence (Steiner et al. 2014); a ~ 0.2 reconfirmed with IXPE (Svoboda et al. 2024)", "estimated"},
     {"INCLINATION", "69.24 +/- 0.72 deg", "orbital (model with X-ray heating; 69.84 +/- 0.37 without)", "measured"},
     {"LUMINOSITY", "persistent, mostly in thermal state", "Strongly variable between hard and soft states over years.", "unverified"},
@@ -857,20 +1016,20 @@ static const char *const e_lmc_x3_n[] = {
 };
 static const bhe_field e_m104_f[] = {
     {"DISTANCE", "9.8 Mpc", "surface brightness fluctuations, adopted by Jardel et al.", "estimated"},
-    {"MASS", "660 +/- 40 million Msun", "axisymmetric orbit-based dynamical models of stellar kinematics; interval: 68%", "measured"},
+    {"MASS", "660 +/- 40 million Suns", "axisymmetric orbit-based dynamical models of stellar kinematics; interval: 68%", "measured"},
 };
 static const char *const e_m104_r[] = {
     "Jardel et al. 2011, ApJ 739 21; doi:10.1088/0004-637X/739/1/21",
 };
 static const bhe_field e_m31_star_f[] = {
-    {"MASS", "140 (+90/-30) million Msun", "Keplerian rotation of the nuclear stellar disk P3 (HST STIS); interval: 1sigma", "measured"},
+    {"MASS", "140 (+90/-30) million Suns", "Keplerian rotation of the nuclear stellar disk P3 (HST STIS); interval: 1sigma", "measured"},
 };
 static const char *const e_m31_star_r[] = {
     "Bender et al. 2005, ApJ 631 280; doi:10.1086/432434",
     "Lauer et al. 2012, ApJ 745 121; doi:10.1088/0004-637X/745/2/121",
 };
 static const bhe_field e_m32_f[] = {
-    {"MASS", "2.50 +/- 0.50 million Msun", "SAURON integral-field stellar kinematics plus STIS data, Schwarzschild orbit models; interval: unstated", "measured"},
+    {"MASS", "2.50 +/- 0.50 million Suns", "SAURON integral-field stellar kinematics plus STIS data, Schwarzschild orbit models; interval: unstated", "measured"},
     {"INCLINATION", "70.0 +/- 5.0 deg", "other", "estimated"},
 };
 static const char *const e_m32_r[] = {
@@ -878,7 +1037,7 @@ static const char *const e_m32_r[] = {
 };
 static const bhe_field e_m33_x7_f[] = {
     {"DISTANCE", "964 +/- 54 kpc", "host galaxy M33, from a detached eclipsing binary (Bonanos et al. 2006); not a distance to the X-ray binary itself", "measured"},
-    {"MASS", "11.4 Msun", "donor spectroscopy with atmosphere and wind modeling (Ramachandran et al. 2022); earlier dynamical value 15.65 +/- 1.45 (Orosz et al. 2007); interval: unstated", "estimated"},
+    {"MASS", "11.4 Suns", "donor spectroscopy with atmosphere and wind modeling (Ramachandran et al. 2022); earlier dynamical value 15.65 +/- 1.45 (Orosz et al. 2007); interval: unstated", "estimated"},
     {"SPIN", "a/M = 0.6", "Approximate spin inferred by Ramachandran et al. (2022) from the revised mass and the earlier continuum-fitting results.", "estimated"},
 };
 static const char *const e_m33_x7_r[] = {
@@ -889,21 +1048,41 @@ static const char *const e_m33_x7_r[] = {
 };
 static const bhe_field e_m60_ucd1_f[] = {
     {"DISTANCE", "16.5 Mpc", "assumed distance of M60 (Virgo)", "estimated"},
-    {"MASS", "21.0 (+14.0/-7.0) million Msun", "stellar dynamics, Gemini/NIFS adaptive optics, orbit models; interval: 1sigma", "measured"},
+    {"MASS", "21.0 (+14.0/-7.0) million Suns", "stellar dynamics, Gemini/NIFS adaptive optics, orbit models; interval: 1sigma", "measured"},
 };
 static const char *const e_m60_ucd1_r[] = {
     "Seth et al. 2014, Nature 513 398; doi:10.1038/nature13762",
     "Su et al. 2026, ApJ 998 213; doi:10.3847/1538-4357/ae394c",
 };
+static const bhe_field e_m81_star_f[] = {
+    {"DISTANCE", "3.63 +/- 0.34 Mpc", "as stated in the cited paper", "measured"},
+    {"MASS", "80 (+20/-11) million Suns", "gas dynamics (a jet-model estimate of 2e7 differs)", "measured"},
+    {"JETS", "observed", "", "unverified"},
+};
+static const char *const e_m81_star_r[] = {
+    "McConnell et al. 2012, ApJ; doi:10.1088/0004-637X/764/2/184",
+    "Devereux et al. 2007, AJ; doi:10.1086/522292",
+    "Marti-Vidal et al. 2011, A&A; doi:10.1051/0004-6361/201117211",
+};
 static const bhe_field e_m82_x1_f[] = {
-    {"MASS", "428 +/- 105 Msun", "inverse-mass scaling of 3:2 twin-peak QPOs (3.32 and 5.07 Hz); relativistic precession model gives 415 +/- 63; interval: unstated", "estimated"},
+    {"MASS", "428 +/- 105 Suns", "inverse-mass scaling of 3:2 twin-peak QPOs (3.32 and 5.07 Hz); relativistic precession model gives 415 +/- 63; interval: unstated", "estimated"},
 };
 static const char *const e_m82_x1_r[] = {
     "Pasham et al. 2014, Nature 513 74; doi:10.1038/nature13710",
 };
+static const bhe_field e_m84_f[] = {
+    {"DISTANCE", "17 Mpc", "as stated in the cited paper", "estimated"},
+    {"MASS", "850 (+90/-80) million Suns", "gas dynamics of a nuclear disk", "measured"},
+    {"INCLINATION", "72 deg", "disk inclination", "estimated"},
+    {"JETS", "observed", "", "unverified"},
+};
+static const char *const e_m84_r[] = {
+    "Walsh et al. 2010, ApJ; doi:10.1088/0004-637X/721/1/762",
+    "McConnell et al. 2012, ApJ; doi:10.1088/0004-637X/764/2/184",
+};
 static const bhe_field e_m87_star_f[] = {
     {"DISTANCE", "16.80 (+0.80/-0.70) Mpc", "distance adopted by the EHT (not measured by it)", "estimated"},
-    {"MASS", "6.50 +/- 0.73 billion Msun", "EHT crescent diameter, calibrated against GRMHD simulations, combined with distance; interval: unstated; quadrature sum of 0.2e9 (stat) and 0.7e9 (sys)", "measured"},
+    {"MASS", "6.50 +/- 0.73 billion Suns", "EHT crescent diameter, calibrated against GRMHD simulations, combined with distance; interval: unstated; quadrature sum of 0.2e9 (stat) and 0.7e9 (sys)", "measured"},
     {"JETS", "observed", "Relativistic jet; jet kinematics studied on 100-1000 Schwarzschild radii scales.", "unverified"},
     {"OBSERVED EMISSION", "Compact radio emission around the shadow", "", "measured"},
     {"EMISSION EPOCH", "2017 EHT campaign", "", "measured"},
@@ -917,7 +1096,7 @@ static const char *const e_m87_star_n[] = {
 };
 static const bhe_field e_maxi_j1305_f[] = {
     {"DISTANCE", "7.5 (+1.8/-1.4) kpc", "estimate from the companion properties (Mata Sanchez et al. 2021)", "estimated"},
-    {"MASS", "8.9 (+1.6/-1.0) Msun", "donor radial velocities (K2=554 +/- 8 km/s, f(M)=6.9 +/- 0.3 Msun) plus ellipsoidal light-curve modeling; interval: unstated", "measured"},
+    {"MASS", "8.9 (+1.6/-1.0) Suns", "donor radial velocities (K2=554 +/- 8 km/s, f(M)=6.9 +/- 0.3 Msun) plus ellipsoidal light-curve modeling; interval: unstated", "measured"},
     {"INCLINATION", "72.0 (+5.0/-8.0) deg", "orbital (light-curve modeling; allowed range 60-82 deg)", "estimated"},
 };
 static const char *const e_maxi_j1305_r[] = {
@@ -935,7 +1114,7 @@ static const char *const e_maxi_j1659_r[] = {
 };
 static const bhe_field e_maxi_j1820_f[] = {
     {"DISTANCE", "2.96 +/- 0.33 kpc", "VLBI radio parallax 0.348 +/- 0.033 mas", "measured"},
-    {"MASS", "8.48 (+0.79/-0.72) Msun (jet-aligned orbit)", "dynamical; 8.48 holds only if the orbit is aligned with the 63 +/- 3 deg jet; 95% range 5.73-8.34 for i = 66-81 deg; interval: 1sigma", "estimated"},
+    {"MASS", "8.48 (+0.79/-0.72) Suns (jet-aligned orbit)", "dynamical; 8.48 holds only if the orbit is aligned with the 63 +/- 3 deg jet; 95% range 5.73-8.34 for i = 66-81 deg; interval: 1sigma", "estimated"},
     {"INCLINATION", "63.0 +/- 3.0 deg", "jet (orbital inclination 66-81 deg from donor/disc constraints)", "estimated"},
     {"LUMINOSITY", "transient low-mass X-ray binary; about 0.15 of the Eddington rate", "15 +/- 3% of Eddington at the 2018 outburst peak for d = 2.96 kpc (Atri 2020).", "estimated"},
     {"JETS", "observed", "Radio jet with inclination 63 +/- 3 deg and speed 0.89 +/- 0.09 c per Atri et al. 2020.", "unverified"},
@@ -955,7 +1134,7 @@ static const char *const e_maxi_j1820_n[] = {
 };
 static const bhe_field e_mrk_421_f[] = {
     {"REDSHIFT", "z = 0.031", "", "measured"},
-    {"MASS", "340 million Msun", "host-galaxy stellar velocity dispersion (sigma = 236 km/s) with the M-sigma relation; bulge-luminosity method gives log M = 8.69; interval: unstated", "estimated"},
+    {"MASS", "340 million Suns", "host-galaxy stellar velocity dispersion (sigma = 236 km/s) with the M-sigma relation; bulge-luminosity method gives log M = 8.69; interval: unstated", "estimated"},
     {"JETS", "observed", "BL Lac object with a jet pointed near the line of sight (TeV source)", "unverified"},
 };
 static const char *const e_mrk_421_r[] = {
@@ -973,14 +1152,14 @@ static const char *const e_ms0735_n[] = {
 };
 static const bhe_field e_ngc_1068_f[] = {
     {"DISTANCE", "14.4 Mpc", "distance assumed in the mass model of Lodato & Bertin (2003)", "unverified"},
-    {"MASS", "8.00 +/- 0.30 million Msun", "maser rotation curve fit with a self-gravitating accretion disk model; interval: unstated (fit error of a disk model)", "estimated"},
+    {"MASS", "8.00 +/- 0.30 million Suns", "maser rotation curve fit with a self-gravitating accretion disk model; interval: unstated (fit error of a disk model)", "estimated"},
 };
 static const char *const e_ngc_1068_r[] = {
     "Lodato et al. 2003, A&A 398 517; doi:10.1051/0004-6361:20021672",
     "Gamez Rosas et al. 2022, Nature 602 403; doi:10.1038/s41586-021-04311-7",
 };
 static const bhe_field e_ngc_1275_f[] = {
-    {"MASS", "800 (+700/-200) million Msun", "modeling of H2 disk kinematics (NIFS) assuming inclination 45 +/- 10 deg and Keplerian rotation; interval: unstated", "estimated"},
+    {"MASS", "800 (+700/-200) million Suns", "modeling of H2 disk kinematics (NIFS) assuming inclination 45 +/- 10 deg and Keplerian rotation; interval: unstated", "estimated"},
     {"INCLINATION", "45 +/- 10 deg", "disk (assumed)", "estimated"},
     {"JETS", "observed", "Edge-brightened jet resolved with RadioAstron space VLBI from about 100 gravitational radii.", "unverified"},
 };
@@ -995,9 +1174,44 @@ static const char *const e_ngc_1277_r[] = {
     "Walsh et al. 2016, ApJ 817 2; doi:10.3847/0004-637X/817/1/2",
     "Graham et al. 2016, ApJ 819 43; doi:10.3847/0004-637X/819/1/43",
 };
+static const bhe_field e_ngc_1600_f[] = {
+    {"DISTANCE", "64 Mpc", "as stated in the cited paper", "estimated"},
+    {"MASS", "17.0 +/- 1.5 billion Suns", "stellar dynamics (orbit-superposition models), measured", "measured"},
+    {"DISCOVERY", "2016", "stellar orbit modeling", "unverified"},
+};
+static const char *const e_ngc_1600_r[] = {
+    "Thomas et al. 2016, Nature; doi:10.1038/nature17197",
+};
+static const bhe_field e_ngc_3115_f[] = {
+    {"DISTANCE", "9.5 Mpc", "as stated in the cited paper", "estimated"},
+    {"MASS", "890 (+510/-270) million Suns", "stellar dynamics (an X-ray Bondi-radius estimate of 2e9 is higher)", "measured"},
+};
+static const char *const e_ngc_3115_r[] = {
+    "McConnell et al. 2012, ApJ; doi:10.1088/0004-637X/764/2/184",
+    "Wong et al. 2011, ApJL; doi:10.1088/2041-8205/736/1/L23",
+    "Wong et al. 2013, ApJ; doi:10.1088/0004-637X/780/1/9",
+};
+static const bhe_field e_ngc_3201_bh1_f[] = {
+    {"DISTANCE", "4.8 kpc", "as stated in the cited paper", "estimated"},
+    {"MASS", "> 4.53 Suns", "minimum mass from the companion's orbit", "measured"},
+    {"DISCOVERY", "2018", "multi-epoch MUSE spectroscopy", "unverified"},
+};
+static const char *const e_ngc_3201_bh1_r[] = {
+    "Giesers et al. 2018, MNRAS Letters; doi:10.1093/mnrasl/slx203",
+    "Giesers et al. 2019, A&A; doi:10.1051/0004-6361/201936203",
+};
+static const bhe_field e_ngc_3201_bh2_f[] = {
+    {"DISTANCE", "4.8 kpc", "as stated in the cited paper", "estimated"},
+    {"MASS", "> 7.68 Suns", "minimum mass from the companion's orbit", "unverified"},
+    {"DISCOVERY", "2019", "multi-epoch MUSE spectroscopy", "unverified"},
+};
+static const char *const e_ngc_3201_bh2_r[] = {
+    "Giesers et al. 2019, A&A; doi:10.1051/0004-6361/201936203",
+    "Giesers et al. 2018, MNRAS Letters; doi:10.1093/mnrasl/slx203",
+};
 static const bhe_field e_ngc_3842_f[] = {
     {"DISTANCE", "98 Mpc", "distance adopted by McConnell et al. (98 Mpc)", "measured"},
-    {"MASS", "9.7 (+3.0/-2.6) billion Msun", "orbit-superposition stellar dynamical modeling of integral-field spectroscopy; interval: unstated", "measured"},
+    {"MASS", "9.7 (+3.0/-2.6) billion Suns", "orbit-superposition stellar dynamical modeling of integral-field spectroscopy; interval: unstated", "measured"},
 };
 static const char *const e_ngc_3842_r[] = {
     "McConnell et al. 2011, Nature 480 215; doi:10.1038/nature10636",
@@ -1005,7 +1219,7 @@ static const char *const e_ngc_3842_r[] = {
 };
 static const bhe_field e_ngc_4151_f[] = {
     {"DISTANCE", "15.80 +/- 0.40 Mpc", "Cepheids", "measured"},
-    {"MASS", "38 +/- 12 million Msun", "Onken et al. 2014 stellar dynamics. Roberts et al. 2021 obtain 2.5-30 million Msun for moderate central cusps.; interval: 1sigma", "measured"},
+    {"MASS", "38 +/- 12 million Suns", "Onken et al. 2014 stellar dynamics. Roberts et al. 2021 obtain 2.5-30 million Msun for moderate central cusps.; interval: 1sigma", "measured"},
 };
 static const char *const e_ngc_4151_r[] = {
     "Onken et al. 2014, ApJ 791 37; doi:10.1088/0004-637X/791/1/37",
@@ -1017,7 +1231,7 @@ static const char *const e_ngc_4151_n[] = {
 };
 static const bhe_field e_ngc_4258_f[] = {
     {"DISTANCE", "7.576 +/- 0.082 Mpc", "geometric water-maser disk model; +/-82 kpc is statistical, plus 76 kpc systematic", "measured"},
-    {"MASS", "40.00 +/- 0.90 million Msun", "Keplerian rotation of the sub-parsec water-maser disk (VLBI), scaled to the adopted distance; interval: unstated", "measured"},
+    {"MASS", "40.00 +/- 0.90 million Suns", "Keplerian rotation of the sub-parsec water-maser disk (VLBI), scaled to the adopted distance; interval: unstated", "measured"},
     {"LUMINOSITY", "Seyfert 1.9/LINER nucleus", "", "unverified"},
 };
 static const char *const e_ngc_4258_r[] = {
@@ -1025,22 +1239,49 @@ static const char *const e_ngc_4258_r[] = {
     "Reid et al. 2019, ApJ Letters 886, L27; doi:10.3847/2041-8213/ab552d",
 };
 static const bhe_field e_ngc_4261_f[] = {
-    {"MASS", "1.67 (+0.40/-0.26) billion Msun", "thin-disk dynamical modeling of ALMA CO(2-1) and CO(3-2) data cubes; interval: stat 1sigma combined in quadrature with systematic", "measured"},
+    {"MASS", "1.67 (+0.40/-0.26) billion Suns", "thin-disk dynamical modeling of ALMA CO(2-1) and CO(3-2) data cubes; interval: stat 1sigma combined in quadrature with systematic", "measured"},
     {"JETS", "observed", "Symmetric two-sided radio jets, seen from parsec to kiloparsec scales.", "unverified"},
 };
 static const char *const e_ngc_4261_r[] = {
     "Boizelle et al. 2021, ApJ 908, 19; doi:10.3847/1538-4357/abd24d",
 };
+static const bhe_field e_ngc_4395_f[] = {
+    {"DISTANCE", "4.4 Mpc", "as stated in the cited paper", "estimated"},
+    {"MASS", "9100 to 400000 Suns", "reverberation and gas dynamics give very different masses", "contested"},
+};
+static const char *const e_ngc_4395_r[] = {
+    "Woo et al. 2019, Nature Astronomy; doi:10.1038/s41550-019-0790-3",
+    "Peterson et al. 2005, ApJ; doi:10.1086/444494",
+    "Brok et al. 2015, ApJ; doi:10.1088/0004-637X/809/1/101",
+};
+static const bhe_field e_ngc_4649_f[] = {
+    {"DISTANCE", "16.5 Mpc", "as stated in the cited paper", "estimated"},
+    {"MASS", "4.7 (+1.1/-1.0) billion Suns", "stellar and globular cluster orbit models", "measured"},
+};
+static const char *const e_ngc_4649_r[] = {
+    "Shen et al. 2009, ApJ; doi:10.1088/0004-637X/711/1/484",
+    "McConnell et al. 2012, ApJ; doi:10.1088/0004-637X/764/2/184",
+};
 static const bhe_field e_ngc_4889_f[] = {
     {"DISTANCE", "103 Mpc", "co-moving distance from Coma cluster systemic velocity, H0 = 70 km/s/Mpc (103.2 Mpc in the 2012 paper)", "estimated"},
-    {"MASS", "21 +/- 16 billion Msun", "stellar kinematics with orbit-superposition models; interval: 68%", "measured"},
+    {"MASS", "21 +/- 16 billion Suns", "stellar kinematics with orbit-superposition models; interval: 68%", "measured"},
 };
 static const char *const e_ngc_4889_r[] = {
     "McConnell et al. 2011, Nature 480 215; doi:10.1038/nature10636",
     "McConnell et al. 2012, ApJ 756 179; doi:10.1088/0004-637X/756/2/179",
 };
+static const bhe_field e_ngc_6166_f[] = {
+    {"DISTANCE", "130.8 Mpc", "as stated in the cited paper", "estimated"},
+    {"MASS", "1 to 10 billion Suns", "published estimates differ by about ten times (stellar model; velocity-dispersion relation)", "contested"},
+    {"JETS", "observed", "", "unverified"},
+};
+static const char *const e_ngc_6166_r[] = {
+    "Matteo et al. 2000, ApJ; doi:10.1086/319489",
+    "Bender et al. 2014, ApJ; doi:10.1088/0004-637X/807/1/56",
+    "Khonji et al. 2024, arXiv preprint; arXiv:2408.12537",
+};
 static const bhe_field e_ngc_6240_f[] = {
-    {"MASS", "870 million to 2 billion Msun (southern nucleus)", "Model-dependent stellar kinematics of the southern nucleus (Medling et al. 2011)", "estimated"},
+    {"MASS", "870 million to 2 billion Suns (southern nucleus)", "Model-dependent stellar kinematics of the southern nucleus (Medling et al. 2011)", "estimated"},
     {"DISCOVERY", "2003", "two hard X-ray nuclei resolved with Chandra", "unverified"},
 };
 static const char *const e_ngc_6240_r[] = {
@@ -1049,7 +1290,7 @@ static const char *const e_ngc_6240_r[] = {
     "Medling et al. 2011, ApJ 743 32; doi:10.1088/0004-637X/743/1/32",
 };
 static const bhe_field e_ngc205_imbh_f[] = {
-    {"MASS", "6800 (+95600/-6700) Msun", "Jeans models with HST/STIS and adaptive-optics kinematics; interval: 3sigma", "estimated"},
+    {"MASS", "6800 (+95600/-6700) Suns", "Jeans models with HST/STIS and adaptive-optics kinematics; interval: 3sigma", "estimated"},
 };
 static const char *const e_ngc205_imbh_r[] = {
     "Nguyen et al. 2019, ApJ 872 104; doi:10.3847/1538-4357/aafe7a",
@@ -1059,7 +1300,7 @@ static const char *const e_ngc205_imbh_n[] = {
     "2005 Earlier stellar-kinematic data only gave upper limit 2.2e4 Msun (1 sigma)",
 };
 static const bhe_field e_ngc300_x1_f[] = {
-    {"MASS", "17.0 +/- 4.0 Msun", "dynamical, assuming the C IV 1550 emission line follows a sinusoidal orbit with K = 250 km/s (Binder et al. 2021); interval: unstated (quoted +/-)", "estimated"},
+    {"MASS", "17.0 +/- 4.0 Suns", "dynamical, assuming the C IV 1550 emission line follows a sinusoidal orbit with K = 250 km/s (Binder et al. 2021); interval: unstated (quoted +/-)", "estimated"},
     {"INCLINATION", "60 to 75 deg", "orbital; range only (X-ray eclipse, Binder 2021)", "estimated"},
     {"LUMINOSITY", "wind-fed Wolf-Rayet + BH X-ray binary", "Orbital period 32.7921 +/- 0.0003 hr.", "unverified"},
     {"JETS", "not known", "", "unverified"},
@@ -1074,7 +1315,7 @@ static const char *const e_ngc300_x1_n[] = {
 };
 static const bhe_field e_ogle_2011_blg_0462_f[] = {
     {"DISTANCE", "1.52 +/- 0.15 kpc", "microlensing parallax plus HST astrometry (Sahu et al. 2025)", "measured"},
-    {"MASS", "7.15 +/- 0.83 Msun", "HST astrometric deflection plus ground-based light curve, 11 yr HST baseline; interval: unstated (quoted as +/-)", "estimated"},
+    {"MASS", "7.15 +/- 0.83 Suns", "HST astrometric deflection plus ground-based light curve, 11 yr HST baseline; interval: unstated (quoted as +/-)", "estimated"},
     {"LUMINOSITY", "isolated, non-accreting", "No lens light detected; no binary companion found.", "unverified"},
     {"JETS", "none observed", "Isolated, no accretion flow.", "unverified"},
     {"DISCOVERY", "2022", "astrometric plus photometric gravitational microlensing (event in 2011; HST astrometry over years)", "measured"},
@@ -1093,7 +1334,7 @@ static const char *const e_ogle_2011_blg_0462_n[] = {
     "2025 Updated HST astrometry: 7.15 +/- 0.83 Msun, BH nature confirmed",
 };
 static const bhe_field e_oj_287_f[] = {
-    {"MASS", "18.3480 +/- 0.0079 billion Msun", "fit of precessing binary impact-flare model to outburst timings; primary mass; interval: unstated (formal error inside the binary model)", "estimated"},
+    {"MASS", "18.3480 +/- 0.0079 billion Suns (primary)", "fit of precessing binary impact-flare model to outburst timings; primary mass; interval: unstated (formal error inside the binary model)", "estimated"},
     {"SPIN", "a/M = 0.3810 +/- 0.0040", "same binary model, primary spin", "estimated"},
 };
 static const char *const e_oj_287_r[] = {
@@ -1107,7 +1348,7 @@ static const char *const e_oj_287_n[] = {
 };
 static const bhe_field e_omega_cen_imbh_f[] = {
     {"DISTANCE", "5.430 +/- 0.050 kpc", "adopted cluster distance (as used in Haeberle et al., citing Baumgardt & Vasiliev)", "measured"},
-    {"MASS", "> 8200 Msun", "seven fast stars within 3 arcsec exceeding cluster escape speed; N-body-based models give 4.7+/-1.0e4 for one assumed center; interval: firm lower limit from velocities", "estimated"},
+    {"MASS", "> 8200 Suns", "seven fast stars within 3 arcsec exceeding cluster escape speed; N-body-based models give 4.7+/-1.0e4 for one assumed center; interval: firm lower limit from velocities", "estimated"},
 };
 static const char *const e_omega_cen_imbh_r[] = {
     "Haeberle et al. 2024, Nature 631 285; doi:10.1038/s41586-024-07511-z",
@@ -1146,7 +1387,7 @@ static const char *const e_phoenix_a_r[] = {
 };
 static const bhe_field e_poniuaena_f[] = {
     {"REDSHIFT", "z = 7.5149 +/- 0.0004", "", "measured"},
-    {"MASS", "1.50 +/- 0.20 billion Msun", "single-epoch virial estimate from the Mg II line; interval: unstated", "estimated"},
+    {"MASS", "1.50 +/- 0.20 billion Suns", "single-epoch virial estimate from the Mg II line; interval: unstated", "estimated"},
     {"LUMINOSITY", "luminous reionization-era quasar; about 1.1 of the Eddington rate", "Lbol = (1.9 +/- 0.1) x 1e47 erg/s; Lbol/LEdd = 1.1 +/- 0.2", "estimated"},
     {"JETS", "none observed", "No jet reported. Gas flows out of the nucleus at up to about 2,100 km/s.", "unverified"},
     {"DISCOVERY", "2020", "reionization-era quasar survey with near-infrared spectroscopy", "unverified"},
@@ -1154,9 +1395,18 @@ static const bhe_field e_poniuaena_f[] = {
 static const char *const e_poniuaena_r[] = {
     "Yang et al. 2020, ApJ Letters 897, L14; doi:10.3847/2041-8213/ab9c26",
 };
+static const bhe_field e_ps1_10jh_f[] = {
+    {"DISTANCE", "816 Mpc", "as stated in the cited paper", "estimated"},
+    {"REDSHIFT", "z = 0.1696", "", "measured"},
+    {"MASS", "1.90 +/- 0.10 million Suns", "light curve fit, scaled by the disrupted star's mass and radius", "estimated"},
+    {"DISCOVERY", "2010", "Pan-STARRS survey", "unverified"},
+};
+static const char *const e_ps1_10jh_r[] = {
+    "Gezari et al. 2012, Nature; doi:10.1038/nature10990",
+};
 static const bhe_field e_s5_0014_81_f[] = {
     {"REDSHIFT", "z = 3.366", "", "measured"},
-    {"MASS", "7.50 (+2.50/-0.50) billion Msun", "accretion-disk SED fit, model-dependent; the authors say to take it as an indication, not a best fit; interval: confidence range 7e9-1e10 (not a statistical interval)", "estimated"},
+    {"MASS", "7.50 (+2.50/-0.50) billion Suns", "accretion-disk SED fit, model-dependent; the authors say to take it as an indication, not a best fit; interval: confidence range 7e9-1e10 (not a statistical interval)", "estimated"},
     {"LUMINOSITY", "flat-spectrum radio quasar (blazar); about 0.85 of the Eddington rate", "Disk luminosity 8.3e47 erg/s from the revised SED fit; the 2009 value was 40% Eddington.", "unverified"},
 };
 static const char *const e_s5_0014_81_r[] = {
@@ -1165,7 +1415,7 @@ static const char *const e_s5_0014_81_r[] = {
 };
 static const bhe_field e_sdss_j1201_30_f[] = {
     {"REDSHIFT", "z = 0.146", "", "measured"},
-    {"MASS", "10 million Msun (primary)", "binary TDE-light-curve model: primary 1e7 Msun, mass ratio 0.08 (model-dependent, one of two solutions)", "estimated"},
+    {"MASS", "10 million Suns (primary)", "binary TDE-light-curve model: primary 1e7 Msun, mass ratio 0.08 (model-dependent, one of two solutions)", "estimated"},
     {"DISCOVERY", "2010", "XMM-Newton slew X-ray flare (June 2010)", "unverified"},
 };
 static const char *const e_sdss_j1201_30_r[] = {
@@ -1192,7 +1442,7 @@ static const char *const e_sdss_j1502_1115_n[] = {
 };
 static const bhe_field e_sgr_a_star_f[] = {
     {"DISTANCE", "8.2770 +/- 0.0090 kpc", "stellar-orbit fit (R0), statistical error only; the paper cites systematics of about 30 pc", "measured"},
-    {"MASS", "4.297 +/- 0.012 million Msun", "fit of stellar orbits (S2, S29, S38, S55 and others) with a single central point mass; interval: unstated (statistical errors)", "measured"},
+    {"MASS", "4.297 +/- 0.012 million Suns", "fit of stellar orbits (S2, S29, S38, S55 and others) with a single central point mass; interval: unstated (statistical errors)", "measured"},
     {"LUMINOSITY", "quiescent, low-luminosity accretion", "", "unverified"},
     {"OBSERVED EMISSION", "Variable horizon-scale radio emission", "", "measured"},
     {"EMISSION EPOCH", "2017 EHT campaign", "", "measured"},
@@ -1208,7 +1458,7 @@ static const char *const e_sgr_a_star_n[] = {
 };
 static const bhe_field e_smss_j2157_f[] = {
     {"REDSHIFT", "z = 4.692", "", "measured"},
-    {"MASS", "34.0 +/- 6.0 billion Msun", "single-epoch virial, Mg II FWHM, near-infrared spectrum; interval: unstated", "estimated"},
+    {"MASS", "34.0 +/- 6.0 billion Suns", "single-epoch virial, Mg II FWHM, near-infrared spectrum; interval: unstated", "estimated"},
     {"LUMINOSITY", "most luminous known quasar at publication; about 0.4 of the Eddington rate", "L(3000A) = 4.7e47 erg/s; Lbol ~1.6e48 erg/s", "measured"},
     {"JETS", "none observed", "Not detected in the NVSS and SUMSS radio surveys, radio loudness R below 2. No jet reported.", "unverified"},
 };
@@ -1229,13 +1479,25 @@ static const char *const e_sn_1997d_n[] = {
 };
 static const bhe_field e_ss_433_f[] = {
     {"DISTANCE", "5.50 +/- 0.20 kpc", "kinematic: radio jet speed from light-travel-time asymmetry combined with the precession geometry", "measured"},
-    {"MASS", "4.30 +/- 0.80 Msun", "donor radial velocities (Hillwig & Gies 2008); a 2025 review argues for a black hole above 8 solar masses from orbital period evolution; interval: 1sigma", "unverified"},
+    {"MASS", "4.30 +/- 0.80 Suns", "donor radial velocities (Hillwig & Gies 2008); a 2025 review argues for a black hole above 8 solar masses from orbital period evolution; interval: 1sigma", "unverified"},
     {"JETS", "observed", "Twin precessing jets with speeds 0.24c to 0.28c and a precession period of about 162.3 days.", "unverified"},
 };
 static const char *const e_ss_433_r[] = {
     "Blundell K. M. et al. 2004, ApJ 616 L159; doi:10.1086/426542",
     "Hillwig T. C. et al. 2008, ApJ 676 L37; doi:10.1086/587140",
     "Cherepashchuk A. M. et al. 2025, Phys. Usp. 68 1042; doi:10.3367/UFNe.2025.05.039904",
+};
+static const bhe_field e_swift_j1644_f[] = {
+    {"REDSHIFT", "z = 0.354", "", "measured"},
+    {"MASS", "1 to 10 million Suns", "host galaxy relations and light curve timing", "estimated"},
+    {"JETS", "observed", "", "unverified"},
+    {"DISCOVERY", "2011", "Swift gamma-ray trigger", "unverified"},
+};
+static const char *const e_swift_j1644_r[] = {
+    "Bloom et al. 2011, Science; doi:10.1126/science.1207150",
+    "Burrows et al. 2011, Nature; doi:10.1038/nature10374",
+    "Zauderer et al. 2011, Nature; doi:10.1038/nature10366",
+    "Reis et al. 2012, Science; doi:10.1126/science.1223940",
 };
 static const char *const e_tde_first_context_r[] = {
     "Rees et al. 1988, Nature 333 523; doi:10.1038/333523a0",
@@ -1248,7 +1510,7 @@ static const char *const e_tde_first_context_n[] = {
 };
 static const bhe_field e_ton_618_f[] = {
     {"REDSHIFT", "z = 2.219", "", "measured"},
-    {"MASS", "66.07 billion Msun", "single-epoch virial estimate from H-beta FWHM (best-fit 10527 km/s) and log lambda L(5100) = 47.31; interval: none quoted", "estimated"},
+    {"MASS", "66.07 billion Suns", "single-epoch virial estimate from H-beta FWHM (best-fit 10527 km/s) and log lambda L(5100) = 47.31; interval: none quoted", "estimated"},
     {"LUMINOSITY", "radio-loud quasar", "Radio-loud flag in Shemmer et al. Table 1.", "unverified"},
     {"JETS", "not known", "Radio-loud, so jets are likely, but no image of large jets was found. Any jets drawn here are a model.", "unverified"},
 };
@@ -1268,7 +1530,7 @@ static const char *const e_uhz1_r[] = {
 };
 static const bhe_field e_ulas_j1120_f[] = {
     {"REDSHIFT", "z = 7.085", "", "measured"},
-    {"MASS", "1.52 +/- 0.17 billion Msun", "JWST/MRS broad H-alpha single-epoch virial mass; consistent with earlier Mg II mass; interval: unstated", "estimated"},
+    {"MASS", "1.52 +/- 0.17 billion Suns", "JWST/MRS broad H-alpha single-epoch virial mass; consistent with earlier Mg II mass; interval: unstated", "estimated"},
     {"JETS", "none observed", "Radio-quiet: not detected by the VLA at 1.4 GHz, radio loudness below 0.5 to 4.3. No jet reported.", "unverified"},
     {"DISCOVERY", "2011", "near-infrared (UKIDSS) quasar search", "unverified"},
 };
@@ -1276,9 +1538,17 @@ static const char *const e_ulas_j1120_r[] = {
     "Mortlock et al. 2011, Nature 474 616; doi:10.1038/nature10159",
     "Bosman et al. 2024, Nature Astronomy 8, 1054; doi:10.1038/s41550-024-02273-0",
 };
+static const bhe_field e_ulas_j1342_f[] = {
+    {"REDSHIFT", "z = 7.54", "", "measured"},
+    {"MASS", "780 (+330/-190) million Suns", "single-epoch Mg II virial estimate", "estimated"},
+    {"DISCOVERY", "2017", "spectroscopy of a high-redshift quasar", "unverified"},
+};
+static const char *const e_ulas_j1342_r[] = {
+    "Banados et al. 2017, Nature; doi:10.1038/nature25180",
+};
 static const bhe_field e_v404_cyg_f[] = {
     {"DISTANCE", "2.39 +/- 0.14 kpc", "VLBI parallax 0.418 +/- 0.024 mas", "measured"},
-    {"MASS", "9.00 (+0.20/-0.60) Msun", "NIR ellipsoidal light-curve modeling with disk-light correction (i ~ 67 deg); interval: unstated", "estimated"},
+    {"MASS", "9.00 (+0.20/-0.60) Suns", "NIR ellipsoidal light-curve modeling with disk-light correction (i ~ 67 deg); interval: unstated", "estimated"},
     {"INCLINATION", "67.0 (+3.0/-1.0) deg", "orbital (Khargharia et al. 2010)", "estimated"},
     {"LUMINOSITY", "transient low-mass X-ray binary", "Not super-Eddington during the 1989 outburst (Miller-Jones 2009).", "unverified"},
     {"JETS", "observed", "VLBI during the 2015 outburst showed a jet orientation changing on minute-to-hour timescales, modeled as Lense-Thirring precession of a slim disk.", "unverified"},
@@ -1297,7 +1567,7 @@ static const char *const e_v404_cyg_n[] = {
 };
 static const bhe_field e_v4641_sgr_f[] = {
     {"DISTANCE", "6.20 +/- 0.70 kpc", "updated ellipsoidal-model distance (MacDonald et al. 2014)", "estimated"},
-    {"MASS", "6.40 +/- 0.60 Msun", "ellipsoidal light-curve modeling with rotational broadening V sin i = 100.9 +/- 0.8 km/s; M2 = 2.9 +/- 0.4 Msun; interval: unstated", "measured"},
+    {"MASS", "6.40 +/- 0.60 Suns", "ellipsoidal light-curve modeling with rotational broadening V sin i = 100.9 +/- 0.8 km/s; M2 = 2.9 +/- 0.4 Msun; interval: unstated", "measured"},
     {"INCLINATION", "72.3 +/- 4.1 deg", "orbital", "measured"},
     {"JETS", "observed", "Superluminal radio jet (1999); later reports add a ~35 pc radio structure and X-ray knots along the jet axis, near PeV gamma-ray emission.", "measured"},
 };
@@ -1312,6 +1582,13 @@ static const char *const e_v4641_sgr_n[] = {
     "2026 Large-scale radio bubbles (~35 pc) discovered with MeerKAT",
     "2026 Extended X-ray jet knots found with XMM-Newton",
 };
+static const bhe_field e_vfts_243_f[] = {
+    {"MASS", "10.1 (+2.0/-2.1) Suns", "radial-velocity orbit and primary mass", "measured"},
+    {"DISCOVERY", "2022", "spectroscopic binary survey", "unverified"},
+};
+static const char *const e_vfts_243_r[] = {
+    "Shenar et al. 2022, Nature Astronomy; doi:10.1038/s41550-022-01730-y",
+};
 static const bhe_field e_w49b_f[] = {
     {"DISTANCE", "10 kpc", "kinematic distance from H I absorption and CO association (~10 kpc)", "estimated"},
 };
@@ -1324,7 +1601,7 @@ static const char *const e_w49b_r[] = {
 };
 static const bhe_field e_xte_j1118_f[] = {
     {"DISTANCE", "1.72 +/- 0.10 kpc", "photometric (Gelino 2006 from derived donor parameters); BlackCAT 1.72 +/- 0.1 kpc", "estimated"},
-    {"MASS", "8.53 +/- 0.60 Msun", "ellipsoidal modeling, i = 68 +/- 2 deg (Gelino 2006); later work gives 6.9-8.2 (Khargharia 2013) and 7.1-7.2 (Cherepashchuk 2019); interval: unstated (quoted +/-)", "estimated"},
+    {"MASS", "8.53 +/- 0.60 Suns", "ellipsoidal modeling, i = 68 +/- 2 deg (Gelino 2006); later work gives 6.9-8.2 (Khargharia 2013) and 7.1-7.2 (Cherepashchuk 2019); interval: unstated (quoted +/-)", "estimated"},
     {"INCLINATION", "68.0 +/- 2.0 deg", "orbital (Gelino 2006; other analyses 68-79 deg)", "estimated"},
     {"LUMINOSITY", "transient, quiescent", "", "unverified"},
     {"JETS", "not known", "", "unverified"},
@@ -1337,7 +1614,7 @@ static const char *const e_xte_j1118_r[] = {
 };
 static const bhe_field e_xte_j1550_f[] = {
     {"DISTANCE", "4.38 (+0.58/-0.41) kpc", "donor radius, K-band magnitude and extinction (Orosz et al. 2011)", "measured"},
-    {"MASS", "9.10 +/- 0.61 Msun", "dynamical: optical and near-infrared light curves plus radial velocities; secondary 0.30 +/- 0.07 solar masses; interval: 1sigma", "measured"},
+    {"MASS", "9.10 +/- 0.61 Suns", "dynamical: optical and near-infrared light curves plus radial velocities; secondary 0.30 +/- 0.07 solar masses; interval: 1sigma", "measured"},
     {"SPIN", "a/M = 0.49 (+0.13/-0.20)", "combined continuum fitting and iron-line spin (Steiner et al. 2011); continuum alone 0.34 (90% range -0.11 to 0.71), iron line 0.55 (+0.15/-0.22)", "estimated"},
     {"INCLINATION", "74.7 +/- 3.8 deg", "orbital", "measured"},
     {"JETS", "observed", "Microquasar; jet is estimated to align with the orbital axis (Connors et al. 2019).", "unverified"},
@@ -1349,7 +1626,7 @@ static const char *const e_xte_j1550_r[] = {
 };
 static const bhe_field e_xte_j1650_f[] = {
     {"DISTANCE", "2.6 kpc", "distance adopted by Homan et al. 2006", "estimated"},
-    {"INCLINATION", "50.0 +/- 3.0 deg", "lower limit (R-band amplitude, no disk contribution)", "estimated"},
+    {"INCLINATION", "at least 50.0 +/- 3.0 deg", "lower limit (R-band amplitude, no disk contribution)", "estimated"},
 };
 static const char *const e_xte_j1650_r[] = {
     "Orosz J.A. et al. 2004, ApJ 616, 376; doi:10.1086/424892",
@@ -1358,7 +1635,7 @@ static const char *const e_xte_j1650_r[] = {
 };
 static const bhe_field e_xte_j1859_f[] = {
     {"DISTANCE", "12.5 +/- 1.5 kpc", "as tabulated in BlackCAT (12.5 +/- 1.5 kpc)", "estimated"},
-    {"MASS", "7.8 +/- 1.9 Msun", "donor K2=562 +/- 40 km/s, q=0.07 +/- 0.01, inclination from H-alpha profile correlations; interval: unstated", "estimated"},
+    {"MASS", "7.8 +/- 1.9 Suns", "donor K2=562 +/- 40 km/s, q=0.07 +/- 0.01, inclination from H-alpha profile correlations; interval: unstated", "estimated"},
     {"INCLINATION", "66.6 +/- 4.3 deg", "orbital (empirical H-alpha profile correlation, not ellipsoidal modeling)", "estimated"},
 };
 static const char *const e_xte_j1859_r[] = {
@@ -1369,14 +1646,25 @@ static const char *const e_xte_j1859_r[] = {
 static const bhe_record bhe_records[] = {
     {"1e-1740", "1E 1740.7-2942 is a persistent, hard X-ray source near the Galactic Center, believed to be a black hole in a binary, with a double-sided radio jet. No dynamical mass exists, so it is a candidate.", "The source is a persistent hard X-ray emitter in the Galactic Center region and a double-sided radio jet was reported in 1992 (Mirabel et al.), earning the nickname Great Annihilator. There is no dynamical mass. Stecchini et al. (2020) fitted X-ray reflection and found a disk inclination above about 50 degrees at 3 sigma and a near-maximum spin, and an X-ray-spectrum-based mass estimate of about 5 solar masses, which they call tentative. These are model-dependent and not independent confirmation. Its distance is not well established.", "2026-12-13", e_1e_1740_f, 3, e_1e_1740_r, 2, 0, 0, 12},
     {"3c-273", "3C 273 is the first quasar identified. GRAVITY resolved rotation of its broad-line region and obtained a black hole mass of about 2.6e8 solar masses.", "GRAVITY measured a spatial offset between the red and blue photocenters of the Paschen-alpha line, consistent with a rotating disk-like BLR. A dynamical model gives M = 2.6 +/- 1.1 e8 solar masses and a BLR rotation-axis inclination of 12 +/- 2 degrees (90% interval). The rotation axis aligns with the radio jet. The distance of 550 Mpc is the value quoted in the paper.", "2026-12-13", e_3c_273_f, 4, e_3c_273_r, 1, 0, 0, 8},
+    {"3c-279", "3C 279 is a blazar at redshift 0.536 whose jet points within a few degrees of us. Knots in the jet appear to move many times faster than light.", "Jorstad and colleagues measured apparent speeds up to 17 times light and a viewing angle near 2 degrees. Event Horizon Telescope images suggest the inner jet bends even closer to our line of sight. The black hole mass rests on host galaxy brightness and is uncertain by several times.", "2026-12-27", e_3c_279_f, 4, e_3c_279_r, 3, 0, 0, 8},
+    {"3xmm-j2150", "3XMM J215022.4-055108 is an X-ray outburst from a star cluster far out in a large galaxy. It is best explained by a black hole of 50 to 100 thousand solar masses tearing apart a star.", "Lin and colleagues model the soft X-rays with an accretion disk that cooled as it faded. Hubble resolves the optical counterpart as a star cluster about 27 pc in half-light radius. It lies about 12.5 kpc from the galaxy center.", "2026-12-27", e_3xmm_j2150_f, 4, e_3xmm_j2150_r, 2, 0, 0, 8},
+    {"47-tuc-imbh", "47 Tucanae is a bright globular cluster where a central black hole has been claimed and disputed. A 2017 study suggested about 2300 solar masses; a later one limits it below 578.", "Kiziltan and colleagues used pulsar motions. Della Croce and colleagues fit three-dimensional stellar motions and find a 3 sigma limit of 578. A faint central radio source leaves open a small black hole.", "2026-12-27", e_47_tuc_imbh_f, 3, e_47_tuc_imbh_r, 3, 0, 0, 8},
     {"4c-37-11", "4C+37.11 contains the only resolved double compact radio nucleus at parsec separation, a likely bound supermassive black hole binary. The binary interpretation and orbit are not confirmed.", "Bansal et al. (2017) measured relative motion of the two VLBI cores over 12 years (beta = 0.0054 +/- 0.0003) at a projected separation of 7.3 pc (about 24 light-years). With assumptions about the orbit they inferred a period of about 3e4 years and a total mass near 1.5e10 Msun, and say more observations are needed. Surti et al. (2024) measured stellar kinematics and Jeans anisotropic models giving a total binary mass of 2.8 (+0.8, -0.8) x 1e10 Msun; this gives a range of 2.0-3.6e10. The two mass estimates differ by about a factor of 2. The binary nature is likely but not proven.", "2026-12-13", e_4c_37_11_f, 4, e_4c_37_11_r, 2, e_4c_37_11_n, 1, 8},
     {"4u-1543", "4U 1543-47 is a transient X-ray binary with an A2 V donor and a 26.8 hour orbit. Its 1998 mass range of 2.7 to 7.5 solar masses has been superseded by later work that adopts about 9.4 solar masses and 7.5 kpc.", "Orosz et al. (1998) measured a 1.123 d period and mass function 0.22 +/- 0.02 solar masses, with an inclination of only 20 to 40 degrees, which makes the mass poorly constrained (2.7 to 7.5 solar masses at 3 sigma) and gave a main-sequence distance of 9.1 +/- 1.1 kpc. Later spin papers quote a preferred parameter set of M=9.4 +/- 1 solar masses, D=7.5 +/- 0.5 kpc and i about 36 degrees, attributed to later optical work. Continuum fitting gives a* ~0.75-0.85 (Shafee et al. 2006, with the older parameters) and a* = 0.46 +/- 0.12 (Chen & Wang 2023, 2021 outburst, new parameters), while reflection fitting gives 0.90 (+/-0.05, 90%, Yang et al. 2024), which those authors suggest may be overestimated. The spin therefore depends strongly on the assumed mass, distance and inclination and is contested.", "2026-12-13", e_4u_1543_f, 2, e_4u_1543_r, 4, 0, 0, 0},
     {"a0620-00", "A0620-00 is a transient low-mass X-ray binary with a black hole of about 6.6 solar masses at about 1 kpc. Its only recorded outburst, in 1975-76, reached 50 Crab.", "Cantrell et al. (2010) analyzed about 30 years of photometry, found that disk light is significant even in infrared light curves, and, after modeling it, obtained an inclination of 51 +/- 0.9 degrees, a black hole mass of 6.6 +/- 0.25 solar masses and a distance of 1.06 +/- 0.12 kpc. Earlier inclinations varied widely because of disk contamination. Gou et al. (2010) estimated the spin from one 1975 OSO-8 spectrum as a* = 0.12 +/- 0.19 with a 3 sigma range of -0.59 to 0.49. That spin rests on a single spectrum and on the continuum-fitting model, so it is lower confidence than the mass.", "2026-12-13", e_a0620_00_f, 6, e_a0620_00_r, 2, 0, 0, 0},
+    {"abell-1201-bcg", "The central galaxy of the cluster Abell 1201 lenses a more distant galaxy into an arc close to its core. Lens modeling favors a black hole of about 33 billion solar masses.", "Nightingale and colleagues model Hubble images with a point mass at the center. The quoted value is 3.27 plus or minus 2.12 times 10 to the 10 solar masses at 3 sigma. One other model fits without a black hole, which the authors argue is not physical.", "2026-12-27", e_abell_1201_bcg_f, 3, e_abell_1201_bcg_r, 1, 0, 0, 8},
+    {"abell-2261-bcg", "The brightest galaxy of Abell 2261 has the largest stellar core found when it was published. A black hole of about 10 billion solar masses is inferred from the core, but none has been detected.", "Postman and colleagues measured a cusp radius of 3.2 kpc. X-ray follow-up found no point source, so any such black hole is barely accreting or has been thrown out of the center. The mass is an extrapolation from core relations.", "2026-12-27", e_abell_2261_bcg_f, 4, e_abell_2261_bcg_r, 2, 0, 0, 8},
     {"ansky", "Ansky is the nucleus of SDSS1335+0728 that brightened in December 2019 and now shows X-ray quasi-periodic eruptions. Its black hole mass is estimated near 1e6 solar masses, and its nature (AGN versus tidal disruption) is debated.", "Hernandez-Garcia et al. (2025) found a 5-year AGN-like optical rise after 2019, and X-ray eruptions from February 2024 with about 4.5-day recurrence and a roughly 25-day super-period; the host is at z = 0.024. They state the activation of a roughly 1e6 Msun black hole, estimated from the galaxy stellar mass; that is a scaling relation with large scatter, not a direct measurement. NICER data in 2025 show recurrence about 10 days and four times higher energy (Hernandez-Garcia et al. 2025b). Zhu et al. (2025) propose, from a featureless UV spectrum with power-law index -2.6, that Ansky is a slowly evolving tidal disruption event rather than an AGN. Interpretation remains open.", "2026-12-13", e_ansky_f, 3, e_ansky_r, 3, e_ansky_n, 3, 8},
     {"apm-08279", "APM 08279+5255 is a lensed broad-absorption-line quasar at z = 3.911. A reverberation lag of about 900 rest-frame days implies a black hole near 10 billion solar masses.", "Saturni et al. (2016) combined 138 photometric points and 30 spectra over 16 years and measured a lag of about 900 rest-frame days for both Si IV and C IV emission, consistent with an extension of the size-luminosity relation to about 1e48 erg/s. This implies a black hole mass of 1e10 Msun with no stated uncertainty. The lag is longer than in lower-luminosity quasars and depends on the lens magnification, which sets the intrinsic luminosity; they infer magnification below about 8. Earlier models had magnification from about 4 to about 100.", "2026-12-13", e_apm_08279_f, 4, e_apm_08279_r, 1, 0, 0, 8},
+    {"asassn-14li", "ASASSN-14li is a star torn apart in the center of a galaxy 90 Mpc away. It glowed in ultraviolet and soft X-rays, drove gas outward and produced radio emission.", "Miller and colleagues find a black hole of about 1.9 million solar masses if it does not spin. Pasham and colleagues found a stable 131 second X-ray period that suggests fast spin. Radio data were read as a new jet.", "2026-12-27", e_asassn_14li_f, 5, e_asassn_14li_r, 4, 0, 0, 8},
+    {"at2018hyz", "AT2018hyz is a tidal disruption event at redshift 0.0457 with the first clearly double-peaked emission lines seen in one. A radio outflow started about two years after the star was torn apart.", "Hung and colleagues fit the line shape with a nearly circular accretion disk. Their light curve fit gives about 3.5 million solar masses. Cendes and colleagues find the late outflow moves at about a quarter to more than half light speed.", "2026-12-27", e_at2018hyz_f, 4, e_at2018hyz_r, 2, 0, 0, 8},
+    {"at2019dsg", "AT2019dsg is a tidal disruption event at redshift 0.051 found by the Zwicky Transient Facility. It was linked to a high-energy neutrino detected by IceCube.", "Stein and colleagues estimate a black hole near 30 million solar masses from the host galaxy. Radio data from Cendes and colleagues show an outflow near 0.07 times light speed. That team doubts the neutrino link.", "2026-12-27", e_at2019dsg_f, 5, e_at2019dsg_r, 2, 0, 0, 8},
     {"at2022cmc", "AT2022cmc is a tidal disruption event at redshift 1.19 that launched a relativistic jet pointed toward Earth. The black hole mass is only bounded above, at about 5 x 10^8 solar masses.", "Andreoni et al. 2022 report z = 1.19325 +/- 0.00024 (D_L = 8.444 Gpc) and attribute the afterglow to an SMBH with spin a >~ 0.3, inferred from jet power under a magnetically arrested disk assumption. The mass limit (<5e8 Msun in their summary table, 4.7e8 in the methods) comes from the host-galaxy mass and a bulge-mass relation, not a direct measurement. Pasham et al. 2023 report peak X-ray luminosity of at least 1e48 erg/s and variability on timescales near 1000 s. The ZTF rate implies about 1% of TDEs launch relativistic jets like AT2022cmc if the beaming factor is about 0.01. Hammerstein et al. 2026 find the thermal emission resembles featureless luminous TDEs.", "2026-12-13", e_at2022cmc_f, 8, e_at2022cmc_r, 3, e_at2022cmc_n, 2, 0},
+    {"ceers-1019", "CEERS 1019 is a galaxy at redshift 8.679 with an accreting black hole of about 9 million solar masses. Its host is compact, metal-poor and forming stars quickly.", "Larson and colleagues detect a broad hydrogen beta line in JWST spectra. They estimate accretion near 1.2 times the Eddington limit. The host galaxy is about 3 billion solar masses in stars.", "2026-12-27", e_ceers_1019_f, 3, e_ceers_1019_r, 1, 0, 0, 8},
     {"centaurus-a", "Centaurus A is the nearest large radio galaxy, about 3.8 Mpc away. Both stellar and gas kinematics give a black hole of roughly 55 million solar masses.", "Cappellari et al. (2009) modeled SINFONI stellar kinematics and obtained (5.5 +/- 3.0) e7 solar masses, with errors quoted at 3 sigma, so the 1-sigma range is narrower. Neumayer et al. (2007) found 4.5 (+1.7/-1.0) e7 from the gas disk, also at 3 sigma. The distance is a recommended mean of several methods, 3.8 +/- 0.1 Mpc. The two mass methods agree.", "2026-12-13", e_centaurus_a_f, 4, e_centaurus_a_r, 4, 0, 0, 8},
     {"cid-947", "CID-947 is an X-ray-selected quasar at redshift 3.328, about 2 billion years after the Big Bang. Its black hole is about 7 billion solar masses, roughly a tenth of the stellar mass of its host galaxy.", "Trakhtenbrot et al. 2015 measured M = 6.9 (+0.8/-1.2) x 10^9 Msun from the H-beta line with a calibrated single-epoch virial estimator; errors are 16th and 84th percentiles from simulations and do not include the usual calibration systematic. They also report M > 3.6 x 10^9 Msun at 99% confidence. The black hole is about one tenth of the host galaxy mass, far above local ratios, which the authors read as faster black hole growth than host growth. A single paper provides this value.", "2026-12-13", e_cid_947_f, 3, e_cid_947_r, 1, 0, 0, 0},
+    {"circinus-nucleus", "The Circinus galaxy has one of the nearest active nuclei seen edge-on. Radio masers trace a thin warped disk around about 1.7 million solar masses.", "Greenhill and colleagues map the masers from 0.11 to about 0.4 pc. The disk is warped and nearly edge-on, and masers also trace a wide outflow. A dust model adds a thin disk and a polar cone of dust.", "2026-12-27", e_circinus_nucleus_f, 2, e_circinus_nucleus_r, 3, 0, 0, 8},
+    {"cosmic-horseshoe", "The Cosmic Horseshoe is a gravitational lens in which a massive galaxy bends a distant galaxy into a near-complete ring. Lens and stellar modeling give a central black hole of about 36 billion solar masses.", "Melo-Carneiro and colleagues model the radial arc together with stellar kinematics. They report log mass 10.56 with a further 0.12 dex systematic uncertainty. The result is a 5 sigma preference for a black hole.", "2026-12-27", e_cosmic_horseshoe_f, 3, e_cosmic_horseshoe_r, 1, 0, 0, 8},
     {"cxou-j132527", "CXOU J132527.6-430023 is a bright X-ray transient seen by Chandra in 2007 in the dust lanes of Centaurus A. Its nature is unresolved: it is either a black hole binary or a rare neutron star binary at over 1e38 erg/s.", "Burke et al. (2012) report a rise of more than 100 times in X-ray flux to an unabsorbed 1 to 2e38 erg/s, then a return to quiescence, over five Chandra observations in 2007. No optical or radio counterpart was found, though the dust lanes allow an obscured companion. Spectral fits of an absorbed power law gave unphysical indices, while a disk blackbody gave parameters typical of a ~10 solar mass black hole in the thermal-dominant state. The authors say the flux increase lends weight to a black hole, but a neutron star above 1e38 erg/s cannot be excluded.", "2026-12-13", e_cxou_j132527_f, 2, e_cxou_j132527_r, 1, 0, 0, 0},
     {"cyg-x1", "Cygnus X-1 is a persistent, wind-fed high-mass X-ray binary containing a black hole of 21.2 +/- 2.2 solar masses and an O supergiant, at 2.22 kpc. It was the first well-established black hole candidate, identified in 1972.", "The 2021 radio parallax gave 2.22 +0.18/-0.17 kpc, and refitting the optical light curve and radial velocities with that distance gave a black hole mass of 21.2 +/- 2.2 solar masses, replacing the older 14.8 value that assumed a smaller distance. The spin is the contested part. Continuum fitting with the updated mass, inclination and distance gives a* > 0.9985 at 3 sigma, but that assumes the spin axis is aligned with the orbit and the authors note possible systematics. Reflection-model fits to recent XRISM, NICER and NuSTAR data give a near-maximal spin with a simple model and a low spin (a* = 0, +0.17) with a Comptonization-based model, and a 2023 reanalysis concluded the spin is highly model dependent. Any spin drawn here is therefore illustrative.", "2026-12-13", e_cyg_x1_f, 4, e_cyg_x1_r, 5, 0, 0, 8},
     {"cyg-x3", "Cygnus X-3 is an X-ray binary in which a compact object is wind-fed by a Wolf-Rayet star. Whether the compact object is a black hole or a neutron star is not settled.", "Zdziarski, Mikolajewska and Belczynski (2013) combined a mass-loss relation for WN Wolf-Rayet stars with infrared and X-ray data and the period derivative to find compact-object and Wolf-Rayet masses of 2.4 +2.1/-1.1 and 10.3 +3.9/-2.8 solar masses. Their solution allows a neutron star, or a black hole only of low mass, and they favor a black hole from the radio, infrared and X-ray properties. No dynamical mass exists because the Wolf-Rayet wind hides the stellar spectrum. Reid and Miller-Jones (2023) measured a VLBA parallax distance of 9.67 +0.53/-0.48 kpc. It may be a black hole or a neutron star.", "2026-12-13", e_cyg_x3_f, 3, e_cyg_x3_r, 2, 0, 0, 4},
@@ -1401,7 +1689,7 @@ static const bhe_record bhe_records[] = {
     {"gaia-bh24", "Gaia BH24 is a Gaia DR4 'solid' (high-confidence) dormant black hole candidate with a mass of 9.16 Msun in a 2117 d orbit. The mass follows from the orbit and an assumed luminous-star mass; the black hole is not independently confirmed.", "Gaia DR4 NSS solution type O (Orbital (astrometric)); P = 2117 d, e = 0.76 +/- 0.01, bias-corrected parallax 0.664 +/- 0.026 mas. The paper derives the unseen companion mass from the astrometric mass function (Halbwachs et al. 2023, Eq. 15) combined with the luminous star mass (0.86 (+0.07/-0.07) Msun), propagating uncertainties by Monte Carlo; the interval level is not stated. The distance shown is 1/parallax from the bias-corrected parallax. The paper lists the system among 26 'solid' (high-confidence) black hole candidates and states that the systems are treated as candidates; independent reanalysis of the epoch data is encouraged. Companion is dark (no accretion): spin is not measured.", "2026-12-13", e_gaia_bh24_f, 3, e_gaia_bh24_r, 1, 0, 0, 0},
     {"gaia-bh25", "Gaia BH25 is a Gaia DR4 'solid' (high-confidence) dormant black hole candidate with a mass of 7.37 Msun in a 1397 d orbit. The mass follows from the orbit and an assumed luminous-star mass; the black hole is not independently confirmed.", "Gaia DR4 NSS solution type O (Orbital (astrometric)); P = 1397 d, e = 0.32 +/- 0.02, bias-corrected parallax 0.689 +/- 0.019 mas. The paper derives the unseen companion mass from the astrometric mass function (Halbwachs et al. 2023, Eq. 15) combined with the luminous star mass (0.92 (+0.34/-0.08) Msun), propagating uncertainties by Monte Carlo; the interval level is not stated. The distance shown is 1/parallax from the bias-corrected parallax. The paper lists the system among 26 'solid' (high-confidence) black hole candidates and states that the systems are treated as candidates; independent reanalysis of the epoch data is encouraged. Companion is dark (no accretion): spin is not measured.", "2026-12-13", e_gaia_bh25_f, 3, e_gaia_bh25_r, 1, 0, 0, 0},
     {"gaia-bh26", "Gaia BH26 is a Gaia DR4 'solid' (high-confidence) dormant black hole candidate with a mass of 8.13 Msun in a 1984.4 d orbit. The mass follows from the orbit and an assumed luminous-star mass; the black hole is not independently confirmed.", "Gaia DR4 NSS solution type A (AstroSpectroSB1 (joint astrometric + RV)); P = 1984.4 d, e = 0.340 +/- 0.003, bias-corrected parallax 3.387 +/- 0.014 mas. The paper derives the unseen companion mass from the astrometric mass function (Halbwachs et al. 2023, Eq. 15) combined with the luminous star mass (0.83 (+0.02/-0.02) Msun), propagating uncertainties by Monte Carlo; the interval level is not stated. The distance shown is 1/parallax from the bias-corrected parallax. The paper lists the system among 26 'solid' (high-confidence) black hole candidates and states that the systems are treated as candidates; independent reanalysis of the epoch data is encouraged. Companion is dark (no accretion): spin is not measured. Nearby (about 295 pc); AstroSpectroSB1 (combined astrometric+RV) solution.", "2026-12-13", e_gaia_bh26_f, 3, e_gaia_bh26_r, 1, 0, 0, 0},
-    {"gaia-bh27", "Gaia BH27 is a dormant black hole candidate with a magnetic white dwarf. An independent, unreviewed reanalysis estimates about 9 solar masses at 130 pc.", "The discovery fit combined astrometry with timing of a carbon-atmosphere white dwarf and estimated 8.9 +/- 0.3 solar masses on a 16.3-year orbit. The discovery preprint was temporarily withdrawn pending consultation with collaborators. The unreviewed public-data reanalysis estimates 9.19 +0.53/-0.49 solar masses and 130.4 +/- 1.1 pc. Its fit without timing gives a three-sigma lower limit of 6.3 solar masses.", "2026-12-13", e_gaia_bh27_f, 2, e_gaia_bh27_r, 2, 0, 0, 5},
+    {"gaia-bh27", "Gaia BH27 is a dormant black hole candidate with a magnetic white dwarf. Its discovery preprint, not yet peer reviewed, puts it at about 9 solar masses and 129 pc.", "The discovery fit combined astrometry with timing of a carbon-atmosphere white dwarf and estimated 8.9 +/- 0.3 solar masses on a 16.3-year orbit. The preprint, not peer reviewed, was withdrawn on 2026-12-07 and reposted on 2026-12-24 with results unchanged; it gives 129.4 +/- 1.3 pc. The unreviewed public-data reanalysis estimates 9.19 +0.53/-0.49 solar masses and 130.4 +/- 1.1 pc. Its fit without timing gives a three-sigma lower limit of 6.3 solar masses.", "2026-12-26", e_gaia_bh27_f, 2, e_gaia_bh27_r, 2, 0, 0, 5},
     {"gaia-bh3", "Gaia BH3 is a dormant black hole of about 31 solar masses orbited by a very metal-poor halo giant. It was the most massive Galactic stellar-origin black hole when announced, but Gaia DR4 lists another system at about 37 solar masses.", "The 2024 Gaia Collaboration pre-release analysis found a 32.70 +/- 0.82 Msun dark companion on an 11.6-yr orbit around an old, very metal-poor giant at 590 pc, and noted its Galactic orbit may link it to the ED-2 stream, or alternatively the Sequoia substructure. The DR4 paper (Table 1) refines the mass to 31.11 +0.62/-0.60 Msun with a 4399.63 d period and a 0.81 Msun luminous star. The same paper reports Gaia BH15 at about 37.4 +/- 1.7 Msun, so BH3 is no longer the most massive known. Spin is not measured. Low host metallicity supports the idea that metal-poor massive stars make the heavy black holes seen by gravitational-wave detectors.", "2026-12-13", e_gaia_bh3_f, 5, e_gaia_bh3_r, 2, e_gaia_bh3_n, 2, 0},
     {"gaia-bh4", "Gaia BH4 is a Gaia DR4 'solid' (high-confidence) dormant black hole candidate with a mass of 8.89 Msun in a 1.877802 d orbit. The mass follows from the orbit and an assumed luminous-star mass; the black hole is not independently confirmed.", "Gaia DR4 NSS solution type S (SB1 (spectroscopic)); P = 1.877802 d, e = 0.031 +/- 0.008, bias-corrected parallax 1.327 +/- 0.018 mas. The paper derives the unseen companion mass from the astrometric mass function (Halbwachs et al. 2023, Eq. 15) combined with the luminous star mass (1.12 (+0.02/-0.03) Msun), propagating uncertainties by Monte Carlo; the interval level is not stated. The distance shown is 1/parallax from the bias-corrected parallax. The paper lists the system among 26 'solid' (high-confidence) black hole candidates and states that the systems are treated as candidates; independent reanalysis of the epoch data is encouraged. Companion is dark (no accretion): spin is not measured. Its orbit was refit by jointly fitting Gaia astrometry and Gaia RVS radial velocities (an improved orbit, Table 1 note d). The RVS spectrum matches a Kurucz model with Teff 5750 K, log g 4.5 and solar abundances, so the luminous star looks like a normal solar-type star; it is also a Gaia solar-like variable. The paper notes the RVS epoch scatter is larger than expected, possibly from underestimated RV errors or pulsation. The expected ellipsoidal amplitude is about 0.6% at 90 deg inclination.", "2026-12-13", e_gaia_bh4_f, 3, e_gaia_bh4_r, 1, e_gaia_bh4_n, 1, 0},
     {"gaia-bh5", "Gaia BH5 is a Gaia DR4 'solid' (high-confidence) dormant black hole candidate with a mass of 12.84 Msun in a 1174 d orbit. The mass follows from the orbit and an assumed luminous-star mass; the black hole is not independently confirmed.", "Gaia DR4 NSS solution type O (Orbital (astrometric)); P = 1174 d, e = 0.79 +/- 0.07, bias-corrected parallax 0.704 +/- 0.066 mas. The paper derives the unseen companion mass from the astrometric mass function (Halbwachs et al. 2023, Eq. 15) combined with the luminous star mass (0.71 (+0.01/-0.00) Msun), propagating uncertainties by Monte Carlo; the interval level is not stated. The distance shown is 1/parallax from the bias-corrected parallax. The paper lists the system among 26 'solid' (high-confidence) black hole candidates and states that the systems are treated as candidates; independent reanalysis of the epoch data is encouraged. Companion is dark (no accretion): spin is not measured. Parallax is only about 10 sigma (0.704 +/- 0.066 mas) and the eccentricity is high, so the mass interval is wide and asymmetric. Metallicity [M/H] = -1.26 from XP spectra.", "2026-12-13", e_gaia_bh5_f, 3, e_gaia_bh5_r, 1, 0, 0, 0},
@@ -1410,6 +1698,7 @@ static const bhe_record bhe_records[] = {
     {"gaia-bh8", "Gaia BH8 is a Gaia DR4 'solid' (high-confidence) dormant black hole candidate with a mass of 11.01 Msun in a 1828 d orbit. The mass follows from the orbit and an assumed luminous-star mass; the black hole is not independently confirmed.", "Gaia DR4 NSS solution type O (Orbital (astrometric)); P = 1828 d, e = 0.48 +/- 0.01, bias-corrected parallax 0.656 +/- 0.013 mas. The paper derives the unseen companion mass from the astrometric mass function (Halbwachs et al. 2023, Eq. 15) combined with the luminous star mass (1.31 (+0.08/-0.08) Msun), propagating uncertainties by Monte Carlo; the interval level is not stated. The distance shown is 1/parallax from the bias-corrected parallax. The paper lists the system among 26 'solid' (high-confidence) black hole candidates and states that the systems are treated as candidates; independent reanalysis of the epoch data is encouraged. Companion is dark (no accretion): spin is not measured.", "2026-12-13", e_gaia_bh8_f, 3, e_gaia_bh8_r, 1, 0, 0, 0},
     {"gaia-bh9", "Gaia BH9 is a Gaia DR4 'solid' (high-confidence) dormant black hole candidate with a mass of 10.23 Msun in a 1333.3 d orbit. The mass follows from the orbit and an assumed luminous-star mass; the black hole is not independently confirmed.", "Gaia DR4 NSS solution type O (Orbital (astrometric)); P = 1333.3 d, e = 0.64 +/- 0.04, bias-corrected parallax 0.380 +/- 0.039 mas. The paper derives the unseen companion mass from the astrometric mass function (Halbwachs et al. 2023, Eq. 15) combined with the luminous star mass (0.92 (+0.07/-0.06) Msun), propagating uncertainties by Monte Carlo; the interval level is not stated. The distance shown is 1/parallax from the bias-corrected parallax. The paper lists the system among 26 'solid' (high-confidence) black hole candidates and states that the systems are treated as candidates; independent reanalysis of the epoch data is encouraged. Companion is dark (no accretion): spin is not measured.", "2026-12-13", e_gaia_bh9_f, 3, e_gaia_bh9_r, 1, 0, 0, 0},
     {"ghz9", "GHZ9 is a lensed galaxy at z = 10.145 with a Chandra X-ray source. If it is an AGN radiating at the Eddington limit, the black hole would be tens of millions of solar masses, but the mass depends on assumptions and the spectrum fits AGN or star formation.", "Kovacs et al. (2024) detected a candidate X-ray AGN with Lbol of about 1.0e46 erg/s and an Eddington-limited mass of 8.0 (+3.7, -3.2) x 1e7 Msun. Napolitano et al. (2025) measured z = 10.145 +/- 0.010 with NIRSpec PRISM and find UV line ratios consistent with either AGN or star formation, with EW diagnostics favoring AGN. They obtain 1.60 +/- 0.31 x 1e8 Msun (Gamma = 2.3) or 0.48 +/- 0.09 x 1e8 Msun (Gamma = 1.8) assuming fEdd = 1; the quoted errors include only X-ray counting statistics and the bolometric correction alone could add a factor of about 2. The mass shown is the Gamma = 1.8 result of 4.8 (+4.8, -2.2) x 1e7 Msun, which includes the bolometric-correction uncertainty. The softer Gamma = 2.3 spectrum gives a higher estimate.", "2026-12-13", e_ghz9_f, 4, e_ghz9_r, 2, 0, 0, 8},
+    {"gn-z11", "GN-z11 is a very bright galaxy at redshift 10.6. JWST spectra suggest it holds an accreting black hole of about 1.6 million solar masses.", "Maiolino and colleagues report high-ionization lines and dense gas typical of an active nucleus. The mass comes from local scaling relations applied to this early galaxy. They estimate accretion at about 5 times the Eddington rate.", "2026-12-27", e_gn_z11_f, 3, e_gn_z11_r, 1, 0, 0, 8},
     {"gro-j0422", "GRO J0422+32 is a transient low-mass X-ray binary with an M dwarf donor and a black hole that is among the lightest known, with estimates between about 2.7 and 4 solar masses.", "Strong flickering prevents a clean ellipsoidal light-curve fit. Gelino and Harrison (2003) modeled infrared light curves, found an inclination of 45 +/- 2 degrees and a black hole mass of 3.97 +/- 0.95 solar masses, and a lower inclination limit of 43 degrees corresponding to an upper mass limit of 4.92. Casares et al. (2022) derived an inclination of 55.6 +/- 4.1 degrees from the depth of the H-alpha trough in quiescent spectra and obtained 2.7 +0.7/-0.5 solar masses, within the 2 to 5 solar mass gap. The two disagree, and the newer value relies on an empirical correlation not yet widely tested.", "2026-12-13", e_gro_j0422_f, 2, e_gro_j0422_r, 2, 0, 0, 4},
     {"gro-j1655", "GRO J1655-40 is a transient microquasar with a black hole of about 6.3 solar masses and an F-type subgiant donor. Its distance is disputed, from roughly 1 to 3.2 kpc.", "Greene, Bailyn and Orosz (2001) modeled quiescent ellipsoidal light curves to obtain 6.3 +/- 0.5 solar masses (95% confidence) with inclination 70.2 +/- 1.9 degrees. The distance is contested: the long-used 3.2 kpc was questioned by Foellmi (2006), who derived an upper limit of 1.7 kpc from the donor spectrum and absorption, and noted a possible association with the open cluster NGC 6242 at 1.0 +/- 0.1 kpc. At 1.7 kpc or less the radio jets are not superluminal. Spin from continuum fitting is about 0.65 to 0.75, but depends on distance and inclination assumptions; iron-line studies reported higher values.", "2026-12-13", e_gro_j1655_f, 4, e_gro_j1655_r, 3, 0, 0, 8},
     {"gro-j1719", "GRO J1719-24 (GRS 1716-249) is a transient X-ray binary whose compact object is a black hole of about 6.4 solar masses (68% range roughly 4.4 to 9.6) with a 6.7 hour orbit. The mass rests on an indirect emission-line velocity estimate, not on direct donor absorption lines.", "Casares et al. (2023) detected a 0.278(8) d period from superhumps in the 1995 mini-outburst and ellipsoidal variation in quiescence. The faint quiescent source (r=23.19) allowed only an H-alpha FWHM-K2 correlation, giving K2=521 +/- 52 km/s and f(M)=4.1 +/- 1.2 solar masses. With i=61 +/- 15 degrees and q<=0.25 they derive M1=6.4 (+3.2/-2.0) solar masses at 68% confidence and a distance of 6.9 +/- 1.1 kpc, about 0.8 kpc above the Galactic plane. Spin estimates depend strongly on that distance: Zhao et al. (2024) find a*=0.972 at 2.4 kpc but 0.464 at 6.9 kpc, with a*<0.78 once mass and distance uncertainties are included.", "2026-12-13", e_gro_j1719_f, 4, e_gro_j1719_r, 3, 0, 0, 0},
@@ -1427,6 +1716,7 @@ static const bhe_record bhe_records[] = {
     {"gw190521", "A brief signal from the merger of black holes of an estimated 85 and 66 solar masses that formed a black hole of about 142 solar masses. The masses depend on the waveform model and prior, and the primary lies in the range where pair-instability supernovae are expected to leave no black holes.", "Discovery-paper medians with 90% intervals: m1 = 85 +21/-14 and m2 = 66 +17/-18 Msun, remnant 142 +28/-16 Msun, remnant spin 0.72 +0.09/-0.12, distance 5.3 +2.4/-2.6 Gpc (z = 0.82 +0.28/-0.34). The signal contains only a few cycles in band, so the parameters are less well constrained than for most events. The probability that m1 is below 65 Msun is 0.32% in the discovery analysis. Other analyses of the same data give different mass posteriors: the GWTC-2 reanalysis has m1 = 95.3 and remnant 156 Msun at 3.9 Gpc, and GWTC-2.1 has m1 = 98.4 and remnant 147 Msun (GWOSC listings). Effective aligned spin is 0.08 +0.27/-0.36 with mild evidence for precession (chi_p = 0.68). Eccentric and other non-quasicircular interpretations are discussed in the companion paper and remain open.", "2026-12-13", e_gw190521_f, 7, e_gw190521_r, 2, e_gw190521_n, 1, 0},
     {"gw190814", "A black hole of about 23 solar masses merged with a compact object of 2.6 solar masses. The lighter object is either the heaviest known neutron star or the lightest known black hole, and gravitational waves alone cannot say which.", "Combined waveform results with 90% intervals: m1 = 23.2 +1.1/-1.0 Msun, m2 = 2.59 +0.08/-0.09 Msun, mass ratio 0.112, remnant 25.6 +1.1/-0.9 Msun, remnant spin 0.28 +/-0.02, distance 241 +41/-45 Mpc (z = 0.053). The primary spin magnitude is bounded to at most 0.07 and chi_eff is -0.002 +0.060/-0.061. No tidal disruption signature or counterpart was detected, so the nature of the 2.6 Msun object is unresolved: it is above most neutron-star mass estimates and would require a stiff equation of state or fast rotation, but cannot be excluded. The cited paper does not claim either reading.", "2026-12-13", e_gw190814_f, 7, e_gw190814_r, 1, e_gw190814_n, 1, 0},
     {"gw230529", "A compact object of about 3.6 solar masses, in the range between known neutron stars and black holes, merged with a companion of about 1.4 solar masses. Gravitational waves alone cannot confirm the nature of either object.", "Primary combined analysis (90% intervals): m1 = 3.6 +0.8/-1.2 Msun, m2 = 1.4 +0.6/-0.2 Msun, total mass 5.1 +/-0.6 Msun, chirp mass 1.94 +/-0.04 Msun, mass ratio 0.39 +0.41/-0.12, distance 201 +102/-96 Mpc (z = 0.04 +/-0.02). Primary spin chi_1 = 0.44 +0.40/-0.37, chi_eff = -0.10 +0.12/-0.17. The title gives a primary range of 2.5 to 4.5 Msun across analyses. The tidal deformability of the primary peaks at zero, consistent with a black hole, but this is not conclusive. The GWOSC GWTC-4.0 high-spin rerun gives a primary mass of 3.66 Msun and a distance of 203 Mpc. The paper discusses a neutron star plus black hole reading as most probable; other readings are not excluded.", "2026-12-13", e_gw230529_f, 7, e_gw230529_r, 2, e_gw230529_n, 1, 0},
+    {"gw230814", "GW230814 is a merger of two black holes of about 34 and 30 solar masses heard by the LIGO Livingston detector. It was very loud, with a signal-to-noise ratio above 40.", "The LIGO collaboration reports a remnant spin of 0.68 and a distance near 290 Mpc. The viewing angle favors edge-on. Small deviations in the ringdown tests are consistent with noise.", "2026-12-27", e_gw230814_f, 5, e_gw230814_r, 1, 0, 0, 0},
     {"gw231123", "The most massive black hole merger observed so far, with a total mass of about 190 to 265 solar masses and a remnant near 222 solar masses. Both black holes appear to be spinning fast, which makes the signal hard to model.", "Table values (90% intervals): m1 = 137 +23/-18 and m2 = 101 +22/-50 Msun, total 236 +30/-47 Msun, remnant 222 +28/-42 Msun, remnant spin 0.84 +0.08/-0.16, chi_1 = 0.90 +0.10/-0.19, chi_2 = 0.80 +0.20/-0.52, chi_eff = 0.32 +0.25/-0.41, distance 2.2 +1.9/-1.5 Gpc (z = 0.40 +0.27/-0.25 per GWOSC). Individual component masses overlap the pair-instability gap, which is inconsistent with a simple first-generation stellar origin. Results depend on the waveform model: the paper compares several, and the final mass ranges from 190 to 231 Msun between models. The high spins make the inference model dependent, and spins and distance shift between models.", "2026-12-13", e_gw231123_f, 7, e_gw231123_r, 1, e_gw231123_n, 1, 0},
     {"gw250114", "A merger of black holes of about 34 and 32 solar masses into one of about 63 solar masses, with the clearest signal yet recorded. It was used to test Hawking's area law and the Kerr nature of the remnant.", "NRSur column, 90% intervals: m1 about 33.6 and m2 about 32.2 Msun (GWOSC), remnant 62.7 +1.0/-1.1 Msun, remnant spin 0.68 +/-0.01, distance 403 +74/-70 Mpc (z = 0.09 +/-0.01). Primary and secondary spin magnitudes are bounded at 0.24 and 0.26 (other models up to 0.36); chi_eff = -0.03 +0.03/-0.04. The remnant spin is consistent with a Kerr black hole and the final horizon area exceeds the sum of the initial areas with high credibility. The significance of the area result depends on which data segments are used. GWOSC lists a GWTC-5.0 update with remnant 62.9 Msun and distance 405 Mpc, within the intervals.", "2026-12-13", e_gw250114_f, 7, e_gw250114_r, 1, e_gw250114_n, 1, 0},
     {"gx-339-4", "GX 339-4 is a recurrent transient low-mass X-ray binary whose compact object is a black hole of unmeasured mass, bounded between 2.3 and 9.5 solar masses. It is used as a prototype for hard and soft state cycles.", "Heida et al. (2017) detected the donor in the near infrared and measured a mass function of 1.91 +/- 0.08 solar masses, a factor of about 3 below earlier values. With inclination limited to 37 to 78 degrees this gives a black hole mass of 2.3 to 9.5 solar masses, so the object may sit in the 2 to 5 solar mass gap. Zdziarski et al. (2019) combine published constraints with donor evolution models and find a donor of 0.5 to 1.4 solar masses, inclination 40 to 60 degrees, distance 8 to 12 kpc and a black hole of about 4 to 11 solar masses, assuming the object is a black hole. The distance itself is indirect. Spin is disputed: reflection fits give high values, while NICER and NuSTAR continuum fits of 2019 data give anything from strongly negative to moderately positive spin depending on the disk model.", "2026-12-13", e_gx_339_4_f, 3, e_gx_339_4_r, 5, 0, 0, 12},
@@ -1434,11 +1724,15 @@ static const bhe_record bhe_records[] = {
     {"h1821-643", "H1821+643 is a very luminous radio-quiet quasar at the center of a massive cool-core cluster at redshift 0.3. X-ray reflection modeling gives a moderate black hole spin and a mass of billions to tens of billions of suns, both model-dependent.", "Sisk-Reynes et al. 2022 modeled deep Chandra grating spectra and found a* = 0.62 (+0.22/-0.37) at 90% credible level, assuming spin, inner-disk inclination and iron abundance are the same at both epochs. They state the black hole mass lies in the range log(M/Msun) of about 9.2 to 10.5 and call it the most massive black hole with a well-defined spin constraint. The earlier Suzaku analysis (Reynolds et al. 2014) found a>0.4 with a high disk inclination of 57 degrees as one description of a soft excess. The mass is not a single measured value, so no single mass is given. Spin from reflection depends on the disk model.", "2026-12-13", e_h1821_643_f, 4, e_h1821_643_r, 2, 0, 0, 0},
     {"hercules-a", "Hercules A is a radio galaxy in a cooling-flow cluster at z = 0.154 whose jets drove cluster-scale shocks. Its black hole has not been weighed directly.", "Nulsen et al. (2005) found a shock of Mach number 1.65 about 160 kpc out, with an outburst age of about 5.9e7 years, energy about 3e61 erg and mean power about 1.6e46 erg/s. They infer that the central black hole must have grown by more than 1.7e8 Msun unless the mechanical efficiency exceeds 10%, which is a limit on growth and not a mass. Ubertosi et al. (2025) detected two shock pairs and revise the outburst age to 90-150 Myr, with 100 kpc-scale radio-faint cavities. No direct black hole mass measurement is available.", "2026-12-13", e_hercules_a_f, 2, e_hercules_a_r, 2, e_hercules_a_n, 2, 12},
     {"hlx-1", "HLX-1 is the brightest ultraluminous X-ray source known, in the galaxy ESO 243-49 at about 95 Mpc. It is a leading intermediate-mass black hole candidate, but its mass is only bounded between hundreds and hundreds of thousands of solar masses.", "Farrell et al. 2009 gave a conservative lower limit of about 500 Msun from the Eddington limit, assuming isotropic emission. Davis et al. 2011 fitted disk spectra and found 3000 to 3e5 Msun at 90% confidence, a factor-of-100 range driven by unknown spin and inclination; limiting inclination below 75 degrees lowers the upper end to 1e5. Webb et al. 2012 used transient radio emission to narrow it to about 9e3 to 9e4 Msun. A 2026 preprint fitting outbursts with a time-dependent disk model reports log M = 4.5 +/- 0.2, and a 2026 HST/Chandra study finds the optical decline resembles a tidal disruption event around the black hole. The class remains a candidate. Beaming or super-Eddington accretion would reduce the mass, which is the main caveat.", "2026-12-13", e_hlx_1_f, 6, e_hlx_1_r, 5, e_hlx_1_n, 3, 0},
-    {"holm-15a", "Holm 15A is the brightest galaxy of the cluster Abell 85, with an unusually large, diffuse core. Orbit models of its stellar kinematics give a central black hole of about 4e10 solar masses.", "Mehrgan et al. (2019) fit Schwarzschild orbit models to wide-field MUSE data and obtain (4.0 +/- 0.8) e10 solar masses, which they describe as the most massive black hole with a direct dynamical detection in the local universe. Lopez-Cruz et al. (2014) had earlier found the galaxy's core is the largest known and estimated 1e9-1e11 solar masses from scaling laws. The confidence level of the quoted error is not stated in the abstract.", "2026-12-13", e_holm_15a_f, 2, e_holm_15a_r, 2, 0, 0, 8},
+    {"holm-15a", "Holm 15A is the brightest galaxy of the cluster Abell 85, with an unusually large, diffuse core. Triaxial orbit models of its stellar kinematics give a central black hole of about 2.2e10 solar masses; an earlier axisymmetric study gave about 4e10.", "Liepold, Ma and Walsh (2025) fit triaxial Schwarzschild orbit models to Keck KCWI data and obtain (2.16 +0.23 -0.18) e10 solar masses (68 percent). Their axisymmetric fit gives (2.55 +/- 0.20) e10 and matches the data less well. Mehrgan et al. (2019) had obtained (4.0 +/- 0.8) e10 from axisymmetric models of MUSE data. Lopez-Cruz et al. (2014) had earlier found the galaxy's core is the largest known and estimated 1e9-1e11 solar masses from scaling laws.", "2026-12-28", e_holm_15a_f, 2, e_holm_15a_r, 3, 0, 0, 8},
     {"ic-1101", "IC 1101 is the brightest galaxy of Abell 2029 and has the largest depleted core measured. Its central black hole has not been measured; values come from scaling relations and a core-scouring argument.", "Dullo, Graham & Knapen (2017) find a core of about 4.2 kpc, the largest measured in any galaxy to date, and a stellar mass deficit of about 4.9e11 Msun. Their ratio of deficit to black hole mass of 38-101 for scaling-relation masses implies black hole masses of about 4.9e9 to 1.3e10 Msun (derived from the paper's deficit and ratio). They argue the core was scoured by a coalesced binary of about (4-10) x 1e10 Msun, a model-dependent extrapolation. No dynamical mass is available.", "2026-12-13", 0, 0, e_ic_1101_r, 1, 0, 0, 12},
     {"ic10-x1", "IC 10 X-1 is an eclipsing X-ray binary with a Wolf-Rayet star and a compact object that is probably a black hole, but whose mass is unconstrained.", "Silverman and Filippenko (2008) claimed it was the most massive stellar-mass black hole from emission-line radial velocities. Laycock et al. (2015) showed that the line velocities may not trace the stellar motion, so the mass function and mass of the X-ray source are essentially unconstrained, and a low-mass black hole or a neutron star would also fit the X-ray behavior. Steiner et al. (2016) used Chandra and NuSTAR data to argue against a neutron star, finding a disk-dominated spectrum, and so favor a black hole; they also constrain spin by continuum fitting, but their result depends on an assumed mass. No mass can be treated as measured.", "2026-12-13", 0, 0, e_ic10_x1_r, 3, 0, 0, 12},
     {"igr-j17091", "IGR J17091-3624 is a black hole candidate with heartbeat-like X-ray variability resembling GRS 1915+105 but at 10 to 50 times lower count rates. Its mass and distance are unknown, and published model-based limits conflict.", "Altamirano et al. (2011) report GRS 1915+105-type variability classes, including heartbeats every few seconds to about 100 seconds, with the loop in the hardness-intensity diagram traversed in the opposite sense. They note that Eddington-limited models require either a distance beyond 20 kpc or a black hole below about 3 solar masses. Rao & Vadawale (2012) infer mass <5 solar masses, distance >20 kpc and low spin from phase-resolved spectroscopy, while Iyer et al. (2015) infer 8.7 to 15.6 solar masses (90%) from spectro-temporal evolution. No dynamical mass exists, so the black hole nature rests on X-ray behavior. The 2022 outburst showed that absorption lines from highly ionized iron appear only together with the exotic variability.", "2026-12-13", 0, 0, e_igr_j17091_r, 4, e_igr_j17091_n, 2, 0},
+    {"irs-13e", "IRS 13E is a tight group of massive stars close to Sagittarius A*. An intermediate-mass black hole inside it has been proposed but looks unlikely.", "Maillard and colleagues suggested about 1300 solar masses. Schoedel and colleagues found the proper motions would need at least 10 thousand. No matching X-ray or radio point source supports so large a mass.", "2026-12-27", e_irs_13e_f, 2, e_irs_13e_r, 2, 0, 0, 8},
+    {"j0100-2802", "SDSS J0100+2802 is one of the most luminous quasars known beyond redshift 6. Its black hole is about 10 to 12 billion solar masses.", "The discovery paper estimated 1.2 times 10 to the 10 solar masses from the Mg II line. JWST spectroscopy later found consistent values near 10 to the 10. Imaging shows no sign that a gravitational lens is brightening it.", "2026-12-27", e_j0100_2802_f, 3, e_j0100_2802_r, 2, 0, 0, 8},
+    {"j0313-1806", "J0313-1806 is a quasar at redshift 7.642 with a black hole of about 1.6 billion solar masses. Gas is leaving it at up to about a fifth of the speed of light.", "Wang and colleagues measured the Mg II line to estimate the mass. They report an Eddington ratio of 0.67 plus or minus 0.14. The host galaxy is forming stars at about 200 solar masses a year.", "2026-12-27", e_j0313_1806_f, 3, e_j0313_1806_r, 1, 0, 0, 8},
     {"j0529-4351", "J0529-4351 is the most luminous quasar known, at z = 3.962, with a black hole of about 17 billion solar masses estimated from broad-line widths and the accretion-disk fit. The one-solar-mass-per-day growth rate depends on an assumed radiative efficiency of 0.1.", "Wolf et al. (2024) estimate log(M/Msun) = 10.24 +/- 0.02 as the mean of several virial and disk-fit estimates; individual estimates span log M of about 10.03 to 10.45 and the +/-0.02 dex is the scatter between methods, not a full error budget. Virial masses at this luminosity rely on extrapolated broad-line-region size-luminosity relations, which the authors say a VLTI measurement could test. Their bolometric luminosity average is log L = 48.27 erg/s. The claim of accreting about a solar mass per day assumes efficiency 0.1; Aggarwal (2025 preprint) argues the efficiency must be much higher or the accretion rate much lower (about 10-13 Msun/yr from scaling relations). The result is unaffected by strong lensing only if lensing is excluded as the paper argues.", "2026-12-13", e_j0529_4351_f, 5, e_j0529_4351_r, 2, 0, 0, 8},
+    {"j1148-5251", "SDSS J1148+5251 is a quasar at redshift 6.41. Its black hole is about 3 billion solar masses and it shines close to the Eddington limit.", "Willott and colleagues used the Mg II line in near-infrared spectra. The luminosity implies accretion near the maximum allowed rate for that mass. No sign of lensing was reported in the images then available.", "2026-12-27", e_j1148_5251_f, 2, e_j1148_5251_r, 1, 0, 0, 8},
     {"lb-1", "LB-1 was reported in 2019 to contain a black hole of about 70 solar masses, which would have been unusually heavy for the Milky Way. Follow-up work found no evidence for it; the 79-day binary is best explained as a stripped star plus a rapidly rotating Be star.", "Liu et al. (2019) inferred a 68 +11/-13 Msun dark companion from the B star's radial velocity and an H-alpha emission line over a 78.9-day orbit. El-Badry & Quataert (2020) showed the H-alpha emission line has no detectable orbital RV variability (K_H-alpha < 1.3 km/s), so the mass ratio and the 70 Msun value are unsupported; they allowed a normal stellar-mass black hole (lower mass) as still possible. Shenar et al. (2020), with 26 new spectra, disentangled two components of comparable brightness: a stripped He-rich star of about 1 Msun and a rapidly rotating B3 V Be star, concluding LB-1 contains no compact object. This is the favored interpretation.", "2026-12-13", e_lb_1_f, 3, e_lb_1_r, 3, e_lb_1_n, 3, 0},
     {"lmc-x1", "LMC X-1 is a persistent high-mass X-ray binary in the Large Magellanic Cloud with a black hole of about 10.9 solar masses and a 3.91 day orbit. Its spin is high in continuum-fitting analyses but model dependent.", "Orosz et al. (2009) found an orbital period of 3.90917 d, inclination 36.38 +/- 1.92 degrees, a donor of 31.79 +/- 3.48 solar masses and a black hole of 10.91 +/- 1.41 solar masses. Gou et al. (2009) used 18 RXTE spectra to find a* = 0.92 (-0.07, +0.05). Zdziarski et al. (2023) repeated the continuum fit with NICER and NuSTAR data: a standard model reproduces the high values, but a color correction of 2 gives a* of about 0.64 to 0.84 and adding a warm Comptonizing layer changes the result further, so the published spin is strongly model dependent. The distance is that of the Large Magellanic Cloud, not a separate parallax.", "2026-12-13", e_lmc_x1_f, 5, e_lmc_x1_r, 4, 0, 0, 8},
     {"lmc-x3", "LMC X-3 is a persistently accreting black hole in the Large Magellanic Cloud with a measured mass of about 7 solar masses, orbited by a B-type star of about 3.6 solar masses. Its spin is low, about 0.2 by two independent X-ray methods.", "Orosz et al. (2014) combined new echelle spectroscopy (K2 = 241.1 +/- 6.2 km/s, v sin i = 118.5 +/- 6.6 km/s) with B and V light curves to get an inclination of 69.24 +/- 0.72 deg when X-ray heating is modeled (69.84 +/- 0.37 deg without). They report 6.98 +/- 0.56 Msun for the black hole and 3.63 +/- 0.57 Msun for the companion. Steiner et al. (2014) used that dynamical model to fit the thermal continuum of over a thousand RXTE spectra and got a spin of 0.21 (+0.18/-0.22) at 90% confidence. IXPE polarimetry (Svoboda et al. 2024) reconfirmed a ~ 0.2 and, from polarization alone, gave only an upper limit of < 0.7 at 90%. Continuum-fitting spin depends on the adopted mass, distance and inclination, so it is model dependent.", "2026-12-13", e_lmc_x3_f, 5, e_lmc_x3_r, 3, e_lmc_x3_n, 1, 0},
@@ -1447,7 +1741,9 @@ static const bhe_record bhe_records[] = {
     {"m32", "Messier 32 is a compact elliptical satellite of the Andromeda galaxy. Stellar dynamics put a black hole of about 2.5 million solar masses at its center.", "Verolme et al. 2002 modeled SAURON integral-field kinematics with Joseph et al. STIS data and found a black hole of (2.5 +/- 0.5) x 10^6 Msun and an I-band mass-to-light ratio of 1.85 +/- 0.15. The model also constrains the galaxy's inclination to 70 +/- 5 degrees, a stellar-orbit property of the galaxy, not a black hole spin axis. The paper does not state the confidence level of its errors.", "2026-12-13", e_m32_f, 2, e_m32_r, 1, 0, 0, 0},
     {"m33-x7", "M33 X-7 is an eclipsing high-mass X-ray binary in the galaxy M33 with a black hole whose mass is disputed: 15.65 +/- 1.45 solar masses in 2007 and 11.4 in a 2022 reanalysis.", "Orosz et al. (2007) reported 15.65 +/- 1.45 solar masses for the black hole and about 70 for the O-star donor in a 3.45 d eclipsing orbit. Ramachandran et al. (2022) reanalyzed the donor with phase-resolved HST and XMM-Newton spectroscopy and found much lower masses, 38 for the donor and 11.4 for the black hole, with the donor overfilling its Roche lobe. They conclude the system will probably merge in a common envelope. The two values have not been reconciled. Liu et al. corrected their continuum-fitting spin from 0.77 to 0.84 using the older mass. Ramachandran et al. estimate a spin near 0.6 at the revised mass. The mass is therefore disputed.", "2026-12-13", e_m33_x7_f, 3, e_m33_x7_r, 4, 0, 0, 8},
     {"m60-ucd1", "M60-UCD1 is an ultracompact dwarf galaxy near the elliptical M60 in the Virgo cluster. Adaptive-optics stellar kinematics indicate a central black hole of about 21 million solar masses, 15% of the object's mass.", "Seth et al. 2014 found 2.1 (+1.4/-0.7) x 10^7 Msun at 1 sigma, from a central velocity dispersion peak above 100 km/s, and excluded a no-black-hole model at above 99.99% confidence. The high mass fraction suggests M60-UCD1 is the stripped nucleus of a larger galaxy. A 2026 modeling paper takes the black hole as confirmed and simulates wind-fed accretion that reproduces the observed X-ray luminosity of about 7e37 erg/s. It rests on a single dynamical study, so independent confirmation is still missing.", "2026-12-13", e_m60_ucd1_f, 2, e_m60_ucd1_r, 2, 0, 0, 0},
+    {"m81-star", "M81 is a nearby spiral whose nucleus is a weakly active black hole of about 80 million solar masses. A small radio jet points north-east and seems to precess.", "The mass comes from gas kinematics. A radio jet study using a different method gets about 20 million, so the two disagree. The broad emission line gas extends to about 1 parsec.", "2026-12-27", e_m81_star_f, 3, e_m81_star_r, 3, 0, 0, 8},
     {"m82-x1", "M82 X-1 is the brightest X-ray source in the galaxy M82. Twin X-ray oscillations at 3.32 and 5.07 Hz suggest a black hole of about 400 solar masses if stellar-mass scaling applies.", "Pasham et al. 2014 found a stable 3:2 pair of quasi-periodic oscillations and, assuming the inverse-mass scaling seen in stellar-mass black holes extends to higher mass, estimated 428 +/- 105 Msun; the relativistic precession model gave 415 +/- 63 Msun. The mass depends on that scaling assumption, and some earlier models gave only about 20 Msun. The paper does not state the confidence level of the errors.", "2026-12-13", e_m82_x1_f, 1, e_m82_x1_r, 1, 0, 0, 0},
+    {"m84", "M84 is a giant elliptical in the Virgo cluster with a radio jet. A gas disk about 70 pc wide gives a black hole of about 850 million solar masses.", "Walsh and colleagues remodeled archival Hubble spectra. Their best disk inclination is 72 degrees. Earlier gas studies of the same data disagreed by a factor of almost four.", "2026-12-27", e_m84_f, 4, e_m84_r, 2, 0, 0, 8},
     {"m87-star", "M87* is the central black hole of the giant elliptical galaxy M87 in the Virgo cluster. The Event Horizon Telescope resolved its shadow and gives a mass near 6.5 billion solar masses.", "The EHT measured a crescent diameter of 42 +/- 3 microarcseconds and inferred an angular gravitational radius of 3.8 +/- 0.4 microarcseconds. With an adopted distance of 16.8 (+0.8/-0.7) Mpc this gives 6.5 +/- 0.2 (stat) +/- 0.7 (sys) billion solar masses. The scale calibration relies on GRMHD simulations, so the mass is model-calibrated. The paper calls the result consistent with a Kerr black hole but gives no spin value. The mass is tied to the distance used.", "2026-12-13", e_m87_star_f, 5, e_m87_star_r, 2, e_m87_star_n, 1, 8},
     {"maxi-j1305", "MAXI J1305-704 is a transient X-ray dipping binary with a dynamically confirmed black hole of about 8.9 solar masses and an evolved early-K donor, orbiting every 9.5 hours.", "Mata Sanchez et al. (2021) found K-type absorption lines (Teff = 4610 +130/-160 K) whose radial velocities give P=0.394 +/- 0.004 d, K2=554 +/- 8 km/s and a mass function of 6.9 +/- 0.3 solar masses. The absence of eclipses with the presence of dips limits the inclination to 60 to 82 degrees, and light-curve modeling gives 72 (+5/-8) degrees. This yields M1=8.9 (+1.6/-1.0) and M2=0.43 +/- 0.16 solar masses; the low donor mass means the star is evolved. The distance, 7.5 (+1.8/-1.4) kpc, and space velocity (270 +/- 60 km/s) favor a natal kick. All values come from one study, and the abstract does not state a confidence level.", "2026-12-13", e_maxi_j1305_f, 3, e_maxi_j1305_r, 1, 0, 0, 0},
     {"maxi-j1659", "MAXI J1659-152 is a transient X-ray dipping binary with a 2.4 hour orbit. An indirect emission-line analysis constrains the compact object to 3.3 to 7.5 solar masses (68%), confirming a black hole.", "Torres et al. (2021) detected H-alpha emission (FWHM 3200 +/- 300 km/s) from the I~23 quiescent counterpart and used the FWHM-K2 correlation to get K2=750 +/- 80 km/s and a mass function of 4.4 +/- 1.4 solar masses (1 sigma). With q=0.02-0.07 and i=70-80 degrees they bound the compact object to 3.3 to 7.5 solar masses at 68% confidence. This is a quasi-dynamical limit, not a direct donor velocity measurement. BlackCAT lists 8.6 +/- 3.7 kpc. Rout et al. (2020) reported a retrograde spin; Feng et al. (2022), using updated binary parameters, found a spin below about 0.44 (90% confidence), which still allows a retrograde one.", "2026-12-13", e_maxi_j1659_f, 2, e_maxi_j1659_r, 4, 0, 0, 0},
@@ -1457,11 +1753,18 @@ static const bhe_record bhe_records[] = {
     {"ngc-1068", "NGC 1068 is a nearby Seyfert 2 galaxy whose black hole is hidden by dust. A disk model of its maser rotation gives about 8 million solar masses.", "Lodato & Bertin (2003) interpret the non-Keplerian rotation of the nuclear maser disk as a massive self-gravitating disk and derive a black hole mass of 8.0 +/- 0.3 million solar masses, for an assumed distance of 14.4 Mpc. The quoted error is the fit error within that model and understates the true uncertainty. Thermal imaging of the dust surrounding the nucleus was reported by Gamez Rosas et al. (2022). Other estimates exist.", "2026-12-13", e_ngc_1068_f, 2, e_ngc_1068_r, 2, 0, 0, 8},
     {"ngc-1275", "NGC 1275 is the central radio galaxy of the Perseus cluster. A molecular hydrogen disk implies a black hole of roughly 800 million solar masses, with the value depending on the assumed disk inclination.", "Scharwaechter et al. (2013) modeled Gemini NIFS integral-field H2 kinematics of the central 50 pc disk and, assuming a disk inclination of 45 +/- 10 deg, get a central mass of 8 (+7, -2) x 1e8 Msun. The inclination is assumed, not measured, and trades off against mass. The disk is oriented perpendicular to the radio jet. This spans 6e8 to 1.5e9 Msun. An earlier estimate by Wilman et al. (2005) was 3.4e8. The mass is therefore model-dependent.", "2026-12-13", e_ngc_1275_f, 3, e_ngc_1275_r, 1, 0, 0, 8},
     {"ngc-1277", "NGC 1277 is a compact lenticular galaxy in the Perseus cluster whose black hole mass is disputed. Published values range from about 1.2 to 17 billion solar masses depending on the data and models.", "van den Bosch et al. (2012) found 17 +/- 3 billion solar masses (1 sigma) from long-slit kinematics at lower resolution. Walsh et al. (2016) used adaptive-optics integral-field data and found 4.9 +/- 1.6 billion (1 sigma). Graham et al. (2016) obtained 1.2 billion with Jeans models and call it a probable upper limit because of an inner disk. The three results differ by more than a factor of 10, so the mass is contested.", "2026-12-13", e_ngc_1277_f, 1, e_ngc_1277_r, 3, 0, 0, 12},
+    {"ngc-1600", "NGC 1600 is a large elliptical galaxy about 64 Mpc away. Modeling of the motions of its stars gives a central black hole of about 17 billion solar masses.", "Thomas and colleagues fit orbit-superposition models to the stellar velocities. They report 1.7 plus or minus 0.15 times 10 to the 10 solar masses. The galaxy has an unusually large and faint core, about as wide as the region the black hole dominates.", "2026-12-27", e_ngc_1600_f, 3, e_ngc_1600_r, 1, 0, 0, 8},
+    {"ngc-3115", "NGC 3115 is a nearby lenticular galaxy with a very quiet black hole. X-ray observations resolve hot gas inside the region the black hole captures.", "The compiled stellar-dynamical mass is about 890 million solar masses. An X-ray estimate from the Bondi radius gives about 2 billion. The nucleus is among the faintest known relative to its mass.", "2026-12-27", e_ngc_3115_f, 2, e_ngc_3115_r, 3, 0, 0, 8},
+    {"ngc-3201-bh1", "NGC 3201 BH1 is a black hole in a wide binary in the globular cluster NGC 3201. A 0.8 solar mass star orbits it every 167 days.", "Giesers and colleagues follow the star's radial velocity, which swings by about 100 km per second. Only a minimum mass of 4.53 solar masses follows because the tilt of the orbit is unknown. The orbit is strongly eccentric.", "2026-12-27", e_ngc_3201_bh1_f, 3, e_ngc_3201_bh1_r, 2, 0, 0, 8},
+    {"ngc-3201-bh2", "NGC 3201 BH2 is a black hole candidate in the globular cluster NGC 3201. A small star orbits an unseen companion of at least 7.7 solar masses every 2.24 days.", "Giesers and colleagues found it in a survey of thousands of cluster stars. The minimum mass of 7.68 solar masses assumes a companion near 0.6 solar masses. The star is faint, so the authors call it a candidate.", "2026-12-27", e_ngc_3201_bh2_f, 3, e_ngc_3201_bh2_r, 2, 0, 0, 8},
     {"ngc-3842", "NGC 3842 is the brightest galaxy of the Leo cluster Abell 1367 at about 98 Mpc. Stellar dynamics give a central black hole of 9.7 billion solar masses.", "McConnell et al. (2011) report 9.7 billion Msun for NGC 3842 from orbit-superposition models of stellar kinematics, with McConnell et al. (2012) giving 9.7 +3.0/-2.6 x 1e9 Msun in the full analysis of four brightest cluster galaxies. The mass depends on the adopted distance (98 Mpc) and the dark matter and stellar mass-to-light assumptions. The 2012 paper reports tangentially biased orbits in the four galaxies, on scales comparable to their photometric cores.", "2026-12-13", e_ngc_3842_f, 2, e_ngc_3842_r, 2, 0, 0, 8},
     {"ngc-4151", "NGC 4151 is a nearby Seyfert 1 galaxy at about 15.8 Mpc. Its central black hole mass has been measured by stellar dynamics, gas dynamics and reverberation mapping, with results of a few times 10^7 solar masses.", "The value shown (3.76 +/- 1.15 x 10^7 Msun, 1 sigma) is the NIFS stellar-dynamical result of Onken et al. 2014. A 2021 re-analysis of the same NIFS data with the Forstand orbit code found that the stellar luminosity profile is uncertain because of the AGN, so the constraint is weak: models with steep cusps allow no black hole, and models with moderate cusps give roughly 0.25 to 3 x 10^7 Msun, somewhat below the 2014 value. Both papers say their results are consistent with reverberation and gas-dynamical masses. The distance of 15.8 +/- 0.4 Mpc is from Cepheids as quoted in the 2021 paper. The mass is uncertain at the factor-of-two level.", "2026-12-13", e_ngc_4151_f, 2, e_ngc_4151_r, 2, e_ngc_4151_n, 2, 0},
     {"ngc-4258", "NGC 4258 (M106) has a thin disk of water masers orbiting its central black hole, which gives a mass of about 40 million solar masses and a geometric distance of 7.576 Mpc.", "Humphreys et al. (2013) modeled VLBI positions, velocities and accelerations of 22 GHz masers and report a black hole mass of 4.00 +/- 0.09 x 1e7 Msun and a distance of 7.60 +/- 0.17 +/- 0.15 Mpc. The mass scales linearly with the adopted distance. Reid, Pesce & Riess (2019) improved the model and give 7.576 +/- 0.082 (stat) +/- 0.076 (sys) Mpc, which is the distance shown. The mass quoted is for the 7.60 Mpc model; rescaling to 7.576 Mpc would reduce it by 0.3%, less than the error.", "2026-12-13", e_ngc_4258_f, 3, e_ngc_4258_r, 2, 0, 0, 8},
     {"ngc-4261", "NGC 4261 is a radio galaxy whose central molecular gas disk gives a black hole mass of about 1.7 billion solar masses from ALMA kinematics.", "Boizelle et al. (2021) fit thin-disk rotation models to ALMA CO data and obtain 1.67 +/- 0.10 (stat) +0.39/-0.24 (sys) x 1e9 Msun, about 3 times larger than earlier estimates. The range of 1.41 to 2.07 billion combines the statistical and systematic terms in quadrature; the quoted +0.39/-0.24 systematic is the dominant uncertainty and depends on the assumed dust extinction of the stellar light.", "2026-12-13", e_ngc_4261_f, 2, e_ngc_4261_r, 1, 0, 0, 8},
+    {"ngc-4395", "NGC 4395 is a small galaxy without a bulge that hosts one of the lightest active black holes known. Measurements range from about 10 thousand to 400 thousand solar masses.", "Woo and colleagues found a light-travel lag of 83 minutes and about 9100 solar masses. Earlier ultraviolet reverberation gave 360 thousand, and gas dynamics about 400 thousand. The Eddington ratio is very low.", "2026-12-27", e_ngc_4395_f, 2, e_ngc_4395_r, 3, 0, 0, 8},
+    {"ngc-4649", "M60 is a giant elliptical galaxy in the Virgo cluster. Orbit models put its central black hole near 4.5 to 4.7 billion solar masses.", "Shen and Gebhardt combine Hubble, stellar and globular cluster data. The compiled update gives 4.7 billion at a distance of 16.5 Mpc. Their models assume an edge-on galaxy.", "2026-12-27", e_ngc_4649_f, 2, e_ngc_4649_r, 2, 0, 0, 8},
     {"ngc-4889", "NGC 4889 is the brightest galaxy of the Coma cluster. Stellar orbit models give a central black hole of about 2e10 solar masses, but the uncertainty is large.", "McConnell et al. (2012) report 2.1 +/- 1.6 e10 solar masses at 68% confidence for NGC 4889 from integral-field stellar kinematics and orbit models. The distance is a co-moving value from the cluster velocity, so it depends on H0. The 2011 Nature paper adopted the same 2.1e10 as the midpoint of a 0.6-3.7e10 interval. The mass is well above relations predicted from velocity dispersion and luminosity.", "2026-12-13", e_ngc_4889_f, 2, e_ngc_4889_r, 2, 0, 0, 8},
+    {"ngc-6166", "NGC 6166 is the central galaxy of the cluster Abell 2199 and hosts a radio jet. Published black hole mass estimates run from about 1 billion to 10 billion solar masses.", "An early stellar model suggested about 10 billion solar masses. A later study using the velocity dispersion relation gives about 1 billion. No modern dynamical measurement was found, so no single best value is given.", "2026-12-27", e_ngc_6166_f, 3, e_ngc_6166_r, 3, 0, 0, 8},
     {"ngc-6240", "NGC 6240 is a merging pair of galaxies whose two nuclei both host active black holes, as shown by Chandra. A 2019 integral-field study resolves the southern nucleus into two, which would make a triple system, but that interpretation is debated.", "Komossa et al. 2003 found two hard X-ray nuclei coincident with the optical-infrared nuclei, each with an Fe K-alpha line, indicating a binary AGN. Kollatschny et al. 2020 used MUSE narrow-field data to report three nuclei within about 1 kpc, the southern one splitting into two separated by 198 pc. Medling et al. 2011 measured the southern black hole with Keck adaptive optics and bounded it between a lower limit of 8.7 x 10^8 Msun and an upper limit of 2.0 x 10^9 Msun.", "2026-12-13", e_ngc_6240_f, 2, e_ngc_6240_r, 3, 0, 0, 0},
     {"ngc205-imbh", "NGC 205 (M110) is a dwarf companion of the Andromeda galaxy. The best fit suggests a central black hole of about 7,000 solar masses, but the 3 sigma range reaches from near zero to about 100,000.", "Valluri et al. 2005 could not identify a best-fit mass and set upper limits of 2.2e4 Msun (1 sigma) and 3.8e4 Msun (3 sigma). Nguyen et al. 2019 improved the mass models and obtained a best fit of 6.8 (+95.6/-6.7) x 10^3 Msun at 3 sigma, which they call the first black hole determination for NGC 205 and the lowest central black hole mass in a galaxy by any method. Because the lower bound reaches zero within 3 sigma, the detection is weak, and the authors discuss systematics. The black hole is possible, not established.", "2026-12-13", e_ngc205_imbh_f, 1, e_ngc205_imbh_r, 2, e_ngc205_imbh_n, 1, 0},
     {"ngc300-x1", "NGC 300 X-1 is an X-ray binary in a nearby galaxy in which a black hole orbits a Wolf-Rayet star every 32.8 hours. Its black hole mass is about 17 solar masses, with an uncertainty that depends on a line-tracing assumption.", "Crowther et al. (2010) measured the Wolf-Rayet star's He II radial velocity (K = 267 +/- 8 km/s, f(M) = 2.6 +/- 0.3 Msun), found a WN companion of 26 +7/-5 Msun and a black hole of 20 +/- 4 Msun for i = 60-75 deg; if the WR star supplies only half the continuum the masses drop to about 15 Msun. Binder et al. (2021) used HST/COS and Chandra to find a 32.7921 hr period and deep X-ray eclipse consistent with i = 60-75 deg. Its He II lines lag the expected orbital phase by about 0.3, so the authors used C IV 1550, which matches phase, and by assuming it traces the WR orbit at 250 km/s inferred 17 +/- 4 Msun. The mass therefore rests on which emission line traces the star's true motion and on the WR star's mass.", "2026-12-13", e_ngc300_x1_f, 4, e_ngc300_x1_r, 2, e_ngc300_x1_n, 2, 0},
@@ -1469,8 +1772,9 @@ static const bhe_record bhe_records[] = {
     {"oj-287", "OJ 287 is a blazar whose periodic flares are modeled as a binary black hole system, but the model and its 18-billion-solar-mass primary are disputed. Observations in 2022 did not show a predicted outburst.", "Dey et al. (2018) fit a precessing binary model to a century of flare timings and obtain a primary mass of 18.348 +/- 0.008 billion solar masses and spin 0.381 +/- 0.004; these errors are formal and internal to the model. Komossa et al. (2023) report that the predicted October 2022 outburst was not seen and estimate a mass near 1e8 solar masses from scaling relations. Valtonen et al. (2023) and a 2026 preprint by the same group argue the 2022 data fit a tidal-flare picture and support the 18.35e9 value. The mass is not an established measurement.", "2026-12-13", e_oj_287_f, 2, e_oj_287_r, 4, e_oj_287_n, 1, 0},
     {"omega-cen-imbh", "Omega Centauri is the most massive Milky Way globular cluster. Seven fast stars near its center imply a bound central black hole of at least 8,200 solar masses, but other analyses dispute an intermediate-mass black hole there.", "Haeberle et al. 2024 found seven stars in the central 3 arcseconds moving faster than the cluster escape speed, which requires a bound massive object; velocities alone give a lower limit of about 8,200 Msun, and modeling for one adopted center gives (4.7 +/- 1.0) x 10^4 Msun. A 2025 combined kinematics and pulsar-timing analysis instead favors an extended central mass of 2-3 x 10^5 Msun and sets a 3 sigma upper limit of 6 x 10^3 Msun on a point black hole, which conflicts with the lower limit. A 2026 deep radio survey (rms 1.1 microJy) detects nothing at any proposed center, so any black hole accretes very inefficiently. The black hole is a candidate and the mass is contested. Distance is the adopted 5.43 kpc.", "2026-12-13", e_omega_cen_imbh_f, 2, e_omega_cen_imbh_r, 3, e_omega_cen_imbh_n, 3, 0},
     {"pg1302-102", "PG 1302-102 is a quasar at redshift 0.278 whose optical light varied with a period near 5 years, interpreted as a pair of black holes. Later data weaken that case and the binary remains unconfirmed.", "Graham et al. 2015 found a smooth periodic signal at 1884 +/- 88 days in 9 years of data, calling a close binary the most plausible mechanism while saying the interpretation was uncertain. D'Orazio et al. 2015 fit the amplitude and shape with relativistic Doppler boosting of an unequal-mass binary. Liu, Gezari and Miller 2018 added ASAS-SN data and found the evidence for periodicity decreases, and quasar red noise can mimic periodicity over a short baseline. A 2025 ESPRESSO analysis can explain its broad lines with either a merging binary BLR or a single black hole with a perturbed disk. The binary is contested.", "2026-12-13", e_pg1302_102_f, 2, e_pg1302_102_r, 4, e_pg1302_102_n, 4, 0},
-    {"phoenix-a", "Phoenix A is the central galaxy of the Phoenix cluster at redshift 0.596. Its black hole mass has not been measured; one paper suggests it 'might' be of order 1e11 solar masses.", "No dynamical or other direct mass exists. Brockamp et al. (2016) argue from a model of core regrowth driven by black hole accretion that the Phoenix cluster's central black hole might have a mass of order 1e11 solar masses; this is a model-based candidate statement, not a measurement, and gives no uncertainty. The cluster has an exceptionally strong cooling flow (3820 +/- 530 solar masses per year) and a large central starburst. The figure is not a measured mass.", "2026-12-13", e_phoenix_a_f, 2, e_phoenix_a_r, 3, 0, 0, 12},
+    {"phoenix-a", "Phoenix A is the central galaxy of the Phoenix cluster at redshift 0.596. Its black hole mass has not been measured; indirect estimates range from about 2e10 to of order 1e11 solar masses.", "No dynamical or other direct mass exists. McDonald et al. (2012) estimate about 1.8e10 solar masses (6e9 to 4.3e10) from a relation between black hole mass and galaxy light, and call it highly uncertain. Brockamp et al. (2016) argue from a model of core regrowth driven by black hole accretion that the Phoenix cluster's central black hole might have a mass of order 1e11 solar masses; this is a model-based candidate statement, not a measurement, and gives no uncertainty. The cluster has an exceptionally strong cooling flow (3820 +/- 530 solar masses per year) and a large central starburst. Neither figure is a measured mass.", "2026-12-13", e_phoenix_a_f, 2, e_phoenix_a_r, 3, 0, 0, 12},
     {"poniuaena", "Poniuaena (J1007+2115) is a quasar at z = 7.515 seen about 700 million years after the Big Bang. Its black hole is estimated at 1.5 billion solar masses from the Mg II line.", "Yang et al. (2020) discovered the quasar and measured a systemic redshift of 7.5149 +/- 0.0004 from [CII] (the abstract rounds to 7.515). The mass of (1.5 +/- 0.2) x 1e9 Msun comes from the broad Mg II line using a single-epoch virial relation, whose systematic scatter is not included in the quoted error. The Eddington ratio of about 1.1 and bolometric luminosity of 1.9e47 erg/s are model-dependent. The mass requires a seed of at least about 1e4 Msun at z = 30 under Eddington-limited growth with efficiency 0.1.", "2026-12-13", e_poniuaena_f, 5, e_poniuaena_r, 1, 0, 0, 8},
+    {"ps1-10jh", "PS1-10jh is an ultraviolet and optical flare from a quiet galaxy at redshift 0.17. It was read as a helium-rich stellar core torn apart by a black hole of about 2 million solar masses.", "Gezari and colleagues followed the rise and fall, which fits a simple fallback rate. The mass depends on the unknown star's mass and radius. Strong ionized helium emission points to a stripped star.", "2026-12-27", e_ps1_10jh_f, 4, e_ps1_10jh_r, 1, 0, 0, 8},
     {"s5-0014-81", "S5 0014+81 is a distant, luminous blazar at z = 3.366. Disk-model fits give a black hole mass of about 7.5 billion solar masses (range 7-10 billion), revised downward from an earlier 40 billion estimate.", "Ghisellini et al. (2009) fit the optical-UV emission with a thin accretion disk and obtained 40 billion solar masses at about 40% of the Eddington luminosity, and asked whether the mass was real or apparent. Sbarrato et al. (2016) refit with better infrared coverage and new Swift/UVOT data, discarding older optical data, and obtained 7.5 billion solar masses with a range of 7-10 billion; they state this is significantly smaller than the 2009 and 2010 values. The mass depends on the assumed disk model and orientation, so it remains model-dependent.", "2026-12-13", e_s5_0014_81_f, 3, e_s5_0014_81_r, 2, 0, 0, 8},
     {"sdss-j1201-30", "SDSS J1201+3003 is a quiescent galaxy at redshift 0.146 that showed an X-ray flare consistent with a tidal disruption event. Dips in the light curve have been modeled as a second black hole, a candidate that rests on one light curve.", "Saxton et al. 2012 detected the flare in an XMM-Newton slew in June 2010 at a flux 56 times above the ROSAT limit, fading by about 300 over 300 days in line with t^-5/3. Liu, Li and Komossa 2014 fit the dips with a binary model with a 1e7 Msun primary, mass ratio 0.08, semimajor axis 0.6 milliparsecs and eccentricity 0.3. A circular model with a 1e6 Msun primary also fits. The binary parameters depend on the assumed model.", "2026-12-13", e_sdss_j1201_30_f, 3, e_sdss_j1201_30_r, 2, e_sdss_j1201_30_n, 2, 0},
     {"sdss-j1502-1115", "SDSS J1502+1115 is a merging system at redshift 0.39 with two confirmed AGN about 7.4 kiloparsecs apart. A claimed third, much closer black hole about 140 parsecs from one of them is disputed.", "Fu et al. 2011 confirmed two AGN with EVLA radio images at the optical nuclei, one unobscured and one obscured. Deane et al. 2014 reported that the obscured AGN contains two flat-spectrum radio sources separated by about 26 mas (140 pc), interpreting this as a close binary in a triple system. Wrobel, Walker and Fu 2014 found edge-brightened VLBA structure and argued the two are the double hotspots of a single jet, not black holes. The kpc-scale dual AGN is settled; the close pair is disputed. No black hole masses are measured.", "2026-12-13", e_sdss_j1502_1115_f, 2, e_sdss_j1502_1115_r, 3, e_sdss_j1502_1115_n, 3, 0},
@@ -1478,12 +1782,15 @@ static const bhe_record bhe_records[] = {
     {"smss-j2157", "SMSS J2157-3602 is a quasar at redshift 4.692 and was the most luminous known quasar when measured in 2020. A Mg II virial estimate gives a black hole of 3.4e10 solar masses.", "The mass of (3.4 +/- 0.6) x 10^10 Msun comes from the Mg II doublet in a near-infrared spectrum, with the authors quoting about 0.4 dex systematic scatter for the calibration; the +/-0.6 is the quoted measurement error. The Eddington ratio is about 0.4, so the extreme luminosity follows from the very large mass rather than extreme accretion. It remains a single-epoch virial estimate with no independent check.", "2026-12-13", e_smss_j2157_f, 4, e_smss_j2157_r, 1, 0, 0, 0},
     {"sn-1997d", "SN 1997D was a faint, peculiar type II-P supernova in NGC 1536 that may have left a black hole. No compact remnant has been detected, so the black hole is a prediction.", "Zampieri, Shapiro and Colpi (1998) argued from the light curve that SN 1997D might host a black hole and estimated fallback accretion that could eventually outshine the envelope. Benetti et al. (2001) extended the data to over 400 days and concluded that a Crab-like pulsar or accreting neutron star from a low-mass progenitor would already have been detectable, whereas a high-mass progenitor forming a black hole is consistent. Chugai & Utrobin (2000) instead modeled the explosion as a low-energy (about 1e50 erg) event from an 8 to 12 solar mass progenitor with only 0.002 solar masses of 56Ni, which does not imply a black hole. The remnant's nature is therefore model-dependent and unresolved.", "2026-12-13", e_sn_1997d_f, 1, e_sn_1997d_r, 3, e_sn_1997d_n, 2, 0},
     {"ss-433", "SS 433 is a supercritical-accretion microquasar with twin precessing jets at about a quarter of light speed. The compact object is thought to be a black hole, but its mass is disputed.", "Blundell and Bowler (2004) derived a distance of 5.5 +/- 0.2 kpc and jet speeds of 0.24c to 0.28c. Hillwig and Gies (2008) revised the masses to 12.3 +/- 3.3 solar masses for the donor and 4.3 +/- 0.8 for the compact object. Cherepashchuk et al. (2025), using 45 years of monitoring and a secular increase in the orbital period, suggest the compact object is a black hole exceeding 8 solar masses. The two mass results differ, and the nature of the compact object is not settled by a direct measurement. Both disk and jets precess with a period of 162.3 days.", "2026-12-13", e_ss_433_f, 3, e_ss_433_r, 3, 0, 0, 4},
+    {"swift-j1644", "Swift J1644+57 was a sudden outburst from the center of a quiet galaxy at redshift 0.354. A torn-apart star fed a black hole that launched a fast jet.", "The black hole is estimated between 1 and 10 million solar masses. Radio data show a newly born outflow, and the gamma rays imply a jet with a Lorentz factor near 10. X-rays showed a 200 second quasi-periodic signal.", "2026-12-27", e_swift_j1644_f, 4, e_swift_j1644_r, 4, 0, 0, 8},
     {"tde-first-context", "Martin Rees predicted in 1988 that a star passing close to a massive black hole would be torn apart and produce a flare. The first X-ray candidates came from ROSAT observations in the 1990s.", "Rees 1988 treated disruption of stars by black holes of 10^6 to 10^8 Msun in nearby galaxies. Komossa and Bade 1999 analyzed giant ROSAT X-ray outbursts in NGC 5905 and IC 3599 and discuss tidal disruption as one of several scenarios; they compare the two sources. Komossa 2015 reviews the observations, noting that luminous, high-amplitude X-ray flares matching TDE predictions were first found with ROSAT. No single event is established as the first, and no black hole mass applies to this historical entry.", "2026-12-13", 0, 0, e_tde_first_context_r, 3, e_tde_first_context_n, 2, 0},
-    {"ton-618", "TON 618 is a very luminous radio-loud quasar at redshift 2.219. A single-epoch virial method gives a black hole mass near 6.6e10 solar masses, with an uncertainty of a factor of a few.", "The mass comes from one near-infrared spectrum of the H-beta line (FWHM 10527 km/s from the best fit) and the quasar's 5100 Angstrom luminosity, giving log M = 10.82 in Shemmer et al. (2004). Single-epoch virial masses rely on a radius-luminosity relation extrapolated to extreme luminosity and carry a systematic uncertainty of a few tenths of a dex or more; the paper gives no error on this object. It is not established as the most massive known black hole.", "2026-12-13", e_ton_618_f, 4, e_ton_618_r, 1, 0, 0, 8},
+    {"ton-618", "TON 618 is a very luminous radio-loud quasar at redshift 2.219. A single-epoch virial method gives a black hole mass near 6.6e10 solar masses; another published estimate is near 4.1e10. Either is uncertain by a factor of a few.", "The mass comes from one near-infrared spectrum of the H-beta line (FWHM 10527 km/s from the best fit) and the quasar's 5100 Angstrom luminosity, giving log M = 10.82 in Shemmer et al. (2004). Single-epoch virial masses rely on a radius-luminosity relation extrapolated to extreme luminosity and carry a systematic uncertainty of a few tenths of a dex or more; the paper gives no error on this object. It is not established as the most massive known black hole.", "2026-12-13", e_ton_618_f, 4, e_ton_618_r, 1, 0, 0, 8},
     {"uhz1", "UHZ1 is a lensed galaxy behind Abell 2744 whose Chandra X-ray excess was interpreted as a heavily obscured black hole. The black hole is a candidate; a 2026 preprint reanalysis finds the X-ray excess only 2.3-2.9 sigma and no AGN signatures in MIRI.", "The galaxy was identified with JWST and confirmed spectroscopically at z = 10.073 +/- 0.002 (Goulding et al.). Bogdan et al. reported a hard X-ray excess in Chandra data and, assuming Eddington-limited accretion, inferred a black hole of roughly 1e7 to 1e8 solar masses; that is an assumption-based range, not a dynamical or line-width measurement. The NIRSpec spectrum itself looks star-formation dominated with no clear AGN features. Zou et al. (2026 preprint, not peer reviewed) analyze 2.2 Ms of Chandra data and report the 2-7 keV excess at only 2.3-2.9 sigma versus the originally reported 4.2-4.4 sigma, not growing with exposure, and no MIRI detection in nine bands. Zou et al. use z = 10.054. The revised PRISMS analysis by Alvarez-Marquez et al. gives a NIRSpec-based z = 10.061 (+0.011/-0.013). The black hole remains a disputed candidate.", "2026-12-13", e_uhz1_f, 3, e_uhz1_r, 4, 0, 0, 8},
     {"ulas-j1120", "ULAS J1120+0641 is a quasar at redshift 7.085, seen about 0.77 billion years after the Big Bang. Virial estimates give a black hole mass of roughly 1.5 to 2 billion solar masses.", "The discovery paper (2011) reported a black hole of about 2 x 10^9 Msun from the Mg II line and a luminosity of 6.3 x 10^13 Lsun. A JWST/MRS spectrum in 2023 measured broad H-alpha and gave M = 1.52 +/- 0.17 x 10^9 Msun, which the authors describe as in good agreement with the earlier Mg II value; Paschen lines are also consistent. All are single-epoch virial estimates, which carry a systematic uncertainty of several tenths of a dex beyond the quoted error. The 1.35 to 1.69 x 10^9 range is the 2023 value +/- 0.17.", "2026-12-13", e_ulas_j1120_f, 4, e_ulas_j1120_r, 2, 0, 0, 0},
+    {"ulas-j1342", "ULAS J1342+0928 is a quasar at redshift 7.54, seen when the Universe was about 690 million years old. Its black hole is about 800 million solar masses.", "Banados and colleagues estimate the mass from the Mg II line width and quasar luminosity. The bolometric luminosity is about 4 times 10 to the 13 solar luminosities. The spectrum also shows a largely neutral surrounding gas.", "2026-12-27", e_ulas_j1342_f, 3, e_ulas_j1342_r, 1, 0, 0, 8},
     {"v404-cyg", "V404 Cygni is a transient X-ray binary with a black hole of about 9 solar masses and a distance fixed by radio parallax at 2.39 kpc. Its 2015 outburst showed a jet whose direction changed within minutes, and it is part of a wide triple system.", "The distance of 2.39 +/- 0.14 kpc comes from VLBI parallax (Miller-Jones et al. 2009). Khargharia et al. (2010) found a K3 III donor, measured how much disk light dilutes the NIR spectrum, and remodeled an H-band light curve to get M_BH = 9.0 +0.2/-0.6 Msun; the authors advise treating it with some caution because the inclination is the leading uncertainty. Older infrared work gave about 12 Msun without the disk-light correction. During the June 2015 outburst, VLBI showed the jet direction swinging within minutes to hours, interpreted as Lense-Thirring precession of a thick inner disk (Miller-Jones et al. 2019). Burdge et al. (2024) found a tertiary star at least 3500 AU away, implying the black hole received a natal kick below about 5 km/s. Spin has no consensus value.", "2026-12-13", e_v404_cyg_f, 5, e_v404_cyg_r, 5, e_v404_cyg_n, 3, 8},
     {"v4641-sgr", "V4641 Sgr is an X-ray binary with a 6.4 solar mass black hole and a B9 III companion of about 2.9 solar masses in a 67.6 hour orbit. It is known for a superluminal radio jet and, recently, very large-scale jet-related emission.", "MacDonald et al. (2014) analyzed about ten years of photometry and found the passive-state light curve is ellipsoidal. With V sin i = 100.9 +/- 0.8 km/s and an inclination of 72.3 +/- 4.1 degrees they obtain M_BH = 6.4 +/- 0.6 and M2 = 2.9 +/- 0.4 solar masses (Q = 2.2 +/- 0.2), and a distance of 6.2 +/- 0.7 kpc (also in BlackCAT). The distance depends on the assumed spectral type and reddening, so it is a model-dependent estimate. The source has an active and a passive optical state in quiescence. Recent papers report a 35 pc radio bubble and parsec-scale X-ray jet knots, associated with gamma-ray emission to PeV energies. The black hole spin is not established.", "2026-12-13", e_v4641_sgr_f, 4, e_v4641_sgr_r, 4, e_v4641_sgr_n, 3, 0},
+    {"vfts-243", "VFTS 243 is a massive binary in the Large Magellanic Cloud. A 25 solar mass O star circles an unseen black hole of at least 9 solar masses every 10.4 days.", "Shenar and colleagues rule out a normal star as the hidden companion at 5 sigma. The orbit is nearly circular, suggesting the black hole formed with little or no kick. Light variations allow an inclination between 40 and 90 degrees.", "2026-12-27", e_vfts_243_f, 2, e_vfts_243_r, 1, 0, 0, 8},
     {"w49b", "W49B is a young, asymmetric supernova remnant in the Milky Way. Whether it came from a jet-driven core-collapse explosion, which could leave a black hole, or from a thermonuclear white dwarf explosion is debated; no black hole has been detected.", "Lopez et al. (2013) argued from Chandra spectroscopy that W49B's abundances match a bipolar, jet-driven core-collapse supernova, and they set strict limits on any point source, excluding an associated neutron star. That leaves a black hole as a possibility, not a detection. Zhou & Vink (2018) instead favor an asymmetric Type Ia origin and report new candidate point sources inside the remnant. Sato et al. (2025) find no titanium line and say this favors a near-Chandrasekhar-mass white dwarf, and Treyturik et al. (2026) find abundance ratios best matched by thermonuclear models, though no model fits everything. The kinematic distance is about 10 kpc (Zhu et al. 2014). The black hole remnant claim is therefore weak and contested.", "2026-12-13", e_w49b_f, 1, e_w49b_r, 5, 0, 0, 0},
     {"xte-j1118", "XTE J1118+480 is a transient X-ray binary far above the Galactic plane with a black hole of about 7 to 8.5 solar masses and a 4.08-hour orbit. Published masses differ because the orbital inclination is hard to pin down.", "Gelino et al. (2006) fit optical and IR ellipsoidal variations with i = 68 +/- 2 deg, giving 8.53 +/- 0.60 Msun and a distance of 1.72 +/- 0.10 kpc. Khargharia et al. (2013) found that the donor contributes only 54 +/- 27% of the H-band flux, so the earlier dilution was underestimated; their fits give 68 <= i <= 79 deg and 6.9-8.2 Msun. Cherepashchuk et al. (2019) found i = 74 +/- 4 deg and 7.06-7.24 Msun. These ranges overlap around 7 to 8 Msun, but none is a clean measurement. The 6.9 to 8.2 Msun range comes from the Khargharia 2013 paper, a more recent and more thorough dilution treatment than Gelino 2006. Its spin is not established.", "2026-12-13", e_xte_j1118_f, 5, e_xte_j1118_r, 4, 0, 0, 0},
     {"xte-j1550", "XTE J1550-564 is a transient microquasar with a black hole of about 9.1 solar masses and a low-mass donor on a 1.542 day orbit. Its spin is moderate and depends on the method.", "Orosz et al. (2011) found a period of 1.5420333 d, an inclination of 74.7 +/- 3.8 degrees and a black hole mass of 9.10 +/- 0.61 solar masses, with a distance of 4.38 +0.58/-0.41 kpc. Steiner et al. (2011) measured spin by continuum fitting and iron line separately and combined them to a* = 0.49 (+0.13/-0.20); precision is limited by the distance and inclination. Connors et al. (2019) found that modern reflection models applied to ASCA and RXTE data give an inclination near 40 degrees, in strong disagreement with the dynamical value, which casts doubt on the reflection-based spin and could imply a misaligned inner disk.", "2026-12-13", e_xte_j1550_f, 5, e_xte_j1550_r, 3, 0, 0, 8},

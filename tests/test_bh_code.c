@@ -2,6 +2,7 @@
 /* Tests for the take-home codes: base32 text, the GF(32) check symbol and
  * the place and moment payloads. */
 #include "bh_code.h"
+#include "blackhole_scenes.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -409,7 +410,7 @@ static void test_payload_roundtrip(void)
     for (v = 0; v < variants; v++) {
         for (iter = 0; iter < 200; iter++) {
             p.seed = v == 0 ? 0u : (v == 1 ? 0xffffffu : rng_below(1u << 24));
-            p.scene = (uint8_t)(v == 0 ? 0u : (v == 1 ? 7u : rng_below(8)));
+            p.scene = (uint8_t)(v == 0 ? 0u : (v == 1 ? BH_SC_COUNT - 1u : rng_below(BH_SC_COUNT)));
             p.palette = (uint8_t)(v == 0 ? 0u : (v == 1 ? 62u : rng_below(63)));
             p.spin_step = (uint8_t)(v == 0 ? 0u : (v == 1 ? 7u : rng_below(8)));
             p.labels = (uint8_t)(v == 0 ? 0u : (v == 1 ? 1u : rng_below(2)));
@@ -448,7 +449,7 @@ static void test_newer_version(void)
     int n;
 
     /* A newer format version. */
-    n = pack_place(sym, 1, 0, 12345u, 2, 12, 3, 1);
+    n = pack_place(sym, 2, 0, 12345u, 2, 12, 3, 1);
     BH_CHECK(decode_symbols(sym, n) == BH_CODE_NEWER);
 
     /* A newer generator version. */
@@ -458,6 +459,31 @@ static void test_newer_version(void)
     /* A reserved moment mode. */
     n = pack_place(sym, 0, 0, 12345u, 2, 12, 3, 1);
     sym[n++] = 3u << 3;   /* the mode bits sit in the top of the next symbol */
+    BH_CHECK(decode_symbols(sym, n) == BH_CODE_NEWER);
+}
+
+/* The released scenes keep their format 0 codes; later ones take format 1. */
+static void test_scene_formats(void)
+{
+    BhPlace p = { 12345u, 0, 12, 3, 1 }, back;
+    char text[64];
+    uint8_t sym[BH_CODE_MAX_SYMBOLS];
+    uint32_t v[7] = { 1, 0, 12345u, 0, 12, 3, 1 };
+    int w[7] = { 2, 4, 24, 5, 6, 3, 1 };
+    int n;
+
+    for (p.scene = 0; p.scene < BH_SC_COUNT; p.scene++) {
+        BH_CHECK(bh_code_encode(&p, NULL, text, sizeof(text)) > 0);
+        BH_CHECK(bh_code_parse(text, sym, &n) == BH_CODE_OK);
+        BH_CHECK((sym[0] >> 3) == (p.scene < BH_CODE_NARROW_SCENES ? 0 : 1));
+        BH_CHECK(bh_code_decode(text, &back, NULL) == BH_CODE_OK);
+        BH_CHECK(back.scene == p.scene && back.seed == p.seed);
+    }
+    p.scene = BH_SC_COUNT;
+    BH_CHECK(bh_code_encode(&p, NULL, text, sizeof(text)) == -1);
+    /* A scene this version does not have. */
+    v[3] = BH_SC_COUNT;
+    n = pack_bits(sym, v, w, 7);
     BH_CHECK(decode_symbols(sym, n) == BH_CODE_NEWER);
 }
 
@@ -513,6 +539,7 @@ int main(void)
     test_moment_lengths();
     test_payload_roundtrip();
     test_newer_version();
+    test_scene_formats();
     test_wrong_length();
     test_spin_table();
     printf("ok - bh code text\n");

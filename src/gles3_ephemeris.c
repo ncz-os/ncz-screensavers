@@ -82,6 +82,7 @@ typedef struct {
     float trail[TRAIL][2];
     int ntrail;
     float trail_t;
+    int pig;                 /* index into PIGMENT, fixed for the occupant */
 } Worker;
 
 typedef struct {
@@ -122,6 +123,10 @@ typedef struct {
     Row rows[REC_ROWS];
     int nrows, rowpos;
     /* dramatic composition */
+    int multi;               /* palette=pigments */
+    GLuint p_init_pig, pig, fbo_pig;
+    GLint u_dp_u_col, u_dp_u_colpass, u_ds_u_multi, u_ds_u_pig, u_ev_u_crowd, u_lf_u_colpass,
+          u_ip_u_mass, u_ip_u_masscol, u_ip_u_nmass, u_ip_u_salt, u_ip_u_size, u_ip_u_pal;
     int dram;
     float tide_period, tide_phase;
     float lift_gap, drought_gap, oxide_p, past_cap;   /* dramatic: event means (s, 0 = none), oxide share, init cap */
@@ -139,6 +144,19 @@ typedef struct {
     double life_total;
     double diag_last;
 } State;
+
+/* Matte pigments, as ground minerals and earths. None of them emits light. */
+#define NPIG 8
+static const float PIGMENT[NPIG][3] = {
+    {0.060f, 0.056f, 0.052f},   /* 0 charcoal */
+    {0.600f, 0.170f, 0.085f},   /* 1 iron oxide */
+    {0.760f, 0.500f, 0.085f},   /* 2 yellow ochre */
+    {0.105f, 0.195f, 0.520f},   /* 3 ultramarine ash */
+    {0.165f, 0.370f, 0.215f},   /* 4 green earth */
+    {0.430f, 0.105f, 0.290f},   /* 5 madder */
+    {0.035f, 0.375f, 0.430f},   /* 6 verdigris */
+    {0.780f, 0.315f, 0.050f},   /* 7 burnt sienna */
+};
 
 static double now(void) {
     struct timespec t;
@@ -301,6 +319,12 @@ static float seen(const State *s, float u, float v) {
     return (a + (b - a) * ax) + ((c + (d - c) * ax) - (a + (b - a) * ax)) * ay;
 }
 
+/* Each mass has its own color for the run, all different. */
+static int mass_pigment(const State *s, int k) {
+    int first = (int)(hash32(s->seed, 0x9167u) % (NPIG - 1));
+    return 1 + (first + k * 3) % (NPIG - 1);
+}
+
 /* A new occupant for slot i. Everything it starts with comes from the run
  * seed, the slot number and the occupant count. The slot is cleared first. */
 static void spawn(State *s, int i, float t_birth, float age) {
@@ -361,6 +385,12 @@ static void spawn(State *s, int i, float t_birth, float age) {
         w->y = 0.08f + 0.84f * urand(&z);
     }
     w->heading = 6.2831853f * urand(&z);
+    /* The pigment comes from the run seed, slot and occupant count alone, on
+     * its own stream. Hands that work a mass lean to that mass's color. */
+    uint32_t pz = hash32(hash32(s->seed, (uint32_t)i * 6151u + 3u), gen ^ 0x91E5u) | 1u;
+    if (w->kind == 1) w->pig = 1;
+    else if (w->mass >= 0 && urand(&pz) < 0.5f) w->pig = mass_pigment(s, w->mass);
+    else w->pig = urand(&pz) < 0.18f ? 0 : 1 + (int)(urand(&pz) * (NPIG - 1)) % (NPIG - 1);
     w->bx = w->x;
     w->by = w->y;
     w->inh_birth = seen(s, w->x, w->y);
@@ -561,6 +591,39 @@ static void make_surface(State *s, int w, int h, int sync_read) {
         s->mw = s->mh = 0;
         s->rb_last = 0;
     }
+    if (s->multi) {
+        /* Which pigment lies on top, per pixel. Coverage stays in surf, so
+         * weathering, lifting, the evaluator and the workers' view are as
+         * before. */
+        if (s->pig) glDeleteTextures(1, &s->pig);
+        glGenTextures(1, &s->pig);
+        glBindTexture(GL_TEXTURE_2D, s->pig);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, sw, sh);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindFramebuffer(GL_FRAMEBUFFER, s->fbo_pig);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, s->pig, 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            fprintf(stderr, "ephemeris: pigment framebuffer incomplete\n");
+            ncz_harness_die(1);
+            return;
+        }
+        float mc[4][3];
+        for (int k = 0; k < 4; k++) memcpy(mc[k], PIGMENT[mass_pigment(s, k)], sizeof mc[k]);
+        glViewport(0, 0, sw, sh);
+        glUseProgram(s->p_init_pig);
+        glUniform2f(s->u_ip_u_size, (float)sw, (float)sh);
+        glUniform4fv(s->u_ip_u_mass, 4, &s->mass[0][0]);
+        glUniform3fv(s->u_ip_u_masscol, 4, &mc[0][0]);
+        glUniform1i(s->u_ip_u_nmass, s->nmass);
+        glUniform1ui(s->u_ip_u_salt, s->salt);
+        glUniform3fv(s->u_ip_u_pal, NPIG, &PIGMENT[0][0]);
+        full_quad(s);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
     fprintf(stderr, "[diag] ephemeris surface=%dx%d levels=%d view=%dx%d (level %d)\n",
             sw, sh, s->levels, s->rbw, s->rbh, s->rb_level);
 }
@@ -668,6 +731,8 @@ static void init_ephemeris(ModeInfo *m) {
     s->record = o ? ncz_opts_get_bool(o, "record") : 1;
     s->seed = run_seed(o ? (uint32_t)strtoul(ncz_opts_get(o, "seed"), NULL, 0) : 0);
     s->salt = hash32(s->seed, 0x5a17u);
+    const char *pal = o ? ncz_opts_get(o, "palette") : "pigments";
+    s->multi = !pal || strcmp(pal, "charcoal") != 0;
     compose(s, comp);
     if (s->dram) {
         uint32_t z = hash32(s->seed, 0x71DEu) | 1u;
@@ -692,7 +757,20 @@ static void init_ephemeris(ModeInfo *m) {
     s->p_decay = program(body, "PASS_VS_FULL", "PASS_DECAY");
     s->p_disp = program(body, "PASS_VS_FULL", "PASS_DISPLAY");
     s->p_lift = program(body, "PASS_VS_FULL", "PASS_LIFT");
+    s->p_init_pig = program(body, "PASS_VS_FULL", "PASS_INIT_PIG");
     ncz_uniform_gl_init(&s->u, NULL, 0);
+    s->u_dp_u_col = ncz_uniform(&s->u, s->p_dep, "u_col");
+    s->u_dp_u_colpass = ncz_uniform(&s->u, s->p_dep, "u_colpass");
+    s->u_ds_u_multi = ncz_uniform(&s->u, s->p_disp, "u_multi");
+    s->u_ds_u_pig = ncz_uniform(&s->u, s->p_disp, "u_pig");
+    s->u_ev_u_crowd = ncz_uniform(&s->u, s->p_eval, "u_crowd");
+    s->u_lf_u_colpass = ncz_uniform(&s->u, s->p_lift, "u_colpass");
+    s->u_ip_u_mass = ncz_uniform(&s->u, s->p_init_pig, "u_mass");
+    s->u_ip_u_masscol = ncz_uniform(&s->u, s->p_init_pig, "u_masscol");
+    s->u_ip_u_nmass = ncz_uniform(&s->u, s->p_init_pig, "u_nmass");
+    s->u_ip_u_salt = ncz_uniform(&s->u, s->p_init_pig, "u_salt");
+    s->u_ip_u_size = ncz_uniform(&s->u, s->p_init_pig, "u_size");
+    s->u_ip_u_pal = ncz_uniform(&s->u, s->p_init_pig, "u_pal");
     s->u_dc_u_frame = ncz_uniform(&s->u, s->p_decay, "u_frame");
     s->u_dc_u_rate = ncz_uniform(&s->u, s->p_decay, "u_rate");
     s->u_dc_u_salt = ncz_uniform(&s->u, s->p_decay, "u_salt");
@@ -731,7 +809,7 @@ static void init_ephemeris(ModeInfo *m) {
     s->u_lf_u_salt = ncz_uniform(&s->u, s->p_lift, "u_salt");
     s->u_lf_u_size = ncz_uniform(&s->u, s->p_lift, "u_size");
     free(body);
-    if (!s->p_init || !s->p_eval || !s->p_dep || !s->p_decay || !s->p_disp || !s->p_lift) { ncz_harness_die(1); return; }
+    if (!s->p_init || !s->p_eval || !s->p_dep || !s->p_decay || !s->p_disp || !s->p_lift || !s->p_init_pig) { ncz_harness_die(1); return; }
 
     static const float q[] = {-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1};
     glGenBuffers(1, &s->vbo);
@@ -740,6 +818,7 @@ static void init_ephemeris(ModeInfo *m) {
     glGenFramebuffers(1, &s->fbo_surf);
     glGenFramebuffers(1, &s->fbo_rb);
     glGenFramebuffers(1, &s->fbo_eval);
+    glGenFramebuffers(1, &s->fbo_pig);
     glGenTextures(1, &s->verdict);
     glBindTexture(GL_TEXTURE_2D, s->verdict);
     glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, NW, 1);
@@ -912,6 +991,9 @@ static void draw_ephemeris(ModeInfo *m) {
     glUniform1f(s->u_ev_u_outage, drought ? 0.95f : 0.07f);
     /* Dramatic: a ground that is already full refuses most new work. */
     glUniform2f(s->u_ev_u_full, 0.8f, s->dram ? 0.7f : 0.f);
+    /* Pigments: ground that is already crowded around a stroke refuses most of
+     * it, so open stone survives a long run. The refusal leaves nothing. */
+    glUniform2f(s->u_ev_u_crowd, 0.22f, s->multi ? 0.92f : 0.f);
     glUniform1ui(s->u_ev_u_salt, s->salt);
     glUniform1ui(s->u_ev_u_epoch, (uint32_t)(s->t / 1.7));
     glUniform1ui(s->u_ev_u_frame, s->frame);
@@ -939,7 +1021,23 @@ static void draw_ephemeris(ModeInfo *m) {
     /* One 4-vertex strip per worker. The vertex shader builds the stroke quad
      * from gl_VertexID and gl_InstanceID; the bound full-screen buffer only
      * keeps attribute 0 enabled for strict drivers and is not read. */
+    glUniform1f(s->u_dp_u_colpass, 0.f);
     glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, s->nw);
+    if (s->multi) {
+        /* The same strokes into the color layer: the newest mark covers. The
+         * layer is the size of the surface, so the viewport set above applies.
+         * It is written in full at surface creation; weathering only removes
+         * coverage, and the display shows color only where coverage remains. */
+        float col[NW][4];
+        memset(col, 0, sizeof col);
+        for (int i = 0; i < s->nw; i++) memcpy(col[i], PIGMENT[s->w[i].pig], sizeof(float) * 3);
+        glBindFramebuffer(GL_FRAMEBUFFER, s->fbo_pig);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glUniform4fv(s->u_dp_u_col, NW, &col[0][0]);
+        glUniform1f(s->u_dp_u_colpass, 1.f);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, s->nw);
+        glBindFramebuffer(GL_FRAMEBUFFER, s->fbo_surf);
+    }
 
     /* Weathering: the surface forgets, one 8-bit step at a time. */
     glBlendEquation(GL_FUNC_REVERSE_SUBTRACT);
@@ -965,7 +1063,16 @@ static void draw_ephemeris(ModeInfo *m) {
         glUniform2f(s->u_lf_u_size, (float)s->sw, (float)s->sh);
         glUniform4fv(s->u_lf_u_lift, 1, s->lift_now);
         glUniform1ui(s->u_lf_u_salt, s->salt);
+        glUniform1f(s->u_lf_u_colpass, 0.f);
         glDrawArrays(GL_TRIANGLES, 0, 6);
+        if (s->multi) {
+            /* Lifted pigment goes dull too: the smear is no prettier. */
+            glBindFramebuffer(GL_FRAMEBUFFER, s->fbo_pig);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glUniform1f(s->u_lf_u_colpass, 1.f);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
+            glBindFramebuffer(GL_FRAMEBUFFER, s->fbo_surf);
+        }
         s->lift_steps_left--;
         s->lift_step_t = s->t + 1.0;
         if (s->lift_steps_left == 0) s->lift_now[3] = 0.f;
@@ -978,6 +1085,11 @@ static void draw_ephemeris(ModeInfo *m) {
     glUseProgram(s->p_disp);
     glBindTexture(GL_TEXTURE_2D, s->surf);
     glUniform1i(s->u_ds_u_surface, 0);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, s->pig);
+    glUniform1i(s->u_ds_u_pig, 1);
+    glActiveTexture(GL_TEXTURE0);
+    glUniform1f(s->u_ds_u_multi, s->multi ? 1.f : 0.f);
     glUniform2f(s->u_ds_u_res, (float)w, (float)h);
     glUniform1f(s->u_ds_u_tone, s->tone);
     glUniform1f(s->u_ds_u_dram, s->dram ? 1.f : 0.f);
@@ -1033,10 +1145,12 @@ static void free_ephemeris(ModeInfo *m) {
     if (s->vbo) glDeleteBuffers(1, &s->vbo);
     if (s->surf) glDeleteTextures(1, &s->surf);
     if (s->verdict) glDeleteTextures(1, &s->verdict);
+    if (s->pig) glDeleteTextures(1, &s->pig);
+    if (s->fbo_pig) glDeleteFramebuffers(1, &s->fbo_pig);
     if (s->fbo_surf) glDeleteFramebuffers(1, &s->fbo_surf);
     if (s->fbo_rb) glDeleteFramebuffers(1, &s->fbo_rb);
     if (s->fbo_eval) glDeleteFramebuffers(1, &s->fbo_eval);
-    GLuint p[] = {s->p_init, s->p_eval, s->p_dep, s->p_decay, s->p_disp, s->p_lift};
+    GLuint p[] = {s->p_init, s->p_eval, s->p_dep, s->p_decay, s->p_disp, s->p_lift, s->p_init_pig};
     for (unsigned i = 0; i < sizeof p / sizeof p[0]; i++)
         if (p[i]) glDeleteProgram(p[i]);
     ncz_uniform_invalidate_all(&s->u);   /* every program id above is gone */

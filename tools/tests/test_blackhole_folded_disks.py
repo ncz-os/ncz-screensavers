@@ -62,7 +62,8 @@ def test_advected_fold(gpu, scene, lite):
     uniform("u_rotation", 2)
     uniform("u_pal_a", 3)
     uniform("u_disk_emission", 1)
-    # Leave the smooth sheet's u_density at zero to isolate the fold.
+    uniform("u_density", 1)
+    uniform("u_temperature", 1)
     if scene == 5:
         uniform("u_scn", 5.2, 0, 0, 0)
         uniform("u_fx", 0, 0, 1, 0)
@@ -91,30 +92,24 @@ def test_advected_fold(gpu, scene, lite):
         # rim or a uniform glow cannot supply fine structure across all three.
         for band in (slice(25, 75), slice(75, 125), slice(125, 165)):
             values = frame[band]
-            assert np.mean(np.abs(np.diff(values, axis=1))) > .005
+            assert np.mean(np.abs(np.diff(values, axis=1))) > .003
             assert np.mean(np.abs(values - later[band])) > .005
 
-        # Bright isolated grains should survive past the nominal outer edge.
-        debris = frame[180:205]
-        neighbors = np.maximum(np.roll(debris, 1, axis=1), np.roll(debris, -1, axis=1))
-        assert np.count_nonzero(debris - neighbors > .01) > 10
-        if scene == 5:
-            # Beyond the former hard cutoff at 5.2 + 1 hole radii.
-            assert frame[222:236].max() > .001
-        else:
-            # The camera fade must erase the entire ring, including grains
-            # outside its nominal radius. Disable folds to check the cavity
-            # for sheet or debris light without the intentional gas streams.
+        # The edge is smooth: no isolated grains past the nominal rim.
+        def grains(values):
+            beside = np.maximum(np.roll(values, 1, axis=1), np.roll(values, -1, axis=1))
+            return np.count_nonzero(values - beside > .05)
+
+        assert grains(frame[180:205]) == 0
+        if scene != 5:
+            # The camera fade must erase the entire ring.
             uniform("insideCameraFade", 1)
             assert not render(56).any()
             uniform("insideCameraFade", 0)
-            uniform("u_density", 1)
-            uniform("u_temperature", 1)
             uniform("patchDisk", 0, 0, 0, outer)
-            disk = render(56, strength=0)
+            disk = render(56)
             assert not disk[:int(.45 * inner / (1.5 * outer) * 256)].any()
             assert disk.max() > .001
-            uniform("u_density", 0)
         # Probe a local disk separately from the shared ring.
         uniform("primaryDisk", 1)
         uniform("u_disk_model[0]", 1.5, 0, 1, 1)
@@ -124,18 +119,13 @@ def test_advected_fold(gpu, scene, lite):
         uniform("u_tide[0]", 0, 0, 1, 2)
         uniform("u_tide[1]", 0, 0, 1, 0)
         uniform("patchDisk", 8, 0, 0.8 * 1.5, 0.8 * 5.2)
-        # Unresolved orbits erase the fast core pattern. The slower
-        # tidal fringe should still have isolated knots beyond the rim.
-        uniform("u_disk_exposure", 500, 0, 0, 1)
-        averaged = render(56)
-        core = averaged[50:80]
-        assert core.mean() > 0.1
-        assert np.abs(np.diff(core, axis=1)).mean() < 0.003
-        edge = averaged[180:205]
-        adjacent = np.maximum(np.roll(edge, 1, axis=1), np.roll(edge, -1, axis=1))
-        assert np.count_nonzero(edge - adjacent > 0.01) > 10
-        uniform("u_disk_exposure", 0, 0, 0, 1)
-        assert not render(56, strength=0).any()
+        # A hole's own disk is streaked, moves, and has a smooth rim.
+        local = render(56)
+        core = local[50:80]
+        assert core.mean() > .001
+        assert np.abs(np.diff(core, axis=1)).mean() > .001
+        assert np.abs(core - render(57)[50:80]).mean() > .001
+        assert grains(local[180:205]) == 0
         uniform("u_disk_emission", 0)
         assert not render(56).any()
     finally:
@@ -290,7 +280,10 @@ void main(){{
         assert np.abs(fast[outer] - later[outer]).mean() > .005
         for image in (fast, slow):
             assert image[-1, :, 3].max() < .001
-            assert image[188, :, 3].std() > .02
+        # An averaged rim keeps its ragged coverage; a disk slow enough to show
+        # every clump is drawn averaged by the shader, with a smooth rim.
+        assert fast[188, :, 3].std() > .02
+        assert slow[188, :, 3].std() < .02
 
         # Averaging removes orbiting knots, preserving the viewing-angle
         # asymmetry. Reverse rotation with the same observer and zero spin.

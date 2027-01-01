@@ -32,7 +32,7 @@
 // as a jump); the shaft direction and focal-region drift share the same limit.
 // A saver that runs for days needs the phases wrapped on the CPU.
 //
-// Original work (2026-09-26, rebuilt 2026-09-29), MIT.
+// Original work (2026-09-26, rebuilt 2026-09-29 by LEAD 27), Apache-2.0.
 
 //@saver id=caustics version=2 family=dark+water director=85
 //@palette-native bg=#04121a body=#bfe6e0 accent=#fff4d8 accent2=#2e6e7a

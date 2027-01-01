@@ -23,7 +23,7 @@
 // The old version drew its "per-launch" seed from iTime every frame (the same
 // strobe as the old physarum) and blended three unrelated colors; both gone.
 //
-// Original work (2026-09-26, rebuilt 2026-09-29), MIT.
+// Original work (2026-09-26, rebuilt 2026-09-29 by LEAD 27), Apache-2.0.
 
 //@saver id=marble version=2 family=mineral director=100
 //@palette-native bg=#2a2226 body=#dccfc8 accent=#7c6c78 accent2=#5f8a70

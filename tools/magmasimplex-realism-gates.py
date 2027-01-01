@@ -3,13 +3,13 @@
 """magmasimplex-realism-gates.py - measurable "does this look like lamp wax"
 gates on captured frames, with thresholds taken from real-lamp footage.
 
-The review of the randomized run on O6N: the orange
-look (ref 8237) was "not wax": glossy candy highlights, ring-outlined
+The operator's 2026-10-04 review of the randomized run on the Sky1 board: the orange
+look (IMG_8237) was "not wax": glossy candy highlights, ring-outlined
 bubbles, an even white speckle, identical glossy ellipses. The reference
-frames have none of that. Each gate below
+frames (docs/MAGMASIMPLEX-REALISM.md) have none of that. Each gate below
 measures one of those defects on a frame; the thresholds come from the
 reference frames (`calibrate`) and were checked to FAIL on the orange look
-and PASS on the fixed output.
+and PASS on the fixed output (docs/MAGMASIMPLEX-REALISM.md, "Gates").
 
 Frames are analysed at 540 px high (the crop's height, so a reference globe
 and a screenshot are compared at one lamp-relative scale). The wax is separated from the liquid by a
@@ -63,7 +63,7 @@ SPECK_AMP = 24.0  # top-hat amplitude (of 255) above video-compression noise
 
 # Gates, with thresholds from the reference frames (calibrate over 37 globe
 # crops of the three videos, 2026-10-05; table and the exact values in
-# the realism review). Only the four metrics that separate the
+# docs/MAGMASIMPLEX-REALISM.md). Only the four metrics that separate the
 # references from the rejected look are gates; edge_rel, ellipse_iou and
 # aspect_cv are reported for the eye but not gated, because real lamps span
 # their whole range (a blob in clear liquid films with a crisp edge, a lone

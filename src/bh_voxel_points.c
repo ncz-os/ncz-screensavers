@@ -1,7 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #include "bh_voxel_points.h"
+#if defined(BH_METAL_LIBRARY) && defined(BH_TOUCH_VIEW)
+#include "../ports/metal/bhm_options.h"
+#endif
+#include "bh_jet_knots.h"
 #include "ncz_gl.h"
+#include "bh_touch.h"
 #include "blackhole_thermal.h"
+#include "blackhole_disk.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -18,11 +27,11 @@
 
 enum { P_DISK, P_STAR, P_JET, P_TDE, P_CLOUD, P_WIND,
        P_STREAK, P_JET_STREAK, P_TDE_STREAK, P_WIND_STREAK, P_DOWN, P_BLUR, P_COMPOSITE };
-enum { L_DISK, L_STARS, L_JET, L_TDE, L_GALAXY, L_COMPANION, L_STREAM, L_SPARE };
+enum { L_DISK, L_STARS, L_JET, L_TDE, L_GALAXY, L_COMPANION, L_STREAM, L_SPARE, L_WIND };
 enum {
-    N_DISK = 440000, N_STARS = 52000, N_JET = 110000, N_TDE = 300000,
+    N_DISK = 440000, N_STARS = 52000, N_FAR = 150000 /* the distant galaxy behind dry holes */, N_JET = 110000, N_TDE = 300000,
     N_GALAXY_BODY = 420000, N_GALAXY_CLUSTER = 110000,
-    N_COMPANION = 60000, N_STREAM = 26000, DISK_GENERATIONS = 4
+    N_COMPANION = 60000, DISK_GENERATIONS = 4
 };
 #define BVP_CRITICAL 2.598076211353316 /* sqrt(27)/2 r_s */
 #define DEFLECTION_X0 (-9.2)
@@ -219,6 +228,20 @@ static float rnd(Rng *r)
     return (float)(r->s >> 8) * (1.f / 16777216.f);
 }
 static float gauss(Rng *r) { return (rnd(r) + rnd(r) + rnd(r) + rnd(r) - 2.f) * 1.7320508f; }
+/* Direction of cell k of a stellar surface. An additive recurrence (R2) on the
+ * equal-area cylinder covers the sphere with far fewer holes and clumps than
+ * random points, and any leading run of it does too, as the low quality tiers
+ * need. The jitter hides the lattice. */
+static void star_direction(uint32_t k, Rng *r, float n[3])
+{
+    double u = .5 + .7548776662466927 * (double)k, v = .5 + .5698402909980532 * (double)k;
+    u -= floor(u); v -= floor(v);
+    float z = 1.f - 2.f * (float)u + .024f * (rnd(r) - .5f);
+    float a = 6.2831853f * (float)v + .04f * (rnd(r) - .5f);
+    z = z > 1.f ? 1.f : z < -1.f ? -1.f : z;
+    float s = sqrtf(1.f - z * z);
+    n[0] = s * cosf(a); n[1] = s * sinf(a); n[2] = z;
+}
 static float smooth(float a, float b, float x)
 {
     float t = (x - a) / (b - a);
@@ -317,9 +340,15 @@ static void kelvin_rgb(float kelvin, float rgb[3])
     rgb[2] = powf(fminf(1.f, fmaxf(0.f, b)), 2.2f);
 }
 
-static float *bake_stars(uint32_t seed, int *count)
+/* sky_z: NAN for the ordinary sky. Otherwise the sine of the latitude the
+ * camera looks along: a distant galaxy goes there, so that holes with no light
+ * of their own have something to bend. The galaxy is many small faint cells
+ * after the stars: large bright ones read as square blocks, and bloom smears
+ * them into blotches. */
+static float *bake_stars(uint32_t seed, int *count, float sky_z, const float *host)
 {
-    float *v = malloc(sizeof(float) * 8 * N_STARS);
+    int total = N_STARS + (isnan(sky_z) ? 0 : N_FAR);
+    float *v = malloc(sizeof(float) * 8 * (size_t)total);
     if (!v) return NULL;
     Rng r = {seed * 3266489917u + 77u};
     float tilt = 1.1f + .6f * rnd(&r), node = 6.28f * rnd(&r);
@@ -338,9 +367,38 @@ static float *bake_stars(uint32_t seed, int *count)
         if (flux > 4.f) flux = 4.f;
         float rgb[3];
         kelvin_rgb(3200.f + 9000.f * powf(rnd(&r), 1.6f) + (rnd(&r) < .08f ? 12000.f : 0.f), rgb);
-        put(v, i, d[0], d[1], d[2], flux, rgb[0], rgb[1], rgb[2], flux > 1.6f ? 1.9f : 1.1f);
+        float size = flux > 1.6f ? 1.9f : 1.1f;
+        put(v, i, d[0], d[1], d[2], flux, rgb[0], rgb[1], rgb[2], size);
     }
-    *count = N_STARS;
+    /* Offsets are in latitude, not in its sine: near a pole (the camera of a
+     * merger looks that way) clamping the sine piles cells on one circle, which
+     * the holes then image as bright closed lines. Past the pole the cosine
+     * turns negative, which carries the cells over to the far side. */
+    for (int i = N_STARS; host && i < total; ++i) {
+        /* A host galaxy: one small tilted patch of stars behind the source. */
+        float across[3] = {host[1], -host[0], 0.f}, len = sqrtf(across[0] * across[0] + across[1] * across[1]);
+        if (len < 1e-3f) { across[0] = 1.f; across[1] = 0.f; len = 1.f; }
+        across[0] /= len; across[1] /= len;
+        float up[3] = {host[1] * across[2] - host[2] * across[1], host[2] * across[0] - host[0] * across[2],
+                       host[0] * across[1] - host[1] * across[0]};
+        float a = .11f * gauss(&r), b = .035f * gauss(&r), x = .9f * a - .44f * b, y = .44f * a + .9f * b, d[3];
+        for (int k = 0; k < 3; ++k) d[k] = host[k] + x * across[k] + y * up[k];
+        float n = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), rgb[3];
+        kelvin_rgb(4500.f + 9000.f * rnd(&r), rgb); /* young, forming stars */
+        put(v, i, d[0] / n, d[1] / n, d[2] / n, .35f * (.4f + 1.2f * rnd(&r)), rgb[0], rgb[1], rgb[2], 1.3f);
+    }
+    for (int i = N_STARS; !host && i < total; ++i) {
+        float lon = 6.2831853f * rnd(&r);
+        float wave = .05f * sinf(3.f * lon), off = (rnd(&r) < .7f ? .09f : .3f) * gauss(&r);
+        float lat = asinf(fminf(1.f, fmaxf(-1.f, sky_z))) + off + wave;
+        float lane = 1.f - .75f * expf(-powf(off / .032f, 2.f));
+        float clump = .65f + .35f * sinf(7.f * lon + 3.f * sinf(2.f * lon));
+        float rgb[3];
+        kelvin_rgb(3600.f + 5000.f * rnd(&r), rgb);
+        put(v, i, cosf(lat) * cosf(lon), cosf(lat) * sinf(lon), sinf(lat),
+            .9f * lane * clump * (.4f + 1.2f * rnd(&r)), rgb[0], rgb[1], rgb[2], 1.3f);
+    }
+    *count = total;
     return v;
 }
 
@@ -374,8 +432,9 @@ static float *bake_tde(uint32_t seed, int *count)
     return v;
 }
 
-/* A star as a filled ball of cells (its projection is limb darkened), with a
- * granulated surface, in units of its own radius. */
+/* A star as a closed shell of cells with a granulated surface, in units of its
+ * own radius, and a thin halo. Drawn with the far side hidden and the limb
+ * darkened (cloud_star). */
 static float *bake_companion(uint32_t seed, float kelvin, int *count)
 {
     float *v = malloc(sizeof(float) * 8 * N_COMPANION);
@@ -383,15 +442,26 @@ static float *bake_companion(uint32_t seed, float kelvin, int *count)
     Rng r = {seed * 1274126177u + 3u};
     float rgb[3];
     kelvin_rgb(kelvin > 0.f ? kelvin : 9000.f, rgb);
+    uint32_t body = 0;
     for (int i = 0; i < N_COMPANION; ++i) {
-        float z = 2.f * rnd(&r) - 1.f, a = 6.2831853f * rnd(&r), s = sqrtf(1.f - z * z);
-        float halo = rnd(&r) < .18f;
-        float radius = halo ? 1.f + .5f * powf(rnd(&r), 2.f) : powf(rnd(&r), .3333f);
-        float x = s * cosf(a), y = s * sinf(a);
-        float cell = noise3(x * 7.f, y * 7.f, z * 7.f, seed ^ 0x33u);
-        float flux = halo ? .16f * (1.5f - radius) * 2.f : (.4f + .8f * cell) * (1.7f - radius);
-        put(v, i, radius * x, radius * y, radius * z, rnd(&r),
-            rgb[0] * flux, rgb[1] * flux, rgb[2] * flux, 1.2f + .8f * rnd(&r));
+        int halo = rnd(&r) < .08f;
+        float n[3], radius, flux;
+        if (halo) {
+            float z = 2.f * rnd(&r) - 1.f, a = 6.2831853f * rnd(&r), s = sqrtf(1.f - z * z);
+            n[0] = s * cosf(a); n[1] = s * sinf(a); n[2] = z;
+            radius = 1.f + .22f * powf(rnd(&r), 2.f);
+            flux = .5f * (1.25f - radius);
+        } else {
+            star_direction(body++, &r, n);
+            radius = 1.f - .025f * rnd(&r);
+            float cell = noise3(n[0] * 7.f, n[1] * 7.f, n[2] * 7.f, seed ^ 0x33u);
+            /* one shade per little cube of the surface keeps the voxels in sight */
+            float grain = lattice((int)floorf(14.f * n[0]), (int)floorf(14.f * n[1]), (int)floorf(14.f * n[2]),
+                                  seed ^ 0x34u);
+            flux = 5.2f * (.25f + 1.5f * cell * cell) * (.55f + .9f * grain);
+        }
+        put(v, i, radius * n[0], radius * n[1], radius * n[2], rnd(&r),
+            rgb[0] * flux, rgb[1] * flux, rgb[2] * flux, halo ? 1.6f + .6f * rnd(&r) : 2.8f + .8f * rnd(&r));
     }
     *count = N_COMPANION;
     return v;
@@ -399,27 +469,6 @@ static float *bake_companion(uint32_t seed, float kelvin, int *count)
 
 /* Gas pulled from the companion: a narrow stream that leads the star and
  * joins the outer disk, in units of the orbital separation, star on +x. */
-static float *bake_stream(uint32_t seed, float kelvin, float reach, int *count)
-{
-    float *v = malloc(sizeof(float) * 8 * N_STREAM);
-    if (!v) return NULL;
-    Rng r = {seed * 2654435761u + 13u};
-    float star[3], hot[3] = {1.f, .86f, .7f};
-    kelvin_rgb(kelvin > 0.f ? kelvin : 9000.f, star);
-    for (int i = 0; i < N_STREAM; ++i) {
-        float s = powf(rnd(&r), .8f);
-        float radius = .72f + (reach - .72f) * s, angle = 1.35f * powf(s, 1.4f);
-        float width = .012f + .03f * s;
-        float x = radius * cosf(angle) + width * gauss(&r), y = radius * sinf(angle) + width * gauss(&r);
-        float flux = (.35f + .5f * s) * (.5f + rnd(&r));
-        put(v, i, x, y, .6f * width * gauss(&r), rnd(&r),
-            flux * (star[0] + (hot[0] - star[0]) * s), flux * (star[1] + (hot[1] - star[1]) * s),
-            flux * (star[2] + (hot[2] - star[2]) * s), 1.f + .6f * rnd(&r));
-    }
-    *count = N_STREAM;
-    return v;
-}
-
 /* Galaxy shapes, in r_s. Stars are cells; dust is the absence of cells on
  * the inner edge of an arm. Old stars are warm, arms blue-white, H II
  * regions pink. The cluster is log-uniform in radius, so the dive passes the
@@ -507,6 +556,15 @@ static int host_cell(Rng *r, int host, float reach, float out[8])
     return 1;
 }
 
+static void galaxy_geometry(BhGalaxyGeometry *p, int shape, const BhSceneFrame *f)
+{
+    const GalaxyShape *g = &GALAXY_SHAPES[shape];
+    p->shape = shape;
+    p->scale = f->gal[2] > 0.f ? f->gal[2] * .85f : 2400.f;
+    p->pitch = g->pitch * (.85f + .5f * f->gal2[3]);
+    p->arms = g->arms == 2 && f->gal[0] > 2.5f ? (int)f->gal[0] + 1 : g->arms;
+}
+
 static int bake_galaxy(struct BhVoxelBake *b, uint32_t seed, int type, int host, const BhSceneFrame *f, int want)
 {
     if (type < 0 || type >= BVP_GALAXY_SHAPES) type = 0;
@@ -514,9 +572,11 @@ static int bake_galaxy(struct BhVoxelBake *b, uint32_t seed, int type, int host,
     float *v = b->cells;
     Rng r = b->r;
     if (want > b->most - b->n) want = b->most - b->n;
-    float h = f->gal[2] > 0.f ? f->gal[2] * .85f : 2400.f, reach = 4.2f * h;
-    float phase = f->gal[3], pitch = g->pitch * (.85f + .5f * f->gal2[3]);
-    int arms = g->arms == 2 && f->gal[0] > 2.5f ? (int)f->gal[0] + 1 : g->arms;
+    BhGalaxyGeometry geometry;
+    galaxy_geometry(&geometry, type, f);
+    float h = geometry.scale, reach = 4.2f * h;
+    float phase = f->gal[3], pitch = geometry.pitch;
+    int arms = geometry.arms;
     static const float warm[3] = {1.f, .78f, .5f}, blue[3] = {.55f, .72f, 1.f}, pink[3] = {1.f, .28f, .5f};
     int n = 0;
     for (; n < want && b->guard < 60L * N_GALAXY_BODY; ++b->guard) {
@@ -636,7 +696,7 @@ static float *bake_cluster(uint32_t seed, float h, int count)
 static void palette_stops(int palette, float stop[5][3])
 {
     static const float table[][5][3] = {
-        /* kipthorne and the default */
+        /* stylized and the default */
         {{.20f, .035f, .004f}, {.62f, .17f, .02f}, {1.f, .46f, .11f}, {1.f, .80f, .52f}, {1.f, .97f, .93f}},
         /* singularity */
         {{.08f, .08f, .09f}, {.26f, .26f, .28f}, {.56f, .56f, .58f}, {.86f, .86f, .88f}, {1.f, 1.f, 1.f}},
@@ -646,28 +706,52 @@ static void palette_stops(int palette, float stop[5][3])
         {{.16f, .01f, .002f}, {.55f, .06f, .01f}, {1.f, .28f, .03f}, {1.f, .62f, .16f}, {1.f, .92f, .6f}},
         /* frost */
         {{.02f, .05f, .16f}, {.08f, .20f, .46f}, {.26f, .52f, .86f}, {.66f, .84f, 1.f}, {.95f, .98f, 1.f}},
-        /* synthwave */
-        {{.10f, .01f, .22f}, {.42f, .03f, .52f}, {.95f, .10f, .55f}, {1.f, .52f, .28f}, {1.f, .93f, .62f}},
-        /* slingshot / whitehole: blue-hot */
-        {{.01f, .04f, .18f}, {.04f, .20f, .52f}, {.14f, .52f, .90f}, {.60f, .86f, 1.f}, {.96f, .99f, 1.f}},
+        /* synthwave: cyan rim, violet, hot magenta, sunset orange and gold */
+        {{.00f, .20f, .35f}, {.20f, .02f, .70f}, {1.f, .02f, .55f}, {1.f, .28f, .02f}, {1.f, .80f, .12f}},
+        /* slingshot: the shader's rust, orange and gold, with the inner rim half
+         * way to the blue-white of its lensed limb */
+        {{.11f, .014f, .007f}, {.434f, .068f, .023f}, {1.f, .448f, .064f}, {1.f, .748f, .253f}, {.812f, .832f, .789f}},
         /* psychedelic */
         {{.42f, .02f, .02f}, {.62f, .52f, .02f}, {.04f, .62f, .30f}, {.10f, .40f, .95f}, {.92f, .55f, 1.f}},
+        /* kipthorne: a paler, warm white gold */
+        {{.14f, .07f, .035f}, {.42f, .24f, .12f}, {.80f, .56f, .30f}, {1.f, .84f, .60f}, {1.f, .96f, .88f}},
+        /* eht: the ray tracer's afmhot curve (ehtSrgb) at .2 .4 .55 .7 .9 */
+        {{.172f, .006f, .002f}, {.443f, .034f, .001f}, {.699f, .104f, .001f}, {1.f, .232f, .001f}, {1.f, .727f, .111f}},
+        /* whitehole: the shader's navy, steel blue, seafoam, ice and white */
+        {{.005f, .033f, .068f}, {.042f, .153f, .275f}, {.078f, .631f, .577f}, {.624f, .807f, 1.f}, {1.f, 1.f, 1.f}},
     };
+    _Static_assert(sizeof table / sizeof *table == 11, "rows 0 to 10, all picked below");
     int pick = palette == 3 ? 1 : palette == 9 ? 2 : palette == 10 ? 3 : palette == 11 ? 4 :
-               palette == 8 ? 5 : palette == 4 || palette == 5 ? 6 : palette == 7 ? 7 : 0;
+               palette == 8 ? 5 : palette == 4 ? 6 : palette == 5 ? 10 : palette == 7 ? 7 :
+               palette == 1 ? 8 : palette == 6 ? 9 : 0;
     memcpy(stop, table[pick], sizeof table[pick]);
+}
+
+/* The palette's five stops, linear light. */
+static void look_stops(const BhVoxelLook *look, float stop[5][3])
+{
+    if (look->palette == 2) { /* thermal: the ray marcher's blackbody range */
+        bh_thermal_stops(stop);
+    } else if (look->has_ramp) {
+        for (int i = 0; i < 5; ++i) for (int k = 0; k < 3; ++k) stop[i][k] = powf(look->ramp[i][k], 2.2f);
+    } else palette_stops(look->palette, stop);
+}
+
+int bvp_sky_tint(const BhVoxelLook *look, float tint[3])
+{
+    if (look->palette == 0) return 0;   /* the default sky stays as it is */
+    float stop[5][3];
+    look_stops(look, stop);
+    float peak = fmaxf(1e-3f, fmaxf(stop[2][0], fmaxf(stop[2][1], stop[2][2])));
+    for (int k = 0; k < 3; ++k) tint[k] = .2f + .8f * stop[2][k] / peak;
+    return 1;
 }
 
 static unsigned bake_ramp(const BhVoxelLook *look)
 {
     enum { N = 64 };
     float texel[N * 4], stop[5][3];
-    if (look->palette == 2) { /* thermal: blackbody colors, 2600 K to 16000 K */
-        for (int i = 0; i < 5; ++i) kelvin_rgb(2600.f * powf(16000.f / 2600.f, i / 4.f), stop[i]);
-        for (int i = 0; i < 5; ++i) for (int k = 0; k < 3; ++k) stop[i][k] *= .25f + .75f * i / 4.f;
-    } else if (look->has_ramp) {
-        for (int i = 0; i < 5; ++i) for (int k = 0; k < 3; ++k) stop[i][k] = powf(look->ramp[i][k], 2.2f);
-    } else palette_stops(look->palette, stop);
+    look_stops(look, stop);
     for (int i = 0; i < N; ++i) {
         float t = 4.f * i / (N - 1);
         int a = (int)t; if (a > 3) a = 3;
@@ -688,6 +772,186 @@ static unsigned bake_ramp(const BhVoxelLook *look)
 
 /* ---- shaders ------------------------------------------------------------ */
 
+/* ---- black hole birth ---------------------------------------------------- */
+
+/* Both birth scenes keep all of their cells in one layer, one run per part,
+ * every part in units of its own size so that the frame only scales, turns
+ * and fades it. */
+#define L_BIRTH L_SPARE
+enum {
+    N_BIRTH_STAR = 70000, N_BIRTH_SHOCK = 40000, N_BIRTH_GAS = 90000,
+    N_BIRTH_NS = 36000, N_BIRTH_TAIL = 32000, BIRTH_TAIL_BANDS = 8,
+    N_BIRTH_COLLAPSE = N_BIRTH_STAR + N_BIRTH_SHOCK + 2 * N_BIRTH_GAS,
+    N_BIRTH_NEUTRON = N_BIRTH_NS + N_BIRTH_TAIL + 2 * N_BIRTH_GAS
+};
+#define BIRTH_TAIL_TURNS 8.1681409f /* 2.6 pi, the longest tail of bh_birth.h */
+#define BIRTH_NS_SEEN 1.27f         /* 1/sqrt(1 - r_s/R): the size its own lensing shows */
+
+static void birth_direction(Rng *r, float n[3])
+{
+    float z = 2.f * rnd(r) - 1.f, a = 6.2831853f * rnd(r), s = sqrtf(1.f - z * z);
+    n[0] = s * cosf(a); n[1] = s * sinf(a); n[2] = z;
+}
+
+/* Filamentary gas of a homologous explosion: cells gather on a web of ridges,
+ * the outer edge is drawn out into fingers. kind 0 hot inner gas, 1 cooling
+ * filaments, 2 the red equatorial and 3 the blue polar part of a kilonova. */
+static void birth_gas(float *v, int first, int count, uint32_t seed, int kind)
+{
+    Rng r = {seed * 2246822519u + 17u + (uint32_t)kind * 977u};
+    for (int i = 0; i < count;) {
+        float n[3];
+        birth_direction(&r, n);
+        float mu = fabsf(n[2]);
+        float edge = .78f + .44f * noise3(n[0] * 4.1f + 3.3f, n[1] * 4.1f, n[2] * 4.1f, seed ^ 0x51u);
+        float rq = .12f + (edge - .12f) * powf(rnd(&r), .45f);
+        float q[3] = {n[0] * rq, n[1] * rq, n[2] * rq};
+        float web = ridged(q[0] * 3.4f, q[1] * 3.4f, q[2] * 3.4f, seed ^ 0x77u, 3);
+        float lump = noise3(q[0] * 1.6f + 7.7f, q[1] * 1.6f, q[2] * 1.6f, seed ^ 0x13u);
+        web *= web;
+        float keep, rgb[3], flux;
+        if (kind == 0) {
+            float heat = fminf(fmaxf(.9f - .9f * rq + .6f * web, 0.f), 1.f);
+            keep = (.05f + 2.4f * web) * heat * (.3f + 1.4f * lump);
+            rgb[0] = 1.f; rgb[1] = .5f + .42f * heat; rgb[2] = .12f + .6f * heat * heat;
+            flux = .5f + heat;
+        } else if (kind == 1) {
+            keep = (.012f + 2.8f * web) * (.2f + 1.8f * lump * lump);
+            float rim = smooth(edge - .14f, edge, rq);
+            rgb[0] = .8f + .2f * web - .25f * rim; rgb[1] = .1f + .5f * web + .5f * rim; rgb[2] = .05f + .1f * web + .9f * rim;
+            flux = .55f + .8f * web + .3f * rim;
+        } else if (kind == 2) {
+            keep = (1.f - smooth(.28f, .72f, mu)) * (.01f + 2.6f * web) * (.25f + 1.6f * lump);
+            rgb[0] = 1.f; rgb[1] = .16f + .3f * web; rgb[2] = .05f + .1f * web;
+            flux = .6f + .8f * web;
+        } else {
+            keep = smooth(.36f, .88f, mu) * (.01f + 2.f * web) * (.35f + 1.3f * lump);
+            rgb[0] = .42f; rgb[1] = .5f + .2f * web; rgb[2] = 1.f;
+            flux = .6f + .8f * web;
+        }
+        if (rnd(&r) > keep) continue;
+        float tall = kind < 2 ? 1.32f : 1.f; /* a collapsar's ejecta runs ahead along the jets */
+        put(v, first + i, q[0], q[1], q[2] * tall, rnd(&r),
+            rgb[0] * flux, rgb[1] * flux, rgb[2] * flux, 1.1f + .9f * rnd(&r));
+        ++i;
+    }
+}
+
+/* The collapsing star: a convecting surface of bright cells between dark
+ * lanes with arching prominences, the same surface as the shock lights it,
+ * then the two ages of the ejecta. */
+static float *bake_birth_collapse(uint32_t seed, int *count)
+{
+    float *v = malloc(sizeof(float) * 8 * N_BIRTH_COLLAPSE);
+    if (!v) return NULL;
+    Rng r = {seed * 3266489917u + 5u};
+    uint32_t surface = 0, lit = 0;
+    for (int i = 0; i < N_BIRTH_STAR; ++i) {
+        float pick = rnd(&r), n[3];
+        if (pick < .24f) birth_direction(&r, n);
+        else star_direction(surface++, &r, n);
+        float big = ridged(n[0] * 3.1f, n[1] * 3.1f, n[2] * 3.1f, seed ^ 0x21u, 1);
+        float fine = ridged(n[0] * 10.5f, n[1] * 10.5f, n[2] * 10.5f, seed ^ 0x22u, 1);
+        float lanes = fminf(.62f * big + .46f * fine, 1.f), cell = 1.f - lanes;
+        float giant = .55f + .9f * noise3(n[0] * 1.9f, n[1] * 1.9f + 7.f, n[2] * 1.9f, seed ^ 0x23u);
+        float radius, flux, rgb[3];
+        if (pick < .24f) { /* chromosphere and prominences */
+            float arch = smooth(.5f, .78f, noise3(n[0] * 2.4f, n[1] * 2.4f, n[2] * 2.4f + 5.f, seed ^ 0x24u));
+            float strand = ridged(n[0] * 6.f, n[1] * 6.f, n[2] * 6.f, seed ^ 0x25u, 2);
+            float h = powf(rnd(&r), 2.f) * (.06f + .34f * arch * strand);
+            radius = 1.f + h;
+            flux = .5f * strand * strand * (.3f + arch) * expf(-h * 5.f);
+            rgb[0] = 1.f; rgb[1] = .42f; rgb[2] = .12f;
+        } else {
+            radius = 1.f - .02f * rnd(&r);
+            flux = (.07f + 1.35f * powf(cell, 1.6f)) * giant;
+            rgb[0] = 1.f; rgb[1] = .2f + .55f * cell; rgb[2] = .03f + .3f * cell * cell;
+        }
+        put(v, i, n[0] * radius, n[1] * radius, n[2] * radius, rnd(&r),
+            rgb[0] * flux, rgb[1] * flux, rgb[2] * flux, (pick < .24f ? 1.7f : 4.1f) + 1.f * rnd(&r));
+    }
+    for (int i = 0; i < N_BIRTH_SHOCK; ++i) {
+        float n[3];
+        star_direction(lit++, &r, n);
+        float boil = ridged(n[0] * 5.3f, n[1] * 5.3f, n[2] * 5.3f, seed ^ 0x26u, 2);
+        float spike = rnd(&r) < .25f ? .3f * powf(rnd(&r), 2.f) * boil : 0.f;
+        float radius = 1.f - .03f * rnd(&r) + spike, flux = (.06f + 2.2f * boil * boil * boil) * expf(-spike * 6.f);
+        put(v, N_BIRTH_STAR + i, n[0] * radius, n[1] * radius, n[2] * radius, rnd(&r),
+            (.75f + .1f * boil) * flux, (.7f + .2f * boil) * flux, flux, 3.8f + 1.f * rnd(&r));
+    }
+    birth_gas(v, N_BIRTH_STAR + N_BIRTH_SHOCK, N_BIRTH_GAS, seed, 0);
+    birth_gas(v, N_BIRTH_STAR + N_BIRTH_SHOCK + N_BIRTH_GAS, N_BIRTH_GAS, seed, 1);
+    *count = N_BIRTH_COLLAPSE;
+    return v;
+}
+
+/* One neutron star in units of its radius (spin axis z, magnetic axis tilted
+ * from it): a grainy blue-white crust with cracks and two hot polar caps,
+ * closed loops of the dipole field, and the two polar beams. Then the pair of
+ * tidal tails (unit radius at the stars) in BIRTH_TAIL_BANDS runs from the
+ * stars outward, so a shorter tail is fewer runs; within a run the cells are
+ * in random order, as everywhere, so any leading part of it is a fair sample.
+ * Last, the two parts of the kilonova. */
+static float *bake_birth_neutron(uint32_t seed, int *count)
+{
+    float *v = malloc(sizeof(float) * 8 * N_BIRTH_NEUTRON);
+    if (!v) return NULL;
+    Rng r = {seed * 668265263u + 11u};
+    const float ct = cosf(.44f), st = sinf(.44f);
+    uint32_t crust = 0;
+    for (int i = 0; i < N_BIRTH_NS; ++i) {
+        float pick = rnd(&r), x, y, z, flux, rgb[3] = {.72f, .84f, 1.f};
+        if (pick < .58f) {
+            float n[3];
+            star_direction(crust++, &r, n);
+            float grain = noise3(n[0] * 14.f, n[1] * 14.f, n[2] * 14.f, seed ^ 0x31u);
+            float crack = ridged(n[0] * 6.f, n[1] * 6.f, n[2] * 6.f, seed ^ 0x32u, 2);
+            float pole = fabsf(n[2] * ct + n[0] * st); /* cosine from the magnetic axis */
+            float cap = smooth(.86f, .95f, pole);
+            float radius = BIRTH_NS_SEEN * (1.f - .015f * rnd(&r));
+            x = n[0] * radius; y = n[1] * radius; z = n[2] * radius;
+            flux = .3f + .6f * grain + 1.1f * crack * crack * crack + 3.5f * cap;
+            rgb[0] += .25f * cap; rgb[1] += .14f * cap;
+        } else {
+            float lx, ly, lz;
+            if (pick < .88f) { /* field lines r = L sin^2(theta) on a few shells */
+                float L = BIRTH_NS_SEEN * (1.45f + .5f * (float)(int)(4.f * rnd(&r)) + .05f * gauss(&r));
+                float phi = 6.2831853f * ((float)(int)(10.f * rnd(&r)) / 10.f) + .035f * gauss(&r);
+                float t0 = asinf(sqrtf(BIRTH_NS_SEEN / L)), th = t0 + (3.14159265f - 2.f * t0) * rnd(&r);
+                float s = sinf(th), rr = L * s * s;
+                lx = rr * s * cosf(phi); ly = rr * s * sinf(phi); lz = rr * cosf(th);
+                flux = .8f * BIRTH_NS_SEEN / rr;
+            } else { /* polar beams */
+                float h = BIRTH_NS_SEEN + 2.2f * powf(rnd(&r), 1.5f), w = .13f * h * sqrtf(rnd(&r)), a = 6.2831853f * rnd(&r);
+                lx = w * cosf(a); ly = w * sinf(a); lz = rnd(&r) < .5f ? h : -h;
+                flux = .9f * expf(-(h - BIRTH_NS_SEEN) * 1.1f);
+                rgb[0] = .86f; rgb[1] = .8f;
+            }
+            x = lx * ct + lz * st; y = ly; z = lz * ct - lx * st;
+        }
+        put(v, i, x, y, z, rnd(&r), rgb[0] * flux, rgb[1] * flux, rgb[2] * flux, (pick < .58f ? 3.4f : 1.5f) + .9f * rnd(&r));
+    }
+    for (int i = 0; i < N_BIRTH_TAIL; ++i) {
+        int band = i / (N_BIRTH_TAIL / BIRTH_TAIL_BANDS);
+        float de = BIRTH_TAIL_TURNS * ((float)band + rnd(&r)) / (float)BIRTH_TAIL_BANDS;
+        int arm = rnd(&r) < .5f, strand = (int)(3.f * rnd(&r));
+        float w = .035f + .045f * de;
+        float radius = 1.f + .29f * powf(de, 1.25f) + w * (((float)strand - 1.f) * .8f + .28f * gauss(&r)) +
+                       .5f * w * sinf(de * 4.3f + 2.1f * (float)arm);
+        float phi = (arm ? 0.f : 3.14159265f) - de, hot = expf(-.8f * de);
+        float clump = .3f + 1.2f * noise3(de * 3.1f, radius * 1.7f, 7.f * (float)arm, seed ^ 0x41u);
+        float flux = clump * (1.f + 3.5f * hot) * (1.f - .6f * de / BIRTH_TAIL_TURNS);
+        put(v, N_BIRTH_NS + i, radius * cosf(phi), radius * sinf(phi), (.03f + .026f * de) * gauss(&r), rnd(&r),
+            (1.f - .2f * hot) * flux, (.34f + .52f * hot) * flux, (.1f + .9f * hot) * flux, 1.f + .8f * rnd(&r));
+    }
+    birth_gas(v, N_BIRTH_NS + N_BIRTH_TAIL, N_BIRTH_GAS, seed, 2);
+    birth_gas(v, N_BIRTH_NS + N_BIRTH_TAIL + N_BIRTH_GAS, N_BIRTH_GAS, seed, 3);
+    *count = N_BIRTH_NEUTRON;
+    return v;
+}
+
+/* normalize(e), not e/=el: Intel's OpenGL driver on Windows left e unscaled
+ * after "if(..){..}else e/=el;", and the disk and jets vanished. */
 static const char VS_COMMON[] =
 "#version 300 es\n"
 "precision highp float;\n"
@@ -721,7 +985,7 @@ static const char VS_COMMON[] =
 " float along=dot(P-u_cam,hd),Dls=along-Dl;\n"
 " if(Dls<=0.)return dir;\n"
 " float cb=clamp(dot(dir,hd),-1.,1.),beta=acos(cb);\n"
-" vec3 e=dir-cb*hd;float el=length(e);if(el<1e-6)return dir;e/=el;\n"
+" vec3 e=dir-cb*hd;float el=length(e);if(el<1e-6)return dir;e=normalize(e);\n"
 " float tE2=2.*H.w*Dls/(Dl*along);\n"
 /* Behind the lens the image jumps across the ring; a streak must not span it. */
 " if(u_streak>0.&&beta*beta<.5*tE2){mu=-1.;return dir;}\n"
@@ -745,7 +1009,8 @@ static const char VS_COMMON[] =
 "   float c=clamp(dot(dh,ch),-1.,1.),psi0=acos(c);\n"
 "   vec3 e=dh-c*ch;float el=length(e);\n"
 "   if(u_streak>0.&&el<.05)return false;\n"
-"   if(el<1e-5){e=normalize(cross(ch,vec3(.31,.2,.93)));el=1e-5;}else e/=el;\n"
+"   if(el<1e-5)e=cross(ch,vec3(.31,.2,.93));\n"
+"   e=normalize(e);\n"
 "   float side=u_order==1?-1.:1.;\n"
 "   float psi=u_order==0?psi0:u_order==1?2.*PI-psi0:2.*PI+psi0;\n"
 "   float row=clamp(log(r/R0)/log(R1/R0),0.,1.)*(63./64.)+.5/64.;\n"
@@ -767,9 +1032,15 @@ static const char VS_COMMON[] =
 "void hide(){gl_Position=u_streak>0.?vec4(0.,0.,-1e7,1.):vec4(2.,2.,2.,1.);gl_PointSize=1.;v_color=vec4(0.);}\n"
 "void emit(vec3 dir,vec3 rgb,float size){\n"
 " vec3 q=dir*u_view;\n"
-" if(u_streak>0.){\n" /* a line end: let the clipper cut it at the eye plane */
-"  gl_Position=vec4(q.x*u_proj.x+u_proj.z*q.z,q.y*u_proj.y+u_proj.w*q.z,0.,q.z);\n"
-"  gl_PointSize=1.;v_color=vec4(rgb*(u_gain*u_px),1.);return;}\n"
+" if(u_streak>0.){\n"
+/* A line end. w is the cosine of the angle from the line of sight. Near 90
+ * degrees 1/w changes so fast along a short trail that it passes zero within a
+ * pixel of the end; the color there is infinite and bloom spreads it over the
+ * frame. z = w - .4 makes the clipper cut trails at a cosine of .2, still far
+ * outside the picture. A color that is not finite is dropped. */
+"  vec3 c=rgb*(u_gain*u_px);if(!(c.r+c.g+c.b<1e8))c=vec3(0.);\n"
+"  gl_Position=vec4(q.x*u_proj.x+u_proj.z*q.z,q.y*u_proj.y+u_proj.w*q.z,q.z-.4,q.z);\n"
+"  gl_PointSize=1.;v_color=vec4(c,1.);return;}\n"
 " if(q.z<=.05){hide();return;}\n"
 " gl_Position=vec4(q.x/q.z*u_proj.x+u_proj.z,q.y/q.z*u_proj.y+u_proj.w,0.,1.);\n"
 " float s=clamp(size*u_px*u_grow,1.,24.);gl_PointSize=s;\n"
@@ -781,23 +1052,65 @@ static const char VS_DISK[] =
 "uniform vec4 u_disk;\n"    /* inner, outer radius (r_s), angular rate scale, brightness */
 "uniform vec4 u_disk2;\n"   /* generation life (s), thickness, own hole, reference radius */
 "uniform vec4 u_disk3;\n"   /* rotation sense, phase, color shift, inner cutoff */
+"uniform vec4 u_fil;\n"     /* strands, hot spots, tidal arms, color shift.
+                              * strands -1: a pair's smooth disk; -2: a stream */
+"uniform vec4 u_shade;\n"   /* a hole's own color, companion or hole angle */
 "void main(){\n"
 " float u=a_p0.x,r=mix(u_disk.x,u_disk.y,u);\n"
 " float om=u_disk3.x*u_disk.z*sqrt(.5/(r*r*r))/u_center.w;\n"
 " float ph=fract(u_time/u_disk2.x+a_p1.y),env=sin(PI*ph);env*=env;\n"
-" float phi=a_p0.y+u_disk3.y+om*(ph-.3)*u_disk2.x-float(gl_VertexID&1)*u_streak*u_disk3.x*(.5+a_p0.w)*min(1.,7./r);\n"
+" float head=a_p0.y+u_disk3.y+om*(ph-.3)*u_disk2.x;\n"
+/* A stream is a spiral, not an orbit: its stroke runs along the arm below. */
+" float tail=float(gl_VertexID&1)*u_streak*(.5+a_p0.w),sr=r;\n"
+" if(u_fil.x<-1.5)sr=mix(u_disk.x,u_disk.y,u+tail/2.4);\n"
+" else tail*=min(1.,7./r);\n"
+" float phi=head-tail*u_disk3.x;r=sr;\n"
 " float h=u_disk2.y*r*(.5+u);\n"
 " float c=cos(phi),s=sin(phi);\n"
 " vec3 P=u_center.xyz+u_basis*(vec3(r*c,r*s,a_p0.z*h)*u_center.w);\n"
 " vec3 vh=u_basis*vec3(-s,c,0.)*u_disk3.x;\n"
 " int own=int(u_disk2.z);\n"
+/* A stellar-mass hole's disk: fine strands wound into a spiral, a flickering
+ * inner part, orbiting hot spots and the two arms a companion's tide raises.
+ * Both ends of a streak read the pattern at its head, or one would be dropped
+ * alone and the line would run off screen. Points in the dark gaps are
+ * dropped before the lensing solve, which pays for the pattern. */
+" float fil=1.;\n"
+/* One hole's own disk in the multi-hole scenes: the quasar disk's fine,
+ * continuous rings and spiral, with no gaps, and the two trailing arms a
+ * companion's tide raises. */
+" if(u_fil.x<0.&&u_fil.x>-1.5){\n"
+"  float band=.5+.5*sin(u*24.+2.*head*u_disk3.x+1.8*sin(u*9.));\n"
+"  fil=.45+1.1*band*band;\n"
+"  fil*=1.+u_fil.y*cos(2.*(head-u_shade.w)+u_disk3.x*5.*log(r));}\n"
+/* Gas from the circumbinary disk's wall falling to a hole (Farris et al.
+ * 2014): a soft trailing arm from u_disk.x, at the hole, to u_disk.y. */
+" if(u_fil.x<-1.5){\n"
+"  float d=head-u_shade.w+u_disk3.x*2.4*u;\n"
+"  d=atan(sin(d),cos(d));\n"
+"  fil=4.*exp(-d*d*48.)*smoothstep(0.,.35,u)*(1.-smoothstep(.72,1.,u));}\n"
+" if(u_fil.x>0.){\n"
+"  float lr=log(r),in0=u_disk.x,w=u_time*u_disk3.x;\n"
+"  float s1=.5+.5*cos(9.*head+u_disk3.x*27.*lr-1.3*w+1.7*sin(3.*head-u_disk3.x*9.*lr));\n"
+"  float s2=.5+.5*cos(3.*head+u_disk3.x*31.*lr-.7*w);\n"
+"  fil*=mix(1.,.07+3.3*s1*s1*s1*s1*(.35+1.3*s2*s2),u_fil.x);\n"
+"  fil*=1.+.45*exp(-(r-in0)/2.)*sin(7.3*u_time+r*11.)*sin(4.1*u_time+a_p0.w*6.28);\n"
+"  if(u_fil.y>0.){\n"
+"   float d1=r-in0*1.6,d2=r-in0*2.5;\n"
+"   float a=max(cos(head-2.4*w),0.),b=max(cos(head-1.3*w+2.6),0.);\n"
+"   fil*=1.+u_fil.y*(60.*exp(-d1*d1*3.)*pow(a,28.)+40.*exp(-d2*d2*2.)*pow(b,36.));}\n"
+"  if(u_fil.z>0.){\n"
+"   float arm=.5+.5*cos(2.*head+u_disk3.x*6.5*lr-.22*w);\n"
+"   fil*=mix(1.,.10+4.2*pow(arm,5.),u_fil.z);}}\n"
+" if(fil<.2){hide();return;}\n"
 " vec3 dir,k;float mu;\n"
 " if(env<.002||r<u_disk3.w||!image(P,own,dir,k,mu)){hide();return;}\n"
 " float beta=min(sqrt(.5/max(r-1.,.45)),.72);\n"
 " float g=(own>=0?sqrt(max(1.-1./r,.03)):1.)*sqrt(1.-beta*beta)/(1.-beta*dot(vh,k));\n"
 " float x=pow(u_disk2.w/r,.75);\n"
-" float lum=a_p1.x*env*mu*pow(g,3.*u_beam)*u_disk.w*(.11+1.5*pow(x,2.6));\n"
-" vec3 col=ramp(x*mix(1.,g,u_disk3.z)+.07*a_p1.z);\n"
+" float lum=a_p1.x*env*mu*pow(g,3.*u_beam)*u_disk.w*(.11+1.5*pow(x,2.6))*fil;\n"
+" vec3 col=ramp(x*mix(1.,g,u_disk3.z)*(u_fil.w>0.?u_fil.w:1.)+.07*a_p1.z);\n"
+" if(u_shade.r+u_shade.g+u_shade.b>0.)col=mix(col,dot(col,vec3(.2126,.7152,.0722))*u_shade.rgb,smoothstep(0.,.45,u));\n"
 " emit(dir,col*lum,a_p1.w*(1.+.8*u));}\n";
 
 static const char VS_STAR[] =
@@ -805,6 +1118,7 @@ static const char VS_STAR[] =
  * from the thin-lens root (the function is increasing and concave, so the
  * iteration approaches from below). side -1 is the image on the far side. */
 "uniform float u_cap;\n" /* the brightest star */
+"uniform vec3 u_tint;\n"
 "void main(){\n"
 " vec3 s=a_p0.xyz;float mu=1.;\n"
 " for(int j=0;j<3;j++){\n"
@@ -815,7 +1129,7 @@ static const char VS_STAR[] =
 "  vec3 hv=H.xyz-u_cam;float Dl=length(hv),D=Dl/H.w;vec3 hd=hv/Dl;\n"
 "  float cb=clamp(dot(s,hd),-1.,1.),beta=acos(cb);\n"
 "  if(side<0.&&beta>.7){hide();return;}\n"
-"  vec3 e=s-cb*hd;float el=length(e);if(el<1e-6)continue;e/=el;\n"
+"  vec3 e=s-cb*hd;float el=length(e);if(el<1e-6)continue;e=normalize(e);\n"
 "  float target=side*beta,K=1./sqrt(1.-1./D);\n"
 "  float th=.5*(target+sqrt(target*target+8./D));\n"
 "  float lo=asin(min((BC+.0005)/(D*K),.99));th=max(th,lo);\n"
@@ -829,29 +1143,66 @@ static const char VS_STAR[] =
 "  th=mix(beta,th,w);\n"
 "  s=hd*cos(th)+side*e*sin(th);}\n"
 " if(mu<.004){hide();return;}\n"
-" emit(s,a_p1.rgb*min(a_p0.w,u_cap)*mu,a_p1.w);}\n";
+" emit(s,a_p1.rgb*u_tint*min(a_p0.w,u_cap)*mu,a_p1.w);}\n";
 
 static const char VS_JET[] =
 "uniform vec4 u_center;\n"
 "uniform mat3 u_basis;\n"
 "uniform vec4 u_jet;\n"   /* length, base height, base width, flow speed (r_s/s) */
 "uniform vec4 u_jet2;\n"  /* strength, flow speed / c, beaming exponent, own hole */
+"uniform vec3 u_jet3;\n"  /* end structure share, lobe size (0: hot spot only), knot seed */
+BH_JET_KNOTS_GLSL
 "void main(){\n"
 " float s=fract(a_p0.x+u_time*u_jet.w/u_jet.x*(.75+.5*a_p0.w));\n"
-" s=max(s-float(gl_VertexID&1)*u_streak*(.3+s),0.);\n"
-" float z=u_jet.y+u_jet.x*s*s;\n"
+/* Cells crowd toward the source, where the jet is looked at most closely. */
+" float z=u_jet.y+u_jet.x*s*(.12+.88*s*s*s);\n"
+" z=max(z-float(gl_VertexID&1)*u_streak*min(14.+.8*z,80.),u_jet.y);\n"
 " float R=u_jet.z*pow(z/u_jet.y,.56)*sqrt(a_p0.z);\n"
 " float ang=a_p0.y+.9*log(z)-.6*u_time;\n"
-" vec3 P=u_center.xyz+u_basis*(vec3(R*cos(ang),R*sin(ang),z*a_p1.y)*u_center.w);\n"
+" vec3 Q=vec3(R*cos(ang),R*sin(ang),z);\n"
+/* Some cells make the end of the jet: a compact hot spot and, for a radio
+ * galaxy, the diffuse lobe around it. */
+" float pick=fract(a_p1.z*7.31),spot=0.;\n"
+" bool tip=pick<u_jet3.x;\n"
+" if(tip){\n"
+"  spot=step(pick,u_jet3.x*(u_jet3.y>0.?.12:1.));\n"
+"  float c=2.*fract(a_p0.x*13.7)-1.,r=sqrt(a_p0.z),phi=a_p0.y+.03*u_time;\n"
+"  float wide=u_jet.x*mix(u_jet3.y,.022,spot);\n"
+"  Q=wide*r*vec3(sqrt(1.-c*c)*cos(phi),sqrt(1.-c*c)*sin(phi),c*.85)+vec3(0.,0.,u_jet.y+u_jet.x*(1.-.8*u_jet3.y*(1.-spot)));\n"
+" }\n"
+" vec3 P=u_center.xyz+u_basis*(vec3(Q.xy,Q.z*a_p1.y)*u_center.w);\n"
 " vec3 dir,k;float mu;\n"
 " if(!image(P,int(u_jet2.w),dir,k,mu)){hide();return;}\n"
 " vec3 vh=u_basis*vec3(0.,0.,a_p1.y);\n"
 " float bf=u_jet2.y,dop=sqrt(1.-bf*bf)/(1.-bf*dot(vh,k));\n"
-" float knot=.55+.45*sin(7.*log(z)-2.2*u_time+a_p1.z*.35);\n"
-" float fade=smoothstep(0.,.02,s)*pow(1.-s,1.5)*(.25+1.4/(1.+.05*z));\n"
-" float lum=a_p1.x*u_jet2.x*pow(dop,u_jet2.z)*knot*fade*mu*(1.6-a_p0.z);\n"
+/* Knots from discrete ejections, carried out at about 7 r_s a second, the two
+ * sides with their own events and speeds; a faster, fainter train overtakes. */
+" uint salt=uint(u_jet3.z)*2246822519u+(a_p1.y>0.?0x9e3779b9u:0x3c6ef372u);\n"
+" float v=a_p1.y>0.?7.4:6.5;\n"
+" vec2 kn=jk_train(u_time-z/v,1.1,salt)+.6*jk_train(u_time-z/(1.9*v),1.7,salt^0x5bd1e995u);\n"
+" if(!tip){\n"
+"  P=u_center.xyz+u_basis*(vec3(Q.xy*(1.+.3*min(kn.y,1.5)),Q.z*a_p1.y)*u_center.w);\n"
+"  if(!image(P,int(u_jet2.w),dir,k,mu)){hide();return;}\n"
+" }\n"
+" float knot=.12+2.4*kn.x*(1.-.6*a_p0.z);\n"
+" float fade=smoothstep(0.,.02,s)*(.45+1.4/(1.+.05*z))*(1.-.45*s)*(1.-smoothstep(.86,1.,s));\n"
+/* Cells thin out with height, so each stands for more of the jet. */
+" float spread=clamp(u_jet.x*(.12+3.52*s*s*s)/55.,.45,2.2);\n"
+" float lum=a_p1.x*u_jet2.x*pow(dop,u_jet2.z)*knot*fade*spread*mu*(1.6-a_p0.z);\n"
 " vec3 col=mix(vec3(.82,.9,1.),vec3(.36,.55,1.),clamp(a_p0.z*.8+s*.5,0.,1.));\n"
-" emit(dir,col*lum,a_p1.w);}\n";
+" if(tip){\n"
+"  lum=a_p1.x*u_jet2.x*mu*mix(u_jet3.y>0.?.16:.9,1.1,spot);\n"
+"  col=mix(vec3(.30,.52,1.),vec3(.95,.97,1.),spot);\n"
+" }\n"
+/* A jet aimed at the camera is faded out well before it gets there: cells
+ * passing close by would streak across the picture. */
+" vec3 eye=u_cam-u_center.xyz;\n"
+" lum*=1.-smoothstep(.55,.85,dot(P-u_center.xyz,eye)/dot(eye,eye));\n"
+/* Nearer cells spread out on screen: their dots fade, so that the trails,
+ * fanning out from the source, are what is seen there. */
+" float near=clamp(length(eye)/max(distance(P,u_cam),1.),1.,3.);\n"
+" lum*=u_streak>0.?1.6:1./(near*near);\n"
+" emit(dir,col*lum,a_p1.w*(tip?1.:(1.+.7*min(kn.x,1.5))*min(near,1.5)));}\n";
 
 /* The wind of a quasar without jets, on the cells of the jet: gas lifted off
  * the disk on both sides in a wide hollow cone, as in the ray marcher. */
@@ -889,7 +1240,7 @@ static const char VS_TDE[] =
 " float on=smoothstep(-.8,.5,tau);\n"
 " float de=max(abs(u_tde2.y*e.x*on),.012),ecc=1.+(e.x<0.?-de:de);\n"
 " float rp=rp0*(1.+u_tde2.w*e.x*(1.-.7*on));\n"
-" float r,f,turns=0.,sma;\n"
+" float r,f,turns=0.,sma,slope=0.;\n"
 " if(ecc<1.){\n"
 "  sma=rp/(1.-ecc);float n=sqrt(GM/(sma*sma*sma)),M=n*tau;\n"
 "  float kk=floor(M/(2.*PI)+.5),Mw=M-2.*PI*kk;\n"
@@ -898,13 +1249,14 @@ static const char VS_TDE[] =
 "  r=sma*(1.-ecc*cos(E));\n"
 "  f=2.*atan(sqrt(1.+ecc)*sin(.5*E),sqrt(1.-ecc)*cos(.5*E))+2.*PI*kk;\n"
 "  turns=M/(2.*PI);\n"
+"  slope=ecc*sin(f)/max(1.+ecc*cos(f),.05);\n" /* radial over tangential speed */
 "  float advance=3.*PI/(rp*(1.+ecc));\n"
 "  f+=advance*max(turns,0.);\n"
 "  float c=smoothstep(.8,1.9,turns);\n"
 "  if(c>0.){\n"
 "   float rc=rp0*(1.5+1.5*a_p1.z),wc=sqrt(GM/(rc*rc*rc));\n"
 "   float fc=2.*PI+advance+wc*(tau-2.*PI/n);\n"
-"   f=mix(f,fc,c);r=mix(r,rc,c);}\n"
+"   f=mix(f,fc,c);r=mix(r,rc,c);slope*=1.-c;}\n"
 "  turns=c;\n"
 " }else{\n"
 "  sma=rp/(ecc-1.);float n=sqrt(GM/(sma*sma*sma)),M=n*tau;\n"
@@ -912,6 +1264,7 @@ static const char VS_TDE[] =
 "  for(int i=0;i<8;i++)H-=clamp((ecc*sinh(H)-H-M)/(ecc*cosh(H)-1.+1e-4),-1.,1.);\n"
 "  r=sma*(ecc*cosh(H)-1.);\n"
 "  f=2.*atan(sqrt((ecc+1.)/(ecc-1.))*tanh(.5*H));\n"
+"  slope=ecc*sin(f)/max(1.+ecc*cos(f),.05);\n"
 "  sma=-sma;\n"
 " }\n"
 " if(r<1.25){hide();return;}\n"
@@ -921,7 +1274,7 @@ static const char VS_TDE[] =
 " vec3 P=u_holes[0].xyz+vec3(r*cos(phi),r*sin(phi),zz)*u_holes[0].w;\n"
 " vec3 dir,k;float mu;\n"
 " if(!image(P,0,dir,k,mu)){hide();return;}\n"
-" vec3 vh=vec3(-sin(phi),cos(phi),0.)*u_tde.w;\n"
+" vec3 vh=normalize(vec3(-sin(phi),cos(phi),0.)*u_tde.w+slope*vec3(cos(phi),sin(phi),0.));\n"
 " float beta=min(sqrt(max(.5*(2./r-1./sma),0.)),.72);\n"
 " float g=sqrt(max(1.-1./r,.03))*sqrt(1.-beta*beta)/(1.-beta*dot(vh,k));\n"
 " float age=max(tau,0.);\n"
@@ -937,14 +1290,24 @@ static const char VS_CLOUD[] =
 "uniform vec4 u_center;\n"  /* position, scale */
 "uniform mat3 u_basis;\n"
 "uniform vec4 u_cloud;\n"   /* spin angle, own hole, reference distance, flux cap */
+"uniform float u_shell;\n" /* cells nearer the center than this (model units) form an opaque surface; 0 = none */
+"uniform float u_limb;\n"  /* 1: a star, darker again toward the limb */
 "void main(){\n"
 " vec3 lp=a_p0.xyz;float c=cos(u_cloud.x),s=sin(u_cloud.x);\n"
 " lp.xy=vec2(c*lp.x-s*lp.y,s*lp.x+c*lp.y);\n"
 " vec3 P=u_center.xyz+u_basis*(lp*u_center.w);\n"
 " vec3 dir,k;float mu;\n"
+" float face=1.;\n"
+/* Only the near side shows, darker toward the limb. P-u_center is the outward
+ * normal and P-u_cam points away from the camera, so on the near side their dot
+ * product is negative and face is positive. */
+" if(u_shell>0.&&dot(lp,lp)<u_shell*u_shell){\n"
+"  face=-dot(normalize(P-u_center.xyz),normalize(P-u_cam));\n"
+"  if(face<=0.){hide();return;}\n"
+"  face=u_limb>0.?face*(.4+.6*face):.3+.7*face;}\n"
 " if(!image(P,int(u_cloud.y),dir,k,mu)){hide();return;}\n"
 " float d=length(P-u_cam),g=min(u_cloud.z*u_cloud.z/(d*d),u_cloud.w);\n"
-" emit(dir,a_p1.rgb*(g*mu),a_p1.w*clamp(sqrt(g),1.,3.));}\n";
+" emit(dir,a_p1.rgb*(g*mu*face),a_p1.w*clamp(sqrt(g),1.,3.));}\n";
 
 static const char FS_POINT[] =
 "#version 300 es\n"
@@ -953,12 +1316,15 @@ static const char FS_POINT[] =
 "out vec4 o;\n"
 "void main(){vec2 p=gl_PointCoord*2.-1.;o=vec4(v_color.rgb*max(0.,1.-.55*dot(p,p)),1.);}\n";
 
+/* For every cell drawn as a trail. A segment with one hidden end is clipped to
+ * almost nothing, and the values extrapolated from it can be infinite or not a
+ * number: hence the full precision, the two sided test and the clamp. */
 static const char FS_LINE[] =
 "#version 300 es\n"
-"precision mediump float;\n"
+"precision highp float;\n"
 "in vec4 v_color;\n"
 "out vec4 o;\n"
-"void main(){if(v_color.a<.999)discard;o=v_color;}\n";
+"void main(){if(!(v_color.a>.999&&v_color.a<1.001))discard;o=vec4(clamp(v_color.rgb,0.,100.),1.);}\n";
 
 static const char VS_SCREEN[] =
 "#version 300 es\n"
@@ -992,12 +1358,120 @@ static const char FS_COMPOSITE[] =
 "precision highp float;\n"
 "uniform sampler2D u_source,u_bloom;\n"
 "uniform vec4 u_part;\n"
-"uniform vec4 u_tone;\n" /* exposure, bloom, low-range scale, unused */
+"uniform vec4 u_tone;\n" /* exposure, bloom, low-range scale, flash wash */
 "in vec2 v_uv;out vec4 o;\n"
 "void main(){\n"
 " vec3 c=texture(u_source,min(v_uv*u_part.xy,u_part.zw)).rgb+texture(u_bloom,v_uv).rgb*u_tone.y;\n"
 " c=1.-exp(-c*u_tone.x*u_tone.z);\n"
-" c=pow(c,vec3(1./2.2));\n"
+" c=pow(max(c,0.),vec3(1./2.2));\n"
+" c=mix(c,vec3(.90,.94,1.),u_tone.w*(1.-.4*smoothstep(0.,.75,length(v_uv-.5))));\n"
+" float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);\n"
+" o=vec4(c+(n-.5)/255.,1.);}\n";
+
+/* A vacuum merger has no gas, so its cells are the sky itself, bent. One cell
+ * per block of screen pixels: its ray is followed past the holes with the
+ * superposed pull the ray marcher uses (not full general relativity), and the
+ * cell takes the color of the sky where the ray ends up, or black where a hole
+ * takes it. The shadows, their bridge and the rings of light are therefore the
+ * same shapes as in the ray view, in blocks. */
+static const char FS_LENS[] =
+"#version 300 es\n"
+"precision highp float;\n"
+"uniform vec4 u_holes[3];\n"
+"uniform vec3 u_eye,u_tint;\n"
+"uniform mat3 u_view;\n"       /* columns: right, up, forward */
+"uniform vec4 u_proj;\n"       /* x scale, y scale, offset */
+"uniform vec4 u_cell;\n"       /* cell size in pixels, picture width, height, seed */
+"uniform vec4 u_merge;\n"      /* seconds since the merger, remnant r_s, ringing, ring rate */
+"uniform vec2 u_look;\n"       /* exposure, fade */
+"out vec4 o;\n"
+"float sh1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\n"
+"vec2 sh2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}\n"
+"float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);\n"
+" return mix(mix(sh1(i),sh1(i+vec2(1,0)),f.x),mix(sh1(i+vec2(0,1)),sh1(i+1.),f.x),f.y);}\n"
+/* Detail finer than the sky one cell covers becomes its mean: no shimmer. */
+"float fbm(vec2 p,float fw){float v=0.,a=.5,k=1.;\n"
+" for(int i=0;i<4;i++){v+=a*mix(vnoise(p),.5,smoothstep(.7,2.,fw*k));p=p*2.03+vec2(17.13,-11.7);a*=.5;k*=2.;}return v;}\n"
+"vec3 starcolor(float bv){return bv<.45?mix(vec3(.45,.62,1.),vec3(1.),clamp((bv+.4)/.85,0.,1.)):\n"
+" mix(vec3(1.),vec3(1.,.32,.10),clamp((bv-.45)/1.55,0.,1.));}\n"
+"vec3 stars(vec2 fuv,float fid,float K,float dens,float off,float amp,float fw){\n"
+" vec2 g=(fuv*.5+.5)*K,c=floor(g),h=c+vec2(fid*37.1,fid*91.7)+off+u_cell.w;\n"
+" if(sh1(h)>dens)return vec3(0.);\n"
+" float u=sh1(h+17.3),mag=u*u*u;\n"
+" float foot=fw*K*.24,rad=clamp(max(mix(.09,.17,sqrt(mag)),foot),.0,.45);\n"
+" float s=1.-smoothstep(0.,rad,length(g-c-(sh2(h+3.1)*.5+.25)));\n"
+" return mix(vec3(1.),starcolor(2.4*sh1(h+7.)-.4),.45+.55*mag)*s*amp*(.25+1.9*mag);}\n"
+"vec3 sky(vec3 d,float fw){\n"
+" vec3 ad=abs(d);float m=max(ad.x,max(ad.y,ad.z));vec2 fuv;float fid;\n"
+" if(ad.x>=ad.y&&ad.x>=ad.z){fuv=d.yz/m;fid=d.x>0.?0.:1.;}\n"
+" else if(ad.y>=ad.z){fuv=d.xz/m;fid=d.y>0.?2.:3.;}\n"
+" else{fuv=d.xy/m;fid=d.z>0.?4.:5.;}\n"
+" fuv=atan(fuv)*1.2732395;\n"
+/* A distant galaxy behind the pair, as in the ray view. */
+" float lat=asin(clamp(d.z,-1.,1.))-asin(u_view[2].z)-.05*sin(3.*atan(d.y,d.x));\n"
+" float n=fbm(d.xy*17.+vec2(3.1,lat*19.),fw*19.),k=fbm(d.yx*47.-vec2(lat*33.,7.7),fw*47.);\n"
+" float lanes=(1.-.85*exp(-pow((lat+.09*(n-.5))/.028,2.)))*(1.-.6*smoothstep(.5,.72,k)*exp(-lat*lat/.012));\n"
+" float spread=exp(-lat*lat/.04),cloud=spread*lanes*(.18+1.9*smoothstep(.28,.72,n))*(.45+1.1*k);\n"
+" float dens=1.+5.*spread*lanes;\n"
+" vec3 c=cloud*vec3(.072,.063,.061)*u_tint*u_tint;\n"
+" c+=stars(fuv,fid,208.,.008*dens,0.,.45,fw)+stars(fuv,fid,48.,.05,311.,1.0,fw);\n"
+" return (c+vec3(.0021,.0032,.0075))*u_tint;}\n"
+"void main(){\n"
+" vec2 ndc=(floor(gl_FragCoord.xy)+.5)*u_cell.x/u_cell.yz*2.-1.;\n"
+" vec3 ray=normalize(u_view*vec3((ndc-u_proj.zw)/u_proj.xy,1.));\n"
+" float tr=u_merge.x,rem=smoothstep(0.,.8,tr);\n"
+" if(tr>0.){\n" /* the remnant's spin, as the ray view shapes its shadow */
+"  vec3 eye=u_eye/u_merge.y;float R=length(eye);vec3 los=eye/R,side=cross(vec3(0,0,1),los);float s=length(side);\n"
+"  if(s>1e-5&&dot(los,ray)<0.){side/=s;float a=.67*rem*s,scale=sqrt(max(1.-1./R,.001))/R;\n"
+"   vec3 b=(ray-dot(ray,los)*los)/scale;float near=1.-smoothstep(3.8,8.,length(b));\n"
+"   if(near>0.){float h=dot(b,side)-a;b+=side*near*(.16*a*a*a*smoothstep(0.,2.6,-h)*h-a);\n"
+"    vec3 t=b*scale;ray=normalize(t-los*sqrt(max(1.-dot(t,t),0.)));}}}\n"
+" vec3 v=ray,x=u_eye;\n"
+" for(int k=0;k<3;k++){float rs=u_holes[k].w;if(rs<=0.)continue;\n"
+"  vec3 away=u_eye-u_holes[k].xyz,rad=normalize(away);\n"
+"  v+=rad*dot(rad,ray)*(sqrt(max(1.-rs/length(away),1e-6))-1.);}\n"
+/* The new hole rings down: a quadrupole wobble of its shadow that dies away.
+ * Its size is drawn large enough to see; the label says so. */
+" float wob=tr>0.?u_merge.z*exp(-max(tr-.6,0.)/1.5)*smoothstep(0.,.6,tr)*cos(u_merge.w*tr):0.;\n"
+" bool took=false;float prev=0.,far=length(u_eye)+40.,near=1e9;\n"
+" for(int i=0;i<220;i++){\n"
+"  vec3 acc=vec3(0.);float mr=1e9,pr=1e9;\n"
+"  for(int k=0;k<3;k++){float rs=u_holes[k].w;if(rs<=0.)continue;\n"
+"   vec3 q=x-u_holes[k].xyz;float r2=dot(q,q),r=sqrt(r2);\n"
+"   if(wob!=0.){vec2 e=vec2(dot(q,u_view[0]),dot(q,u_view[1]));rs*=1.+wob*(e.x*e.x-e.y*e.y)/max(dot(e,e),1e-4);}\n"
+"   if(r<rs*1.01){took=true;break;}\n"
+"   vec3 h=cross(q,v);acc-=1.5*rs*dot(h,h)*q/(r2*r2*r);\n"
+"   mr=min(mr,r-rs*.8);pr=min(pr,abs(r/rs-1.5));near=min(near,r/rs);}\n"
+"  if(took)break;\n"
+"  float dt=clamp(.22*mr,.003,7.)*mix(.46,1.,smoothstep(0.,.9,pr));\n"
+"  v+=acc*(.5*(dt+prev));prev=dt;x+=v*dt;\n"
+"  if(dot(x,x)>far*far&&dot(x,v)>0.)break;\n"
+" }\n"
+" vec3 d=normalize(v);\n"
+" float fw=min(length(fwidth(d)),.12);\n"
+/* Light that skirted a shadow closely comes from all round the sky: the thin
+ * bright edge the ray view shows, a cell wide here. */
+" vec3 col=took?vec3(0.):(sky(d,fw)+vec3(.05,.045,.04)*u_tint*(1.-smoothstep(1.5,2.1,near)))*u_look.x;\n"
+/* The ray view's tone curve, so the two show the same sky. */
+" float L=dot(col,vec3(.2126,.7152,.0722));col/=1.+L;\n"
+" float top=max(col.r,max(col.g,col.b));if(top>1.)col/=top;\n"
+" col=mix(col,vec3(1.),smoothstep(2.5,14.,L)*.55);\n"
+" o=vec4(max(pow(col,vec3(1./2.2))-.018,0.)*u_look.y,1.);}\n";
+
+/* The cells on screen: flat blocks with a lit edge and a shaded one. */
+static const char FS_BLOCKS[] =
+"#version 300 es\n"
+"precision highp float;\n"
+"uniform sampler2D u_source;\n"
+"uniform vec4 u_cell;\n" /* cell size in pixels, picture origin x, y, smooth */
+"out vec4 o;\n"
+"void main(){\n"
+" vec2 at=gl_FragCoord.xy-u_cell.yz,inside=mod(at,u_cell.x);\n"
+" vec3 c=u_cell.w>.5?texture(u_source,at/(u_cell.x*vec2(textureSize(u_source,0)))).rgb\n"
+"  :texelFetch(u_source,ivec2(floor(at/u_cell.x)),0).rgb;\n"
+" float edge=u_cell.x>=4.&&u_cell.w<.5?1.:0.;\n"
+" if(inside.x>u_cell.x-1.||inside.y<1.)c*=1.-.22*edge;\n"
+" else if(inside.x<1.||inside.y>u_cell.x-1.)c*=1.+.10*edge;\n"
 " float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);\n"
 " o=vec4(c+(n-.5)/255.,1.);}\n";
 
@@ -1064,12 +1538,12 @@ static GLint location(BhVoxelPoints *p, int program, const char *name)
  * drivers). */
 static int upload(BhVoxelPoints *p, int layer, float *cells, int count, int pairs)
 {
-    if (!cells) return -1;
+    if (!cells) { p->count[layer] = 0; return -1; } /* a bake may have set it already */
     if (pairs > count) pairs = count;
     p->pairs[layer] = 0;
     if (pairs > 0) {
         float *twice = malloc(sizeof(float) * 16 * (size_t)pairs);
-        if (!twice) { free(cells); return -1; }
+        if (!twice) { free(cells); p->count[layer] = 0; return -1; }
         for (int i = 0; i < pairs; ++i) {
             memcpy(twice + 16 * i, cells + 8 * i, sizeof(float) * 8);
             memcpy(twice + 16 * i + 8, cells + 8 * i, sizeof(float) * 8);
@@ -1178,18 +1652,32 @@ static int targets(BhVoxelPoints *p, int out_w, int out_h)
     bvp_picture(p, out_w, out_h, 1.f, &w, &h);
     while (glGetError() != GL_NO_ERROR) {}
     p->half_float = 1;
-    if (attach(&p->fbo, &p->color, w, h, 1) || glGetError() != GL_NO_ERROR) {
+#ifdef BHM_OPTIONS_H
+    if (bhm_option(BHM_BLEND)) p->half_float = 0;
+#endif
+    if (!p->half_float || attach(&p->fbo, &p->color, w, h, 1) || glGetError() != GL_NO_ERROR) {
         /* No float color buffers: eight bits, with the range folded down. */
         while (glGetError() != GL_NO_ERROR) {}
         p->half_float = 0;
         if (attach(&p->fbo, &p->color, w, h, 0)) return -1;
     }
     /* From the output size: the glow keeps its reach when the picture shrinks. */
-    p->bloom_width = out_w / 4 > 1 ? out_w / 4 : 1;
-    p->bloom_height = out_h / 4 > 1 ? out_h / 4 : 1;
-    for (int i = 0; i < 2; ++i)
-        if (attach(&p->bloom_fbo[i], &p->bloom_color[i], p->bloom_width, p->bloom_height, p->half_float))
-            return -1;
+    int divisor = 4;
+#ifdef BHM_OPTIONS_H
+    if (bhm_option(BHM_GLOW) && out_w >= 16 && out_h >= 16) divisor = 8;
+#endif
+    for (;;) {
+        p->bloom_width = out_w / divisor > 1 ? out_w / divisor : 1;
+        p->bloom_height = out_h / divisor > 1 ? out_h / divisor : 1;
+        int i = 0;
+        for (; i < 2; ++i)
+            if (attach(&p->bloom_fbo[i], &p->bloom_color[i], p->bloom_width, p->bloom_height, p->half_float))
+                break;
+        if (i == 2) break;
+        if (divisor == 4) return -1;
+        while (glGetError() != GL_NO_ERROR) {}
+        divisor = 4;
+    }
     p->width = out_w; p->height = out_h;
     p->buffer_width = w; p->buffer_height = h;
     return 0;
@@ -1204,6 +1692,7 @@ typedef struct {
     double time;
     float beam, exposure, quality, disk_emission;
     float grow;   /* fewer cells, larger dots: the picture keeps its cover */
+    float disk_thick, jet_scale, star_gain, star_tint[3];
 } Frame;
 
 static void camera(Frame *f, float distance, float inclination, float azimuth,
@@ -1225,6 +1714,125 @@ static void camera(Frame *f, float distance, float inclination, float azimuth,
     f->proj[2] = -2.f * jx / (float)w;
     f->proj[3] = -2.f * jy / (float)h;
     f->px = sqrtf((float)w * (float)h / (1920.f * 1080.f));
+}
+
+#ifdef BH_TOUCH_VIEW
+static void unit(float v[3])
+{
+    float n = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (n > 1e-6f) { v[0] /= n; v[1] /= n; v[2] /= n; }
+}
+
+/* The viewer's roll, about the line of sight. */
+static void roll(Frame *f, float angle)
+{
+    float *right = f->view, *up = f->view + 3;
+    float c = cosf(angle), s = sinf(angle);
+    for (int i = 0; i < 3; ++i) {
+        float x = right[i], y = up[i];
+        right[i] = c * x + s * y;
+        up[i] = c * y - s * x;
+    }
+}
+
+/* The viewer's piloted eye and roll (bh_touch.h), as the ray shader's touchView
+ * does it: between the two eyes go round the hole and not through it. */
+static void pilot(Frame *f, const float touch[BH_TOUCH_FLOATS])
+{
+    float *right = f->view, *up = f->view + 3, *fwd = f->view + 6;
+    float weight = touch[7];
+    if (weight > 0.f) {
+        const float *to = touch + 4, *look = touch + 8;
+        float *at = f->position;
+        float r0 = sqrtf(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]);
+        float r1 = sqrtf(to[0] * to[0] + to[1] * to[1] + to[2] * to[2]);
+        r0 = fmaxf(r0, 1e-4f); r1 = fmaxf(r1, 1e-4f);
+        float d[3], side[3];
+        for (int i = 0; i < 3; ++i) d[i] = at[i] / r0 * (1.f - weight) + to[i] / r1 * weight;
+        d[2] += 1e-5f;
+        unit(d);
+        for (int i = 0; i < 3; ++i) at[i] = d[i] * (r0 * (1.f - weight) + r1 * weight);
+        for (int i = 0; i < 3; ++i) fwd[i] = fwd[i] * (1.f - weight) + look[i] * weight;
+        unit(fwd);
+        side[0] = fwd[1]; side[1] = -fwd[0]; side[2] = 0.f; /* forward x world up */
+        if (side[0] * side[0] + side[1] * side[1] < 1e-8f) memcpy(side, right, sizeof side);
+        unit(side);
+        for (int i = 0; i < 3; ++i) side[i] = right[i] * (1.f - weight) + side[i] * weight;
+        float along = side[0] * fwd[0] + side[1] * fwd[1] + side[2] * fwd[2];
+        for (int i = 0; i < 3; ++i) right[i] = side[i] - fwd[i] * along;
+        unit(right);
+        up[0] = right[1] * fwd[2] - right[2] * fwd[1];
+        up[1] = right[2] * fwd[0] - right[0] * fwd[2];
+        up[2] = right[0] * fwd[1] - right[1] * fwd[0];
+    }
+    roll(f, touch[3]);
+}
+
+/* The viewer's pan (bh_touch.h) turns the gaze, as the ray shader does it.
+ * proj already holds the lens and the zoom. */
+static void pan(Frame *f, const float touch[BH_TOUCH_FLOATS])
+{
+    float *right = f->view, *up = f->view + 3, *fwd = f->view + 6;
+    float tx = touch[12] / fmaxf(fabsf(f->proj[1]), 1e-3f), ty = touch[13] / fmaxf(fabsf(f->proj[1]), 1e-3f);
+    if (tx == 0.f && ty == 0.f) return;
+    for (int i = 0; i < 3; ++i) fwd[i] -= right[i] * tx;
+    unit(fwd);
+    float along = right[0] * fwd[0] + right[1] * fwd[1] + right[2] * fwd[2];
+    for (int i = 0; i < 3; ++i) right[i] -= fwd[i] * along;
+    unit(right);
+    for (int i = 0; i < 3; ++i) fwd[i] -= up[i] * ty;
+    unit(fwd);
+    up[0] = right[1] * fwd[2] - right[2] * fwd[1];
+    up[1] = right[2] * fwd[0] - right[0] * fwd[2];
+    up[2] = right[0] * fwd[1] - right[1] * fwd[0];
+}
+
+/* The viewer's turn (touch[0] around the disk axis, touch[1] towards the pole)
+ * on a camera that was given as an eye and not as angles. */
+static void turn(Frame *f, float yaw, float pitch)
+{
+    float *v[4] = {f->position, f->view, f->view + 3, f->view + 6};
+    const float *axis = f->view; /* right */
+    float d = sqrtf(f->position[0] * f->position[0] + f->position[1] * f->position[1] + f->position[2] * f->position[2]);
+    float polar = acosf(fmaxf(-1.f, fminf(1.f, f->position[2] / fmaxf(d, 1e-6f))));
+    pitch = fmaxf(.02f - polar, fminf(3.12f - polar, pitch));
+    float c = cosf(yaw), s = sinf(yaw);
+    for (int k = 0; k < 4; ++k) {
+        float x = v[k][0], y = v[k][1];
+        v[k][0] = c * x - s * y;
+        v[k][1] = s * x + c * y;
+    }
+    float a[3] = {axis[0], axis[1], axis[2]};
+    c = cosf(pitch), s = sinf(pitch);
+    for (int k = 0; k < 4; ++k) {
+        float *p = v[k], along = a[0] * p[0] + a[1] * p[1] + a[2] * p[2];
+        float n[3] = {a[1] * p[2] - a[2] * p[1], a[2] * p[0] - a[0] * p[2], a[0] * p[1] - a[1] * p[0]};
+        for (int i = 0; i < 3; ++i) p[i] = c * p[i] + s * n[i] + (1.f - c) * along * a[i];
+    }
+}
+#endif
+
+/* Stand where the ray marcher's camera stands and look through its lens. */
+static void ray_eye(Frame *f, const BhVoxelLook *look, int w, int h)
+{
+    memcpy(f->position, look->eye, sizeof f->position);
+    float d = sqrtf(look->eye[0] * look->eye[0] + look->eye[1] * look->eye[1] + look->eye[2] * look->eye[2]);
+    if (look->eye_mode == 2) {
+        memcpy(f->view, look->eye_right, sizeof look->eye_right);
+        memcpy(f->view + 3, look->eye_up, sizeof look->eye_up);
+        memcpy(f->view + 6, look->eye_forward, sizeof look->eye_forward);
+    } else {
+        float fwd[3] = {-look->eye[0] / d, -look->eye[1] / d, -look->eye[2] / d};
+        float n = sqrtf(fwd[0] * fwd[0] + fwd[1] * fwd[1]);
+        float right[3] = {n > 1e-4f ? fwd[1] / n : 0.f, n > 1e-4f ? -fwd[0] / n : 1.f, 0.f};
+        float up[3] = {right[1] * fwd[2] - right[2] * fwd[1], right[2] * fwd[0] - right[0] * fwd[2],
+                       right[0] * fwd[1] - right[1] * fwd[0]};
+        memcpy(f->view, right, sizeof right);
+        memcpy(f->view + 3, up, sizeof up);
+        memcpy(f->view + 6, fwd, sizeof fwd);
+    }
+    f->proj[1] = look->eye_lens;
+    f->proj[0] = look->eye_lens * (float)h / (float)w;
 }
 
 static void begin(BhVoxelPoints *p, int program, const Frame *f, float gain)
@@ -1276,6 +1884,9 @@ typedef struct {
     float inner, outer, rate, brightness, life, thickness, reference, spin, phase, shift, cutoff, streak;
     float share; /* part of the cell budget this disk takes, 0 for all of it */
     int own;
+    float fil[3]; /* u_fil: all zero for the plain disk */
+    float tint;   /* color temperature against the plain disk, 0 = the same */
+    float shade[4]; /* u_shade */
 } Disk;
 
 /* Of the first n disk cells made, how many are streaks (11 of every 20). */
@@ -1456,8 +2067,9 @@ static int more_galaxy(BhVoxelPoints *p, uint32_t seed, int shape, int host, con
         float *cells = bake_cluster(seed, scene->gal[2] > 0.f ? scene->gal[2] * .85f : 2400.f, cluster);
         b->dots = malloc((size_t)(most + cluster) * 32);
         if (cells && b->dots) memcpy(b->dots, cells, (size_t)cluster * 32);
+        int baked = cells && b->dots;
         free(cells);
-        if (!cells || !b->dots) return -1;
+        if (!baked) return -1;
         slice_galaxy(b);
         if (!whole) install_galaxy(p, b);
         p->galaxy_shown = b->n;
@@ -1495,6 +2107,7 @@ static void disk(BhVoxelPoints *p, const Frame *f, const Disk *d)
     int streaks = disk_streaks(n);
     for (int pass = 0; pass < 2; ++pass) {
         if (p->skip & (pass ? 4 : 2)) continue;
+        if (pass && d->fil[0] < -1.5f) continue; /* a stream is strokes only: dots read as grain */
         int program = pass ? P_DISK : P_STREAK, count = pass ? n - streaks : streaks;
         float gain = (pass ? .26f / .45f : .034f / .55f) * f->exposure * (float)N_DISK / (float)n;
         float scale = p->half_float ? 1.f : .25f;
@@ -1506,8 +2119,10 @@ static void disk(BhVoxelPoints *p, const Frame *f, const Disk *d)
         glUniform4fv(U(program, "u_center"), 1, d->center);
         glUniformMatrix3fv(U(program, "u_basis"), 1, GL_FALSE, d->basis ? d->basis : IDENTITY);
         glUniform4f(U(program, "u_disk"), d->inner, d->outer, d->rate, d->brightness * f->disk_emission);
-        glUniform4f(U(program, "u_disk2"), d->life, d->thickness, (float)d->own, d->reference);
+        glUniform4f(U(program, "u_disk2"), d->life, d->thickness * f->disk_thick, (float)d->own, d->reference);
         glUniform4f(U(program, "u_disk3"), d->spin, d->phase, d->shift, d->cutoff);
+        glUniform4f(U(program, "u_fil"), d->fil[0], d->fil[1], d->fil[2], d->tint);
+        glUniform4fv(U(program, "u_shade"), 1, d->shade);
         points(p, L_DISK, 0, count);
         if (d->own < 0) continue;
         int second = (int)((float)count * extra), third = second / 3;
@@ -1522,6 +2137,7 @@ static void disk(BhVoxelPoints *p, const Frame *f, const Disk *d)
     p->lines = 0;
 }
 
+static float cloud_shell, cloud_limb; /* see u_shell and u_limb; set around the calls that need them */
 static void cloud(BhVoxelPoints *p, const Frame *f, int layer, int first, int count,
                   const float center[4], const float *basis, float spin, int own,
                   float reference, float cap, float gain, int orders)
@@ -1530,24 +2146,48 @@ static void cloud(BhVoxelPoints *p, const Frame *f, int layer, int first, int co
     glUniform4fv(U(P_CLOUD, "u_center"), 1, center);
     glUniformMatrix3fv(U(P_CLOUD, "u_basis"), 1, GL_FALSE, basis ? basis : IDENTITY);
     glUniform4f(U(P_CLOUD, "u_cloud"), spin, (float)own, reference, cap);
+    glUniform1f(U(P_CLOUD, "u_shell"), cloud_shell);
+    glUniform1f(U(P_CLOUD, "u_limb"), cloud_limb);
     for (int order = 0; order < orders; ++order) {
         glUniform1i(U(P_CLOUD, "u_order"), order);
         points(p, layer, first, count);
     }
 }
 
-static void jets(BhVoxelPoints *p, const Frame *f, const BhSceneCfg *cfg, float strength,
-                 float length, float width)
+/* A stellar body: an opaque, limb darkened surface. When a low quality tier
+ * draws only a part of the cells they grow to keep the surface closed, at the
+ * fill cost of the full set. */
+static void cloud_star(BhVoxelPoints *p, const Frame *f, const float center[4], float spin,
+                       float reference, float gain)
 {
+    int count = p->count[L_COMPANION], drawn = (int)((float)count * f->quality);
+    if (drawn < 1) return;
+    Frame solid = *f;
+    solid.grow = fminf(2.f, 1.f / sqrtf(f->quality));
+    cloud_shell = 1.02f; cloud_limb = 1.f;
+    cloud(p, &solid, L_COMPANION, 0, drawn, center, IDENTITY, spin, 0, reference, 4.f,
+          gain * (float)count / (float)drawn, 2);
+    cloud_shell = cloud_limb = 0.f;
+}
+
+static void jets(BhVoxelPoints *p, const Frame *f, const BhSceneCfg *cfg, float strength,
+                 float length, float width, int jet_class)
+{
+    /* a hot spot ends a quasar's jet, a lobe a radio galaxy's */
+    float tip = jet_class == BHJ_RADIO ? .24f : jet_class == BHJ_QUASAR ? .035f : 0.f;
+    float lobe = jet_class == BHJ_RADIO ? .17f : 0.f;
     if (!p->count[L_JET] && upload(p, L_JET, bake_jet(cfg->seed, &p->count[L_JET]), N_JET, N_JET / 2 + 1)) return;
+    /* most of a long jet is off the frame and costs no fill, so every cell is used */
     int n = (int)((float)p->count[L_JET] * f->quality), streaks = n / 2;
     for (int pass = 0; pass < 2; ++pass) {
         int program = pass ? P_JET : P_JET_STREAK;
         begin(p, program, f, (pass ? 1.1f : .11f) * f->exposure * (float)N_JET / (float)(n > 0 ? n : 1));
-        if (!pass) { glUniform1f(U(program, "u_streak"), .05f); p->lines = 1; }
+        if (!pass) { glUniform1f(U(program, "u_streak"), jet_class ? .025f : .05f); p->lines = 1; }
         glUniform4f(U(program, "u_center"), f->holes[0], f->holes[1], f->holes[2], f->holes[3]);
         glUniformMatrix3fv(U(program, "u_basis"), 1, GL_FALSE, IDENTITY);
-        glUniform4f(U(program, "u_jet"), length, 1.9f, width, 16.f);
+        /* a classed jet's length is its class's own */
+        glUniform4f(U(program, "u_jet"), length * (jet_class ? 1.f : f->jet_scale), 1.9f, width, 16.f);
+        glUniform3f(U(program, "u_jet3"), tip, lobe, (float)(cfg->seed & 0xffffu));
         glUniform4f(U(program, "u_jet2"), strength, .917f, 1.1f * f->beam, 0.f);
         points(p, L_JET, pass ? streaks : 0, pass ? n - streaks : streaks);
         glUniform1i(U(program, "u_order"), 1);
@@ -1573,12 +2213,25 @@ static void wind(BhVoxelPoints *p, const Frame *f, const BhSceneCfg *cfg, float 
     p->lines = 0;
 }
 
-static void stars(BhVoxelPoints *p, const Frame *f, const BhSceneCfg *cfg, float gain, float cap)
+static void stars(BhVoxelPoints *p, const Frame *f, const BhSceneCfg *cfg, float gain, float cap,
+                  float sky_z, const float *host)
 {
-    if (!p->count[L_STARS] && upload(p, L_STARS, bake_stars(cfg->seed, &p->count[L_STARS]), N_STARS, 0)) return;
-    begin(p, P_STAR, f, gain * f->exposure);
+    /* Baked again if the distant galaxy is wanted and missing, or the reverse. */
+    int want_galaxy = !isnan(sky_z) || host, has_galaxy = p->count[L_STARS] > N_STARS;
+    if (!p->count[L_STARS] || want_galaxy != has_galaxy) {
+        if (host && isnan(sky_z)) sky_z = 0.f; /* room for its cells */
+        int made = 0;
+        float *cells = bake_stars(cfg->seed, &made, sky_z, host);
+        if (upload(p, L_STARS, cells, made, 0)) return;
+    }
+    begin(p, P_STAR, f, gain * f->star_gain * f->exposure);
     glUniform1f(U(P_STAR, "u_cap"), cap);
+    int white = f->star_tint[0] + f->star_tint[1] + f->star_tint[2] <= 0.f;
+    glUniform3f(U(P_STAR, "u_tint"), white ? 1.f : f->star_tint[0], white ? 1.f : f->star_tint[1],
+                white ? 1.f : f->star_tint[2]);
     int n = p->count[L_STARS];
+    if (n > N_STARS) /* a slower machine draws less of the galaxy: its cells are in random order */
+        n = N_STARS + (int)((float)(n - N_STARS) * f->quality * p->budget);
     points(p, L_STARS, 0, n);
     for (int j = 0; j < f->nholes; ++j) {
         if (f->holes[4 * j + 3] <= 0.f) continue;
@@ -1586,6 +2239,9 @@ static void stars(BhVoxelPoints *p, const Frame *f, const BhSceneCfg *cfg, float
         points(p, L_STARS, 0, n);
     }
 }
+
+typedef struct BhCompact BhCompact;
+#include "bh_compact_draw.h"
 
 static void screen(BhVoxelPoints *p, int program, GLuint source, float tx, float ty)
 {
@@ -1600,10 +2256,81 @@ static void screen(BhVoxelPoints *p, int program, GLuint source, float tx, float
         glUniform4f(U(program, "u_part"), pw / bw, ph / bh, (pw - .5f) / bw, (ph - .5f) / bh);
     }
     glBindVertexArray(p->empty_vao);
+#ifdef BHM_OPTIONS_H
+    bhm_overwrite();
+#endif
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
+/* ---- a vacuum merger's bent sky ------------------------------------------ */
+
+/* Cells along the longer side at full quality. Across a room on a large
+ * television, 320 hard blocks read as a broken picture: the TV draws twice as
+ * many each way and blends them. A slow chip still falls back to half. */
+#if defined(TARGET_OS_TV) && TARGET_OS_TV
+enum { LENS_COLUMNS = 640, LENS_MIN_PX = 2, LENS_SMOOTH = 1 };
+#else
+enum { LENS_COLUMNS = 320, LENS_MIN_PX = 3, LENS_SMOOTH = 0 };
+#endif
+
+static int lens_cells(BhVoxelPoints *p, const Frame *f, const BhSceneFrame *scene, uint32_t seed,
+                      float fade, int chosen, int out_w, int out_h, GLuint draw, GLuint read)
+{
+    if (!p->post[3] && !(p->post[3] = link(VS_SCREEN, NULL, FS_LENS))) return -1;
+    if (!p->post[4] && !(p->post[4] = link(VS_SCREEN, NULL, FS_BLOCKS))) return -1;
+    /* A slower machine draws larger blocks. */
+    float share = f->quality * (p->budget > 0.f ? p->budget : 1.f);
+    int longer = out_w > out_h ? out_w : out_h;
+    int px = (int)((float)longer / ((float)LENS_COLUMNS * sqrtf(fmaxf(.25f, share))) + .5f);
+    if (px < LENS_MIN_PX) px = LENS_MIN_PX;
+    int cols = (out_w + px - 1) / px, rows = (out_h + px - 1) / px;
+    if (cols != p->lens_w || rows != p->lens_h) {
+        p->lens_w = p->lens_h = 0;
+        if (attach(&p->lens_fbo, &p->lens_color, cols, rows, 0)) return -1;
+        p->lens_w = cols; p->lens_h = rows;
+    }
+    int white = f->star_tint[0] + f->star_tint[1] + f->star_tint[2] <= 0.f;
+    float tint[3], holes[12] = {0};
+    for (int k = 0; k < 3; ++k) tint[k] = white ? 1.f : chosen ? sqrtf(fmaxf(0.f, f->star_tint[k])) : f->star_tint[k];
+    memcpy(holes, f->holes, sizeof(float) * 4 * (size_t)f->nholes);
+
+    glDisable(GL_BLEND);
+    glBindFramebuffer(GL_FRAMEBUFFER, p->lens_fbo);
+    glViewport(0, 0, cols, rows);
+    glUseProgram(p->post[3]);
+    const int lens = BVP_PROGRAMS + 3, blocks = BVP_PROGRAMS + 4;
+    glUniform4fv(U(lens, "u_holes"), 3, holes);
+    glUniform3fv(U(lens, "u_eye"), 1, f->position);
+    glUniform3fv(U(lens, "u_tint"), 1, tint);
+    glUniformMatrix3fv(U(lens, "u_view"), 1, GL_FALSE, f->view);
+    glUniform4f(U(lens, "u_proj"), f->proj[0], f->proj[1], 0.f, 0.f); /* no jitter: cells stay put */
+    glUniform4f(U(lens, "u_cell"), (float)px, (float)out_w, (float)out_h, (float)(seed % 8191u));
+    float since = scene->gw2[1] > 0.f ? scene->gw2[0] - scene->gw2[1] : -1.f;
+    glUniform4f(U(lens, "u_merge"), since, scene->fx[3] > 0.f ? scene->fx[3] : 1.f,
+                .09f * fminf(1.5f, fmaxf(0.f, scene->gw[0])), scene->gw2[3]);
+    glUniform2f(U(lens, "u_look"), f->exposure, fade);
+    glBindVertexArray(p->empty_vao);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+    glViewport(p->at_x, p->at_y, out_w, out_h);
+    glUseProgram(p->post[4]);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, p->lens_color);
+    glUniform1i(U(blocks, "u_source"), 0);
+    glUniform4f(U(blocks, "u_cell"), (float)px, (float)p->at_x, (float)p->at_y, (float)LENS_SMOOTH);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindVertexArray(0);
+    glUseProgram(0);
+    p->cells = (unsigned long)cols * (unsigned long)rows;
+    return 0;
+}
+
 int bvp_filling(const BhVoxelPoints *p) { return p->disk_bake || p->galaxy_bake; }
+#include "bh_companion.h"
+#include "bh_voxel_binaries.h"
 
 int bvp_prepare(BhVoxelPoints *p, int w, int h)
 {
@@ -1646,7 +2373,7 @@ void bvp_limits(BhVoxelPoints *p, float cells, float scale, long pixels)
 int bvp_frame(BhVoxelPoints *p, const BhSceneCfg *cfg, const BhVoxelLook *look,
               double time, int out_w, int out_h, float inclination, float jx, float jy)
 {
-    static const BhVoxelLook plain = {.palette = 1};
+    static const BhVoxelLook plain = {.palette = 0};
     if (!look) look = &plain;
     if (p->failed || out_w < 1 || out_h < 1) return -1;
     int w, h; /* the picture drawn; the last pass brings it to the output size */
@@ -1665,22 +2392,33 @@ int bvp_frame(BhVoxelPoints *p, const BhSceneCfg *cfg, const BhVoxelLook *look,
     bvp_picture(p, out_w, out_h, size ? (float)atof(size) : look->scale, &w, &h);
     p->picture_width = w; p->picture_height = h;
     jx *= (float)w / (float)out_w; jy *= (float)h / (float)out_h;
-    if (p->ramp_palette != look->palette) {
+    if (p->ramp_palette != look->palette || (look->has_ramp && memcmp(p->ramp_stops, look->ramp, sizeof p->ramp_stops))) {
         if (p->ramp) glDeleteTextures(1, &p->ramp);
         p->ramp = bake_ramp(look);
         p->ramp_palette = look->palette;
+        memcpy(p->ramp_stops, look->ramp, sizeof p->ramp_stops);
     }
-    if (more_disk(p, cfg->seed, look->whole)) goto fail;
+    if (!bhc_scene(cfg->scene) && cfg->scene != BH_SC_WINDS && !bhb_voxel(cfg->scene) &&
+        !(cfg->scene == BH_SC_MERGER && 1.f - look->disk_dim < .05f) && /* a vacuum merger has no disk */
+        more_disk(p, cfg->seed, look->whole)) goto fail;
 
     BhSceneFrame scene;
     bh_scene_frame(cfg, time, &scene);
     Frame f = {.time = time, .nholes = 1,
+               .disk_thick = look->disk_thick > 0.f ? look->disk_thick : 1.f,
+               .jet_scale = look->jet_scale > 0.f ? look->jet_scale : 1.f,
+               .star_gain = look->star_gain > 0.f ? look->star_gain : 1.f,
+               .star_tint = {look->star_tint[0], look->star_tint[1], look->star_tint[2]},
                .disk_emission = 1.f - look->disk_dim,
                .beam = look->beaming < 0.f ? 1.f : look->beaming,
                .exposure = look->exposure > 0.f ? look->exposure : 1.f,
                .quality = look->quality > 0.f ? fminf(1.f, fmaxf(.1f, look->quality)) : 1.f};
     if (force) f.quality = fminf(1.f, fmaxf(.05f, (float)atof(force)));
     f.grow = fminf(1.6f, powf(f.quality, -.35f));
+    /* A merger has no disk, so no cell reads the ramp: the palette tints the
+     * light of its sky instead, or choosing colors would change nothing. */
+    /* Over the object's own star color too: a chosen palette has to show. */
+    if (cfg->scene == BH_SC_MERGER) bvp_sky_tint(look, f.star_tint);
     int group = cfg->scene == BH_SC_BINARY || cfg->scene == BH_SC_MERGER || cfg->scene == BH_SC_THREE;
     float total = 0.f;
     f.holes[3] = 1.f;
@@ -1696,7 +2434,7 @@ int bvp_frame(BhVoxelPoints *p, const BhSceneCfg *cfg, const BhVoxelLook *look,
     float spin = look->spin_sign < 0.f ? -1.f : 1.f;
     float t = (float)time, fade = scene.fade;
     float tilt = inclination >= 0.f ? fmaxf(.05f, fminf(3.09f, inclination)) : -1.f;
-    float distance = 36.f, azimuth = .35f + .021f * t;
+    float distance = 36.f, azimuth = .35f + .021f * t, hole = 1.f;
     switch (cfg->scene) {
     case BH_SC_QUASAR: distance = 46.f; if (tilt < 0.f) tilt = 1.385f + .06f * sinf(.043f * t); break;
     case BH_SC_BINARY: distance = 52.f; if (tilt < 0.f) tilt = 1.08f + .12f * sinf(.037f * t); break;
@@ -1704,9 +2442,96 @@ int bvp_frame(BhVoxelPoints *p, const BhSceneCfg *cfg, const BhVoxelLook *look,
     case BH_SC_THREE: distance = 46.f; if (tilt < 0.f) tilt = .82f + .12f * sinf(.031f * t); break;
     case BH_SC_TDE: distance = 54.f; if (tilt < 0.f) tilt = .95f + .08f * sinf(.045f * t); azimuth = .6f + .006f * t; break;
     case BH_SC_GALAXY: distance = scene.zoom[0]; if (tilt < 0.f) tilt = 1.30f; azimuth = .5f + .004f * t; break;
+    case BH_SC_PULSAR: case BH_SC_MAGNETAR: {
+        BhcCamera view = bhc_camera(cfg, time);
+        distance = view.distance; azimuth = view.azimuth; if (tilt < 0.f) tilt = view.tilt; break;
+    }
+    case BH_SC_BIRTH: case BH_SC_BIRTH_NS: {
+        /* The camera keeps the story in frame: see bh_birth_camera. */
+        double cycle = cfg->cycle > 0. ? cfg->cycle : 0.;
+        distance = (cfg->scene == BH_SC_BIRTH_NS ? 1.5f : 1.05f) * (float)bh_birth_camera(cfg->scene == BH_SC_BIRTH_NS ? BH_BIRTH_NEUTRON : BH_BIRTH_COLLAPSE,
+                                                 cycle > 0. ? fmod(time, cycle) : time, cycle);
+        if (tilt < 0.f) tilt = 1.12f + .08f * sinf(.045f * t);
+        azimuth = .6f + .012f * t;
+        hole = scene.fx[3];
+        f.holes[3] = hole; f.nholes = hole > .05f ? 1 : 0;
+        break;
+    }
     default: if (tilt < 0.f) tilt = 1.37f + .07f * sinf(.047f * t); break;
     }
-    camera(&f, distance, tilt, azimuth, w, h, jx, jy);
+    if (look->touring) {
+        fade *= (float)look->tour.fade;
+        if (!bhx_scene(cfg->scene) && !bhb_voxel(cfg->scene)) {
+            BhTourPose base = {azimuth, 1.5707963267948966 - tilt, distance}, pose;
+            bha_resolve(&look->tour, cfg, &scene, look->disk_outer, 0., (double)w / h, &base, &pose);
+            azimuth = (float)pose.az;
+            tilt = (float)(1.5707963267948966 - pose.el);
+            distance = (float)pose.dist;
+        }
+    }
+    /* The bent sky is seen nearly along the orbit's plane, as the ray view
+     * frames it: the shadows cross in front of each other and pull together.
+     * A camera tour takes its own height, as in the ray view. */
+    int bent_sky = cfg->scene == BH_SC_MERGER && f.disk_emission < .05f;
+    if (bent_sky && inclination < 0.f && !look->touring) tilt = 1.34f + .08f * sinf(.05f * t);
+    BhxView binaries;
+    /* The angles before the viewer's turn: what lies in the world is placed by
+     * these, or it turns with the viewer and looks as if nothing moved. */
+    float world_tilt = tilt, world_azimuth = azimuth;
+#ifdef BH_TOUCH_VIEW
+    float touch[BH_TOUCH_FLOATS];
+    bh_touch_view(touch);
+    azimuth += touch[0];
+    tilt = fmaxf(.02f, fminf(3.12f, tilt + touch[1]));
+#endif
+    if (bhx_scene(cfg->scene)) binaries_camera(p, &f, cfg, look, inclination, &binaries, w, h, jx, jy);
+    else camera(&f, distance, tilt, azimuth, w, h, jx, jy);
+#ifdef BH_TOUCH_VIEW
+    if (!bhx_scene(cfg->scene)) {
+        if (look->eye_mode && !bhb_voxel(cfg->scene)) {
+            ray_eye(&f, look, w, h);
+            turn(&f, touch[0], touch[1]);
+        }
+        pilot(&f, touch);
+    }
+    else if (touch[0] != 0.f || touch[1] != 0.f) {   /* turn about the pair's own target */
+        camera(&f, binaries.distance, fmaxf(.02f, fminf(3.12f, binaries.tilt + touch[1])), binaries.azimuth + touch[0],
+               w, h, jx, jy);
+        for (int i = 0; i < 3; ++i) f.position[i] += binaries.target[i];
+        if (cfg->scene != BH_SC_XRAY) { f.nholes = 0; f.holes[3] = 0.f; }
+    }
+    if (bhx_scene(cfg->scene)) roll(&f, touch[3]); /* after the turn, which makes the camera anew */
+    float zoom = touch[2];
+    if (cfg->scene == BH_SC_GALAXY && cfg->gal_true) /* close in, the lens lengthens (bh_truescale.h) */
+        zoom *= (float)bhts_tele(cfg->dive, bhts_view_at(cfg->dive, time, cfg->cycle), cfg->gal_focal > 0. ? cfg->gal_focal : 1. / .72);
+    if ((cfg->scene == BH_SC_PULSAR || cfg->scene == BH_SC_MAGNETAR) && zoom > 1.f) {
+        /* A pinch on a close shot stops before the neutron star covers the
+         * screen: past that there is only its surface to see. */
+        const float *at = f.position;
+        float d = sqrtf(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]);
+        if (d > 1.01f * BHC_STAR) {
+            float across = tanf(asinf(BHC_STAR / d)) * fmaxf(fabsf(f.proj[0]), fabsf(f.proj[1]));
+            zoom = fminf(zoom, fmaxf(1.f, .8f / across));
+        }
+    }
+    f.proj[0] *= zoom;
+    f.proj[1] *= zoom;
+    pan(&f, touch);
+#else
+    if (look->eye_mode && !bhx_scene(cfg->scene) && !bhb_voxel(cfg->scene)) ray_eye(&f, look, w, h);
+#endif
+    if (cfg->scene == BH_SC_PULSAR && w < h) {
+        /* The whole nebula is wider than an upright screen at the landscape's
+         * angle: the lens widens as the camera backs out to see all of it. */
+        const float *at = f.position;
+        float out = sqrtf(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]);
+        float wide = 1.f + .3f * fmaxf(0.f, fminf(1.f, (out - 480.f) / 420.f));
+        f.proj[0] /= wide;
+        f.proj[1] /= wide;
+    }
+    /* A merger with no gas is drawn as its bent sky, through the ray view's
+     * wider lens: the same amount of sky around the pair. */
+    if (bent_sky) { f.proj[0] /= 1.3f; f.proj[1] /= 1.3f; }
     { /* What the shared overlays ask the ray marcher's probe for. */
         int heavy = 0;
         for (int i = 1; i < f.nholes; ++i) if (f.holes[4 * i + 3] > f.holes[4 * heavy + 3]) heavy = i;
@@ -1720,20 +2545,74 @@ int bvp_frame(BhVoxelPoints *p, const BhSceneCfg *cfg, const BhVoxelLook *look,
         memset(p->hole_at, 0, sizeof p->hole_at);
         p->view_rs = D; p->view_lens = f.proj[1];
         p->view_inclination = tilt * 57.29578f;
-        if (z > 0.f && D > 1.05f) {
+        if (cfg->scene == BH_SC_XRAY && range > 0.f) /* that scene's disk lies in z = 0 */
+            p->view_inclination = acosf(fminf(1.f, fabsf(d[2]) / range)) * 57.29578f;
+        if (look->eye_mode) { /* the ray marcher's figures: from the scene's centre to the eye */
+            float out = sqrtf(f.position[0] * f.position[0] + f.position[1] * f.position[1] + f.position[2] * f.position[2]);
+            p->view_rs = out;
+            if (out > 0.f) p->view_inclination = acosf(fmaxf(-1.f, fminf(1.f, f.position[2] / out))) * 57.29578f;
+        }
+        if (!f.nholes) { /* no hole to measure from, or to point at */
+            if (!look->eye_mode) p->view_rs = p->view_inclination = 0.f;
+        } else if (z > 0.f && D > 1.05f) {
             float sine = fminf(2.598076f * sqrtf(1.f - 1.f / D) / D, .9999f);
             p->hole_at[0] = x / z * f.proj[0] * (float)w / (float)h;
             p->hole_at[1] = y / z * f.proj[1];
             p->hole_at[2] = f.proj[1] * sine / sqrtf(1.f - sine * sine);
             p->hole_at[3] = D;
+            if (bhc_scene(cfg->scene)) p->hole_at[2] = f.proj[1] * (float)bhc_star_tangent(D);
         }
     }
+    int bursts = bhb_voxel(cfg->scene);
+    if (bursts) { /* no hole: nothing bends the stars, nothing to point at */
+        bvb_camera(cfg, time, w, h, jx, jy, look->touring ? &look->tour : NULL, f.position, f.view, f.proj);
+#ifdef BH_TOUCH_VIEW
+        /* The bursts fly their own camera, so the viewer's turn goes on top of it. */
+        if (touch[0] != 0.f || touch[1] != 0.f) {
+            const float *at = f.position, origin[3] = {0.f, 0.f, 0.f};
+            float r = fmaxf(sqrtf(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]), 1e-4f);
+            float az = atan2f(at[1], at[0]) + touch[0];
+            float polar = fmaxf(.02f, fminf(3.12f, acosf(fmaxf(-1.f, fminf(1.f, at[2] / r))) + touch[1]));
+            BhbCamera turned = {{r * sinf(polar) * cosf(az), r * sinf(polar) * sinf(az), r * cosf(polar)}, {0}, 0.f};
+            bhb_look(&turned, origin);
+            memcpy(f.position, turned.pos, sizeof turned.pos);
+            memcpy(f.view, turned.view, sizeof turned.view);
+        }
+        pilot(&f, touch);
+        f.proj[0] *= touch[2];
+        f.proj[1] *= touch[2];
+        pan(&f, touch);
+#endif
+        f.nholes = 0; memset(f.holes, 0, sizeof f.holes);
+        memset(p->hole_at, 0, sizeof p->hole_at);
+        p->view_rs = p->view_lens = p->view_inclination = 0.f;
+    }
 
-    glBindFramebuffer(GL_FRAMEBUFFER, p->fbo);
-    glViewport(0, 0, w, h);
+    {
+        float d2 = 0.f;
+        for (int i = 0; i < 3; ++i) {
+            float d = f.position[i] - (bhx_scene(cfg->scene) ? binaries.target[i] : 0.f);
+            d2 += d * d;
+        }
+        p->eye_units = sqrtf(d2);
+    }
+#ifdef BH_TOUCH_VIEW
+    if (cfg->scene == BH_SC_SINGLE) bh_touch_camera(f.position);
+#endif
+    if (getenv("NCZ_BH_CAMERA_LOG")) /* for measuring how fast the picture turns */
+        fprintf(stderr, "[camera] t=%.3f pos=%.5f,%.5f,%.5f right=%.6f,%.6f,%.6f up=%.6f,%.6f,%.6f proj=%.5f,%.5f\n", time,
+                f.position[0], f.position[1], f.position[2], f.view[0], f.view[1], f.view[2], f.view[3], f.view[4], f.view[5],
+                f.proj[0], f.proj[1]);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
+    if (bent_sky) { /* nothing but the sky the holes bend */
+        if (lens_cells(p, &f, &scene, cfg->seed, fade, look->palette != 0, out_w, out_h, (GLuint)draw, (GLuint)read)) goto fail;
+        if (glGetError() == GL_NO_ERROR) return 0;
+        goto fail;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, p->fbo);
+    glViewport(0, 0, w, h);
     glClearColor(0.f, 0.f, 0.f, 1.f);
     glClear(GL_COLOR_BUFFER_BIT);
     glEnable(GL_BLEND);
@@ -1749,28 +2628,98 @@ int bvp_frame(BhVoxelPoints *p, const BhSceneCfg *cfg, const BhVoxelLook *look,
     /* Holes without gas show only against the sky, so there it is brighter. */
     int ring = scene.scn[2] > scene.scn[1] && scene.scn[1] > 0.f && scene.scn[3] > 0.f;
     int dry = group && (f.disk_emission < .05f || (scene.fx[2] <= 0.f && cfg->scene != BH_SC_THREE && !ring));
-    if (!(skip & 1)) stars(p, &f, cfg, cfg->scene == BH_SC_GALAXY ? .55f * scene.zoom[1] : dry ? 12.f : .55f, dry ? .3f : 4.f);
+    if (!(skip & 1)) stars(p, &f, cfg, cfg->scene == BH_SC_GALAXY ? .55f * scene.zoom[1] : dry ? 1.2f : .75f, 4.f,
+                          dry && cfg->scene == BH_SC_MERGER ? f.view[8] : NAN, NULL);
 
     float outer = look->disk_outer > 3.5f ? look->disk_outer + 2.f : 14.f;
-    Disk d = {.center = {0, 0, 0, 1}, .inner = 3.f, .outer = outer, .rate = 7.6f, .brightness = fade,
+    Disk d = {.center = {0, 0, 0, 1}, .inner = look->disk_inner > 0.f ? look->disk_inner : 3.f, .outer = outer, .rate = 7.6f, .brightness = fade,
               .life = 44.f, .thickness = .028f, .reference = 3.f, .spin = spin, .shift = .55f,
               .cutoff = 0.f, .streak = .16f, .own = 0};
-    switch (cfg->scene) {
+    if (bursts) {
+        p->bursts.whole = look->whole;
+        p->bursts.wash = 0.f;
+        if (bvb_draw(&p->bursts, cfg, time, w, h, f.position, f.view, f.proj, f.quality,
+                     f.exposure * (p->half_float ? 1.f : .25f), p->half_float, &p->cells)) goto fail;
+    } else switch (cfg->scene) {
+    case BH_SC_PULSAR: case BH_SC_MAGNETAR:
+        if (compact_draw(p, cfg, &f, look->whole, w, h)) goto fail;
+        break;
     case BH_SC_QUASAR:
         d.outer = fmaxf(outer, 44.f); d.life = 70.f; d.reference = 5.5f; d.brightness = 1.f;
         disk(p, &f, &d);
-        if (look->jet > 0.f) jets(p, &f, cfg, 1.6f * look->jet, 170.f, .6f);
+        if (look->jet > 0.f) { /* a fixed length in the scene: never follows the camera */
+            int kind = look->jet_class ? look->jet_class : BHJ_QUASAR;
+            jets(p, &f, cfg, (kind == BHJ_QUASAR ? 1.5f : 1.6f) * look->jet,
+                 bh_jet_length(kind), 1.2f, kind);
+        }
         if (look->wind > 0.f) wind(p, &f, cfg, look->wind, look->wind_speed);
         break;
     case BH_SC_BINARY: case BH_SC_MERGER: case BH_SC_THREE:
         for (int i = 0; i < f.nholes; ++i) {
-            memcpy(d.center, f.holes + 4 * i, sizeof d.center);
-            d.outer = fmaxf(scene.scn[0], 3.4f);
-            d.own = i; d.phase = 2.1f * (float)i; d.life = 30.f;
-            d.brightness = fade * (cfg->scene == BH_SC_THREE ? 1.f : scene.fx[2]) * .42f; d.streak = .22f;
-            d.share = cfg->scene == BH_SC_THREE ? .3f : .27f;
-            disk(p, &f, &d);
+            /* Each hole's own disk, strands and all. Its radius (in the
+             * hole's r_s) and its turning rate follow the mass by
+             * themselves; see bh_mini_disk for the rest. */
+            Disk mine = d;
+            BhMiniDisk own = bh_mini_disk(&scene, i);
+            float a = i || cfg->scene == BH_SC_MERGER ? bh_disk_spin(cfg->scene, cfg->seed, i, 0.f, 0) : -1.f;
+            if (a >= 0.f) mine.inner = bh_disk_edge(a, 1.);
+            /* The same illustrative tilt the ray marcher gives this disk. */
+            BhDiskTide tide = bh_disk_tide(cfg, &scene, i, time, look->mini_tilt, fmaxf(a, 0.f));
+            const float *n = tide.core;
+            float across = hypotf(n[0], n[1]);
+            float basis[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+            if (across > 1e-4f) {
+                float e1[3] = {-n[1] / across, n[0] / across, 0.f};
+                float e2[3] = {n[1] * e1[2] - n[2] * e1[1], n[2] * e1[0] - n[0] * e1[2], n[0] * e1[1] - n[1] * e1[0]};
+                memcpy(basis, e1, sizeof e1); memcpy(basis + 3, e2, sizeof e2); memcpy(basis + 6, n, 3 * sizeof(float));
+                mine.basis = basis;
+            }
+            memcpy(mine.center, f.holes + 4 * i, sizeof mine.center);
+            /* In this hole's r_s: center[3] is r_s and VS_DISK multiplies
+             * every radius by it, so the size on screen is M times this. */
+            /* Never inside its own inner edge, where it would not be drawn. */
+            mine.outer = fmaxf(fmaxf(scene.scn[0], 3.4f) * own.size, mine.inner * 1.25f);
+            mine.own = i; mine.phase = 2.1f * (float)i; mine.life = 40.f;
+            /* Total light, not light per area: each disk gets the same number
+             * of cells whatever its size, each with its own flux, so the sum
+             * is brightness x cells and the light per area follows as 1/M.
+             * (The ray marcher shades a surface and so takes own.surface.)
+             * The extra size factor keeps the small disk from saturating to a
+             * white ball over its own shadow. */
+            mine.brightness = fade * (cfg->scene == BH_SC_THREE ? 1.f : scene.fx[2]) * .075f * own.light * own.size * own.size * own.size;
+            mine.thickness *= own.thick; mine.tint = own.temp;
+            mine.fil[0] = -1.f; mine.streak = .24f;
+            for (int k = 0; k < 3; ++k) mine.shade[k] = own.tint[k] * own.shade;
+            /* The companion's direction in this disk's own plane. */
+            if (cfg->scene != BH_SC_THREE && f.nholes > 1) {
+                const float *other = f.holes + 4 * (1 - i);
+                float to[3] = {other[0] - mine.center[0], other[1] - mine.center[1], other[2] - mine.center[2]};
+                const float *b = mine.basis ? mine.basis : IDENTITY;
+                mine.shade[3] = atan2f(to[0] * b[3] + to[1] * b[4] + to[2] * b[5],
+                                       to[0] * b[0] + to[1] * b[1] + to[2] * b[2]);
+                mine.fil[1] = .38f;
+            }
+            mine.share = cfg->scene == BH_SC_THREE ? .3f : .27f;
+            disk(p, &f, &mine);
         }
+        /* The streams that feed the pair from the circumbinary wall. */
+        if (cfg->scene != BH_SC_THREE && f.nholes == 2 && scene.fx[2] > 0.f && scene.scn[1] > 0.f && total > 0.f)
+            for (int i = 0; i < 2; ++i) {
+                const float *h = f.holes + 4 * i;
+                Disk flow = d;
+                flow.center[0] = flow.center[1] = flow.center[2] = 0.f;
+                flow.center[3] = total;
+                flow.own = -1;
+                flow.inner = hypotf(h[0], h[1]) / total;
+                flow.outer = 1.08f * scene.scn[1] / total;
+                flow.reference = flow.outer * .42f; flow.thickness = .02f; flow.streak = .3f; flow.life = 30.f;
+                flow.phase = 1.3f * (float)i; flow.share = .1f;
+                flow.fil[0] = -2.f;
+                flow.shade[0] = 1.25f; flow.shade[1] = .95f; flow.shade[2] = .62f;
+                flow.shade[3] = atan2f(h[1], h[0]);
+                flow.brightness = fade * scene.fx[2] * scene.scn[3] * .2f;
+                disk(p, &f, &flow);
+            }
         if (scene.scn[2] > scene.scn[1] && scene.scn[1] > 0.f) {
             /* The circumbinary disk orbits the total mass. With one hole
              * left it is that hole's own disk and takes its geodesics. */
@@ -1787,6 +2736,99 @@ int bvp_frame(BhVoxelPoints *p, const BhSceneCfg *cfg, const BhVoxelLook *look,
             disk(p, &f, &ring);
         }
         break;
+    case BH_SC_BIRTH: case BH_SC_BIRTH_NS: {
+        /* The timeline of bh_birth.h, drawn part by part (slots: bh_birth_frame). */
+        int ns = cfg->scene == BH_SC_BIRTH_NS, own = hole > .05f ? 0 : -1, orders = own < 0 ? 1 : 2;
+        if (!p->count[L_BIRTH] &&
+            upload(p, L_BIRTH, ns ? bake_birth_neutron(cfg->seed, &p->count[L_BIRTH])
+                                  : bake_birth_collapse(cfg->seed, &p->count[L_BIRTH]),
+                   ns ? N_BIRTH_NEUTRON : N_BIRTH_COLLAPSE, 0)) goto fail;
+        float flash = scene.tde2[0], shell = scene.tde[3], glow = scene.tde2[3], q = f.quality;
+        float center[4] = {0, 0, 0, 1};
+/* A leading part of each run, brighter by what was left out. */
+        Frame solid = f; /* for the stellar surfaces, as in cloud_star */
+        solid.grow = fminf(2.f, 1.f / sqrtf(q));
+        const Frame *part = &f;
+#define BIRTH_PART(first, cells, at, basis, turn, lens, gain, images) do { \
+            int drawn_ = (int)((float)(cells) * q); \
+            if (drawn_ > 0) cloud(p, part, L_BIRTH, first, drawn_, at, basis, turn, lens, distance, 4.f, \
+                                  (gain) * (float)(cells) / (float)drawn_, images); \
+        } while (0)
+        if (scene.tde3[3] > 0.f && hole > .5f) {
+            d.outer = fmaxf(scene.tde3[2], 3.6f); d.brightness = fade * scene.tde3[3] * .55f;
+            d.share = .45f; /* the gas and the jets need the rest of the frame's cells */
+            disk(p, &f, &d);
+        }
+        if (!ns) {
+            float surface = scene.tde[1], shock = scene.tde[2];
+            if (surface > 0.f && scene.tde[0] > 0.f) {
+                center[3] = scene.tde[0];
+                cloud_shell = 1.02f;
+                part = &solid;
+                BIRTH_PART(0, N_BIRTH_STAR, center, IDENTITY, .02f * t, -1,
+                           fade * surface * (1.f - .8f * shock) * 12.f, 1);
+                if (shock > 0.f)
+                    BIRTH_PART(N_BIRTH_STAR, N_BIRTH_SHOCK, center, IDENTITY, .02f * t, -1,
+                               fade * surface * shock * (.5f + 1.5f * shock) * (3.6f + 2.4f * flash), 1);
+                cloud_shell = 0.f;
+                part = &f;
+            }
+            if (shell > 0.f && glow > 0.f) {
+                float young = expf(-scene.tde3[1] / 12.f);
+                center[3] = shell;
+                BIRTH_PART(N_BIRTH_STAR + N_BIRTH_SHOCK, N_BIRTH_GAS, center, IDENTITY, 0.f, own,
+                           fade * glow * young * (1.f + 1.5f * flash) * 1.5f, orders);
+                BIRTH_PART(N_BIRTH_STAR + N_BIRTH_SHOCK + N_BIRTH_GAS, N_BIRTH_GAS, center, IDENTITY, 0.f, own,
+                           fade * fmaxf(glow, .05f) * (1.f - .7f * young) * 1.5f, orders);
+            }
+        } else {
+            float ex = scene.holes[4] - scene.holes[0], ey = scene.holes[5] - scene.holes[1];
+            float el = sqrtf(ex * ex + ey * ey), stretch = fmaxf(scene.tidal[0], 1.f) - 1.f;
+            if (el > 1e-4f) { ex /= el; ey /= el; } else { ex = cosf(scene.tde3[0]); ey = sinf(scene.tde3[0]); }
+            /* Tides draw each star out along the line between the two. */
+            float pull[9] = {1.f + stretch * ex * ex, stretch * ex * ey, 0, stretch * ex * ey, 1.f + stretch * ey * ey, 0, 0, 0, 1};
+            float size = fmaxf(shell / 3.f, 1.f), gone = scene.holes[3] <= 0.f;
+            float fading = gone ? smooth(.02f, .35f, scene.tidal[1]) : 1.f;
+            cloud_shell = 1.3f;
+            part = &solid;
+            for (int i = 0; i < 2; ++i)
+                if (scene.holes[4 * i + 3] > 0.f)
+                    BIRTH_PART(0, N_BIRTH_NS, scene.holes + 4 * i, pull, scene.scn[i], -1,
+                               fade * (2.7f + 4.6f * scene.tidal[3]), 1);
+            if (scene.tde[0] > 0.f && scene.tde[1] > 0.f) {
+                /* The hypermassive remnant: one out-of-round star turning fast. */
+                float a = scene.tde[0] / BIRTH_NS_SEEN, b = scene.tde[1] / BIRTH_NS_SEEN, c = cosf(4.f * t), s = sinf(4.f * t);
+                float turn[9] = {a * c, a * s, 0, -b * s, b * c, 0, 0, 0, .85f * b};
+                center[3] = 1.f;
+                BIRTH_PART(0, (int)(.58f * N_BIRTH_NS), center, turn, 0.f, -1, fade * (3.2f + 5.5f * scene.tde[2]), 1);
+            }
+            cloud_shell = 0.f;
+            part = &f;
+            if (scene.tidal[2] > 0.f && fading > 0.f) {
+                float reach = fminf(scene.tidal[2] / BIRTH_TAIL_TURNS, 1.f) * (float)BIRTH_TAIL_BANDS;
+                int per = N_BIRTH_TAIL / BIRTH_TAIL_BANDS;
+                center[3] = gone ? 1.9f * size
+                                 : sqrtf(scene.holes[0] * scene.holes[0] + scene.holes[1] * scene.holes[1]) +
+                                   scene.holes[3] * fmaxf(scene.tidal[0], 1.f) * .85f;
+                /* The band the tail is growing into fades in. */
+                for (int band = 0; band < BIRTH_TAIL_BANDS && (float)band < reach; ++band)
+                    BIRTH_PART(N_BIRTH_NS + band * per, per, center, IDENTITY, scene.tde3[0], own,
+                               fade * fading * 1.5f * fminf(reach - (float)band, 1.f), orders);
+            }
+            if (shell > 0.f && glow > 0.f) {
+                float k = scene.scn[3];
+                center[3] = shell;
+                BIRTH_PART(N_BIRTH_NS + N_BIRTH_TAIL, N_BIRTH_GAS, center, IDENTITY, 0.f, own,
+                           fade * fmaxf(glow, .05f) * (.55f + .7f * k) * 1.8f, orders);
+                BIRTH_PART(N_BIRTH_NS + N_BIRTH_TAIL + N_BIRTH_GAS, N_BIRTH_GAS, center, IDENTITY, 0.f, own,
+                           fade * glow * (1.7f - 1.45f * k) * (1.f + flash) * 1.1f, orders);
+            }
+        }
+#undef BIRTH_PART
+        if (scene.tde2[1] > 0.f && hole > .5f)
+            jets(p, &f, cfg, .5f * scene.tde2[1] * fade, fmaxf(2.f * scene.tde2[2], 6.f), .4f, BHJ_PLAIN);
+        break;
+    }
     case BH_SC_TDE: {
         d.outer = fmaxf(scene.tde3[2], 3.6f); d.brightness = fade * scene.tde3[3] * .55f;
         disk(p, &f, &d);
@@ -1797,8 +2839,7 @@ int bvp_frame(BhVoxelPoints *p, const BhSceneCfg *cfg, const BhVoxelLook *look,
                 if (!p->count[L_COMPANION] &&
                     upload(p, L_COMPANION, bake_companion(cfg->seed, 5800.f, &p->count[L_COMPANION]),
                            N_COMPANION, 0)) goto fail;
-                cloud(p, &f, L_COMPANION, 0, p->count[L_COMPANION], scene.tde, IDENTITY,
-                      0.f, 0, distance, 4.f, fade, 2);
+                cloud_star(p, &f, scene.tde, 0.f, distance, fade);
             }
             break;
         }
@@ -1824,68 +2865,122 @@ int bvp_frame(BhVoxelPoints *p, const BhSceneCfg *cfg, const BhVoxelLook *look,
         d.brightness = fade * smooth(900.f, 60.f, distance);
         if (d.brightness > 0.f) disk(p, &f, &d);
         if (look->wind > 0.f) wind(p, &f, cfg, fade * look->wind, look->wind_speed);
+        p->galaxy.scale = 0.f;
         if (look->galaxy_off) break;
         double period = cfg->cycle > 0. ? cfg->cycle : BH_SC_CYCLE[BH_SC_GALAXY];
         int shape = look->galaxy_type < 0 || look->galaxy_type >= BVP_GALAXY_SHAPES ? 0 : look->galaxy_type;
         int host = look->galaxy_host < 0 || look->galaxy_host > 5 ? 0 : look->galaxy_host;
         long key = ((long)floor(time / period) * 32 + shape) * 8 + host;
         if (more_galaxy(p, cfg->seed + (uint32_t)(key / 256) * 7919u, shape, host, &scene, key, look->whole)) goto fail;
+        galaxy_geometry(&p->galaxy, shape, &scene);
+        p->galaxy.pitch = atanf(p->galaxy.pitch);
         /* The galaxy's plane, tipped from the nuclear disk's and from the
          * line of sight. */
         float a = GALAXY_SHAPES[shape].tilt;
-        float ca = cosf(tilt - a), sa = sinf(tilt - a), cz = cosf(azimuth), sz = sinf(azimuth);
+        float ca = cosf(world_tilt - a), sa = sinf(world_tilt - a), cz = cosf(world_azimuth), sz = sinf(world_azimuth);
         /* normal = the camera direction turned by a toward the pole */
         float normal[3] = {sa * cz, sa * sz, ca};
         float ax[3] = {-sz, cz, 0.f};
         float ay[3] = {normal[1] * ax[2] - normal[2] * ax[1], normal[2] * ax[0] - normal[0] * ax[2],
                        normal[0] * ax[1] - normal[1] * ax[0]};
         float basis[9] = {ax[0], ax[1], ax[2], ay[0], ay[1], ay[2], normal[0], normal[1], normal[2]};
-        static const float origin[4] = {0, 0, 0, 1};
+        float origin[4] = {0, 0, 0, 1}; /* where the galaxy's center is */
         int body = (int)((float)N_GALAXY_BODY * f.quality), cluster = (int)((float)N_GALAXY_CLUSTER * f.quality);
         if (body > p->galaxy_body) body = p->galaxy_body;
         if (body > p->galaxy_shown) body = p->galaxy_shown;
         if (cluster > p->galaxy_cluster) cluster = p->galaxy_cluster;
         float wide = 1.f - scene.zoom[2];
-        cloud(p, &f, L_GALAXY, p->galaxy_cluster, body, origin, basis, .01f * t, -1, 26000.f, 3.f,
-              fade * .8f * (.22f + .78f * wide) * (float)N_GALAXY_BODY / (float)(body > 0 ? body : 1), 1);
-        cloud(p, &f, L_GALAXY, 0, cluster, origin, basis, 0.f, 0, distance, 14.f,
-              fade * 1.3f * (float)N_GALAXY_CLUSTER / (float)(cluster > 0 ? cluster : 1), 1);
+        /* True size: the galaxy has its own camera distance (the drawn disk,
+         * 4.2 h out, is 100,000 light-years across) and no hole bends it
+         * from there. */
+        Frame own = f;
+        float reference = distance, shine = fade;
+        if (cfg->gal_true && distance > 0.f) {
+            /* This engine's galaxy ends 4.2 scale lengths out (8.4 across), unlike
+             * the ray shader's (9.4): both stand for 100,000 light-years. */
+            float h_model = scene.gal[2] * .85f;
+            float eye = (float)(bhts_galaxy_distance(cfg->dive, bhts_view_at(cfg->dive, time, cfg->cycle), cfg->gal_focal > 0. ? cfg->gal_focal : 1. / .72,
+                                                    8.4 * h_model) / distance);
+            for (int i = 0; i < 3; ++i) own.position[i] *= eye;
+            own.nholes = 0;
+            own.holes[3] = 0.f;
+            reference = distance * eye;
+            shine *= scene.zoom[3];
+            double unit = 8.4 * h_model / cfg->dive->disk_m;
+            for (int i = 0; i < 3; ++i)
+                origin[i] = (float)(unit * (cfg->dive->center_u * ax[i] + cfg->dive->center_v * ay[i]));
+            p->galaxy_k = cosf(a);
+            p->galaxy_lean = sinf(a);
+        }
+        if (!(shine > .001f)) break;
+        cloud(p, &own, L_GALAXY, p->galaxy_cluster, body, origin, basis, .01f * t, -1, 26000.f, 3.f,
+              shine * .8f * (.22f + .78f * wide) * (float)N_GALAXY_BODY / (float)(body > 0 ? body : 1), 1);
+        cloud(p, &own, L_GALAXY, 0, cluster, origin, basis, 0.f, 0, reference, 14.f,
+              shine * 1.3f * (float)N_GALAXY_CLUSTER / (float)(cluster > 0 ? cluster : 1), 1);
         break;
     }
+    case BH_SC_XRAY: case BH_SC_JETS: case BH_SC_WINDS:
+        if (binaries_draw(p, &f, cfg, look, &binaries, &d, w, h)) goto fail;
+        break;
     default:
-        disk(p, &f, &d);
         if (look->companion > 0.f && !(skip & 8)) {
-            float size = look->companion_size > 0.f ? look->companion_size : 1.f;
-            float radius = 2.6f * size, separation = outer + radius + 4.5f;
-            if (!p->count[L_COMPANION]) {
-                upload(p, L_COMPANION, bake_companion(cfg->seed, look->companion_kelvin, &p->count[L_COMPANION]), N_COMPANION, 0);
-                upload(p, L_STREAM, bake_stream(cfg->seed, look->companion_kelvin, (outer - 1.f) / separation,
-                                                &p->count[L_STREAM]), N_STREAM, 0);
-            }
-            float angle = spin * .045f * t + 1.9f;
-            float star[4] = {separation * cosf(angle), separation * sinf(angle), 0.f, radius};
-            static const float origin[4] = {0, 0, 0, 1};
-            float orbit[4] = {0, 0, 0, separation};
-            (void)origin;
-            float stream_basis[9] = {1, 0, 0, 0, spin, 0, 0, 0, 1};
-            cloud(p, &f, L_COMPANION, 0, p->count[L_COMPANION], star, IDENTITY, .02f * t, 0,
-                  distance, 4.f, look->companion * 1.1f, 2);
-            cloud(p, &f, L_STREAM, 0, p->count[L_STREAM], orbit, stream_basis, spin * angle, 0,
-                  distance, 4.f, look->companion * .9f, 2);
+            if (xrb_draw(p, &f, cfg, look, &d, spin, t, distance, w, h)) goto fail;
+        } else {
+            stellar_disk(&d, look);
+            disk(p, &f, &d);
         }
-        if (look->jet > 0.f && cfg->scene == BH_SC_SINGLE && look->companion > 0.f)
-            jets(p, &f, cfg, .35f * look->jet, 60.f, .45f);
+        /* a jet of the record without a star beside it (a galaxy nucleus) is drawn brighter */
+        if (look->jet > 0.f && cfg->scene == BH_SC_SINGLE && (look->companion > 0.f || look->own_jet))
+        {
+            /* lengths are fixed in the scene, by class: see bh_jet_class.h */
+            float power = (look->companion > 0.f ? .35f : .8f) * look->jet;
+            switch (look->jet_class) {
+            case BHJ_STELLAR:
+                jets(p, &f, cfg, power, bh_jet_length(BHJ_STELLAR), .24f, BHJ_STELLAR);
+                break;
+            case BHJ_RADIO:
+                jets(p, &f, cfg, 1.1f * power, bh_jet_length(BHJ_RADIO), .9f, BHJ_RADIO);
+                break;
+            case BHJ_QUASAR:
+                jets(p, &f, cfg, 1.1f * power, bh_jet_length(BHJ_QUASAR), 1.f, BHJ_QUASAR);
+                break;
+            case BHJ_ACTIVE:
+                jets(p, &f, cfg, .9f * power, bh_jet_length(BHJ_ACTIVE), .75f, BHJ_ACTIVE);
+                break;
+            default:
+                jets(p, &f, cfg, power, bh_jet_length(BHJ_PLAIN), .45f, BHJ_PLAIN);
+            }
+        }
         break;
     }
 
     if (p->broken) goto fail;
-    /* Glow: a quarter-size copy blurred twice, the second pass wider. */
+    /* Glow: a smaller copy blurred twice, the second pass wider. */
     glDisable(GL_BLEND);
     float bx = 1.f / (float)p->bloom_width, by = 1.f / (float)p->bloom_height;
+    float bloom_gain = .38f * (look->bloom < 0.f ? 1.f : look->bloom);
+    /* A field of stars alone glows into grey blotches at quarter size. */
+    if (dry) bloom_gain = 0.f;
     glViewport(0, 0, p->bloom_width, p->bloom_height);
     glBindFramebuffer(GL_FRAMEBUFFER, p->bloom_fbo[0]);
-    screen(p, P_DOWN, p->color, .25f * bx * (float)w / (float)p->buffer_width, .25f * by * (float)h / (float)p->buffer_height);
-    for (int pass = 0; pass < 2; ++pass) {
+#ifdef BHM_OPTIONS_H
+    bhm_cell_size(w, h, p->bloom_width, p->bloom_height);
+    if (!p->half_float && bhm_option(BHM_BLEND)) bhm_used(BHM_BLEND);
+    if (bloom_gain > 0.f && p->bloom_width < out_w / 4) bhm_used(BHM_GLOW);
+#endif
+    if (bloom_gain > 0.f) {
+        screen(p, P_DOWN, p->color, .25f * bx * (float)w / (float)p->buffer_width, .25f * by * (float)h / (float)p->buffer_height);
+    } else {
+        /* No glow: the composite still samples this target, so it must be black. */
+        static const GLfloat black[4] = {0.f, 0.f, 0.f, 1.f};
+        glClearBufferfv(GL_COLOR, 0, black);
+    }
+    /* Keep the blur radius in output pixels when the glow is coarser. */
+    if (p->bloom_width < out_w / 4) {
+        bx = 1.f / (float)(out_w / 4);
+        by = 1.f / (float)(out_h / 4);
+    }
+    for (int pass = 0; bloom_gain > 0.f && pass < 2; ++pass) {
         float reach = pass ? 2.f : 1.f;
         glBindFramebuffer(GL_FRAMEBUFFER, p->bloom_fbo[1]);
         screen(p, P_BLUR, p->bloom_color[0], bx * reach, 0.f);
@@ -1894,13 +2989,13 @@ int bvp_frame(BhVoxelPoints *p, const BhSceneCfg *cfg, const BhVoxelLook *look,
     }
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read);
-    glViewport(0, 0, out_w, out_h);
+    glViewport(p->at_x, p->at_y, out_w, out_h);
     glUseProgram(p->post[2]);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, p->bloom_color[0]);
     glUniform1i(U(P_COMPOSITE, "u_bloom"), 1);
-    glUniform4f(U(P_COMPOSITE, "u_tone"), 1.f, .38f * (look->bloom < 0.f ? 1.f : look->bloom),
-                p->half_float ? 1.f : 4.f, 0.f);
+    glUniform4f(U(P_COMPOSITE, "u_tone"), 1.f, bloom_gain,
+                p->half_float ? 1.f : 4.f, bursts ? p->bursts.wash : 0.f);
     screen(p, P_COMPOSITE, p->color, 0.f, 0.f);
 
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, 0);
@@ -1928,8 +3023,13 @@ fail:
 
 void bvp_free(BhVoxelPoints *p)
 {
+    compact_free(p->compact);
+    binaries_free(p);
+    bvb_free(&p->bursts);
     for (int i = 0; i < BVP_PROGRAMS; ++i) if (p->program[i]) glDeleteProgram(p->program[i]);
-    for (int i = 0; i < 3; ++i) if (p->post[i]) glDeleteProgram(p->post[i]);
+    for (int i = 0; i < 5; ++i) if (p->post[i]) glDeleteProgram(p->post[i]);
+    if (p->lens_fbo) glDeleteFramebuffers(1, &p->lens_fbo);
+    if (p->lens_color) glDeleteTextures(1, &p->lens_color);
     for (int i = 0; i < BVP_LAYERS; ++i) {
         if (p->vao[i]) glDeleteVertexArrays(1, &p->vao[i]);
         if (p->vbo[i]) glDeleteBuffers(1, &p->vbo[i]);

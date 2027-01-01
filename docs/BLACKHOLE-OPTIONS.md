@@ -2,7 +2,7 @@
 
 The C option table and chooser schema are checked byte-for-byte by a compiled
 CLI fixture in `tools/tests/test_blackhole_audit.py`. The tables below cover
-all 173 Black Hole options, including capture and Cygnus. Generic rendering and
+all 197 Black Hole options, including capture and Cygnus. Generic rendering and
 audio controls come from `ncz_harness_cfg.c`.
 See [PASS 2 specification](BLACKHOLE-PASS2-SPEC.md) for the Page–Thorne formula,
 new defaults, per-pixel costs, temporal limitations and parity harness.
@@ -14,13 +14,37 @@ In binary, merger and three-body scenes, each inner disk follows a seeded spin a
 
 ## Kerr views
 
-`--kerr=auto` uses the Kerr atlas on mid and strong GPU classes for
-eligible spinning single-hole views with an orbit or slow orbit, a fixed
-viewing inclination, natural path duration, and no active infall or
-environment. The default flyby, sweep, and director use Schwarzschild
-bending with the spin-dependent disk edge. `--kerr=on` allows the atlas
-on any class and on changing camera paths. `--kerr=off` and spin zero use
-the original Schwarzschild shader.
+`--kerr=auto` (the default, on every platform) uses the Kerr atlas only where
+it is worth its cost. It never changes which engine draws: 3D cells, the
+default, have no atlas, so it applies when the ray marcher runs. The scene must
+allow it: a mid or strong GPU class, a single spinning hole, a thin disk, and
+no infall bodies, populated environment, explicit flight, tilted disk, companion,
+corona or synchrotron flow. Any camera may be used.
+
+In a live run the host then decides frame by frame (`src/bh_kerr_auto.h`):
+
+* the view has been still for two seconds (within 0.2 degrees and 0.4% in
+  radius), and the viewer is not moving it. Autotour holds qualify;
+* the spin would move the shadow by at least two drawn pixels
+  (`spin * sin(angle) * shadow diameter / sqrt(27)`);
+* the thermal level is below warm;
+* the smoothed frame time is within 1.2 times the 60 fps budget (or the feed
+  budget, if longer).
+
+The table is baked on a worker thread and dissolves in over 0.75 s. A moving
+view, heat, or slow frames dissolve it out over 0.4 s; no table is baked while
+the view moves. Frames slower than 1.35 times the budget for three seconds with
+the table on screen block it for a minute, and a second time for the launch.
+Each change is logged as `[diag] blackhole kerr auto: ...`; the iPhone and iPad
+diagnostics box shows the same state. With the tour off and an orbit at a fixed
+disk inclination, the angle stays the configured one, as with `--kerr=on`.
+
+Captures keep fixed rules so that a picture never depends on the host: the atlas
+needs an orbit or slow orbit, a fixed viewing inclination, natural path
+duration and no autotour. `--kerr=on` allows the atlas on any class and on
+changing camera paths, without the live gate. `--kerr=off` and spin zero use the
+original Schwarzschild shader.
+
 In Kerr mode `--disk-inclination` is measured from the spin axis,
 with 90° edge-on. If only `--inclination` is set, Kerr uses its complement
 unless a spin-axis inclination is also set. Orbit, slow-orbit and drift
@@ -42,7 +66,7 @@ image never depends on host load. Dismissing the saver sets a cancel flag
 the bake checks once per row, so exit never waits out a running bake.
 The observer readback that feeds the bake rides the bake cadence instead
 of a fixed timer, to avoid stalling tiled GPUs with frequent readbacks.
-Radio and thick flows, corona, tilted disks, explicitly selected Voyager
+Radio and thick flows, corona, tilted disks, explicitly selected flight plan
 flight, infall or a requested populated environment and other scenes
 use their existing renderers when explicitly selected. Forcing Kerr in
 an eligible scene omits implicit infall bodies, the supermassive
@@ -104,22 +128,27 @@ and PNG write failures return failure. A launcher still requires a fresh file
 and a successful child exit. These checks do not validate PNG contents or prove
 GPU frame equivalence; runtime capture parity remains an acceptance gate.
 
-## Look
+## Palette
+
+| Option | Type | Default | Range / choices | Description |
+|---|---|---|---|---|
+| `--palette` | enum | `kipthorne` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,holidays,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas,random | Colors of the disk and glow. random: new colors at every start and scene change. holidays: holiday colors by the date. stylized: the original look. kipthorne: warm amber, as in Interstellar. thermal: color-coded temperature, not true color: deep red for the coolest gas, then orange, white, and blue-white at the hottest inner edge. singularity: white on black. eht: false color for radio brightness (EHT). Other palettes: slingshot, whitehole, psychedelic, synthwave, cygnus, ember, frost, lilac, and holiday palettes. |
+| `--palette-transition` | float | `8` | 0 to 120 | Seconds to fade from one palette to the next. 0 switches at once. |
+| `--cycle-palettes` | string | `(empty)` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas | Palettes to rotate through, separated by commas. Empty: no rotation. |
+| `--cycle-interval` | float | `90` | 5 to 3600 | Seconds each palette stays on screen before fading to the next. |
+
+## Style
 
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
 | `--folded-disk` | enum | `on` | off,on | Give the thin disk the folded, flared look of a disk made from a torn-apart star: drifting filaments and gas that whitens toward the black hole. Off: a plain flat disk. |
 | `--preset` | string | `(empty)` |  | A named bundle of settings. Settings you change here still apply on top of it. Empty: none. |
 | `--randomize` | enum | `off` | off,look,everything | Pick new values on every start. off: keep your settings. look: new palette and look settings within safe ranges. everything: also a random scene this computer can run. Set Random seed to repeat a roll. |
+| `--shuffle` | int | `0` | 0..4294967295 | Set by the Randomize button: a scene, colors and view for whatever you have not chosen yourself. 0: not used. |
 | `--layers` | enum | `auto` | auto,basic,none | Auto uses the scene defaults. Basic hides jets, nebulae, and backdrop galaxies. None also simplifies disk folds, companions, ambient volumes, and tidal bodies. |
-| `--palette` | enum | `kipthorne` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas | Color scheme of the disk and glow. stylized: the original look. kipthorne: warm amber, as in Interstellar. thermal: true blackbody colors. singularity: white on black. eht: false color for radio brightness (EHT). Other palettes: slingshot, whitehole, psychedelic, synthwave, cygnus, ember, frost, lilac, and holiday palettes. |
-| `--seasonal` | enum | `off` | auto,off,stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas | auto: on a holiday, sometimes use that holiday's palette when no palette is set. off: never. A palette name always uses that palette. |
 | `--eht-look` | bool | `false` |  | Blur the image the way the Event Horizon Telescope saw it. Applies to real objects with a known mass and distance (Sgr A*, M87*). |
 | `--eht-beam` | float | `0` | 0 to 60 | Blur size in microarcseconds. 0 turns it off. A value here overrides Telescope blur. |
 | `--eht-distance` | float | `0` | 0 to 1000 | Distance to the object for the telescope blur, in megaparsecs. 0 uses the preset's distance. |
-| `--palette-transition` | float | `8` | 0 to 120 | Seconds to fade from one palette to the next. 0 switches at once. |
-| `--cycle-palettes` | string | `(empty)` | stylized,kipthorne,thermal,singularity,slingshot,whitehole,eht,psychedelic,synthwave,cygnus,ember,frost,lilac,halloween,winter,valentine,stpatrick,independence,pride,lunarnew,diwali,thanksgiving,easter,hanukkah,christmas | Palettes to rotate through, separated by commas. Empty: no rotation. |
-| `--cycle-interval` | float | `90` | 5 to 3600 | Seconds each palette stays on screen before fading to the next. |
 | `--disk-brightness` | float | `1` | 0.2 to 3 | Brightness of the glowing disk. |
 | `--disk-emission` | float | `1` | 0 to 1 | How much light the disk gives off. 0 removes the disk and leaves the black shadow and the bent starlight. |
 | `--turbulence` | float | `0` | 0 to 1 | Moving, churning structure in the glowing gas. 0 turns it off. |
@@ -132,32 +161,33 @@ GPU frame equivalence; runtime capture parity remains an acceptance gate.
 | `--disk-streaks` | float | `0` | 0 to 1 | Stretch the disk texture along its orbit into streaks. 0: no streaks. |
 | `--disk-shear` | float | `0` | 0 to 1 | Let the turbulence wind up with the disk's rotation. 0: no shear. |
 | `--disk-swirl` | float | `0` | 0 to 1 | Wind the disk texture into spiral arms with dark dust lanes, like a galaxy. 0: no swirl. |
-| `--disk-blackbody` | enum | `off` | off,on | Color the disk by its real temperature as seen by you, so the side moving toward you is bluer and brighter and the inner edge hotter. Off: the palette's colors. |
+| `--disk-blackbody` | enum | `off` | off,on | Illustrative blackbody colors, with temperature and contrast remapped for display: the side moving toward you is bluer and brighter, and the disk is hottest near its inner edge. Off: the palette's colors. |
 | `--disk-core` | float | `0` | 0 to 2 | Make the inner disk hotter: white at the center, fading through yellow and orange to red. 0: no change. |
-| `--photon-ring-glow` | float | `0` | 0 to 2 | Make the photon ring a thin, bright glow. 0: physically correct. |
+| `--photon-ring-glow` | float | `0` | 0 to 2 | Make the photon ring a thin, bright glow. 0: no added gain. |
 | `--disk-noise-mode` | enum | `single` | single,dual | single: one texture layer. dual: two blended layers, so the pattern never winds into thin rings on long runs. |
 | `--disk-thickness-floor` | float | `0` | 0 to 2 | Give the disk some thickness, so edge-on views show no hard-edged gaps. 0: infinitely thin. |
 | `--hardening` | float | `1` | 1 to 3 | Make the disk's colors hotter and bluer than its temperature alone. 1: no change. |
-| `--doppler-shift` | float | `1` | 0 to 2 | Strength of the Doppler color shift. 1 is physically correct; above 1 exaggerates it. |
+| `--doppler-shift` | float | `1` | 0 to 2 | Strength of the Doppler color shift. 1 is the model's value; above 1 exaggerates it. |
 | `--disk-detail` | enum | `filaments` | filaments,legacy | filaments: fine streams that orbit at different speeds. legacy: the original uniform texture. |
 | `--debris` | enum | `auto` | auto,off,low,rich | Debris in the disk: broken planetoids, streams from torn-apart stars and falling gas. auto: off on less powerful GPUs, low otherwise. |
 | `--debris-infall-rate` | float | `1` | 0 to 3 | How much debris brightens as it spirals in. 0: no change in brightness. |
+| `--grb-burst` | enum | `low` | off,low,on | How bright the flash in the Black Hole Birth, gamma-ray burst and Burst from Afar scenes gets. off: no flash, and supernova scenes brighten gently. low: about half. on: full. At most two pulses a cycle; short cycles and high speeds shorten them. |
 | `--hot-sector` | float | `0.22` | 0 to 1 | Brightness of the bright patch that rotates with the disk (stylized palette). |
 | `--style` | enum | `classic` | classic,enhanced | classic: the original look. enhanced: realistic disk colors, cinematic camera, bright photon ring, spiral waves and hot spots. Settings you change still apply. |
-| `--photon-ring` | float | `0` | 0 to 2 | Brighten the thin ring of light that has circled the black hole. 0: physically correct. |
+| `--photon-ring` | float | `0` | 0 to 2 | Brighten the thin ring of light that has circled the black hole. 0: no added gain. |
 | `--disk-structure` | float | `0` | 0 to 2 | Strength of the orbiting hot spots and spiral waves. 0: none. |
 
-### Seasonal palettes
+### Holiday palettes
 
-With `--seasonal=auto`, the launch-day holiday is resolved once at startup.
-When that holiday is active and no `palette` is set, each palette cycle uses
-the active local holiday palette with a seeded 50% chance; the regular palette
-sequence supplies the other cycles. When no holiday window is active, auto
-stays in the configured sequence and the seasonal shader branches are omitted
-from the compiled program. An explicitly set `palette` takes precedence over
-auto. Seasonal cycling defaults to `off`. Pass a palette name to pin it
-regardless of date. All names also work with `--palette`. Set
-`NCZ_BLACKHOLE_DATE=YYYY-MM-DD` to use a fixed local date for a capture.
+Palette offers every color theme, the holiday ones included, and one calendar
+choice, `--palette=holidays` ("Holiday colors, by date"): on a holiday the
+holiday's palette, on any other day the default. The launch day is read once;
+set `NCZ_BLACKHOLE_DATE=YYYY-MM-DD` to use a fixed local date for a capture.
+
+The former `seasonal` setting is still read, so saved settings and share codes
+keep working: a palette name there replaces the palette, `auto` means
+`holidays` where no palette was chosen, and `off` means nothing. A palette set
+in the environment or on the command line wins over a `seasonal` from a file.
 
 Windows include both endpoints. Overlaps use the closest holiday date, with
 ties resolved in the order below. Winter uses Dec 25 and Pride uses Jun 15.
@@ -199,14 +229,14 @@ tides. The sprite cap applies to fragments generated by the tidal model.
 | `--temperature-profile` | enum | `page-thorne` | page-thorne,legacy | page-thorne: the standard physical model of how disk temperature falls with distance. legacy: the original simpler model. |
 | `--flow` | enum | `disk` | disk,torus,riaf,spherical | disk: a thin flat disk. torus: a thick ring of gas. riaf: a thick, dim, puffed-up flow. spherical: gas falling in from all sides. |
 | `--flow-extent` | float | `0.5` | 0 to 1 | Thickness of the torus, riaf and spherical gas shapes. Has no effect on a flat disk. |
-| `--spin` | float | `0` | 0 to 0.998 | How fast the black hole spins, from 0 (not spinning) to 0.998 (near the maximum). Spin changes the disk's inner edge and, with spinning-hole light enabled, the shadow's shape. Unset: random, or the real value for a known object. |
+| `--spin` | float | `0` | 0 to 0.998 | How fast the black hole spins, from 0 (not spinning) to 0.998 (near the maximum). Spin changes the disk's inner edge and, with spinning-hole light enabled, the shadow's shape. Automatic uses a catalog estimate when available or a simulated spin. |
 | `--spin-direction` | enum | `auto` | auto,prograde,retrograde | prograde: the disk turns with the spin. retrograde: against it. auto: random. |
 | `--kerr` | enum | `auto` | off,auto,on | Bend light the way a spinning black hole does (Kerr), which makes the shadow lopsided. auto: on for capable GPUs. on: also on less powerful GPUs. |
 | `--rotation-speed` | float | `1` | 0 to 3 | How fast the disk turns. |
 | `--precession` | float | `1` | 0 to 4 | How fast the disk slowly wobbles (auto camera path only). |
 | `--temperature` | float | `1` | 0.3 to 1.6 | How hot the disk is; hotter shifts colors toward white and blue. |
 | `--disk-outer` | float | `12` | 6 to 80 | Outer edge of the disk, in black hole radii. |
-| `--images` | float | `0` | 0 to 3 | Brighten the faint extra images of the disk made by light circling the black hole (a gain in the Schwarzschild model). 0: physically correct. No effect in multi-hole scenes at light scene quality. |
+| `--images` | float | `0` | 0 to 3 | Brighten the faint extra images of the disk made by light circling the black hole (a gain in the Schwarzschild model). 0: no added gain. No effect in multi-hole scenes at light scene quality. |
 | `--torus` | enum | `auto` | off,auto,light,rich | A clumpy ring of dust around a supermassive black hole. auto: light on less powerful GPUs, rich otherwise. |
 | `--torus-opening` | float | `-1` | -1 to 90 | How far the dust ring reaches above and below the disk, in degrees. -1: random, 30 to 60. |
 | `--torus-density` | float | `1` | 0 to 2 | How thick the dust is. 0 removes the ring. |
@@ -222,21 +252,24 @@ tides. The sprite cap applies to fragments generated by the tidal model.
 | `--environment` | enum | `auto` | auto,stellar,intermediate,supermassive,off | auto: by black hole mass. stellar: a companion star feeding the disk. intermediate: a star cluster. supermassive: a galaxy core. off: no falling objects. |
 | `--companion` | float | `0` | 0 to 1 | Brightness of a blue giant companion star and the stream of gas it feeds into the disk. On by default for stellar surroundings. |
 | `--accretion-rate` | float | `1` | 0 to 4 | Gas supply relative to the reference Eddington ratio. Raises disk brightness, thickness and temperature in single, binary, merger and three-body scenes. |
-| `--mass` | string | `auto` |  | auto: a random mass from 5 to 10 billion suns. A number pins the mass in suns (5 to 100 billion). off: the original scale and speed. |
-| `--lens-boost` | float | `1` | 1 to 2 | Exaggerate how strongly the black hole bends the background sky. 1 is physically correct. |
+| `--mass` | string | `auto` |  | auto: a random mass from 5 solar masses to 10 billion solar masses. Manual: 5 solar masses to 100 billion solar masses. off: the original scale and speed. |
+| `--lens-boost` | float | `1` | 1 to 2 | Exaggerate how strongly the black hole bends the background sky. 1: no exaggeration. |
 
 ## Scene
 
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
-| `--scene` | enum | `random` | single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,random | random: a new scene every Scene rotation seconds, skipping scenes this computer cannot run smoothly. single: one black hole. binary: two orbiting black holes. merger: two black holes spiral in and merge. tidal-disruption: a star is torn apart. galaxy-zoom: a dive from a galaxy down to its black hole. three-body: three black holes in a figure eight. quasar: a bright galaxy core with twin jets. |
+| `--scene` | enum | `random` | single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,pulsar,magnetar,xray-binary,precessing-jets,colliding-winds,supernova-remnant,type-ia,wormhole,birth-collapse,birth-neutron,core-collapse,grb,grb-far,random | random: a new scene every Scene rotation seconds, skipping scenes this computer cannot run smoothly. single: one black hole. binary: two orbiting black holes. merger: two black holes spiral in and merge. tidal-disruption: a star is torn apart. galaxy-zoom: a dive from a galaxy down to its black hole. three-body: three black holes in a figure eight. quasar: a bright galaxy core with twin jets. pulsar: a spinning neutron star, its beams and the nebula its wind lights. magnetar: a neutron star whose magnetic field snaps in a giant flare. xray-binary: a blue supergiant feeds a black hole. precessing-jets: two jets draw a corkscrew. colliding-winds: two massive stars wind up a spiral of dust. supernova-remnant: a flight through the glowing shell of an exploded star. type-ia: a white dwarf feeds on its companion and detonates. wormhole: a hypothetical passage to another sky; none has ever been observed. birth-collapse: a massive star collapses into a black hole, with jets and a supernova. birth-neutron: two neutron stars merge, as in GW170817, with jets and a kilonova; here the remnant collapses to a black hole, which is likely but not confirmed. core-collapse: a cut-open massive star collapses and explodes as a Type II, Ib or Ic supernova. grb: a gamma-ray burst, long or short, aimed at us or in a random direction. grb-far: a gamma-ray burst as observers see it, a flash in a distant galaxy and a fading glow. |
+| `--supernova-type` | enum | `auto` | auto,ii,ib,ic | For the core-collapse scene. ii: the star still has its hydrogen. ib: it lost it. ic: it lost its helium too; some broad-lined ic supernovae come with long gamma-ray bursts. auto: one of the three. |
+| `--grb-kind` | enum | `auto` | auto,long,short | long: the core of a stripped star is thought to fall into a black hole. short: two neutron stars merge and leave a kilonova. auto: a long burst seen inside the jet. Catalog events have a fixed kind and viewing angle. |
+| `--grb-view` | enum | `random` | random,aimed-at-us | For short bursts, random points the jet anywhere and aimed-at-us puts us inside the beam. Long bursts are seen inside the beam. Catalog events have fixed viewing angles. |
 | `--scene-quality` | enum | `auto` | auto,light,rich | For the binary, merger and three-body scenes. light: faster, approximate light bending. rich: full light bending. auto: light on less powerful GPUs. |
 | `--mass-ratio` | float | `0` | 0 to 1 | Mass of the smaller black hole divided by the larger (binary and merger). 0: random. |
 | `--separation` | float | `0` | 0 to 40 | Distance between the black holes, in black hole radii (binary, merger, three-body). 0: scene default. |
 | `--scene-cycle` | float | `0` | 0 to 3600 | Seconds before the merger, tidal-disruption and galaxy-zoom scenes repeat. 0: scene default. At least 30. |
 | `--ripples` | float | `1` | 0 to 2 | Subtle background distortion in binary and merger. 0 turns it off. |
 | `--scene-rotate` | float | `300` | 0 to 3600 | With scene random: seconds before moving on to another scene. 0: keep the first scene. |
-| `--catalog-object` | enum | `auto` | auto,off | auto: show real black holes with their measured mass, spin and angle, named on screen. off: invented black holes. |
+| `--catalog-object` | enum | `auto` | auto,off | Auto shows named catalog objects. It uses published values when available and illustrative values for missing properties. Off shows invented black holes. |
 
 ## Camera
 
@@ -246,7 +279,7 @@ tides. The sprite cap applies to fragments generated by the tidal model.
 | `--periapsis` | float | `0` | 0 to 60 | Closest distance of the flight orbit, in black hole radii (Schwarzschild radii). 0 uses the flight plan's value. The camera never goes closer than 3.4. |
 | `--orbit-e` | float | `0` | 0 to 5 | Shape of the flight orbit: 0 uses the flight plan's own value, higher values stretch the orbit. Flight camera only. |
 | `--flight-shot` | enum | `auto` | auto,dread,edge,wall,look-up,plunge,reveal,flyby | Pin one of the seven cinematic shots, or let auto move through all of them. |
-| `--flightplan` | enum | `auto` | auto,off,voyager2-jupiter,voyager2-saturn,voyager2-uranus,voyager2-neptune,voyager1-jupiter,voyager1-saturn,new-horizons-pluto,cassini-soi,juno-perijove,parker-perihelion | Which flight the flight camera follows. auto: cycle through all flights. A mission name pins that flight; each is modeled on a real spacecraft encounter, scaled to a black hole. off: classic camera paths. |
+| `--flightplan` | enum | `auto` | auto,off,long-swing,ring-crossing,over-the-pole,deep-dive,grand-arrival,high-pass,fast-and-far,slow-capture,polar-skim,sun-diver | Which flight the flight camera follows. auto: cycle through all flights. off: classic camera paths. Long Swing (long-swing): A wide, nearly flat sweep that keeps its distance. Ring Crossing (ring-crossing): A close pass, tilted across the disk. Over the Pole (over-the-pole): A steep climb high above the disk. Deep Dive (deep-dive): Fast and very close, on a steep tilt. Grand Arrival (grand-arrival): A broad, steady approach and departure. High Pass (high-pass): A close pass that rises well above the disk. Fast and Far (fast-and-far): A quick flyby seen from a distance. Slow Capture (slow-capture): A slow, close orbit-like pass. Polar Skim (polar-skim): Very close and nearly over the poles. Sun Diver (sun-diver): A fast, flat looping run. |
 | `--flightcam` | enum | `on` | off,on | Cinematic camera that flies real-looking orbits past a single black hole. Off uses the classic camera paths (see Camera path). |
 | `--plan-jitter` | float | `0.3` | 0 to 1 | How much each pass of a pinned flight plan varies. 0: the same pass every time. |
 | `--framing` | enum | `close` | close,legacy | close: keep the single black hole large in frame, seen from slightly above the disk. legacy: the original random camera path. |
@@ -261,6 +294,10 @@ tides. The sprite cap applies to fragments generated by the tidal model.
 | `--duration` | float | `0` | 0 to 3600 | Seconds before the camera path starts over with a new variation. 0: the path's natural length. |
 | `--sweep-range` | float | `60` | 0 to 90 | With Camera path sweep: how far the camera tilts each way, in degrees. |
 | `--sweep-phase` | float | `0` | 0 to 360 | With Camera path sweep: where in the tilt cycle to start, in degrees. |
+| `--autotour` | enum | `auto` | auto,on,off | The camera flies the scene's named tours, dealt at random, each named on screen. auto: on, unless you set a camera option yourself or capture frames. |
+| `--autotour-pace` | float | `1` | 0.25 to 3 | Speed of the autotour. 1: about 20 seconds per view. Scenes with events keep the events' timing. |
+| `--autotour-objects` | bool | `false` |  | After a few tours of one object, move on to another object (and scene, with a random scene). |
+| `--reduce-motion` | bool | `false` |  | The autotour changes view with a short dip to black instead of flying, and drifts very slowly. |
 With `distance-min=0` the distance comes from the hole's mass, at most 18 black hole radii for a single hole. The binary, merger, three-body and tidal scenes use their own range, which holds the whole group.
 
 `flyby=sweep` is a continuous inclination sweep: the camera holds its azimuth and distance and moves only in inclination, from the base inclination minus `sweep-range` to plus it and back, one full cycle per `duration` (0 = the path's natural length of 60 s). The base inclination is the per-launch draw the other flyby paths use (a few degrees to about 45 degrees above the disk plane, raised to at least 40 degrees for the sweep), so `sweep-range` 60 spans about 0 to 90 degrees of view over a cycle. The motion is a cosine — zero speed at both reversals, no jump — and the sign (which end it starts from) comes from the seed, so a given seed traces the same angles every launch. `disk-inclination=auto` (the default) makes the disk follow the camera exactly as it does for every other path; pin `disk-inclination` (and optionally `disk-position-angle`) and the camera sweeps around a fixed disk instead: the same system seen from many angles, which is the scientifically interesting case. `distance-min`, `distance-max`, `speed`, `duration`, `frame-x` and `frame-y` apply as for the other paths. |
@@ -301,7 +338,7 @@ Interaction with `--beaming`: none. Beaming is a brightness asymmetry and is una
 
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
-| `--render` | enum | `auto` | auto,alternate,raymarch,voxel,voxel-lensed | Auto: on a fast system the ray marcher and the voxel engine take turns, changing with the scene. Other systems use the ray marcher, moving to the lighter voxel engine when it cannot hold its frame rate or the machine runs hot, and back when it has cooled. On weak integrated, software and virtual graphics: always voxel. With kerr on: as Raymarch. Alternate: take turns on any system. Raymarch: always trace bent light rays; heat can still move it to voxel while thermal control is on. Voxel: always draw fine lensed cells, at lower cost. Voxel-lensed traces light through the tidal-disruption voxel grid for experimental captures. |
+| `--render` | enum | `auto` | auto,alternate,raymarch,voxel,voxel-lensed | Auto: the voxel engine on every system; on Windows and Linux the ray marcher is built in the background meanwhile, ready for the other choices. With kerr on: as Raymarch. Alternate: the two take turns, changing with the scene. Raymarch: always trace bent light rays; heat can still move it to voxel while thermal control is on. Voxel: always draw fine lensed cells, at lower cost. Voxel-lensed traces light through the tidal-disruption voxel grid for experimental captures. |
 | `--thermal-control` | bool | `true` | true,false | Reduce resolution and effects as the system warms. Limit frame rate when hot. |
 | `--thermal-voxel` | bool | `true` | true,false | Move to the voxel engine after sustained heat or on a known hot model, and back once the machine has cooled. |
 | `--voxel-quality` | enum | `auto` | auto,low,medium,high | How many cells the voxel engine draws. Auto: follows the speed of the system. Low, medium and high use about a quarter, half and all of the cells; heat can still lower them while thermal control is on. |
@@ -322,23 +359,24 @@ without readings reports unknown. The thermal cap is a percentage of native
 resolution. A lower fixed render scale still applies. On Wayland, changing
 the render scale requires compositor viewporter support.
 
-`--render` chooses the engine. `auto` (the default) starts on the ray marcher.
-It moves to the voxel engine after 15 continuous seconds at hot or critical
-pressure, or when the ray marcher stays under 20 frames a second for 8
-seconds with its quality already at the floor. An intentional feed cap
-does not count as a slowdown. After 20 seconds of a speed trial, auto
-returns early if voxel fails to cut frame time by at least 20% and skips
-further speed trials for that scene in this session. Sustained heat takes
-priority over that comparison.
+`--render` chooses the engine. `auto` (the default) draws with the voxel engine
+on every system. On Windows and Linux the ray marcher is meanwhile built in the
+background, so that choosing `alternate` or `raymarch` later starts at once. The
+ray marcher stands in only when the voxel engine cannot be drawn. With
+`--kerr=on` `auto` ray marches until the machine runs hot.
 
-Otherwise the minimum stay is two minutes, increasing after repeated
-frame-rate switches. A heat switch also requires a minute of nominal
-readings before return. Rotating scenes switch back at a scene boundary.
-A pinned scene waits three times the minimum. MacBookPro16,1 starts on
-the voxel engine under `auto`. On weak integrated graphics `auto` always draws
-the voxel engine and never builds the ray marcher, unless the voxel engine
-cannot be drawn. With `--kerr=on` `auto` ray marches until the
-machine runs hot.
+`alternate` takes turns. On the ray marcher it moves to the voxel engine when
+the limits for hot or critical pressure are still in force 15 seconds after a
+hot reading, or when the ray marcher stays under 20 frames a second for 8
+seconds with its quality already at the floor. An intentional feed cap does not
+count as a slowdown. After 20 seconds of a speed trial it returns early if voxel
+fails to cut frame time by at least 20% and skips further speed trials for that
+scene in this session. Sustained heat takes priority over that comparison.
+Otherwise the minimum stay is two minutes, increasing after repeated frame-rate
+switches. A heat switch also requires a minute of nominal readings before
+return. Rotating scenes switch back at a scene boundary. A pinned scene waits
+three times the minimum. MacBookPro16,1 is known to run hot: it starts on the
+voxel engine and stays there under `auto` and `alternate`.
 `docs/BLACKHOLE-ENGINE-DEFAULTS.md` has the rules and the list of GPUs.
 `raymarch` never leaves the ray marcher for frame rate; heat still moves it
 to voxel unless `--no-thermal-voxel` is given, in which case the thermal
@@ -375,6 +413,7 @@ cost more than raymarch. Hardware performance validation is recorded separately.
 | `--screen-role` | enum | `scene` | scene,data | scene: render the black hole. data: show a live data panel for the object on the main screen. Set by the launcher on extra screens; command line or environment only. |
 | `--session` | string | `(empty)` |  | Links a scene screen with its data panel screens. Set by the launcher. 1 to 48 characters of A-Z a-z 0-9 _ . - ; empty: none. |
 | `--fact-layout` | enum | `single` | single,dual | single: this screen shows the rotating facts. dual: a second screen shows the full data panel and this one shows only the object name. Set by the launcher. |
+| `--data-overlay` | bool | `false` |  | Draw the data page over the scene: one display only. Set by the launcher. |
 | `--data-fps` | int | `15` | 1 to 60 | Redraws per second of the data panel screen. |
 | `--adaptive` | bool | `true` |  | Lower detail when frames fall behind the display, and raise it again when there is room (with Quality auto). |
 | `--quality` | enum | `auto` | auto,low,medium,high,ultra | Rendering detail. auto: chosen for your GPU and adjusted while running. |
@@ -382,6 +421,9 @@ cost more than raymarch. Hardware performance validation is recorded separately.
 | `--baked-noise` | enum | `on` | on,off | Compute the disk texture once at start instead of every frame. Same look, less GPU work. |
 | `--drift` | bool | `false` |  | Slowly drift the picture and add occasional dim passages so no bright spot stays on the same pixels. Recommended for OLED displays. |
 | `--lensing` | bool | `true` |  | Turn off the bending of light by gravity. For testing only. |
+| `--layout` | enum | `single` | single,twin,single+data,single+blank | What each screen does with more than one screen attached: single (the black hole on one screen, nothing else touched), twin (both screens show the black hole), single+data (the science facts on the other screen) or single+blank (a plain black screen). A computer with one screen is locked to single. |
+| `--primary-display` | int | `0` | 0 to 63 | Index of the screen that shows the black hole when the layout puts something on another screen. 0 is the screen the desktop calls primary. A screen that is unplugged falls back to the primary. |
+| `--twin-independent` | bool | `false` |  | Twin layout only: clear shows the same scene on both screens, set runs an independent scene on each. |
 
 ## Jets
 
@@ -408,6 +450,7 @@ cost more than raymarch. Hardware performance validation is recorded separately.
 | `--stars` | enum | `spectral` | off,spectral | Background stars. off: no stars. |
 | `--star-density` | float | `1` | 0 to 3 | Number of background stars. |
 | `--galaxy-object` | enum | `auto` | auto,m87,sgra,cygnus-a,3c-273,centaurus-a,ton-618,random,off | Choose a nucleus for the galaxy zoom. Auto follows the preset, random cycles through shapes and off hides the host. |
+| `--zoom-mode` | enum | `accelerated` | accelerated,scale-tour | Galaxy zoom only. Fast zoom: the galaxy is shrunk so the dive is quick. Scale tour: true sizes, narrowing by powers of ten, where the data exists; otherwise fast zoom. |
 | `--galaxy-type` | enum | `auto` | auto,spiral,flocculent,barred,lenticular,elliptical,irregular,ring,edge-on,interacting,multi-arm,weak-bar,ringed-bar,starburst,e0,e1,e2,e3,e4,e5,e6,e7 | Force a morphology, including ellipticals from round e0 to flat e7. Auto follows the catalog host or cycles through shapes. |
 | `--sky-extras` | enum | `on` | off,on | Distant galaxies, star clusters and dark dust lanes in the sky. |
 | `--background-detail` | enum | `auto` | auto,off,low,rich | Detail of the distant sky. auto: low on less powerful GPUs, rich otherwise. |
@@ -444,13 +487,29 @@ cost more than raymarch. Hardware performance validation is recorded separately.
 | Option | Type | Default | Range / choices | Description |
 |---|---|---|---|---|
 | `--caption` | enum | `auto` | auto,off,always | Name of the object shown. auto: for the first 12 seconds. always: stays on. off: hidden. |
-| `--telemetry-contrast` | bool | `true` |  | Switch readout text between amber and dark ink so it stays readable over bright areas. |
-| `--telemetry` | bool | `true` |  | Small amber readouts in the four corners: the object, the view, the renderer and the clock. |
-| `--scale-reference` | bool | `true` |  | Draw something familiar at its true size against the black hole: a city, the Moon, the Earth, the Sun or a planet's orbit, whichever suits the mass. |
+| `--hud-style` | enum | `orbit` | off,classic,orbit,rail,chrono,minimal | orbit: arcs and a clock dial. rail: a distance ruler from the horizon outward. chrono: large clocks and a data grid. minimal: distance and clocks only. classic: four small corners. off: none. |
+| `--hud-readouts` | string | `(empty)` | object,mass,distance,clocks,rate,redshift,orbit,picture-speed,light-delay,shadow,sky,tide,thrust,isco,spin,guide,disk-clock,seed,render,scene,record | Choose the readouts yourself (orbit, rail, chrono and minimal). Empty: the set that comes with the style. |
+| `--hud-hide` | string | `(empty)` | object,mass,distance,clocks,rate,redshift,orbit,picture-speed,light-delay,shadow,sky,tide,thrust,isco,spin,guide,disk-clock,seed,render,scene,record | Readouts to leave out of the style's set. |
+| `--hud-units` | enum | `auto` | auto,metric,imperial,rs | auto: miles for a US locale, else kilometres. rs: Schwarzschild radii only. |
+| `--hud-position` | enum | `auto` | auto,corners,left,right,top,bottom | Where the readouts sit. auto: as the style is designed. corners: the same without the range arc or rail. |
+| `--hud-size` | float | `1` | 0.75 to 2 | Readout size. |
+| `--hud-opacity` | float | `0.85` | 0.2 to 1 | Readout opacity. |
+| `--hud-color` | enum | `palette` | palette,amber,ice,white | palette: an accent that follows the palette. |
+| `--hud-tags` | enum | `full` | full,short | Each figure says whether it is true of the view, of a model, or illustrative. Short abbreviates the tags; they are always shown. |
+| `--hud-clock` | enum | `gravity` | gravity,gravity-speed | gravity: the slowing of a clock hovering at this distance. gravity-speed: also the drawn picture speed. |
+| `--hud-what-if` | enum | `off` | off,1.5,1.1,1.01,tour | Add the clock rate at a radius the camera is not at, marked WHAT IF. |
+| `--telemetry-contrast` | bool | `true` |  | Keep readouts readable over bright areas: a darker backing behind the text, or, in the classic style, switching between amber and dark ink. |
+| `--telemetry` | bool | `true` |  | On-screen readouts about the object, the view and time. The style is set by Readout style. |
+| `--scale-reference` | bool | `true` |  | Draw something familiar to scale against the black hole (a flat comparison, not lensed): a city, the Moon, the Earth, the Sun or a planet's orbit, whichever suits the mass. |
 | `--promo` | bool | `true` |  | Show www.ncz-os.com at the bottom of the screen. |
 | `--facts` | bool | `true` |  | A short fact about black holes under the link, changing about every 12 seconds. |
-| `--data-screen` | bool | `true` |  | Show a data panel about the black hole on your other displays while the main display shows the scene. Off: only the main display is used. Applies when running full screen with more than one display. |
-| `--telemetry-font` | enum | `hud` | hud,classic | hud: square display font. classic: the original small font. |
+| `--data-screen` | bool | `true` |  | Show the data page about the black hole: on your other displays while the main display shows the scene, or over the picture when there is one display. Off: no data page. Applies when running full screen as a screensaver. |
+| `--telemetry-font` | enum | `hud` | hud,classic | Classic readout style only. hud: square display font. classic: the original small font. |
+
+## System
+
+| Option | Type | Default | Range / choices | Description |
+|---|---|---|---|---|
 
 ## Infall and mass environments
 
@@ -533,7 +592,7 @@ settings are unpinned.
 ## EHT beam
 
 The EHT palette uses false color. The telescope blur is OFF by default for
-M87* and Sagittarius A* (project decision: both presets ship
+M87* and Sagittarius A* (operator decision, 2026-12-03): both presets ship
 `eht-beam=0` and leave the new `eht-look` toggle at `false`, so they keep the
 sharp ray-traced image. Turn on `eht-look` for the 20 µas Gaussian beam, or
 set the advanced `eht-beam` to another width. Effective FWHM = `eht-beam` when
@@ -558,7 +617,7 @@ degrade to the CPU separable pass for the run.
 
 ## Performance notes
 
-`quality=auto` (default) with `adaptive=true` adapts the ray-step budget to the display refresh. `NCZ_BLACKHOLE_PERF_LOG=2` prints frame-time statistics. At startup the shader omits thermal code when the palette sequence excludes thermal, ember, frost, and lilac. Palette changes during a run cross-fade over `palette-transition` seconds. Render resolution is a shared, generic option (`--render-scale`, `--max-render-height`, `--render-scale-mode`, see `RENDER-AND-GUARD.md`).
+`quality=auto` (default) with `adaptive=true` adapts the ray-step budget to the display refresh; see `BLACKHOLE-STUTTER.md`. `NCZ_BLACKHOLE_PERF_LOG=2` prints frame-time statistics. At startup the shader omits thermal code when the palette sequence excludes thermal, ember, frost, and lilac. Palette changes during a run cross-fade over `palette-transition` seconds. Render resolution is a shared, generic option (`--render-scale`, `--max-render-height`, `--render-scale-mode`, see `RENDER-AND-GUARD.md`).
 
 ## Flyby camera paths
 
@@ -654,7 +713,7 @@ off-grid disk samples give maximum phase error 4.565e-5 radians and relative
 radius error 1.372e-4. Thus the earlier proposed 1e-5 / 1e-4 thresholds are not
 claimed. A 8192-to-16384-ray face-on framebuffer fixture changes higher-order
 luma integral by 0.091%, below its 0.5% gate. Hardware frame time on Mali-G720,
-full-image convergence and the maintainer's visual assessment are not measured.
+full-image convergence and the operator's visual assessment are not measured.
 
 Telemetry is drawn once after display conversion. Captures average scene
 radiance first, then composite a premultiplied glyph layer; untouched pixels
@@ -735,6 +794,34 @@ levels of a smooth ramp. No extra dither or contrast change was introduced.
 See [flight model, options, bounds, shot list and plan mapping](BLACKHOLE-FLIGHT-CAMERA.md).
 Single-hole auto/director defaults to `flightcam=on`; use `flightcam=off` for the previous motion.
 
+### Readout styles
+
+`hud-style` picks what the readouts look like: `orbit` (default: arcs and a clock
+dial), `rail` (a distance ruler from the horizon outward), `chrono` (large clocks
+and a data grid), `minimal` (distance and clocks), `classic` (the four small
+corners described below) and `off`. `telemetry=off` also turns them off.
+
+Readouts from the camera (distance, clocks, rates and the figures that follow
+from them) appear only in the single black hole, quasar and tidal disruption
+scenes. Other scenes show the object name and the scene notes.
+
+* **Ship clock and far-away clock.** 1 second on screen is 1 second far away.
+  The ship clock is that of a ship hovering at each point of the path for as
+  long as the screen showed it, not of a ship flying the path (the flight is a
+  time-lapse). It runs at sqrt(1 - r_s / r), with `hud-clock=gravity-speed` also
+  slowed by the drawn picture speed. Both clocks count only while there is a
+  camera figure to read, so the gap between them covers the same time. A new
+  scene, seed or object starts both clocks again (without a flight
+  plan, so does the redraw at each cycle).
+* **Tags.** VIEW is true of the drawn camera, MODEL of an imagined ship at this
+  radius, GUIDE is the Newtonian guide path, WHAT IF a radius the camera is not
+  at, ILLUSTR. an invented object value.
+* **If you were closer** (`hud-what-if`) is off by default.
+* Figures that are not defined at the camera radius are left out: there is no
+  stable orbit inside the innermost stable orbit, and no hovering at or inside
+  the horizon.
+* Readouts that do not fit a small frame are dropped from the end of the list.
+
 ### Telemetry font metrics
 
 `telemetry-font=hud` is the default; `classic` selects the unchanged 5x8
@@ -754,7 +841,7 @@ HUD DEL is a diagnostic lozenge; classic retains its original blank DEL.
 
 The larger grid improves the drawings, but integer sampling cannot supply
 14–16px HUD caps at 1080p: 1x is 10px and 2x is 20px. The smaller choice
-keeps the HUD compact; maintainer approval of that size remains necessary.
+keeps the HUD compact; operator approval of that size remains necessary.
 HUD rounds the target cell height (16 * short-side / 1080) to the closest
 integer scale; classic retains floor scaling. Both have a one-cell floor.
 Portrait uses the short side to avoid inflated text. Sampling is nearest,

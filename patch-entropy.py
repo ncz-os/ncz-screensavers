@@ -71,7 +71,7 @@ NEW_FUNCS = r"""
  * init_blackhole() draws the per-launch set once, when the process starts. A
  * screensaver process lives for hours, so --duration restarted the flyby with a
  * new phase but kept the SAME inclination, disk spin axis, eccentricity and
- * approach: every five minutes the same shot came back. (2026-10-29:
+ * approach: every five minutes the same shot came back. (Operator, 2026-10-29:
  * "improve randomness, such as the inclination of the black holes/discs,
  * approach and trajectory paths, camera view and pans".)
  *

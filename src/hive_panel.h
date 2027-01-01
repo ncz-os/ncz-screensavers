@@ -41,7 +41,7 @@ static inline void pin_rows(panel_order *order, char lines[][HH_PANEL_CHARS],
     for (int i = 0; i < *count; i++) {
         int k = dest[i];
         if (k < 0) {
-            for (k = 0; used[k]; k++) {}
+            for (k = 0; k < HH_PANEL_LINES - 1 && used[k]; k++) {}
             used[k] = 1;
             const char *key = reading(lines[i]);
             memcpy(next.key[k], key, strcspn(key, " "));
@@ -67,8 +67,14 @@ static inline int panel_text(char out[HH_PANEL_CHARS + 20], const char *line, in
     };
     const char *s = reading(line);
     if (!strcmp(s, "STORAGE") && alt) s = "VOLUMES";
-    strcpy(out, alarm ? "! " : "  ");
-    strcat(out, s);
+    /* line is a bare pointer, so the reading may be longer than the value
+     * column will ever show: take at most what the buffer holds. */
+    size_t size = sizeof(char[HH_PANEL_CHARS + 20]);
+    memcpy(out, alarm ? "! " : "  ", 2);
+    size_t slen = 0;
+    while (slen < size - 3 && s[slen]) slen++;
+    memcpy(out + 2, s, slen);
+    out[2 + slen] = 0;
     /* Some composite lines from host_machine and host_storage include
      * span_num's -1 for an absent secondary reading. Leave that space dark. */
     static const char *const absent[] = {
@@ -95,7 +101,22 @@ static inline int panel_text(char out[HH_PANEL_CHARS + 20], const char *line, in
                 (width < 80 && (!strcmp(labels[i], "models") || !strcmp(labels[i], "gpu") ||
                                 !strcmp(labels[i], "gate") || !strcmp(labels[i], "kernel"))))
                 return (int)n;
-            memmove(out + 20, out + 3 + n, strlen(out + 3 + n) + 1);
+            size_t src = 3 + n;
+            size_t size = sizeof(char[HH_PANEL_CHARS + 20]);
+            size_t keep = strlen(out + src) + 1;
+            /* out has HH_PANEL_CHARS + 20 bytes; the 18-column label pad
+             * occupies out[2..19], so the moved value starts at out[20] and
+             * must end in a NUL at or before out[HH_PANEL_CHARS + 19]. The
+             * source clamp alone is not enough: it only keeps the read
+             * inside out, and a short src would let the copy run past the
+             * end once the destination offset is added. Clamp the
+             * destination too and force a terminator there when truncated. */
+            size_t room = size - 20;
+            if (src >= size) keep = 0;
+            else if (keep > size - src) keep = size - src;
+            if (keep > room) keep = room;
+            memmove(out + 20, out + src, keep);
+            if (keep) out[20 + keep - 1] = 0;
             memset(out + 2 + n, ' ', 18 - n);
             for (int j = 16; j > 2 + (int)n; j -= 2) out[j] = '.';
             out[18] = ':';

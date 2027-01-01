@@ -42,7 +42,7 @@ FACTS_H = ROOT / "src" / "blackhole_facts.h"
 # The six hand-written presets plus 187 generated rows on this base. Pin the
 # real count here so a table change that drops or duplicates an object fails
 # the export test first.
-EXPECTED_OBJECTS = 194
+EXPECTED_OBJECTS = 224
 
 
 def default_binary(name, env):

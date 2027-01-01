@@ -41,7 +41,7 @@
 double bhsp_timeout(void);
 /* Renderer policy: specialize only the backends the measurement evidence
  * names (ANGLE-over-Metal, Mesa GL, ANGLE-over-D3D11) plus any renderer the
- * maintainer whitelists with NCZ_BH_RENDERER=<substring>; software
+ * operator whitelists with NCZ_BH_RENDERER=<substring>; software
  * rasterisers (SwiftShader, llvmpipe, softpipe, lavapipe, Microsoft Basic
  * Render, WARP) are always refused, because there folding risks numerics
  * with no speedup to win. `renderer` is the GL_RENDERER string; NULL means

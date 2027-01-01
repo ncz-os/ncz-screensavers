@@ -235,8 +235,12 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         float b_angle = drift_angle + mix(-0.3, 0.3, hash11(fi * 11.7));
         float b_speed = drift_speed * mix(0.6, 1.3, hash11(fi * 17.3));
         vec2 b_drift = vec2(cos(b_angle), sin(b_angle)) * iTime * b_speed;
-        /* Final position: home + drift, with a small bobbing motion. */
-        vec2 c = home * vec2(0.95, 0.7) + b_drift +
+        /* Final position: home + drift, with a small bobbing motion.
+         * The drifting point wraps on a torus one bubble radius (plus the
+         * bob) larger than the frame on every side, so a bubble leaves one
+         * edge completely and then comes back through the opposite one. */
+        vec2 half_box = vec2(0.5 * res.x / res.y, 0.5) + r + 0.03;
+        vec2 c = mod(home * half_box + b_drift + half_box, 2.0 * half_box) - half_box +
                  vec2(sin(t * 1.3 + fi), cos(t * 1.1 + fi * 1.7)) * 0.02;
         /* Per-bubble base thickness. */
         float b_thick = mix(thickness_lo, thickness_hi,

@@ -1,0 +1,2793 @@
+{
+ "_schema": {
+  "description": "Visualization facts for catalog objects. Optional layer over blackhole-objects.tsv; a missing field means no published value was collected.",
+  "status": {
+   "measured": "direct measurement reported by the source",
+   "estimated": "estimate from scaling relations or indirect method",
+   "model": "depends on a model fit",
+   "claim": "proposed and not established",
+   "limit": "upper or lower bound, see limit",
+   "derived": "computed here; see formula",
+   "derived_in_source": "computed by the cited paper"
+  },
+  "entry_keys": [
+   "value",
+   "status",
+   "ref",
+   "quote",
+   "err_plus",
+   "err_minus",
+   "lo",
+   "hi",
+   "limit",
+   "method",
+   "note",
+   "formula",
+   "inputs",
+   "log10",
+   "log10_err_plus",
+   "log10_err_minus",
+   "systematic_dex",
+   "line"
+  ],
+  "fields": {
+   "accretion_rate_msun_yr": {
+    "unit": "Msun/yr"
+   },
+   "accretion_state": {
+    "unit": ""
+   },
+   "angular_scale_kpc_per_arcsec": {
+    "unit": "kpc/arcsec"
+   },
+   "blr_density_cm3": {
+    "unit": "cm^-3"
+   },
+   "blr_lag_minutes": {
+    "unit": "min"
+   },
+   "blr_outer_radius_pc": {
+    "unit": "pc"
+   },
+   "blr_radius_lm": {
+    "unit": "light-minute"
+   },
+   "bolometric_luminosity_lsun": {
+    "unit": "Lsun"
+   },
+   "bondi_radius_arcsec": {
+    "unit": "arcsec"
+   },
+   "broad_line_fwhm_kms": {
+    "unit": "km/s"
+   },
+   "central_radio_source_uJy_5p5GHz": {
+    "unit": "uJy"
+   },
+   "cluster_diameter_arcsec": {
+    "unit": "arcsec"
+   },
+   "cluster_name": {
+    "unit": ""
+   },
+   "cluster_virial_mass_msun_h70": {
+    "unit": "Msun/h70"
+   },
+   "companion_mass_msun": {
+    "unit": "Msun"
+   },
+   "companion_radius_rsun": {
+    "unit": "Rsun"
+   },
+   "companion_teff_K": {
+    "unit": "K"
+   },
+   "companion_type": {
+    "unit": ""
+   },
+   "core_offset_kpc": {
+    "unit": "kpc"
+   },
+   "core_radius_arcsec": {
+    "unit": "arcsec"
+   },
+   "core_radius_kpc": {
+    "unit": "kpc"
+   },
+   "core_radius_note": {
+    "unit": ""
+   },
+   "decay_timescale_days": {
+    "unit": "day"
+   },
+   "discovery_date": {
+    "unit": ""
+   },
+   "disk_eccentricity": {
+    "unit": ""
+   },
+   "disk_inclination_deg": {
+    "unit": "deg"
+   },
+   "disk_inner_radius_pc": {
+    "unit": "pc"
+   },
+   "disk_outer_radius_pc": {
+    "unit": "pc"
+   },
+   "disk_outer_radius_pericenter_units": {
+    "unit": "pericenter radius"
+   },
+   "disk_position_angle_deg": {
+    "unit": "deg"
+   },
+   "disk_radius_pc": {
+    "unit": "pc"
+   },
+   "disrupted_star": {
+    "unit": ""
+   },
+   "disruption_before_peak_days": {
+    "unit": "day"
+   },
+   "distance_pc": {
+    "unit": "pc"
+   },
+   "eddington_ratio": {
+    "unit": ""
+   },
+   "flare_decay_years": {
+    "unit": "yr"
+   },
+   "gas_disk_position_angle_deg": {
+    "unit": "deg"
+   },
+   "gw_chi_eff": {
+    "unit": ""
+   },
+   "gw_final_mass_detector_msun": {
+    "unit": "Msun"
+   },
+   "gw_m1_msun": {
+    "unit": "Msun"
+   },
+   "gw_m2_msun": {
+    "unit": "Msun"
+   },
+   "gw_snr": {
+    "unit": ""
+   },
+   "host_cluster_half_light_radius_pc": {
+    "unit": "pc"
+   },
+   "host_effective_radius_arcsec": {
+    "unit": "arcsec"
+   },
+   "host_inclination_deg": {
+    "unit": "deg"
+   },
+   "host_name": {
+    "unit": ""
+   },
+   "host_star_formation_msun_yr": {
+    "unit": "Msun/yr"
+   },
+   "host_stellar_mass_msun": {
+    "unit": "Msun"
+   },
+   "host_type": {
+    "unit": ""
+   },
+   "inclination_deg": {
+    "unit": "deg"
+   },
+   "ionization_cone_opening_deg": {
+    "unit": "deg"
+   },
+   "ionized_zone_radius_mly": {
+    "unit": "Mly"
+   },
+   "jet_apparent_speed_c": {
+    "unit": "c"
+   },
+   "jet_lorentz_factor": {
+    "unit": ""
+   },
+   "jet_opening_angle_deg": {
+    "unit": "deg"
+   },
+   "jet_position_angle_deg": {
+    "unit": "deg"
+   },
+   "jet_precession": {
+    "unit": ""
+   },
+   "jet_presence": {
+    "unit": ""
+   },
+   "lensed_image_offset_kpc": {
+    "unit": "kpc"
+   },
+   "lensing_einstein_mass_msun": {
+    "unit": "Msun"
+   },
+   "lensing_einstein_radius_arcsec": {
+    "unit": "arcsec"
+   },
+   "lensing_probability": {
+    "unit": ""
+   },
+   "lensing_radial_arc_source_redshift": {
+    "unit": ""
+   },
+   "lensing_ring_source_redshift": {
+    "unit": ""
+   },
+   "lensing_source_redshift": {
+    "unit": ""
+   },
+   "mass_msun": {
+    "unit": "Msun"
+   },
+   "mass_msun_estimate_range": {
+    "unit": "Msun"
+   },
+   "mass_msun_minimum": {
+    "unit": "Msun"
+   },
+   "mass_msun_radio_xray_range": {
+    "unit": "Msun"
+   },
+   "member_count": {
+    "unit": ""
+   },
+   "offset_from_host_center_arcsec": {
+    "unit": "arcsec"
+   },
+   "offset_from_host_center_kpc": {
+    "unit": "kpc"
+   },
+   "orbital_eccentricity": {
+    "unit": ""
+   },
+   "orbital_period_d": {
+    "unit": "day"
+   },
+   "outflow_launch_delay_days": {
+    "unit": "day"
+   },
+   "outflow_speed_c": {
+    "unit": "c"
+   },
+   "outflow_speed_description": {
+    "unit": ""
+   },
+   "outflow_speed_kms": {
+    "unit": "km/s"
+   },
+   "peak_luminosity_erg_s": {
+    "unit": "erg/s"
+   },
+   "projected_distance_from_sgr_a_pc": {
+    "unit": "pc"
+   },
+   "qpo_period_s": {
+    "unit": "s"
+   },
+   "radio_lobe_position_angle_deg": {
+    "unit": "deg"
+   },
+   "redshift": {
+    "unit": ""
+   },
+   "schwarzschild_radius_angular_uas": {
+    "unit": "uas"
+   },
+   "shadow_diameter_uas": {
+    "unit": "uas"
+   },
+   "sphere_of_influence_arcsec": {
+    "unit": "arcsec"
+   },
+   "spin": {
+    "unit": ""
+   },
+   "torus_geometry": {
+    "unit": ""
+   },
+   "uv_optical_blackbody_temperature_K": {
+    "unit": "K"
+   },
+   "velocity_dispersion_halo_kms": {
+    "unit": "km/s"
+   },
+   "velocity_dispersion_kms": {
+    "unit": "km/s"
+   },
+   "viewing_angle_deg": {
+    "unit": "deg"
+   },
+   "viewing_geometry": {
+    "unit": ""
+   }
+  },
+  "derived_columns": "The constellation column of these objects was computed from position with astropy get_constellation.",
+  "note": "A field holds a list: independent published values are all kept, the preferred one first. ref is a key of blackhole-references.tsv; quote is a literal snippet of that paper's text."
+ },
+ "_verified": "2026-12-27",
+ "objects": {
+  "ngc-1600": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 17000000000.0,
+      "status": "measured",
+      "ref": "ref-1604.01400",
+      "quote": "MBH, of NGC 1600: we find a value for MBH of (1.7 ± 0.15) × 1010",
+      "err_plus": 1500000000.0,
+      "err_minus": 1500000000.0,
+      "method": "orbit-superposition stellar dynamics, 68% interval"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 64000000.0,
+      "status": "estimated",
+      "ref": "ref-1604.01400",
+      "quote": "distance (64 Mpc) of NGC 1600"
+     }
+    ],
+    "sphere_of_influence_arcsec": [
+     {
+      "value": 3.8,
+      "status": "derived_in_source",
+      "ref": "ref-1604.01400",
+      "quote": "we find rSOI = 3.8 arcsec"
+     }
+    ],
+    "core_radius_arcsec": [
+     {
+      "value": 2.15,
+      "status": "measured",
+      "ref": "ref-1604.01400",
+      "quote": "core radius of rb = 2.15 arcsec"
+     }
+    ],
+    "host_type": [
+     {
+      "value": "elliptical galaxy near the center of a galaxy group",
+      "status": "measured",
+      "ref": "ref-1604.01400",
+      "quote": "relatively isolated elliptical galaxy near the centre of a galaxy group"
+     }
+    ],
+    "schwarzschild_radius_angular_uas": [
+     {
+      "value": 5.3,
+      "status": "derived_in_source",
+      "ref": "ref-1604.01400",
+      "quote": "subtending an angle of 5.3 µas"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 27.2,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A = catalog distance",
+      "inputs": {
+       "mass_msun": 17000000000.0,
+       "angular_diameter_distance_pc": 64000000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 67.9161151,
+    "dec_deg": -5.0862744,
+    "source": "NED object record",
+    "ned_name": "NGC 1600",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=NGC+1600",
+    "upstream_bibcode": "2013wise.rept....1C",
+    "checked": "2026-12-27"
+   }
+  },
+  "ngc-6166": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 1000000000.0,
+      "status": "estimated",
+      "ref": "ref-astro-ph/0012194",
+      "quote": "hosts a ∼ 109",
+      "method": "velocity-dispersion relation, quoted in X-ray study"
+     },
+     {
+      "value": 10000000000.0,
+      "status": "model",
+      "ref": "ref-astro-ph/0012194",
+      "quote": "who estimated MBH ∼ 1010",
+      "method": "Magorrian et al. 1998 stellar model, as quoted"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 130800000.0,
+      "status": "estimated",
+      "ref": "ref-1411.2598",
+      "quote": "an assumed distance of D = 130.8 Mpc"
+     }
+    ],
+    "jet_presence": [
+     {
+      "value": "two symmetric parsec-scale radio jets and radio lobes (FR I)",
+      "status": "measured",
+      "ref": "ref-astro-ph/0012194",
+      "quote": "powers two symmetric parsecscale radio jets"
+     }
+    ],
+    "velocity_dispersion_halo_kms": [
+     {
+      "value": 865,
+      "status": "measured",
+      "ref": "ref-1411.2598",
+      "quote": "865 +- 58 km/s at 100",
+      "err_plus": 58,
+      "err_minus": 58
+     }
+    ],
+    "core_radius_note": [
+     {
+      "value": "core larger than 2 kpc",
+      "status": "estimated",
+      "ref": "ref-2408.12537",
+      "quote": "> 2 kpc cores in NGC 6166 and A2261-BCG"
+     }
+    ],
+    "host_type": [
+     {
+      "value": "cD galaxy, center of Abell 2199",
+      "status": "measured",
+      "ref": "ref-1411.2598",
+      "quote": "nearest prototypical cD galaxy, NGC 6166 in cluster Abell 2199"
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 247.1593542,
+    "dec_deg": 39.55117583,
+    "source": "NED object record",
+    "ned_name": "NGC 6166",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=NGC+6166",
+    "upstream_bibcode": "2021AJ....162..121H",
+    "checked": "2026-12-27"
+   }
+  },
+  "abell-1201-bcg": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 32700000000.0,
+      "status": "model",
+      "ref": "ref-2303.15514",
+      "quote": "3.27±2.12×1010",
+      "err_plus": 21200000000.0,
+      "err_minus": 21200000000.0,
+      "method": "strong lensing, 3 sigma"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.169,
+      "status": "measured",
+      "ref": "ref-2303.15514",
+      "quote": "$z=0.169$ galaxy-scale strong lens"
+     }
+    ],
+    "lensing_source_redshift": [
+     {
+      "value": 0.451,
+      "status": "measured",
+      "ref": "ref-2303.15514",
+      "quote": "$z = 0.451$ background galaxy"
+     }
+    ],
+    "lensed_image_offset_kpc": [
+     {
+      "value": 1.0,
+      "status": "measured",
+      "ref": "ref-2303.15514",
+      "quote": "$\\sim 1$ kpc from the galaxy centre"
+     }
+    ],
+    "cluster_name": [
+     {
+      "value": "Abell 1201",
+      "status": "measured",
+      "ref": "ref-2303.15514",
+      "quote": "A cD galaxy in a galaxy cluster"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 5.64,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 32700000000.0,
+       "angular_diameter_distance_pc": 594913000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 168.2287083,
+    "dec_deg": 13.4448,
+    "source": "NED object record",
+    "ned_name": "Abell 1201",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=Abell+1201",
+    "upstream_bibcode": "2015MNRAS.450.3675S",
+    "checked": "2026-12-27",
+    "note": "position of the cluster Abell 1201 (NED), not the galaxy itself"
+   }
+  },
+  "abell-2261-bcg": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 10000000000.0,
+      "status": "claim",
+      "ref": "ref-1205.3839",
+      "quote": "total black hole mass ∼ 1010",
+      "method": "extrapolation of core-structure relations"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.2233,
+      "status": "measured",
+      "ref": "ref-1205.3839",
+      "quote": "BCG (z = 0.2233)"
+     }
+    ],
+    "angular_scale_kpc_per_arcsec": [
+     {
+      "value": 3.61,
+      "status": "derived_in_source",
+      "ref": "ref-1205.3839",
+      "quote": "subtends 3.61 kpc"
+     }
+    ],
+    "core_radius_kpc": [
+     {
+      "value": 3.2,
+      "status": "measured",
+      "ref": "ref-1205.3839",
+      "quote": "cusp radius of A2261-BCG is 3.2 kpc"
+     }
+    ],
+    "core_offset_kpc": [
+     {
+      "value": 0.7,
+      "status": "measured",
+      "ref": "ref-1205.3839",
+      "quote": "displaced by 0.7 kpc from the center"
+     }
+    ],
+    "eddington_ratio": [
+     {
+      "value": 1e-06,
+      "status": "limit",
+      "ref": "ref-2010.13980",
+      "quote": "Eddington fraction of about $10^{-6}$",
+      "limit": "upper",
+      "method": "Chandra non-detection"
+     }
+    ],
+    "jet_presence": [
+     {
+      "value": "only evidence of old jet activity in radio data",
+      "status": "claim",
+      "ref": "ref-2010.13980",
+      "quote": "found only evidence of old jet activity"
+     }
+    ],
+    "cluster_virial_mass_msun_h70": [
+     {
+      "value": 1700000000000000.0,
+      "status": "estimated",
+      "ref": "ref-2010.13980",
+      "quote": "Mvir = (1.7 ± 0.2) × 1015"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 1.38,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 10000000000.0,
+       "angular_diameter_distance_pc": 741082000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 260.6133634,
+    "dec_deg": 32.1325687,
+    "source": "NED object record",
+    "ned_name": "WISEA J172227.20+320757.2",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=WISEA+J172227.20+320757.2",
+    "upstream_bibcode": "2013wise.rept....1C",
+    "checked": "2026-12-27"
+   }
+  },
+  "cosmic-horseshoe": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 36300000000.0,
+      "status": "model",
+      "ref": "ref-2502.13788",
+      "quote": "=10.56^{+0.07}_{-0.08}",
+      "log10": 10.56,
+      "log10_err_plus": 0.07,
+      "log10_err_minus": 0.08,
+      "systematic_dex": 0.12,
+      "method": "lensing plus stellar dynamics",
+      "formula": "value = 10**log10 (the paper states the logarithm)"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.44,
+      "status": "measured",
+      "ref": "ref-2502.13788",
+      "quote": "primary lens is a massive ETG at 𝑧𝑙 = 0.44"
+     }
+    ],
+    "lensing_einstein_radius_arcsec": [
+     {
+      "value": 5.08,
+      "status": "model",
+      "ref": "ref-2502.13788",
+      "quote": "𝑅Ein = 5.08′′"
+     }
+    ],
+    "lensing_einstein_mass_msun": [
+     {
+      "value": 5460000000000.0,
+      "status": "model",
+      "ref": "ref-2502.13788",
+      "quote": "𝑀Ein = 5.46 × 1012"
+     }
+    ],
+    "lensing_ring_source_redshift": [
+     {
+      "value": 2.381,
+      "status": "measured",
+      "ref": "ref-2502.13788",
+      "quote": "𝑧s2 = 2.381"
+     }
+    ],
+    "lensing_radial_arc_source_redshift": [
+     {
+      "value": 1.961,
+      "status": "measured",
+      "ref": "ref-2502.13788",
+      "quote": "𝑧𝑠1 = 1.961"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 3.18,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 36300000000.0,
+       "angular_diameter_distance_pc": 1172740000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 177.1381,
+    "dec_deg": 19.500889,
+    "source": "NED object record",
+    "ned_name": "SDSS J1148+1930",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=SDSS+J1148+1930",
+    "upstream_bibcode": "2016SDSSD.C...0000:",
+    "checked": "2026-12-27"
+   }
+  },
+  "j0313-1806": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 1600000000.0,
+      "status": "estimated",
+      "ref": "ref-2101.03179",
+      "quote": "MBH = (1.6 ± 0.4) × 109",
+      "err_plus": 400000000.0,
+      "err_minus": 400000000.0,
+      "method": "Mg II virial"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 7.6423,
+      "status": "measured",
+      "ref": "ref-2101.03179",
+      "quote": "7.6423 \\pm 0.0013",
+      "err_plus": 0.0013,
+      "err_minus": 0.0013
+     }
+    ],
+    "eddington_ratio": [
+     {
+      "value": 0.67,
+      "status": "estimated",
+      "ref": "ref-2101.03179",
+      "quote": "Lbol /LEdd = 0.67 ± 0.14",
+      "err_plus": 0.14,
+      "err_minus": 0.14
+     }
+    ],
+    "bolometric_luminosity_lsun": [
+     {
+      "value": 36000000000000.0,
+      "status": "estimated",
+      "ref": "ref-2101.03179",
+      "quote": "3.6\\times10^{13} L_\\odot"
+     }
+    ],
+    "outflow_speed_c": [
+     {
+      "value": 0.2,
+      "status": "measured",
+      "ref": "ref-2101.03179",
+      "quote": "close to 20% of the speed of light",
+      "limit": "up to"
+     }
+    ],
+    "accretion_state": [
+     {
+      "value": "rapidly accreting quasar with broad absorption lines",
+      "status": "measured",
+      "ref": "ref-2101.03179",
+      "quote": "rapidly accreting phase"
+     }
+    ],
+    "host_star_formation_msun_yr": [
+     {
+      "value": 200,
+      "status": "estimated",
+      "ref": "ref-2101.03179",
+      "quote": "star formation rate of $\\rm\\sim 200"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.161,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 1600000000.0,
+       "angular_diameter_distance_pc": 1022480000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 48.43267,
+    "dec_deg": -18.11011,
+    "source": "paper",
+    "ref": "ref-2101.03179",
+    "quote": "03:13:43.84 −18:06:36.4"
+   }
+  },
+  "ulas-j1342": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 780000000.0,
+      "status": "estimated",
+      "ref": "ref-1712.01860",
+      "quote": "mass of 7.8+3.3 −1.9 × 10",
+      "err_plus": 330000000.0,
+      "err_minus": 190000000.0,
+      "method": "Mg II virial"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 7.54,
+      "status": "measured",
+      "ref": "ref-1712.01860",
+      "quote": "at redshift z = 7.54"
+     }
+    ],
+    "bolometric_luminosity_lsun": [
+     {
+      "value": 40000000000000.0,
+      "status": "estimated",
+      "ref": "ref-1712.01860",
+      "quote": "LBol = 4.0 × 1013"
+     }
+    ],
+    "broad_line_fwhm_kms": [
+     {
+      "value": 2500,
+      "status": "measured",
+      "ref": "ref-1712.01860",
+      "quote": "full-width at half maximum of 2, 500+480 −320 km s",
+      "err_plus": 480,
+      "err_minus": 320,
+      "line": "Mg II"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.0776,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 780000000.0,
+       "angular_diameter_distance_pc": 1031020000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 205.53375,
+    "dec_deg": 9.477322222,
+    "source": "NED object record",
+    "ned_name": "WISEA J134208.05+092837.8",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=WISEA+J134208.05+092837.8",
+    "upstream_bibcode": "2020ApJ...904..130V",
+    "checked": "2026-12-27"
+   }
+  },
+  "j0100-2802": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 10000000000.0,
+      "status": "estimated",
+      "ref": "ref-2211.16261",
+      "quote": "consistent mass measurements of the quasar’s SMBH of M• ≈ 1010",
+      "method": "H-beta virial, JWST"
+     },
+     {
+      "value": 12000000000.0,
+      "status": "estimated",
+      "ref": "ref-1502.07418",
+      "quote": "mass of ∼ 1.2 × 1010",
+      "method": "Mg II virial"
+     }
+    ],
+    "mass_msun_estimate_range": [
+     {
+      "value": null,
+      "status": "estimated",
+      "ref": "ref-2211.16261",
+      "quote": "9.7 ≤ log10",
+      "lo": 5000000000.0,
+      "hi": 16000000000.0,
+      "formula": "10**9.7 to 10**10.2",
+      "method": "all rest-frame UV and optical lines"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 6.327,
+      "status": "measured",
+      "ref": "ref-2211.16261",
+      "quote": "z = 6.3270 ± 0.0005"
+     }
+    ],
+    "bolometric_luminosity_lsun": [
+     {
+      "value": 429000000000000.0,
+      "status": "estimated",
+      "ref": "ref-1502.07418",
+      "quote": "4.29 × 1014"
+     }
+    ],
+    "ionized_zone_radius_mly": [
+     {
+      "value": 26,
+      "status": "estimated",
+      "ref": "ref-1502.07418",
+      "quote": "to be 26 million light years"
+     }
+    ],
+    "lensing_probability": [
+     {
+      "value": 0.0022,
+      "status": "limit",
+      "ref": "ref-2211.16261",
+      "quote": "2.2 × 10−3",
+      "limit": "upper"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.897,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 10000000000.0,
+       "angular_diameter_distance_pc": 1143700000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 15.05427083,
+    "dec_deg": 28.0405,
+    "source": "NED object record",
+    "ned_name": "WISEA J010013.02+280225.7",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=WISEA+J010013.02+280225.7",
+    "upstream_bibcode": "2020ApJ...904..130V",
+    "checked": "2026-12-27"
+   }
+  },
+  "j1148-5251": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 3000000000.0,
+      "status": "estimated",
+      "ref": "ref-astro-ph/0303062",
+      "quote": "central black hole in this quasar of 3x10^9",
+      "method": "Mg II virial"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 6.41,
+      "status": "measured",
+      "ref": "ref-astro-ph/0303062",
+      "quote": "redshift of z=6.41+/-0.01",
+      "err_plus": 0.01,
+      "err_minus": 0.01
+     }
+    ],
+    "broad_line_fwhm_kms": [
+     {
+      "value": 6000,
+      "status": "measured",
+      "ref": "ref-astro-ph/0303062",
+      "quote": "full-width half-maximium of 6000 km/s",
+      "line": "Mg II"
+     }
+    ],
+    "accretion_state": [
+     {
+      "value": "accreting at about the Eddington limit",
+      "status": "estimated",
+      "ref": "ref-astro-ph/0303062",
+      "quote": "accreting at the maximal allowable rate"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.271,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 3000000000.0,
+       "angular_diameter_distance_pc": 1135260000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 177.0693542,
+    "dec_deg": 52.86394722,
+    "source": "NED object record",
+    "ned_name": "WISEA J114816.61+525150.2",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=WISEA+J114816.61+525150.2",
+    "upstream_bibcode": "2005AJ....129.2102W",
+    "checked": "2026-12-27"
+   }
+  },
+  "gn-z11": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 1580000.0,
+      "status": "model",
+      "ref": "ref-2305.12492",
+      "quote": "(MBH /M⊙ ) = 6.2 ± 0.3",
+      "log10": 6.2,
+      "log10_err_plus": 0.3,
+      "log10_err_minus": 0.3,
+      "formula": "value = 10**log10 (the paper states the logarithm)"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 10.603,
+      "status": "measured",
+      "ref": "ref-2305.12492",
+      "quote": "z=10.603"
+     }
+    ],
+    "eddington_ratio": [
+     {
+      "value": 5,
+      "status": "estimated",
+      "ref": "ref-2305.12492",
+      "quote": "about 5 times the Eddington rate"
+     }
+    ],
+    "outflow_speed_kms": [
+     {
+      "value": null,
+      "status": "measured",
+      "ref": "ref-2305.12492",
+      "quote": "velocity 800 − 1000 km s−1",
+      "lo": 800,
+      "hi": 1000
+     }
+    ],
+    "blr_density_cm3": [
+     {
+      "value": 1000000000.0,
+      "status": "limit",
+      "ref": "ref-2305.12492",
+      "quote": "densities higher than 109",
+      "limit": "lower"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.000197,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 1580000.0,
+       "angular_diameter_distance_pc": 824296000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 189.1060542,
+    "dec_deg": 62.2420489,
+    "source": "NED object record",
+    "ned_name": "GND J-625464314",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=GND+J-625464314",
+    "upstream_bibcode": "2025MNRAS.542.1952M",
+    "checked": "2026-12-27"
+   }
+  },
+  "ceers-1019": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 8900000.0,
+      "status": "estimated",
+      "ref": "ref-2303.08918",
+      "quote": "=6.95{\\pm}0.37",
+      "log10": 6.95,
+      "log10_err_plus": 0.37,
+      "log10_err_minus": 0.37,
+      "method": "H-beta virial",
+      "formula": "value = 10**log10 (the paper states the logarithm)"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 8.679,
+      "status": "measured",
+      "ref": "ref-2303.08918",
+      "quote": "black hole at z=8.679"
+     }
+    ],
+    "eddington_ratio": [
+     {
+      "value": 1.2,
+      "status": "estimated",
+      "ref": "ref-2303.08918",
+      "quote": "1.2 ($\\pm$0.5) x the Eddington limit",
+      "err_plus": 0.5,
+      "err_minus": 0.5
+     }
+    ],
+    "broad_line_fwhm_kms": [
+     {
+      "value": 1200,
+      "status": "measured",
+      "ref": "ref-2303.08918",
+      "quote": "FWHM~1200 km/s",
+      "line": "H-beta"
+     }
+    ],
+    "host_stellar_mass_msun": [
+     {
+      "value": 3160000000.0,
+      "status": "estimated",
+      "ref": "ref-2303.08918",
+      "quote": "log M/M$_{\\odot}$~9.5",
+      "log10": 9.5,
+      "formula": "value = 10**log10 (the paper states the logarithm)"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.000968,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 8900000.0,
+       "angular_diameter_distance_pc": 943187000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 215.0353914,
+    "dec_deg": 52.8906618,
+    "source": "paper",
+    "ref": "ref-2303.08918",
+    "quote": "215.0353914 52.8906618"
+   }
+  },
+  "m81-star": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 80000000.0,
+      "status": "measured",
+      "ref": "ref-1211.2816",
+      "quote": "8.0 (2.0,1.1) e7",
+      "err_plus": 20000000.0,
+      "err_minus": 11000000.0,
+      "method": "gas dynamics, compiled value"
+     },
+     {
+      "value": 70000000.0,
+      "status": "measured",
+      "ref": "ref-0708.0396",
+      "quote": "MBH = 7 × 107",
+      "method": "Devereux et al. 2003 STIS map, as cited"
+     },
+     {
+      "value": 20000000.0,
+      "status": "model",
+      "ref": "ref-1107.0704",
+      "quote": "black-hole mass of ~2.e+7",
+      "method": "core-shift jet model"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 3630000.0,
+      "status": "measured",
+      "ref": "ref-1107.0704",
+      "quote": "distance of 3.63 ± 0.34 Mpc",
+      "err_plus": 340000.0,
+      "err_minus": 340000.0
+     }
+    ],
+    "jet_presence": [
+     {
+      "value": "slightly resolved core with a small jet",
+      "status": "measured",
+      "ref": "ref-1107.0704",
+      "quote": "small jet extension"
+     }
+    ],
+    "jet_position_angle_deg": [
+     {
+      "value": 65,
+      "status": "measured",
+      "ref": "ref-1107.0704",
+      "quote": "position angle of ~65 degrees"
+     }
+    ],
+    "jet_precession": [
+     {
+      "value": "jet orientation changes with time",
+      "status": "claim",
+      "ref": "ref-1107.0704",
+      "quote": "due to a precessing jet"
+     }
+    ],
+    "blr_outer_radius_pc": [
+     {
+      "value": 1.0,
+      "status": "model",
+      "ref": "ref-0708.0396",
+      "quote": "outer radius of ∼1 pc"
+     }
+    ],
+    "accretion_rate_msun_yr": [
+     {
+      "value": 1e-05,
+      "status": "model",
+      "ref": "ref-0708.0396",
+      "quote": "∼1 x 10−5 M⊙ /yr"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 2.26,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A = catalog distance",
+      "inputs": {
+       "mass_msun": 80000000.0,
+       "angular_diameter_distance_pc": 3630000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 148.888221,
+    "dec_deg": 69.06529461,
+    "source": "NED object record",
+    "ned_name": "SN 1993J HOST",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=SN+1993J+HOST",
+    "upstream_bibcode": "2017ApJS..233....3T",
+    "checked": "2026-12-27"
+   }
+  },
+  "circinus-nucleus": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 1700000.0,
+      "status": "measured",
+      "ref": "ref-astro-ph/0302533",
+      "quote": "central mass is 1.7+/-0.3 x 10^6",
+      "err_plus": 300000.0,
+      "err_minus": 300000.0,
+      "method": "maser rotation"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 4200000.0,
+      "status": "estimated",
+      "ref": "ref-astro-ph/0302533",
+      "quote": "distance of 4.2 ± 0.8 Mpc",
+      "err_plus": 800000.0,
+      "err_minus": 800000.0
+     }
+    ],
+    "disk_inner_radius_pc": [
+     {
+      "value": 0.11,
+      "status": "measured",
+      "ref": "ref-astro-ph/0302533",
+      "quote": "between radii of 0.11+/-0.02 and ~0.40 pc",
+      "err_plus": 0.02,
+      "err_minus": 0.02
+     }
+    ],
+    "disk_outer_radius_pc": [
+     {
+      "value": 0.4,
+      "status": "measured",
+      "ref": "ref-astro-ph/0302533",
+      "quote": "and ~0.40 pc"
+     }
+    ],
+    "disk_position_angle_deg": [
+     {
+      "value": 29,
+      "status": "measured",
+      "ref": "ref-astro-ph/0302533",
+      "quote": "position angle of 29◦"
+     }
+    ],
+    "disk_inclination_deg": [
+     {
+      "value": 90,
+      "status": "measured",
+      "ref": "ref-astro-ph/0302533",
+      "quote": "warped, edge-on accretion disk",
+      "note": "edge-on at the inner radius"
+     }
+    ],
+    "outflow_speed_kms": [
+     {
+      "value": 160,
+      "status": "measured",
+      "ref": "ref-astro-ph/0302533",
+      "quote": "up to ~+/-160 km/s",
+      "limit": "up to"
+     }
+    ],
+    "radio_lobe_position_angle_deg": [
+     {
+      "value": 115,
+      "status": "measured",
+      "ref": "ref-astro-ph/0302533",
+      "quote": "PA) of ∼ 115 and 295",
+      "note": "other lobe at 295"
+     }
+    ],
+    "ionization_cone_opening_deg": [
+     {
+      "value": 100,
+      "status": "measured",
+      "ref": "ref-astro-ph/0302533",
+      "quote": "opening angle of ∼ 100"
+     }
+    ],
+    "torus_geometry": [
+     {
+      "value": "thin dusty disk seen almost edge-on plus a hollow polar outflow cone",
+      "status": "model",
+      "ref": "ref-1901.05488",
+      "quote": "thin dusty disc seen almost edge-on and a polar outflow"
+     }
+    ],
+    "host_inclination_deg": [
+     {
+      "value": 65,
+      "status": "measured",
+      "ref": "ref-astro-ph/0302533",
+      "quote": "65◦ ±2◦ inclination of the galactic"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.0415,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A = catalog distance",
+      "inputs": {
+       "mass_msun": 1700000.0,
+       "angular_diameter_distance_pc": 4200000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 213.291518,
+    "dec_deg": -65.3390921,
+    "source": "NED object record",
+    "ned_name": "Circinus galaxy",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=Circinus+galaxy",
+    "upstream_bibcode": "2013wise.rept....1C",
+    "checked": "2026-12-27"
+   }
+  },
+  "ngc-4649": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 4700000000.0,
+      "status": "measured",
+      "ref": "ref-1211.2816",
+      "quote": "N4649 (M60) b,x 4.7 (1.1,1.0) e9 36 341 ± 17 10.99 ± 0.02 7.72e11 36 2.2 E (C) 16.5 stars",
+      "err_plus": 1100000000.0,
+      "err_minus": 1000000000.0,
+      "method": "stellar dynamics, compiled"
+     },
+     {
+      "value": 4500000000.0,
+      "status": "measured",
+      "ref": "ref-0910.4168",
+      "quote": "4.5 \\pm 1.0 10^9",
+      "err_plus": 1000000000.0,
+      "err_minus": 1000000000.0,
+      "method": "orbit models at 15.7 Mpc"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 16500000.0,
+      "status": "estimated",
+      "ref": "ref-1211.2816",
+      "quote": "N4649 (M60) b,x 4.7 (1.1,1.0) e9 36 341 ± 17 10.99 ± 0.02 7.72e11 36 2.2 E (C) 16.5 stars"
+     }
+    ],
+    "velocity_dispersion_kms": [
+     {
+      "value": 341,
+      "status": "measured",
+      "ref": "ref-1211.2816",
+      "quote": "N4649 (M60) b,x 4.7 (1.1,1.0) e9 36 341 ± 17 10.99 ± 0.02 7.72e11 36 2.2 E (C) 16.5 stars"
+     }
+    ],
+    "host_type": [
+     {
+      "value": "elliptical with a central core",
+      "status": "measured",
+      "ref": "ref-1211.2816",
+      "quote": "N4649 (M60) b,x 4.7 (1.1,1.0) e9 36 341 ± 17 10.99 ± 0.02 7.72e11 36 2.2 E (C) 16.5 stars"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 29.2,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A = catalog distance",
+      "inputs": {
+       "mass_msun": 4700000000.0,
+       "angular_diameter_distance_pc": 16500000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 190.9166453,
+    "dec_deg": 11.5526118,
+    "source": "NED object record",
+    "ned_name": "Messier 060",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=Messier+060",
+    "upstream_bibcode": "2013wise.rept....1C",
+    "checked": "2026-12-27"
+   }
+  },
+  "ngc-3115": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 890000000.0,
+      "status": "measured",
+      "ref": "ref-1211.2816",
+      "quote": "N3115 w 8.9 (5.1,2.7) e8 20 230 ± 11 10.34 ± 0.02 1.57e11 45 1.6 S0 (pl) 9.5 stars",
+      "err_plus": 510000000.0,
+      "err_minus": 270000000.0,
+      "method": "stellar dynamics, compiled"
+     },
+     {
+      "value": 2000000000.0,
+      "status": "model",
+      "ref": "ref-1106.3069",
+      "quote": "suggesting an SMBH of 2 × 109",
+      "method": "Bondi radius"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 9500000.0,
+      "status": "estimated",
+      "ref": "ref-1211.2816",
+      "quote": "N3115 w 8.9 (5.1,2.7) e8 20 230 ± 11 10.34 ± 0.02 1.57e11 45 1.6 S0 (pl) 9.5 stars"
+     }
+    ],
+    "bondi_radius_arcsec": [
+     {
+      "value": null,
+      "status": "estimated",
+      "ref": "ref-1106.3069",
+      "quote": "about 4′′ –5′′ (188–235 pc)",
+      "lo": 4,
+      "hi": 5
+     }
+    ],
+    "accretion_rate_msun_yr": [
+     {
+      "value": 0.022,
+      "status": "model",
+      "ref": "ref-1106.3069",
+      "quote": "2.2 × 10−2 M⊙ yr−1",
+      "method": "Bondi rate"
+     }
+    ],
+    "eddington_ratio": [
+     {
+      "value": 3.5e-10,
+      "status": "limit",
+      "ref": "ref-1311.0868",
+      "quote": "< 3.5 × 10−10",
+      "limit": "upper",
+      "note": "X-ray luminosity over Eddington, for 1e9 Msun"
+     }
+    ],
+    "host_type": [
+     {
+      "value": "S0 lenticular",
+      "status": "measured",
+      "ref": "ref-1211.2816",
+      "quote": "N3115 w 8.9 (5.1,2.7) e8 20 230 ± 11 10.34 ± 0.02 1.57e11 45 1.6 S0 (pl) 9.5 stars"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 9.61,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A = catalog distance",
+      "inputs": {
+       "mass_msun": 890000000.0,
+       "angular_diameter_distance_pc": 9500000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 151.308242,
+    "dec_deg": -7.718581,
+    "source": "NED object record",
+    "ned_name": "NGC 3115",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=NGC+3115",
+    "upstream_bibcode": "2014MNRAS.443.1151N",
+    "checked": "2026-12-27"
+   }
+  },
+  "m84": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 850000000.0,
+      "status": "measured",
+      "ref": "ref-1008.0005",
+      "quote": "M_BH = (8.5^{+0.9}_{-0.8}) x 10^8",
+      "err_plus": 90000000.0,
+      "err_minus": 80000000.0,
+      "method": "gas dynamics"
+     },
+     {
+      "value": 920000000.0,
+      "status": "measured",
+      "ref": "ref-1211.2816",
+      "quote": "9.2 (1.0,0.8) e8",
+      "err_plus": 100000000.0,
+      "err_minus": 80000000.0,
+      "method": "compiled value"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 17000000.0,
+      "status": "estimated",
+      "ref": "ref-1008.0005",
+      "quote": "distance to M84 of 17.0 Mpc"
+     }
+    ],
+    "disk_inclination_deg": [
+     {
+      "value": 72,
+      "status": "model",
+      "ref": "ref-1008.0005",
+      "quote": "i = 72◦"
+     }
+    ],
+    "disk_position_angle_deg": [
+     {
+      "value": 76,
+      "status": "model",
+      "ref": "ref-1008.0005",
+      "quote": "major axis position angle of 76◦"
+     }
+    ],
+    "disk_radius_pc": [
+     {
+      "value": 70,
+      "status": "measured",
+      "ref": "ref-1008.0005",
+      "quote": "within ~70 pc from the nucleus"
+     }
+    ],
+    "jet_presence": [
+     {
+      "value": "radio jet roughly perpendicular to the gas disk",
+      "status": "measured",
+      "ref": "ref-1008.0005",
+      "quote": "approximately perpendicular to the radio jet"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 5.13,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A = catalog distance",
+      "inputs": {
+       "mass_msun": 850000000.0,
+       "angular_diameter_distance_pc": 17000000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 186.2655969,
+    "dec_deg": 12.88698294,
+    "source": "NED object record",
+    "ned_name": "Messier 084",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=Messier+084",
+    "upstream_bibcode": "2017ApJS..233....3T",
+    "checked": "2026-12-27"
+   }
+  },
+  "3c-279": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 790000000.0,
+      "status": "estimated",
+      "ref": "ref-0908.1618",
+      "quote": "= 8.9 ± 0.5",
+      "log10": 8.9,
+      "log10_err_plus": 0.5,
+      "log10_err_minus": 0.5,
+      "method": "host luminosity relation",
+      "formula": "value = 10**log10 (the paper states the logarithm)"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.538,
+      "status": "measured",
+      "ref": "ref-0908.1618",
+      "quote": "3C 279 (z = 0.538)"
+     }
+    ],
+    "host_effective_radius_arcsec": [
+     {
+      "value": 2.7,
+      "status": "measured",
+      "ref": "ref-0908.1618",
+      "quote": "(2.7 ± 1.1) arcsec",
+      "err_plus": 1.1,
+      "err_minus": 1.1
+     }
+    ],
+    "jet_position_angle_deg": [
+     {
+      "value": -131.5,
+      "status": "measured",
+      "ref": "ref-astro-ph/0502501",
+      "quote": "3C 279 3.10 −131.5±10.8",
+      "err_plus": 10.8,
+      "err_minus": 10.8
+     }
+    ],
+    "viewing_angle_deg": [
+     {
+      "value": 2.1,
+      "status": "model",
+      "ref": "ref-astro-ph/0502501",
+      "quote": "−131.5±10.8 8.3±2.7 2.1±1.1",
+      "err_plus": 1.1,
+      "err_minus": 1.1
+     },
+     {
+      "value": 1.0,
+      "status": "limit",
+      "ref": "ref-2607.16104",
+      "quote": "extremely small values (smaller than one degree)",
+      "limit": "upper",
+      "note": "EHT 2021 inner jet"
+     }
+    ],
+    "jet_opening_angle_deg": [
+     {
+      "value": 0.4,
+      "status": "model",
+      "ref": "ref-astro-ph/0502501",
+      "quote": "2.1±1.1 0.4±0.2 15.5±2.5 24.1±6.5",
+      "err_plus": 0.2,
+      "err_minus": 0.2
+     }
+    ],
+    "jet_apparent_speed_c": [
+     {
+      "value": 17,
+      "status": "measured",
+      "ref": "ref-astro-ph/0502501",
+      "quote": "apparent speeds up to 17c",
+      "limit": "up to"
+     }
+    ],
+    "jet_lorentz_factor": [
+     {
+      "value": 15.5,
+      "status": "model",
+      "ref": "ref-astro-ph/0502501",
+      "quote": "2.1±1.1 0.4±0.2 15.5±2.5",
+      "err_plus": 2.5,
+      "err_minus": 2.5
+     }
+    ],
+    "jet_presence": [
+     {
+      "value": "relativistic jet, inner part resolved by the EHT",
+      "status": "measured",
+      "ref": "ref-2607.16104",
+      "quote": "resolve the innermost jet region"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.062,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 790000000.0,
+       "angular_diameter_distance_pc": 1307930000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 194.0465274,
+    "dec_deg": -5.789312542,
+    "source": "NED object record",
+    "ned_name": "3C 279",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=3C+279",
+    "upstream_bibcode": "2019ApJS..242....5X",
+    "checked": "2026-12-27"
+   }
+  },
+  "ngc-4395": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 9100,
+      "status": "measured",
+      "ref": "ref-1905.00145",
+      "quote": "MBH = 9100+1500 −1600",
+      "err_plus": 1500,
+      "err_minus": 1600,
+      "method": "H-alpha reverberation"
+     },
+     {
+      "value": 360000.0,
+      "status": "measured",
+      "ref": "ref-astro-ph/0506665",
+      "quote": "central black hole of 360,000 solar masses",
+      "method": "C IV reverberation"
+     },
+     {
+      "value": 400000.0,
+      "status": "measured",
+      "ref": "ref-1507.04358",
+      "quote": "M=4_{-3}^{+8}\\times 10^5",
+      "err_plus": 800000.0,
+      "err_minus": 300000.0,
+      "method": "gas dynamics, 3 sigma"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 4400000.0,
+      "status": "estimated",
+      "ref": "ref-1507.04358",
+      "quote": "distance to NGC 4395 is 4.4 Mpc"
+     }
+    ],
+    "eddington_ratio": [
+     {
+      "value": 0.0012,
+      "status": "estimated",
+      "ref": "ref-astro-ph/0506665",
+      "quote": "Eddington ratio of 0.0012",
+      "note": "computed by the source for its own mass of 3.6e5 solar masses"
+     }
+    ],
+    "blr_lag_minutes": [
+     {
+      "value": 83,
+      "status": "measured",
+      "ref": "ref-1905.00145",
+      "quote": "83\\pm14$ minutes",
+      "err_plus": 14,
+      "err_minus": 14
+     }
+    ],
+    "blr_radius_lm": [
+     {
+      "value": 83,
+      "status": "derived",
+      "ref": "ref-1905.00145",
+      "quote": "83\\pm14$ minutes",
+      "formula": "R_BLR = c * tau (tau = 83 min), in light-minutes"
+     }
+    ],
+    "jet_position_angle_deg": [
+     {
+      "value": 28,
+      "status": "measured",
+      "ref": "ref-1507.04358",
+      "quote": "∼ 28◦ found for the radio jet"
+     }
+    ],
+    "gas_disk_position_angle_deg": [
+     {
+      "value": -75,
+      "status": "measured",
+      "ref": "ref-1507.04358",
+      "quote": "∼ −75◦"
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 186.4535831,
+    "dec_deg": 33.54686417,
+    "source": "NED object record",
+    "ned_name": "NGC 4395",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=NGC+4395",
+    "upstream_bibcode": "2022MNRAS.514.6215Y",
+    "checked": "2026-12-27"
+   }
+  },
+  "47-tuc-imbh": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 578,
+      "status": "limit",
+      "ref": "ref-2310.15221",
+      "quote": "578",
+      "limit": "upper",
+      "method": "stellar kinematics, 3 sigma"
+     },
+     {
+      "value": 2300,
+      "status": "claim",
+      "ref": "ref-1702.02149",
+      "quote": "M$_{\\bullet}\\sim2300 M_{\\odot}$$_{-850}^{+1500}$",
+      "err_plus": 1500,
+      "err_minus": 850,
+      "method": "pulsar dynamics"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 4340,
+      "status": "measured",
+      "ref": "ref-2310.15221",
+      "quote": "kinematic distance 4.34 kpc"
+     }
+    ],
+    "central_radio_source_uJy_5p5GHz": [
+     {
+      "value": 6.3,
+      "status": "measured",
+      "ref": "ref-2401.09692",
+      "quote": "6.3\\pm1.2",
+      "err_plus": 1.2,
+      "err_minus": 1.2
+     }
+    ],
+    "mass_msun_radio_xray_range": [
+     {
+      "value": null,
+      "status": "model",
+      "ref": "ref-2401.09692",
+      "quote": "$\\sim54-6000$",
+      "lo": 54,
+      "hi": 6000,
+      "method": "fundamental plane, if X-ray source associated"
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 6.022329,
+    "dec_deg": -72.081444,
+    "source": "NED object record",
+    "ned_name": "NGC 0104",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=NGC+0104",
+    "upstream_bibcode": "2014MNRAS.443.1151N",
+    "checked": "2026-12-27"
+   }
+  },
+  "irs-13e": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 1300,
+      "status": "claim",
+      "ref": "ref-astro-ph/0404450",
+      "quote": "(IMBH) of ~1300 M_sol",
+      "method": "cluster core argument"
+     },
+     {
+      "value": 10000.0,
+      "status": "limit",
+      "ref": "ref-astro-ph/0504474",
+      "quote": "minimum mass of ~10^4",
+      "limit": "lower",
+      "method": "needed to bind the group"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 8000,
+      "status": "estimated",
+      "ref": "ref-astro-ph/0404450",
+      "quote": "distance to the GC of 8 kpc"
+     }
+    ],
+    "projected_distance_from_sgr_a_pc": [
+     {
+      "value": 0.13,
+      "status": "measured",
+      "ref": "ref-astro-ph/0504474",
+      "quote": "~0.13 pc"
+     }
+    ],
+    "cluster_diameter_arcsec": [
+     {
+      "value": 0.5,
+      "status": "measured",
+      "ref": "ref-astro-ph/0404450",
+      "quote": "projected diameter of ~0.5"
+     }
+    ],
+    "member_count": [
+     {
+      "value": 7,
+      "status": "measured",
+      "ref": "ref-astro-ph/0404450",
+      "quote": "cluster of seven individual stars"
+     }
+    ]
+   }
+  },
+  "3xmm-j2150": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": null,
+      "status": "model",
+      "ref": "ref-1806.05692",
+      "quote": "between 5 × 104 and 105",
+      "lo": 50000.0,
+      "hi": 100000.0,
+      "method": "disk fit, spin dependent"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.055,
+      "status": "measured",
+      "ref": "ref-1806.05692",
+      "quote": "at a redshift of z = 0.055"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 247000000.0,
+      "status": "derived_in_source",
+      "ref": "ref-1806.05692",
+      "quote": "DL = 247 Mpc"
+     }
+    ],
+    "offset_from_host_center_kpc": [
+     {
+      "value": 12.5,
+      "status": "measured",
+      "ref": "ref-1806.05692",
+      "quote": "12.5 kpc from the center"
+     }
+    ],
+    "offset_from_host_center_arcsec": [
+     {
+      "value": 11.6,
+      "status": "measured",
+      "ref": "ref-1806.05692",
+      "quote": "angular offset of 11.6 arcsec"
+     }
+    ],
+    "host_type": [
+     {
+      "value": "barred lenticular galaxy; black hole in an outlying star cluster",
+      "status": "measured",
+      "ref": "ref-2002.04618",
+      "quote": "large barred lenticular galaxy"
+     }
+    ],
+    "host_cluster_half_light_radius_pc": [
+     {
+      "value": 27,
+      "status": "measured",
+      "ref": "ref-2002.04618",
+      "quote": "half-light radius ∼27 pc"
+     }
+    ],
+    "peak_luminosity_erg_s": [
+     {
+      "value": 1e+43,
+      "status": "measured",
+      "ref": "ref-1806.05692",
+      "quote": "peaked at ~10^{43}"
+     }
+    ],
+    "flare_decay_years": [
+     {
+      "value": 10,
+      "status": "measured",
+      "ref": "ref-1806.05692",
+      "quote": "over 10 years"
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 327.5937417,
+    "dec_deg": -5.852525833,
+    "source": "NED object record",
+    "ned_name": "2CXO J215022.5-055109",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=2CXO+J215022.5-055109",
+    "upstream_bibcode": "2018NatAs...2..656L",
+    "checked": "2026-12-27"
+   }
+  },
+  "swift-j1644": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": null,
+      "status": "estimated",
+      "ref": "ref-1104.3257",
+      "quote": "∼ 106 − 107 solar masses",
+      "lo": 1000000.0,
+      "hi": 10000000.0
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.354,
+      "status": "measured",
+      "ref": "ref-1106.3568",
+      "quote": "redshift6 of z = 0.354"
+     }
+    ],
+    "jet_lorentz_factor": [
+     {
+      "value": 10,
+      "status": "model",
+      "ref": "ref-1104.3257",
+      "quote": "Γj = (1 − β 2 )−1/2 ≈ 10"
+     },
+     {
+      "value": 2,
+      "status": "model",
+      "ref": "ref-1106.3568",
+      "quote": "Lorentz factor of Γ ≈ 2",
+      "note": "radio outflow"
+     }
+    ],
+    "jet_presence": [
+     {
+      "value": "relativistic jet beamed toward Earth",
+      "status": "model",
+      "ref": "ref-1104.3257",
+      "quote": "moving relativistically toward the observer"
+     }
+    ],
+    "qpo_period_s": [
+     {
+      "value": 200,
+      "status": "measured",
+      "ref": "ref-1208.1046",
+      "quote": "∼ 200-s X-ray quasi-periodicity"
+     }
+    ],
+    "host_type": [
+     {
+      "value": "nucleus of an inactive galaxy",
+      "status": "measured",
+      "ref": "ref-1106.3568",
+      "quote": "nucleus of an inactive galaxy"
+     }
+    ],
+    "discovery_date": [
+     {
+      "value": "2011-03-25",
+      "status": "measured",
+      "ref": "ref-1106.3568",
+      "quote": "On 2011 March 25"
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 251.2080917,
+    "dec_deg": 57.58326111,
+    "source": "NED object record",
+    "ned_name": "2CXO J164449.8+573459",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=2CXO+J164449.8+573459",
+    "upstream_bibcode": "2011Natur.476..425Z",
+    "checked": "2026-12-27"
+   }
+  },
+  "asassn-14li": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 1900000.0,
+      "status": "model",
+      "ref": "ref-1510.06348",
+      "quote": "M ≃ 1.9 × 106",
+      "method": "emitting area, zero spin"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.0206,
+      "status": "measured",
+      "ref": "ref-1507.01598",
+      "quote": "redshift z = 0.0206"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 90300000.0,
+      "status": "derived_in_source",
+      "ref": "ref-1507.01598",
+      "quote": "d = 90.3 Mpc"
+     }
+    ],
+    "spin": [
+     {
+      "value": "rapid (no value)",
+      "status": "model",
+      "ref": "ref-1810.10713",
+      "quote": "the black hole is rapidly spinning"
+     }
+    ],
+    "qpo_period_s": [
+     {
+      "value": 131,
+      "status": "measured",
+      "ref": "ref-1810.10713",
+      "quote": "131-second"
+     }
+    ],
+    "peak_luminosity_erg_s": [
+     {
+      "value": 1e+44,
+      "status": "measured",
+      "ref": "ref-1507.01598",
+      "quote": "bolometric luminosity of $L\\simeq10^{44}$"
+     }
+    ],
+    "uv_optical_blackbody_temperature_K": [
+     {
+      "value": 35000,
+      "status": "measured",
+      "ref": "ref-1507.01598",
+      "quote": "T\\sim35,000"
+     }
+    ],
+    "decay_timescale_days": [
+     {
+      "value": 60,
+      "status": "measured",
+      "ref": "ref-1507.01598",
+      "quote": "t_0\\simeq60"
+     }
+    ],
+    "jet_presence": [
+     {
+      "value": "radio emission interpreted as a newly launched jet",
+      "status": "claim",
+      "ref": "ref-1511.08803",
+      "quote": "newly-launched jet"
+     }
+    ],
+    "outflow_speed_description": [
+     {
+      "value": "a few hundred km/s",
+      "status": "measured",
+      "ref": "ref-1510.06348",
+      "quote": "few × 102 km s−1",
+      "note": "the source gives only an order of magnitude"
+     }
+    ],
+    "host_type": [
+     {
+      "value": "galaxy PGC 043234",
+      "status": "measured",
+      "ref": "ref-1507.01598",
+      "quote": "PGC 043234"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.00227,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 1900000.0,
+       "angular_diameter_distance_pc": 86041500.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 192.0634417,
+    "dec_deg": 17.77401944,
+    "source": "NED object record",
+    "ned_name": "ASASSN-14li",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=ASASSN-14li",
+    "upstream_bibcode": "2016ApJ...819L..25A",
+    "checked": "2026-12-27"
+   }
+  },
+  "at2019dsg": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 30000000.0,
+      "status": "estimated",
+      "ref": "ref-2005.05340",
+      "quote": "black hole mass of ∼ 3 × 107"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.051,
+      "status": "measured",
+      "ref": "ref-2005.05340",
+      "quote": "redshift of z = 0.051"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 230000000.0,
+      "status": "derived_in_source",
+      "ref": "ref-2005.05340",
+      "quote": "DL ≈ 230 Mpc"
+     }
+    ],
+    "outflow_speed_c": [
+     {
+      "value": 0.07,
+      "status": "model",
+      "ref": "ref-2103.06299",
+      "quote": "velocity of $\\approx 0.07c$"
+     }
+    ],
+    "jet_presence": [
+     {
+      "value": "outflow consistent with non-relativistic; a relativistic jet disfavored",
+      "status": "claim",
+      "ref": "ref-2103.06299",
+      "quote": "a truly relativistic outflow requires an unphysically narrow jet"
+     }
+    ],
+    "discovery_date": [
+     {
+      "value": "2019-04-09",
+      "status": "measured",
+      "ref": "ref-2103.06299",
+      "quote": "on 2019 April 9"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.015,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 30000000.0,
+       "angular_diameter_distance_pc": 205412000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 314.2623723,
+    "dec_deg": 14.2045204,
+    "source": "NED object record",
+    "ned_name": "AT 2019dsg",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=AT+2019dsg",
+    "upstream_bibcode": "2013wise.rept....1C",
+    "checked": "2026-12-27"
+   }
+  },
+  "at2018hyz": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 3550000.0,
+      "status": "model",
+      "ref": "ref-2003.09427",
+      "quote": "(Mbh /M ) = 6.55+0.17 −0.13",
+      "log10": 6.55,
+      "log10_err_plus": 0.17,
+      "log10_err_minus": 0.13,
+      "systematic_dex": 0.2,
+      "formula": "value = 10**log10 (the paper states the logarithm)"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.0457,
+      "status": "measured",
+      "ref": "ref-2206.14297",
+      "quote": "z = 0.0457"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 204000000.0,
+      "status": "derived_in_source",
+      "ref": "ref-2206.14297",
+      "quote": "dL = 204 Mpc"
+     }
+    ],
+    "disk_eccentricity": [
+     {
+      "value": 0.1,
+      "status": "model",
+      "ref": "ref-2003.09427",
+      "quote": "low eccentricity (e ≈ 0.1) accretion disk"
+     }
+    ],
+    "disk_outer_radius_pericenter_units": [
+     {
+      "value": 100,
+      "status": "model",
+      "ref": "ref-2003.09427",
+      "quote": "extending out to ∼100 Rp"
+     }
+    ],
+    "outflow_speed_c": [
+     {
+      "value": 0.25,
+      "status": "model",
+      "ref": "ref-2206.14297",
+      "quote": "0.25$ and $\\approx 0.6$",
+      "lo": 0.25,
+      "hi": 0.6,
+      "note": "spherical vs 10 degree jet geometry"
+     }
+    ],
+    "outflow_launch_delay_days": [
+     {
+      "value": 750,
+      "status": "model",
+      "ref": "ref-2206.14297",
+      "quote": "launched $\\approx 750$ d"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.00197,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 3550000.0,
+       "angular_diameter_distance_pc": 185225000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 151.7118093,
+    "dec_deg": 1.6926258,
+    "source": "NED object record",
+    "ned_name": "AT 2018hyz",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=AT+2018hyz",
+    "upstream_bibcode": "2013wise.rept....1C",
+    "checked": "2026-12-27"
+   }
+  },
+  "ps1-10jh": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 1900000.0,
+      "status": "model",
+      "ref": "ref-1205.0252",
+      "quote": "MBH = (1.9 ± 0.1) × 106",
+      "err_plus": 100000.0,
+      "err_minus": 100000.0,
+      "method": "times m*^2 r*^-3"
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.1696,
+      "status": "measured",
+      "ref": "ref-1205.0252",
+      "quote": "redshift of 0.1696"
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 816000000.0,
+      "status": "derived_in_source",
+      "ref": "ref-1205.0252",
+      "quote": "dL = 816 Mpc"
+     }
+    ],
+    "disruption_before_peak_days": [
+     {
+      "value": 76,
+      "status": "model",
+      "ref": "ref-1205.0252",
+      "quote": "76 ± 2 d before the peak",
+      "err_plus": 2,
+      "err_minus": 2
+     }
+    ],
+    "discovery_date": [
+     {
+      "value": "2010-05-31",
+      "status": "measured",
+      "ref": "ref-1205.0252",
+      "quote": "was discovered on 2010 May 31.45 UT"
+     }
+    ],
+    "disrupted_star": [
+     {
+      "value": "helium-rich stellar core",
+      "status": "claim",
+      "ref": "ref-1205.0252",
+      "quote": "helium-rich stellar core"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 0.000327,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 1900000.0,
+       "angular_diameter_distance_pc": 596631000.0
+      }
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 242.3679,
+    "dec_deg": 53.6732,
+    "source": "NED object record",
+    "ned_name": "WISEA J160928.27+534024.4",
+    "url": "https://ned.ipac.caltech.edu/byname?objname=WISEA+J160928.27+534024.4",
+    "upstream_bibcode": "2012Natur.485..217G",
+    "checked": "2026-12-27"
+   }
+  },
+  "vfts-243": {
+   "fields": {
+    "mass_msun": [
+     {
+      "value": 10.1,
+      "status": "measured",
+      "ref": "ref-2207.07675",
+      "quote": "M2 = 10.1+2.0 −2.1",
+      "err_plus": 2.0,
+      "err_minus": 2.1,
+      "method": "random inclination prior"
+     }
+    ],
+    "mass_msun_minimum": [
+     {
+      "value": 8.7,
+      "status": "limit",
+      "ref": "ref-2207.07675",
+      "quote": "Mmin,2 = 8.7 ± 0.5",
+      "limit": "lower",
+      "err_plus": 0.5,
+      "err_minus": 0.5
+     }
+    ],
+    "companion_mass_msun": [
+     {
+      "value": 25.0,
+      "status": "measured",
+      "ref": "ref-2207.07675",
+      "quote": "M1 = 25.0±2.3",
+      "err_plus": 2.3,
+      "err_minus": 2.3
+     }
+    ],
+    "companion_radius_rsun": [
+     {
+      "value": 10.3,
+      "status": "measured",
+      "ref": "ref-2207.07675",
+      "quote": "radius R1 = 10.3 ± 0.3",
+      "err_plus": 0.3,
+      "err_minus": 0.3
+     }
+    ],
+    "companion_teff_K": [
+     {
+      "value": 36000,
+      "status": "measured",
+      "ref": "ref-2207.07675",
+      "quote": "T eff,1 = 36 ± 1 kK",
+      "err_plus": 1000,
+      "err_minus": 1000
+     }
+    ],
+    "companion_type": [
+     {
+      "value": "O7 V",
+      "status": "measured",
+      "ref": "ref-2207.07675",
+      "quote": "O7 V primary"
+     }
+    ],
+    "orbital_period_d": [
+     {
+      "value": 10.4031,
+      "status": "measured",
+      "ref": "ref-2207.07675",
+      "quote": "P = 10.4031 ± 0.0004 d",
+      "err_plus": 0.0004,
+      "err_minus": 0.0004
+     }
+    ],
+    "orbital_eccentricity": [
+     {
+      "value": 0.017,
+      "status": "measured",
+      "ref": "ref-2207.07675",
+      "quote": "e = 0.017 ± 0.012",
+      "err_plus": 0.012,
+      "err_minus": 0.012
+     }
+    ],
+    "inclination_deg": [
+     {
+      "value": null,
+      "status": "model",
+      "ref": "ref-2207.07675",
+      "quote": "inclination in the range 40 − 90",
+      "lo": 40,
+      "hi": 90,
+      "note": "range allowed by ellipsoidal light variations"
+     }
+    ],
+    "host_name": [
+     {
+      "value": "Large Magellanic Cloud, Tarantula nebula",
+      "status": "measured",
+      "ref": "ref-2207.07675",
+      "quote": "Tarantula nebula"
+     }
+    ]
+   }
+  },
+  "ngc-3201-bh1": {
+   "fields": {
+    "mass_msun_minimum": [
+     {
+      "value": 4.53,
+      "status": "limit",
+      "ref": "ref-1909.04050",
+      "quote": "(4.53 ± 0.21)",
+      "limit": "lower",
+      "err_plus": 0.21,
+      "err_minus": 0.21
+     }
+    ],
+    "orbital_period_d": [
+     {
+      "value": 167.01,
+      "status": "measured",
+      "ref": "ref-1909.04050",
+      "quote": "167.01 ± 0.09",
+      "err_plus": 0.09,
+      "err_minus": 0.09
+     }
+    ],
+    "orbital_eccentricity": [
+     {
+      "value": 0.61,
+      "status": "measured",
+      "ref": "ref-1909.04050",
+      "quote": "0.61 ± 0.02",
+      "err_plus": 0.02,
+      "err_minus": 0.02
+     }
+    ],
+    "companion_mass_msun": [
+     {
+      "value": 0.81,
+      "status": "model",
+      "ref": "ref-1909.04050",
+      "quote": "0.81 ± 0.05",
+      "err_plus": 0.05,
+      "err_minus": 0.05
+     }
+    ],
+    "companion_teff_K": [
+     {
+      "value": 6126,
+      "status": "measured",
+      "ref": "ref-1801.05642",
+      "quote": "Teff (6126 ± 20) K",
+      "err_plus": 20,
+      "err_minus": 20
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 4800,
+      "status": "estimated",
+      "ref": "ref-1801.05642",
+      "quote": "distance = 4.8 kpc"
+     }
+    ],
+    "host_name": [
+     {
+      "value": "globular cluster NGC 3201",
+      "status": "measured",
+      "ref": "ref-1801.05642",
+      "quote": "globular cluster NGC 3201"
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 154.40454,
+    "dec_deg": -46.41537,
+    "source": "paper",
+    "ref": "ref-1909.04050",
+    "quote": "12560     154.40454   -46.41537"
+   }
+  },
+  "ngc-3201-bh2": {
+   "fields": {
+    "mass_msun_minimum": [
+     {
+      "value": 7.68,
+      "status": "limit",
+      "ref": "ref-1909.04050",
+      "quote": "7.68 ± 0.50",
+      "limit": "lower",
+      "err_plus": 0.5,
+      "err_minus": 0.5
+     }
+    ],
+    "orbital_period_d": [
+     {
+      "value": 2.2422,
+      "status": "measured",
+      "ref": "ref-1909.04050",
+      "quote": "2.2422 ± 0.0001",
+      "err_plus": 0.0001,
+      "err_minus": 0.0001
+     }
+    ],
+    "orbital_eccentricity": [
+     {
+      "value": 0.07,
+      "status": "measured",
+      "ref": "ref-1909.04050",
+      "quote": "0.07 ± 0.04",
+      "err_plus": 0.04,
+      "err_minus": 0.04
+     }
+    ],
+    "companion_mass_msun": [
+     {
+      "value": 0.61,
+      "status": "model",
+      "ref": "ref-1909.04050",
+      "quote": "0.61 ± 0.05",
+      "err_plus": 0.05,
+      "err_minus": 0.05
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 4800,
+      "status": "estimated",
+      "ref": "ref-1801.05642",
+      "quote": "distance = 4.8 kpc"
+     }
+    ]
+   },
+   "position": {
+    "ra_deg": 154.41347,
+    "dec_deg": -46.40691,
+    "source": "paper",
+    "ref": "ref-1909.04050",
+    "quote": "21859     154.41347   -46.40691"
+   }
+  },
+  "gw230814": {
+   "fields": {
+    "gw_m1_msun": [
+     {
+      "value": 33.7,
+      "status": "measured",
+      "ref": "ref-2509.07348",
+      "quote": "m_1 = 33.7^{+2.9}_{-2.2}",
+      "err_plus": 2.9,
+      "err_minus": 2.2
+     }
+    ],
+    "gw_m2_msun": [
+     {
+      "value": 29.9,
+      "status": "measured",
+      "ref": "ref-2509.07348",
+      "quote": "m_2=29.9^{+2.1}_{-2.8}",
+      "err_plus": 2.1,
+      "err_minus": 2.8
+     }
+    ],
+    "gw_final_mass_detector_msun": [
+     {
+      "value": 62.7,
+      "status": "measured",
+      "ref": "ref-2509.07348",
+      "quote": "Mfdet (M⊙ ) 62.7+1.5 −1.4",
+      "err_plus": 1.5,
+      "err_minus": 1.4
+     }
+    ],
+    "mass_msun": [
+     {
+      "value": 59.2,
+      "status": "derived",
+      "ref": "ref-2509.07348",
+      "quote": "Mfdet (M⊙ ) 62.7+1.5 −1.4",
+      "formula": "M_f(source) = M_f(detector) / (1 + z) = 62.7 / 1.06"
+     }
+    ],
+    "spin": [
+     {
+      "value": 0.68,
+      "status": "measured",
+      "ref": "ref-2509.07348",
+      "quote": "Final spin χf 0.68+0.02 −0.02",
+      "err_plus": 0.02,
+      "err_minus": 0.02
+     }
+    ],
+    "gw_chi_eff": [
+     {
+      "value": -0.01,
+      "status": "measured",
+      "ref": "ref-2509.07348",
+      "quote": "= -0.01^{+0.06}_{-0.07}",
+      "err_plus": 0.06,
+      "err_minus": 0.07
+     }
+    ],
+    "distance_pc": [
+     {
+      "value": 289000000.0,
+      "status": "measured",
+      "ref": "ref-2509.07348",
+      "quote": "DL (Mpc) 289+183 −130",
+      "err_plus": 183000000.0,
+      "err_minus": 130000000.0
+     }
+    ],
+    "redshift": [
+     {
+      "value": 0.06,
+      "status": "derived_in_source",
+      "ref": "ref-2509.07348",
+      "quote": "Redshift z 0.06+0.04 −0.03",
+      "err_plus": 0.04,
+      "err_minus": 0.03
+     }
+    ],
+    "viewing_geometry": [
+     {
+      "value": "edge-on viewing favored over face-on",
+      "status": "model",
+      "ref": "ref-2509.07348",
+      "quote": "favoring edge-on viewing angles"
+     }
+    ],
+    "gw_snr": [
+     {
+      "value": 42.4,
+      "status": "measured",
+      "ref": "ref-2509.07348",
+      "quote": "signal-to-noise ratio of 42.4"
+     }
+    ],
+    "shadow_diameter_uas": [
+     {
+      "value": 2.54e-08,
+      "status": "derived",
+      "formula": "2*sqrt(27)*G*M/(c^2*D_A), non-spinning hole; D_A from z in flat LCDM, H0 = 70, Omega_m = 0.3",
+      "inputs": {
+       "mass_msun": 59.2,
+       "angular_diameter_distance_pc": 239108000.0
+      }
+     }
+    ]
+   }
+  }
+ }
+}

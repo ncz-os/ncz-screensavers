@@ -7,7 +7,7 @@
  * Renders the shader headless (surfaceless EGL) with LV_OPTIONS defined and
  * random values for every option uniform, at arc times in each act. Checks:
  *   - every frame outside the quiet room has luma spread (not a flat frame);
- *   - inside the gate, the colour fields and the coda (arc 276-352 s) no
+ *   - inside the gate, the gate and the far side (arc 276-352 s) no
  *     channel exceeds 0.85 (+ 2 LSB of dither) and the mean luma is <= 0.50.
  * Exit 0 pass, 1 fail, 77 skip (no EGL/GLES device, or a software renderer:
  * a CPU rendering proves nothing about the GPU path and is never accepted).
@@ -127,7 +127,7 @@ int main(int argc, char **argv) {
     for (unsigned i = 0; i < sizeof need / sizeof need[0]; i++)
         if (glGetUniformLocation(prog, need[i]) < 0) { fprintf(stderr, "uniform %s missing\n", need[i]); return 1; }
 
-    /* arc times: silhouette, hull, interior, gate, colour fields, coda, quiet */
+    /* arc times: silhouette, hull, interior, gate, far side (two), quiet */
     static const float at[] = {20, 90, 200, 290, 320, 345, 375};
     static const int nopt[8] = {4, 3, 6, 3, 6, 3, 2, 0}; /* choices incl. auto */
     unsigned char px[W * H * 4];

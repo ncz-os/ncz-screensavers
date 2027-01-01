@@ -29,6 +29,7 @@ Tool: tools/bh_glsl_to_msl.py (commit f61110ed); missing worker tools: spirv-cro
 | vendor/xshadertoy/glsl/leviathan.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/logarithmiccircles.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/marble.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
+| vendor/xshadertoy/glsl/neongravity-0.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/neongravity-1.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/neongravity.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/neonhorizon.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
@@ -40,9 +41,12 @@ Tool: tools/bh_glsl_to_msl.py (commit f61110ed); missing worker tools: spirv-cro
 | vendor/xshadertoy/glsl/protophore.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/ridgeline.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/rigrekt.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
+| vendor/xshadertoy/glsl/selfreflect.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/skyline.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
+| vendor/xshadertoy/glsl/stardome.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/starnest.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/stratus.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
+| vendor/xshadertoy/glsl/stripeytorus.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/topologica.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/trainmandala.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |
 | vendor/xshadertoy/glsl/trizm.glsl | 1 | not checked | no 450 output | ValueError: shader must start with a #version line |

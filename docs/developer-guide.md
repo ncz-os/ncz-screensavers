@@ -157,6 +157,7 @@ writes its frames to the directory named by `NCZ_FRACTASIA_OUT`.
 | `tools/render-thumbnails.sh` | Reproduces the documentation thumbnails and contact sheets. |
 | `tools/make-contact-sheet.py` | Builds contact sheets from host-test output. |
 | `tools/xshadertoy-contact-sheet.py` | Before/after contact sheet for one xshadertoy shader. |
+| `TOOLS.md` | Local notes and habits for working in this repository. |
 
 ## Writing documentation here
 

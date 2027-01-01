@@ -27,7 +27,7 @@ typedef struct {
     float shake, sx, sy;            /* shake offset in pixels (never more than 2 px at 1080p) */
     float close_t, dance, dance_dir;/* sustained close combat turns into a slow orbit */
     unsigned frame;
-    int floor_limited;              /* last update: the ships did not fit at the 6% floor */
+    int floor_limited;              /* last update: the ships did not fit at the floor */
 } NswCam;
 
 void nsw_cam_init(NswCam *c, int fixed, float max_frac, float seed);

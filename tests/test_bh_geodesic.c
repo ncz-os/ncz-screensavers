@@ -5,7 +5,9 @@
  * no libm beyond sqrt. These tests compare it against known analytic
  * results: the circular orbits at the ISCO and at r = 10, the capture
  * threshold for E = 1, the periapsis advance of a bound orbit, and the
- * proper time and far clock of radial infall. */
+ * proper time and far clock of radial infall. The plunge tests also gate
+ * the horizon: no step may cross r = 2, and every published sample stays
+ * outside it with a finite, non-decreasing coordinate time. */
 #include "bh_geodesic.h"
 
 #include <math.h>
@@ -218,6 +220,122 @@ static void test_plunge_clocks(void)
     BH_CHECK(s.t / s.tau > 1.2);
 }
 
+/* Analytic coordinate time for radial infall with E = 1, L = 0 (fall from
+ * rest at infinity): dt/dr = -r^1.5 / (sqrt(2) (r - 2)), so
+ *   t(r) = G(r0) - G(r),
+ *   G(r) = (4/3) u^3 + 4 u + 2 ln((u - 1)/(u + 1)),  u = sqrt(r/2).
+ * G diverges logarithmically at r = 2: coordinate time is only defined
+ * outside the horizon. */
+static double radial_infall_G(double r)
+{
+    double u = sqrt(r / 2.0);
+    return (4.0 / 3.0) * u * u * u + 4.0 * u
+           + 2.0 * log((u - 1.0) / (u + 1.0));
+}
+
+/* Analytic proper time for the same fall: dr/dtau = -sqrt(2/r), so
+ * tau(r) = (2/3) (r0^1.5 - r^1.5) / sqrt(2). */
+static double radial_infall_tau(double r0, double r)
+{
+    return (2.0 / 3.0) * (r0 * sqrt(r0) - r * sqrt(r)) / sqrt(2.0);
+}
+
+/* Radial infall from just outside the cutoff: r0 = 2.01, E = 1, L = 0,
+ * inward momentum -sqrt(2/r). Samples are recorded the way the planner
+ * records them (the state, then the fate check). Every recorded sample
+ * must stay outside the horizon with a finite, non-decreasing coordinate
+ * time: a step that crosses r = 2 would flip the sign of dt/dtau in an
+ * RK4 stage and publish a time that jumps or runs backwards. */
+static void test_radial_infall_horizon_samples(void)
+{
+    const double r0 = 2.01;
+    BhGeoState s;
+    BhGeoFate f = BH_GEO_RUNNING;
+    double last_t = 0.0, last_tau = 0.0;
+    int i, n = 0;
+
+    s.tau = 0.0;
+    s.t = 0.0;
+    s.r = r0;
+    s.phi = 0.0;
+    s.pr = -sqrt(2.0 / r0);
+    for (i = 0; i < 1000; i++) {
+        BH_CHECK(isfinite(s.t) && isfinite(s.tau) && isfinite(s.r));
+        BH_CHECK(s.r > 2.0);
+        BH_CHECK(s.t >= last_t);
+        BH_CHECK(s.tau >= last_tau);
+        last_t = s.t;
+        last_tau = s.tau;
+        n++;
+        f = bh_geo_fate(&s, r0);
+        if (f != BH_GEO_RUNNING)
+            break;
+        bh_geo_step(1.0, 0.0, &s);
+    }
+    BH_CHECK(f == BH_GEO_PLUNGE);
+    BH_CHECK(n >= 2);
+    /* The plunge stops on the exterior cutoff, not inside it. */
+    BH_CHECK(s.r > 2.0 && s.r <= 2.001);
+    BH_CHECK(s.t > 0.0);
+}
+
+/* A plunge from r0 = 20 with E = 1, L = 0 compared against the analytic
+ * radial-infall t(r) at fixed exterior radii. Tolerance: 1e-3 relative on
+ * t (the worst measured error is below 5e-4, dominated by linear
+ * interpolation across one step) and 1e-4 relative on tau. The comparison
+ * stops at r = 2.2: inside that, the fixed step schedule no longer
+ * resolves the logarithmic divergence of t, so the endpoint is gated by
+ * the exterior/monotonicity checks instead. Every recorded sample must
+ * stay outside the horizon with a finite, non-decreasing t. */
+static void test_plunge_analytic_t(void)
+{
+    const double r0 = 20.0;
+    static const double targets[] = {10.0, 6.0, 4.0, 3.0, 2.5, 2.2};
+    const int nt = (int)(sizeof(targets) / sizeof(targets[0]));
+    BhGeoState s;
+    BhGeoFate f = BH_GEO_RUNNING;
+    double prev_r, prev_t, prev_tau, last_t = 0.0;
+    int ti = 0, i;
+
+    s.tau = 0.0;
+    s.t = 0.0;
+    s.r = r0;
+    s.phi = 0.0;
+    s.pr = -sqrt(2.0 / r0);
+    prev_r = s.r;
+    prev_t = s.t;
+    prev_tau = s.tau;
+    for (i = 0; i < 200000; i++) {
+        f = bh_geo_fate(&s, r0);
+        if (f != BH_GEO_RUNNING)
+            break;
+        bh_geo_step(1.0, 0.0, &s);
+        BH_CHECK(isfinite(s.t) && isfinite(s.tau) && isfinite(s.r));
+        BH_CHECK(s.r > 2.0);
+        BH_CHECK(s.t >= last_t);
+        last_t = s.t;
+        while (ti < nt && s.r <= targets[ti]) {
+            double rt = targets[ti];
+            double frac = (prev_r - rt) / (prev_r - s.r);
+            double t_num = prev_t + frac * (s.t - prev_t);
+            double tau_num = prev_tau + frac * (s.tau - prev_tau);
+            double t_an = radial_infall_G(r0) - radial_infall_G(rt);
+            double tau_an = radial_infall_tau(r0, rt);
+            BH_CHECK(fabs(t_num - t_an) <= 1e-3 * t_an);
+            BH_CHECK(fabs(tau_num - tau_an) <= 1e-4 * tau_an);
+            ti++;
+        }
+        prev_r = s.r;
+        prev_t = s.t;
+        prev_tau = s.tau;
+    }
+    BH_CHECK(f == BH_GEO_PLUNGE);
+    BH_CHECK(ti == nt);
+    BH_CHECK(s.r > 2.0 && s.r <= 2.001);
+    /* Proper time stays valid all the way to the cutoff. */
+    BH_CHECK(fabs(s.tau - radial_infall_tau(r0, s.r)) <= 1e-4 * s.tau);
+}
+
 static void test_step_size(void)
 {
     /* The step schedule is fixed and clamped, and it is the same on every
@@ -258,6 +376,44 @@ static void check_path_sane(const BhProbePath *p)
         BH_CHECK(isfinite(q->y));
         BH_CHECK(isfinite(q->tau));
         BH_CHECK(isfinite(q->t));
+    }
+}
+
+/* A planned plunging path publishes only exterior samples: every sample
+ * sits outside r = 2 with a finite, non-decreasing coordinate time, the
+ * path ends on the exterior cutoff, and the horizon marker is that
+ * terminal sample. */
+static void test_plunge_path_exterior(void)
+{
+    BhProbeLaunch l;
+    BhProbePath p;
+    double last_t = 0.0, last_tau = 0.0;
+    int i;
+
+    make_launch(&l, 0, 0, 0);
+    l.pass_rs = 1.0;
+    l.v_inf = 0.3;
+    bh_probe_plan(&l, &p);
+    check_path_sane(&p);
+    BH_CHECK(p.fate == BH_GEO_PLUNGE);
+    BH_CHECK(p.n >= 2);
+    for (i = 0; i < p.n; i++) {
+        double x = (double)p.s[i].x, y = (double)p.s[i].y;
+        double r = 2.0 * sqrt(x * x + y * y);
+        BH_CHECK(r > 2.0);
+        BH_CHECK((double)p.s[i].t >= last_t);
+        BH_CHECK((double)p.s[i].tau >= last_tau);
+        last_t = (double)p.s[i].t;
+        last_tau = (double)p.s[i].tau;
+    }
+    /* The path ends on the exterior cutoff and the horizon marker points
+     * at that terminal sample. */
+    BH_CHECK(p.idx_horizon == p.n - 1);
+    BH_CHECK(p.r_min_rs >= 1.0 && p.r_min_rs <= 1.001);
+    {
+        double x = (double)p.s[p.n - 1].x, y = (double)p.s[p.n - 1].y;
+        double rend = 2.0 * sqrt(x * x + y * y);
+        BH_CHECK(rend > 2.0 && rend <= 2.002);
     }
 }
 
@@ -457,9 +613,9 @@ static void test_from_moment_scales(void)
 /* The record is capped at BH_PROBE_MAX_SAMPLES: a long pass stays inside
  * the cap, the samples run monotonically in tau, and the path always ends
  * at the fate the integrator reached. */
-/* A plunge takes the last few steps to the horizon; the RK4 stages
- * there include one just inside r = 2. The step must still return a
- * finite state (no division by zero in dt/dtau). */
+/* A plunge takes the last few steps to the horizon; the step controller
+ * shortens the last one to land on the exterior cutoff. The step must
+ * still return a finite state (no division by zero in dt/dtau). */
 static void test_horizon_finite(void)
 {
     double L = 3.0;
@@ -595,6 +751,9 @@ int main(void)
     test_capture_threshold();
     test_precession();
     test_plunge_clocks();
+    test_radial_infall_horizon_samples();
+    test_plunge_analytic_t();
+    test_plunge_path_exterior();
     test_from_moment_scales();
     test_fates();
     test_markers_ordered();

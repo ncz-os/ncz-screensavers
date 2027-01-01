@@ -1,4 +1,4 @@
-# Black Hole screensaver: known performance issues
+# NCZ Black Hole: known performance issues
 
 Measured on an Apple M1 Max (ANGLE over Metal) in a 1920x1080 window, shaders cached, frames per second
 at four render sizes. Frame rates are approximate and will differ on other machines. A heavy scene's cost follows

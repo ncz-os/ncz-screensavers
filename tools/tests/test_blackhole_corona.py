@@ -185,6 +185,6 @@ def test_preset_row_in_catalog():
     row = next((ln for ln in TSV_PRESETS.splitlines() if ln.startswith("blackhole_gles3--corona\t")), None)
     assert row, "blackhole_gles3--corona row missing from presets.tsv"
     cols = row.split("\t")
-    assert cols[1] == "Black Hole: Corona", f"corona preset title {cols[1]!r}"
+    assert cols[1] == "NCZ Black Hole: Corona", f"corona preset title {cols[1]!r}"
     assert cols[4] == "--preset=corona", f"corona preset args {cols[4]!r}"
     assert cols[5] == "artistic", f"corona preset accuracy {cols[5]!r}"

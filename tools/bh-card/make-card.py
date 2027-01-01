@@ -23,7 +23,9 @@ FONT = HERE / "fonts" / "VT323-Regular.ttf"
 FLYBYS = {0:"auto",1:"orbit",2:"slow-orbit",3:"equatorial",4:"polar",5:"plunge",
           6:"slingshot",7:"drift",8:"random",9:"director",10:"legacy"}
 PALETTES = ["stylized","kipthorne","faithful","singularity","slingshot",
-            "whitehole","eht","psychedelic","synthwave","cygnus"]
+            "whitehole","eht","psychedelic","synthwave","cygnus",
+            "ember", "frost", "lilac", "halloween", "winter", "valentine", "stpatrick",
+            "independence", "pride", "lunarnew", "diwali", "thanksgiving", "easter", "hanukkah", "christmas"]
 AMBER, GREEN = (255,176,64), (120,255,150)
 
 def _sp(s, n):
@@ -41,6 +43,12 @@ SCENES = {
     "merger":            ("BLACK-HOLE MERGER", "stellar-mass"),
     "three-body":        ("TRIPLE BLACK-HOLE SYSTEM", "stellar-mass"),
     "tidal-disruption":  ("TIDAL DISRUPTION EVENT", "stellar-mass"),
+    "supernova-remnant": ("SUPERNOVA REMNANT", "Cassiopeia A type"),
+    "type-ia":           ("TYPE IA SUPERNOVA", "white dwarf and companion"),
+    "core-collapse":     ("CORE COLLAPSE SUPERNOVA", "massive star"),
+    "grb":               ("GAMMA-RAY BURST", "collapsar or merger"),
+    "grb-far":           ("BURST FROM AFAR", "as observers see it"),
+    "wormhole":          ("WORMHOLE", "hypothetical, never observed"),
     "galaxy-zoom":       ("SUPERMASSIVE BLACK HOLE", "supermassive, host galaxy"),
 }
 GEOMETRY = [("SHADOW", "5.20 R_s  (dia)"), ("PHOTON SPHERE", "1.50 R_s"), ("ISCO", "3.00 R_s")]
@@ -96,7 +104,7 @@ def make_card(out, *, seed, flyby, periapsis, inclination_deg, palette,
     return out
 
 if __name__ == "__main__":
-    # Real launch values (test laptop A, seed 42, --flyby=polar).
+    # Real launch values (laptop-c, seed 42, --flyby=polar).
     print(make_card("card-sample.png", seed=42, flyby=4, periapsis=5.787,
                     inclination_deg=41, palette=0, reroll_s=300, scene="single"))
     print(make_card("card-sample-binary.png", seed=0x6a1f, flyby=1, periapsis=14.2,

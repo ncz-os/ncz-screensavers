@@ -36,6 +36,14 @@ def context(egl):
     gl.close()
 
 
+def wormhole_source():
+    """The scene shader load() puts in before main() (src/bh_wormhole_glsl.h)."""
+    header = (ROOT / "src/bh_wormhole_glsl.h").read_text()
+    body = header.split("bh_wormhole_glsl[] =", 1)[1].split(";\n#endif", 1)[0]
+    body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+    return "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', body)).replace("\\n", "\n")
+
+
 def shader_variants():
     scenes = re.search(r'#define BH_SCENES "([^"]+)"',
                        (ROOT / "src/blackhole_scenes.h").read_text())[1].split(",")
@@ -50,7 +58,7 @@ def shader_variants():
         "quasar": [("INFALL_CAMERA", "AMBIENT_VOLUMES")],
     }
     for scene, name in enumerate(scenes):
-        if name == "random":
+        if name in {"random", "pulsar", "magnetar", "supernova-remnant", "type-ia", "core-collapse", "grb"}:  # all but the first are cells only
             continue
         light_modes = (0, 1) if name in {"binary", "merger", "three-body"} else (0,)
         hosts = (0, 1) if name in {"single", "quasar"} else (0,)
@@ -84,6 +92,9 @@ def test_shader_driver_compile(context, egl, scene, name, lite, thermal, streaks
     if streaks:
         defines.update(DISK_STREAKS=1, STREAK_RADIAL=1.732050808, STREAK_AZIMUTH=.577350269)
     preamble = "".join(f"#define BH_{key} {value}\n" for key, value in defines.items())
+    if name == "wormhole":
+        before, main = rest.split("\nvoid main(){", 1)
+        rest = f"{before}\n{wormhole_source()}void main(){{{main}"
     stage = egl.GL_VERTEX_SHADER if "INFALL_SPRITE" in path else egl.GL_FRAGMENT_SHADER
     shader = context.compile(f"{first}\n{preamble}{rest}", stage, f"{name}: {defines}")
     context.delete_shader(shader)

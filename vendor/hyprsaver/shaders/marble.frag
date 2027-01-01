@@ -19,8 +19,11 @@ uniform vec2  u_mouse;
 uniform int   u_frame;
 
 // ---------------------------------------------------------------------------
-// Compact 2-D simplex noise (Stefan Gustavson / Ian McEwan algorithm)
-// ~40 LOC, returns value in [-1, 1]
+// Compact 2-D simplex noise, returns value in [-1, 1].
+// From webgl-noise (https://github.com/ashima/webgl-noise), MIT License:
+//   Copyright (C) 2011 by Ashima Arts (Simplex noise)
+//   Copyright (C) 2011-2016 by Stefan Gustavson (Classic noise and others)
+// Full notice: NOTICES.md section 3.6.
 // ---------------------------------------------------------------------------
 vec2  mod289v2(vec2  x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec3  mod289v3(vec3  x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }

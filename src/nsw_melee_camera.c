@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* nsw_melee_camera.c - frames the Melee fight like a camera maintainer would.
+/* nsw_melee_camera.c - frames the Melee fight like a camera operator would.
  *
  * Each frame the camera fits a box around what matters, in its own rotated
  * frame: every ship still in the fight, where each is heading in the next
@@ -39,7 +39,7 @@ static float hull_len(const NswShip *s) { return 2.f * NSW_RACE[s->race].scale; 
 void nsw_cam_init(NswCam *c, int fixed, float max_frac, float seed) {
     memset(c, 0, sizeof *c);
     c->fixed = fixed;
-    c->max_frac = clampf(max_frac, 0.1f, 0.4f);
+    c->max_frac = clampf(max_frac, 0.1f, 0.5f);
     c->seed = seed;
     c->dance_dir = 1.f;
 }
@@ -120,7 +120,7 @@ void nsw_cam_update(NswCam *c, const NswWorld *w, int W, int H, float dt) {
     if (n > 0) { mx = 0.5f * (mx + sx / n); my = 0.5f * (my + sy / n); }
     float hx = fmaxf(fmaxf(b.x1 - mx, mx - b.x0), 0.05f), hy = fmaxf(fmaxf(b.y1 - my, my - b.y0), 0.05f);
     float tx = b.cr * mx + b.sr * my, ty = -b.sr * mx + b.cr * my;
-    float zfit = fminf(0.5f * W / (hx * 1.15f), 0.5f * H / (hy * 1.15f));
+    float zfit = fminf(0.5f * W / (hx * 1.08f), 0.5f * H / (hy * 1.08f));
     float zfloor = NSW_CAM_MIN_FRAC * H / smin, zceil = c->max_frac * H / smax;
     if (zceil < zfloor) zceil = zfloor;
     float tz = fminf(zfit, zceil);

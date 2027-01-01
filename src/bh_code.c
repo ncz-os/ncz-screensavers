@@ -37,7 +37,10 @@
 #include "blackhole_flight_plans.h"
 #pragma GCC diagnostic pop
 
-_Static_assert(BH_SC_COUNT <= 16, "scene field holds 16 scenes");
+_Static_assert(BH_SC_COUNT <= 32, "scene field holds 32 scenes");
+_Static_assert(BH_CODE_NARROW_SCENES == BH_SC_QUASAR + 1,
+               "format 0 carries the scenes released with it");
+_Static_assert(BH_CODE_GENERATOR < 16, "format 1 has four generator bits");
 _Static_assert(BH_PALETTE_COUNT <= 63, "palette field holds 64 palettes");
 _Static_assert(BH_FLIGHT_PLAN_COUNT <= 64, "tour field holds 64 tours");
 
@@ -220,10 +223,11 @@ int bh_code_encode(const BhPlace *p, const BhMoment *m, char *out, size_t cap)
 {
     BhBitWriter w;
     int moment = m && m->mode != BH_MOMENT_NONE;
+    int wide;
 
     if (!p || !out)
         return -1;
-    if (p->seed >= (1u << 24) || p->scene >= 16 || p->palette >= 64 ||
+    if (p->seed >= (1u << 24) || p->scene >= BH_SC_COUNT || p->palette >= 64 ||
         p->spin_step >= 8 || p->labels > 1)
         return -1;
     /* Palette 63 is the "automatic" placeholder; the encoder always writes
@@ -234,10 +238,11 @@ int bh_code_encode(const BhPlace *p, const BhMoment *m, char *out, size_t cap)
     w.n = 0;
     w.nbits = 0;
     w.acc = 0;
-    bh_bits_write(&w, BH_CODE_FORMAT, 2);
-    bh_bits_write(&w, BH_CODE_GENERATOR, 5);
+    wide = p->scene >= BH_CODE_NARROW_SCENES;
+    bh_bits_write(&w, wide ? BH_CODE_FORMAT_WIDE : BH_CODE_FORMAT, 2);
+    bh_bits_write(&w, BH_CODE_GENERATOR, wide ? 4 : 5);
     bh_bits_write(&w, p->seed, 24);
-    bh_bits_write(&w, p->scene, 4);
+    bh_bits_write(&w, p->scene, wide ? 5 : 4);
     bh_bits_write(&w, p->palette, 6);
     bh_bits_write(&w, p->spin_step, 3);
     bh_bits_write(&w, p->labels, 1);
@@ -303,12 +308,17 @@ BhCodeStatus bh_code_decode(const char *text, BhPlace *p, BhMoment *m)
     r.pos = 0;
 
     format = bh_bits_read(&r, 2);
-    generator = bh_bits_read(&r, 5);
-    if (format != BH_CODE_FORMAT || generator != BH_CODE_GENERATOR)
+    if (format != BH_CODE_FORMAT && format != BH_CODE_FORMAT_WIDE)
+        return BH_CODE_NEWER;
+    generator = bh_bits_read(&r, format == BH_CODE_FORMAT_WIDE ? 4 : 5);
+    if (generator != BH_CODE_GENERATOR)
         return BH_CODE_NEWER;
 
     seed = bh_bits_read(&r, 24);
-    scene = bh_bits_read(&r, 4);
+    scene = bh_bits_read(&r, format == BH_CODE_FORMAT_WIDE ? 5 : 4);
+    /* A scene this version does not have came from a newer one. */
+    if (scene >= (format == BH_CODE_FORMAT_WIDE ? (uint32_t)BH_SC_COUNT : BH_CODE_NARROW_SCENES))
+        return BH_CODE_NEWER;
     palette = bh_bits_read(&r, 6);
     spin = bh_bits_read(&r, 3);
     labels = bh_bits_read(&r, 1);

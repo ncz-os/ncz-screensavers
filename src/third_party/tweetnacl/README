@@ -1,0 +1,2 @@
+TweetNaCl 20140427, unmodified, from https://tweetnacl.cr.yp.to/ (public domain).
+Used to check the Ed25519 signature of the Windows update manifest.

@@ -104,6 +104,32 @@ namespace GearTest {
         return b.origin.y;
     }
 
+    // Every slider and number box under root leaves the wheel to the page.
+    int wheel_checked = 0;
+    int spins_checked = 0;
+    void check_wheel (Gtk.Widget root, string what) {
+        foreach (var w in walk (root)) {
+            if (!(w is Gtk.Scale) && !(w is Gtk.SpinButton))
+                continue;
+            var controllers = w.observe_controllers ();
+            int before = wheel_checked;
+            for (uint i = 0; i < controllers.get_n_items (); i++) {
+                var scroll = controllers.get_item (i) as Gtk.EventControllerScroll;
+                if (scroll == null)
+                    continue;
+                wheel_checked++;
+                if (scroll.propagation_phase != Gtk.PropagationPhase.NONE)
+                    fail ("%s: a %s still takes the wheel".printf (what, w.get_type ().name ()));
+            }
+            /* Both widgets keep their wheel handler on themselves; finding none
+             * would mean this check proves nothing. */
+            if (wheel_checked == before)
+                fail ("%s: no wheel handler found on a %s".printf (what, w.get_type ().name ()));
+            if (w is Gtk.SpinButton)
+                spins_checked++;
+        }
+    }
+
     void pump (uint ms) {
         var loop = new MainLoop ();
         Timeout.add (ms, () => { loop.quit (); return false; });
@@ -328,6 +354,7 @@ int main (string[] args) {
             GearTest.fail ("%s: %d option panels open".printf (h.id, GearTest.mapped_panels (settings)));
         if (!GearTest.has_content (box.panel))
             GearTest.fail ("%s: options panel has no option rows".printf (h.id));
+        GearTest.check_wheel (settings, h.id);
         double bh;
         double y1 = GearTest.y_in (ar, scroll, out rh);
         double by = GearTest.y_in (box, scroll, out bh);
@@ -351,6 +378,15 @@ int main (string[] args) {
                 GearTest.fail ("%s: previous options stayed open".printf (h.id));
         }
         last_gear = gear;
+    }
+
+    if (!narrow_only) {
+        GearTest.checks++;
+        if (GearTest.wheel_checked == 0)
+            GearTest.fail ("no slider or number box was found to check the wheel on");
+        else
+            stdout.printf ("PASS wheel: %d scroll controllers are off, %d on number boxes\n",
+                           GearTest.wheel_checked, GearTest.spins_checked);
     }
 
     // A second click on the same gear collapses it.

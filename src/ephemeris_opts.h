@@ -31,6 +31,8 @@ static const ncz_opt_def EPH_OPTS[] = {
   "Iron oxide", "Dramatic: share of the hands that work in iron oxide rather than charcoal.", "Look"},
  {"past", NCZ_OPT_FLOAT, "0.35", 0, 0.6, "", "", NULL,
   "Apparent past", "Dramatic: how dark the marks already on the plate at the start may be (0 = a clean plate).", "Look"},
+ {"palette", NCZ_OPT_ENUM, "pigments", 0, 0, "pigments,charcoal", "", NULL,
+  "Palette", "pigments: matte earth and mineral colors, each hand with one; the newest mark lies opaquely over the older ones, and crowded ground refuses more work. charcoal: the first palette, charcoal and iron oxide only.", "Look"},
  {"tone", NCZ_OPT_FLOAT, "0.5", 0.25, 0.85, "", "", NULL,
   "Paper tone", "Lightness of the limestone ground. Lower is easier on the eyes in a dark room. The dramatic composition uses 0.70 unless this is set.", "Look"},
  {"workers", NCZ_OPT_INT, "32", 8, EPH_MAX_WORKERS, "", "", NULL,

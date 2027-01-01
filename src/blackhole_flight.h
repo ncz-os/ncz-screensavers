@@ -12,6 +12,7 @@
 #define BHF_ACCEL .012
 #define BHF_ROLL_RATE .015
 #define BHF_FOV_RATE .5
+#define BH_FLIGHT_SHOT_FLYBY 6
 static const char *const bhf_shots[]={"dread","edge","wall","look-up","plunge","reveal","flyby"};
 typedef struct {
     uint32_t seed; long tick, chapter; int shot, pin, plan_pin, plan;

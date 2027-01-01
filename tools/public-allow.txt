@@ -6,3 +6,4 @@ internal_host data/blackhole-sky-objects.tsv  # constellation name in the sky ca
 internal_host docs/research/sky-objects/star-clusters.md  # constellation name in the sky catalog notes
 binary_file docs/hyprsaver-shots/*  # reviewed renders: shader output only, no desktop or text
 binary_file tests/golden/*.png  # reference renders used by the golden image test
+personal_path docs/CLASSICS-SHADER-PORT.md  # public maintainer address in the copyright lines

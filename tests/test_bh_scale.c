@@ -53,21 +53,22 @@ int main(void) {
     {
         char l[BH_SCALE_LABEL_LINES][BH_SCALE_LABEL_CHARS + 1];
         int n = bh_scale_label(bh_scale_ref(6.6e10), 6.6e10, 1, 0, 0., l);
-        ok(n == 4 && !strcmp(l[0], "NEPTUNE'S ORBIT TO SCALE") && !strcmp(l[1], "9.0B km / 5.6B mi across") && !strcmp(l[2], "43 fit across the horizon"), "TON 618 label");
-        ok(n == 4 && !strcmp(l[3], "shadow is 2.6x the horizon"), "the label says the dark disk is the wider shadow");
+        ok(n == 6 && !strcmp(l[0], "NEPTUNE'S ORBIT TO SCALE") && !strcmp(l[1], "9.0 billion km") && !strcmp(l[2], "5.6 billion mi") && !strcmp(l[3], "43 fit across the horizon"), "TON 618 label");
+        ok(n == 6 && !strcmp(l[4], "shadow is 2.6x the horizon"), "the label says the dark disk is the wider shadow");
+        ok(n == 6 && !strcmp(l[5], "ring size is not lensed"), "the label says the ring is not a lensed image");
         n = bh_scale_label(bh_scale_ref(4.297e6), 4.297e6, 1, 0, 2.41, l);
-        ok(n == 4 && !strcmp(l[2], "18 fit across the horizon") && !strcmp(l[3], "shadow is 2.4x the horizon"), "a Kerr shadow is named at its own width");
+        ok(n == 6 && !strcmp(l[3], "18 fit across the horizon") && !strcmp(l[4], "shadow is 2.4x the horizon"), "a Kerr shadow is named at its own width");
         n = bh_scale_label(bh_scale_ref(2e6), 2e6, 2, 0, 0., l);
-        ok(n == 5 && !strcmp(l[3], "of the heavier black hole") && !strcmp(l[4], "shadow is 2.6x the horizon"), "two unequal holes");
+        ok(n == 7 && !strcmp(l[4], "of the heavier black hole") && !strcmp(l[5], "shadow is 2.6x the horizon"), "two unequal holes");
         n = bh_scale_label(bh_scale_ref(2e6), 2e6, 3, 1, 0., l);
-        ok(n == 5 && !strcmp(l[3], "of the marked black hole"), "equal holes");
+        ok(n == 7 && !strcmp(l[4], "of the marked black hole"), "equal holes");
         /* No count rounds up into a line that is too long. */
         for (double m = 3.; m < 1e11; m *= 1.003) {
             const BhScaleRef *r = bh_scale_ref(m);
             n = bh_scale_label(r, m, 2, 0, 0., l);
             for (int i = 0; i < n; i++) ok(strlen(l[i]) <= BH_SCALE_LABEL_CHARS && l[i][0], "label line fits");
             double fit; int used = 0;
-            ok(sscanf(l[2], "%lf fit across the horizon%n", &fit, &used) == 1 && !l[2][used] &&
+            ok(sscanf(l[n-4], "%lf fit across the horizon%n", &fit, &used) == 1 && !l[n-4][used] &&
                fabs(fit - bh_scale_count(r, m)) <= (fit >= 10. ? .5 : .05) + 1e-9, "printed count is the count");
         }
     }
@@ -79,10 +80,10 @@ int main(void) {
                 static int decimals;
                 if (*p >= '0' && *p <= '9') { v[k] = v[k] * 10. + (*p - '0'); if (decimals) decimals *= 10; }
                 else if (*p == '.') decimals = 1;
-                else if (*p == 'M') v[k] *= 1e6;
-                else if (*p == 'B') v[k] *= 1e9;
                 if (p[1] == ' ' || !p[1]) { if (decimals) v[k] /= decimals; decimals = 0; }
             }
+            if (!strncmp(p, " million", 8)) { v[k] *= 1e6; p += 8; }
+            if (!strncmp(p, " billion", 8)) { v[k] *= 1e9; p += 8; }
             if (!k) { ok(!strncmp(p, " km / ", 6), "kilometers, then miles"); p += 6; }
             else ok(!strncmp(p, " mi", 3), "miles");
         }

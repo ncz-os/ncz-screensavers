@@ -2,7 +2,7 @@
 """The `eht-look` toggle must be a real, persisted on/off control in every UI.
 
 Black Hole's telescope blur is off by default for Sagittarius A* and M87*
-(project decision) and is a user-facing boolean. The three
+(operator decision, 2026-12-03) and is a user-facing boolean. The three
 settings UIs are all data-driven off the one option document, so this test
 pins the whole chain:
 
@@ -16,9 +16,11 @@ pins the whole chain:
   3. the Linux pane renders every basic bool as a SwitchRow (a checkbox-free
      on/off switch in the Settings page) and lists `eht-look` in its Look
      section instead of burying it in Advanced;
-  4. the settings app (ports/settings/settings_main.cpp) draws any
-     `bool` row as an ImGui Checkbox and shows `eht-look` under Color;
-  5. a persistence round trip: a stored value is exported as the engine
+  4. the Windows settings app (ports/settings/settings_main.cpp) draws any
+     `bool` row as a switch and shows `eht-look` on the Style tab;
+  5. the macOS .saver launches the bundled engine, which reads the same
+     option table and saved config, so the toggle persists there too;
+  6. a persistence round trip: a stored value is exported as the engine
      environment variable (what the saver reads at start), and the launcher's
      `set` command stores and re-reads it.
 """
@@ -41,7 +43,8 @@ OPTIONS_DIR = ROOT / "assets" / "screensaver-chooser" / "options"
 PRESETS_TSV = ROOT / "assets" / "screensaver-chooser" / "presets.tsv"
 LINUX_PANE = (ROOT / "plugin/screensaver/screensaver.vala").read_text()
 VALA_BACKEND = (ROOT / "plugin/screensaver/ncz_backend.vala").read_text()
-SETTINGS_APP = (ROOT / "ports/settings/settings_main.cpp").read_text()
+WINDOWS_SETTINGS = (ROOT / "ports/settings/settings_main.cpp").read_text()
+MAC_SAVER = (ROOT / "ports/macos/saver/NCZBlackHoleSaverView.m").read_text()
 
 DESCRIPTION = (
     "Blur the image the way the Event Horizon Telescope saw it. Applies to "
@@ -71,6 +74,11 @@ def launcher():
     ):
         mod.load_settings = lambda: (json.loads(json.dumps(mod.DEFAULTS)), False)
         yield mod
+        # These are process-wide lru_caches attached to this module; clear them
+        # on teardown so later tests that load the launcher fresh see clean state.
+        mod.gpu_topology.cache_clear()
+        mod.list_gpus.cache_clear()
+        mod.switcheroo_envs.cache_clear()
 
 
 @pytest.fixture(scope="module")
@@ -86,18 +94,18 @@ def test_engine_row_is_an_off_by_default_bool():
         r'\{"eht-look",\s*NCZ_OPT_BOOL,\s*"false",\s*0,\s*0,\s*"",\s*"",\s*NULL,'
         r'\s*"Telescope blur",\s*"'
         + re.escape(DESCRIPTION)
-        + r'",\s*"Look"\}',
+        + r'",\s*"Style"\}',
         HEADER,
     )
-    assert match, "eht-look is not an off-by-default Look boolean in BH_OPTS"
+    assert match, "eht-look is not an off-by-default Style boolean in BH_OPTS"
 
 
 def test_tsv_row_matches_the_engine():
-    row = next(l.split("\t") for l in TSV.splitlines() if l.startswith("eht-look\t"))
+    row = next(line.split("\t") for line in TSV.splitlines() if line.startswith("eht-look\t"))
     assert row[1:6] == ["bool", "false", "", "", ""]
     assert row[6] == "Telescope blur"
     assert row[7] == DESCRIPTION
-    assert row[8] == "Look"
+    assert row[8] == "Style"
     assert row[9] == "NCZ_BLACKHOLE_EHT_LOOK"
 
 
@@ -113,11 +121,11 @@ def test_options_document_lists_the_toggle_as_a_basic_bool(document):
     assert row["value"] == "false", "the shipped default is off"
     assert row["label"] == "Telescope blur"
     assert row["description"] == DESCRIPTION
-    assert row["group"] == "Look"
+    assert row["group"] == "Style"
     # It must be offered in the Look group rather than buried under Advanced;
     # the GTK pane renders it as its own row in the Look section, and
     # SHOWN_FIRST keeps the Advanced list from drawing a duplicate.
-    assert row["group"] == "Look"
+    assert row["group"] == "Style"
 
 
 # -- 3. the Linux chooser / Singularity settings pane -----------------------
@@ -156,25 +164,42 @@ def test_vala_backend_keeps_bools_for_the_pane():
     assert 'if (name == "" ||' in VALA_BACKEND
 
 
-# -- 4. the settings app -------------------------------------------
+# -- 4. the Windows settings app -------------------------------------------
 
 
-def test_settings_app_draws_bools_as_checkboxes():
-    assert 'if (o.type == "bool") {' in SETTINGS_APP
-    assert "ImGui::Checkbox(label.c_str(), &b)" in SETTINGS_APP
+def test_windows_settings_draws_bools_as_switches():
+    assert 'if (o.type == "bool") {' in WINDOWS_SETTINGS
+    assert "toggle(label.c_str(), &b)" in WINDOWS_SETTINGS
 
 
-def test_settings_app_lists_the_toggle_in_colour():
-    lookup = 'find_opt("eht-look")'
-    assert lookup in SETTINGS_APP, "settings app never looks up eht-look"
-    section = SETTINGS_APP[
-        SETTINGS_APP.index('ImGui::SeparatorText("Color");') :
-    ]
-    section = section[: section.index('ImGui::SeparatorText("On-screen text");')]
-    assert lookup in section, "the Color section does not render the eht-look toggle"
+def test_windows_settings_lists_the_toggle_on_its_group_tab():
+    # One tab for each option group, built from the option table, so eht-look
+    # is on the Style tab; only the Advanced names and Monitors rows move.
+    assert '"Scene", "Camera", "Style"' in WINDOWS_SETTINGS
+    start = WINDOWS_SETTINGS.index("static bool advanced_option(")
+    end = WINDOWS_SETTINGS.index("static std::vector<std::string> tab_list()")
+    assert '"eht-look"' not in WINDOWS_SETTINGS[start:end]
 
 
-# -- 5. the persistence round trip -----------------------------------------------
+# -- 5. the macOS saver path -----------------------------------------------
+
+
+def test_macos_saver_launches_the_engine_that_reads_the_toggle():
+    # The .saver starts the bundled engine as a child process; the engine reads
+    # the option table (hence eht-look and the saved config) itself, so the
+    # toggle persists without a separate Mac checkbox.
+    assert "NCZ-BlackHole" in MAC_SAVER
+    assert "launchAndReturnError" in MAC_SAVER
+    # And the engine really honours it.
+    engine = (ROOT / "src/gles3_blackhole.c").read_text()
+    assert 'ncz_opts_get_bool(&g_o,"eht-look")' in engine
+    assert (
+        'bh_beam_effective(ncz_opts_get_float(&g_o,"eht-beam"),ncz_opts_get_bool(&g_o,"eht-look"))'
+        in engine
+    )
+
+
+# -- 6. persistence round trip ---------------------------------------------
 
 
 def _tsv_text():
@@ -203,29 +228,14 @@ def test_stored_value_reaches_the_saver_environment(launcher):
         import shutil
 
         shutil.rmtree(opts, ignore_errors=True)
+        launcher.gpu_topology.cache_clear()
+        launcher.list_gpus.cache_clear()
+        launcher.switcheroo_envs.cache_clear()
 
 
 def test_set_option_persists_the_toggle():
     """`ncz-screensaver set-option blackhole_gles3 eht-look true` stores and
     validates the value against the shipped schema, then reads it back."""
-    write_calls = []
-    for stored, expected in (("true", "true"), ("false", "false")):
-        launcher = load_launcher()
-        launcher.load_settings = lambda: ({"hack-options": {}}, True)
-        launcher.load_catalog = lambda: [{"id": "blackhole_gles3"}]
-        launcher.cmd_set = lambda key, value: write_calls.append((key, value)) or 0
-        args = type(
-            "A", (), {"hack": "blackhole_gles3", "name": "eht-look", "value": stored}
-        )()
-        launcher.cmd_set_option(args)
-        assert write_calls[-1] == (
-            "hack-options",
-            {"blackhole_gles3": {"eht-look": expected}},
-        )
-
-    # The store is read back through the same document the UIs parse.
-    launcher = load_launcher()
-    settings = {"hack-options": {"blackhole_gles3": {"eht-look": "true"}}}
     with mock.patch.dict(
         os.environ,
         {
@@ -233,18 +243,46 @@ def test_set_option_persists_the_toggle():
             "NCZ_SCREENSAVER_PRESETS": str(PRESETS_TSV),
         },
     ):
-        doc = launcher.options_document("blackhole_gles3", settings)
-    values = {o["name"]: o["value"] for o in doc["options"]}
-    assert values["eht-look"] == "true", (
-        "a stored toggle is not handed back to the UI as on"
-    )
+        write_calls = []
+        for stored, expected in (("true", "true"), ("false", "false")):
+            launcher = load_launcher()
+            launcher.load_settings = lambda: ({"hack-options": {}}, True)
+            launcher.load_catalog = lambda: [{"id": "blackhole_gles3"}]
+            launcher.cmd_set = lambda key, value: write_calls.append((key, value)) or 0
+            args = type(
+                "A", (), {"hack": "blackhole_gles3", "name": "eht-look", "value": stored}
+            )()
+            launcher.cmd_set_option(args)
+            assert write_calls[-1] == (
+                "hack-options",
+                {"blackhole_gles3": {"eht-look": expected}},
+            )
+            # cmd_set_option touches the lru_caches; clear them between iterations.
+            launcher.gpu_topology.cache_clear()
+            launcher.list_gpus.cache_clear()
+            launcher.switcheroo_envs.cache_clear()
 
-    # And an invalid bool never reaches the store.
-    launcher = load_launcher()
-    launcher.load_settings = lambda: ({"hack-options": {}}, True)
-    launcher.cmd_set = lambda key, value: pytest.fail("invalid value was stored")
-    args = type(
-        "A", (), {"hack": "blackhole_gles3", "name": "eht-look", "value": "maybe"}
-    )()
-    with pytest.raises(SystemExit):
-        launcher.cmd_set_option(args)
+        # The store is read back through the same document the UIs parse.
+        launcher = load_launcher()
+        settings = {"hack-options": {"blackhole_gles3": {"eht-look": "true"}}}
+        doc = launcher.options_document("blackhole_gles3", settings)
+        values = {o["name"]: o["value"] for o in doc["options"]}
+        assert values["eht-look"] == "true", (
+            "a stored toggle is not handed back to the UI as on"
+        )
+        launcher.gpu_topology.cache_clear()
+        launcher.list_gpus.cache_clear()
+        launcher.switcheroo_envs.cache_clear()
+
+        # And an invalid bool never reaches the store.
+        launcher = load_launcher()
+        launcher.load_settings = lambda: ({"hack-options": {}}, True)
+        launcher.cmd_set = lambda key, value: pytest.fail("invalid value was stored")
+        args = type(
+            "A", (), {"hack": "blackhole_gles3", "name": "eht-look", "value": "maybe"}
+        )()
+        with pytest.raises(SystemExit):
+            launcher.cmd_set_option(args)
+        launcher.gpu_topology.cache_clear()
+        launcher.list_gpus.cache_clear()
+        launcher.switcheroo_envs.cache_clear()

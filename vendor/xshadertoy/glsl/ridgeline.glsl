@@ -13,12 +13,12 @@
 // "inigo quilez heightmap landscape" pattern (iq's 2008
 // "elevation" article — published mathematics, not code).
 //
-// Original work, MIT. No vendor shadertoy reference used;
+// Original work, Apache-2.0. No vendor shadertoy reference used;
 // iq's writings inform the technique, the implementation
 // here is independent.
 //
 // iGPU fix (2026-09-26 cut): the floor tier (Intel UHD on
-// test laptop B) measured 0.4 fps with the original 96-step march
+// laptop-b) measured 0.4 fps with the original 96-step march
 // over a 5-octave billowy fbm + 5-octave ridge + 2D domain
 // warp. Per-step terrain() was costing 2 fbm calls (10 octaves
 // of noise) + 2 more for the warp (10 more octaves = 20

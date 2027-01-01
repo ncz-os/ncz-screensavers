@@ -324,10 +324,12 @@ static void next_battle(NswWorld *w) {
         if (w->cfg.race_mask >> r & 1u) allowed[na++] = r;
     float u = urand(&w->rng);
     int kind = w->cfg.matchups == NSW_MATCH_DUEL ? 0 : w->cfg.matchups == NSW_MATCH_TEAMS ? 1 :
-               w->cfg.matchups == NSW_MATCH_FFA ? 2 : u < 0.68f ? 0 : u < 0.86f ? 1 : 2;
+               w->cfg.matchups == NSW_MATCH_FFA ? 2 : u < 0.15f ? 0 : u < 0.75f ? 1 : 2;
     if (kind == 2 && na < 3) kind = 0;
-    n = kind == 0 ? 2 : kind == 1 ? 4 : 3;
-    int pick = kind == 1 ? 2 : n;   /* a 2 v 2 is two races, a pair of each */
+    /* Teams are 2 v 2 or 3 v 3; a free-for-all has as many races as are
+     * allowed, up to four. */
+    n = kind == 0 ? 2 : kind == 1 ? (urand(&w->rng) < 0.5f ? 4 : 6) : (na < 4 ? na : 4);
+    int pick = kind == 1 ? 2 : n;   /* a team battle is two races, a fleet of each */
     for (int tries = 0; tries < 50; tries++) {
         int used = 0;
         for (int i = 0; i < pick; i++) {
@@ -336,7 +338,7 @@ static void next_battle(NswWorld *w) {
             used |= 1 << r;
             races[i] = r;
         }
-        if (kind == 1) { races[2] = races[0]; races[3] = races[1]; }
+        if (kind == 1) for (int i = 2; i < n; i++) races[i] = races[i % 2];
         if (!same_races(w->prev_races, w->nprev_races, races, n)) break;
     }
     for (int i = 0; i < n; i++) teams[i] = kind == 1 ? i % 2 : i;

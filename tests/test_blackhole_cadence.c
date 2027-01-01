@@ -115,7 +115,7 @@ static void mini_rebase(MiniCtrl* c) {
 int main(void) {
     /* ---- The actual predicate: capped 30 / warm 15 / capped 60 / standalone.
      * These are the cases the diagnostic proof pinned (CADENCE-SOURCE-PROOF.json
-     * examples) and the maintainer logs observed. */
+     * examples) and the operator logs observed. */
     {
         int miss = 2, near = 2;
         ncz_feed_adapt_classify(33.333333, 16.67, 33333333L, &miss, &near);

@@ -78,7 +78,8 @@ void bhs_draw(const bhs_info *in, double el, int w, int h)
     int sec = (int)el;
     /* The Mac App Store edition (sandboxed) is an app, not a system screen saver. */
     int store = getenv("APP_SANDBOX_CONTAINER_ID") != NULL;
-    add(it, &n, store ? "NCZ BLACK HOLE" : "NCZ-OS BLACK HOLE SCREENSAVER", 2, 0, 0);
+    /* One title on every platform and edition, by product decision. */
+    add(it, &n, "NCZ BLACK HOLE SCENE COMPILER", 2, 0, 0);
     if (in->phase == 1) {
         add(it, &n, "OPTIMIZING THE RAY TRACER FOR THIS SCENE", 1, 1, 0);
         add(it, &n, "THE ENGINE WATCHES A FEW FRAMES, THEN BUILDS A SHADER WITH THIS SCENE'S FIXED", 1, 1, 0);

@@ -15,7 +15,8 @@ vec3 fragToLocalXYZ(vec2 fragXY){
   float iy = floor(px.y / u_grid_n);
   vec2 local = (px - vec2(ix, iy) * u_grid_n) / u_grid_n;
   float zi = iy * u_atlas_slices + ix;
-  return vec3(clamp(local, 0.0, 1.0), zi);
+  return vec3(clamp(local, 0.0, 1.0),
+              zi / (u_atlas_slices * u_atlas_slices - 1.0));
 }
 vec4 sampleAtlas(sampler2D tex, vec3 p){
   float zf = clamp(p.z, 0.0, 1.0) * (u_atlas_slices * u_atlas_slices - 1.0);
@@ -126,6 +127,7 @@ uniform vec2  u_atlas_size;
 uniform float u_atlas_slices;
 uniform float u_grid_n;
 uniform float u_buoy_alpha;
+uniform float u_dt;
 uniform float u_seed;
 uniform float u_time;
 $HELPERS
@@ -142,10 +144,10 @@ void main(){
   float T = sampleAtlas(u_field, p).r;
   float jx = (hash12(p * 23.7) - 0.5) * 0.15;
   float jz = (hash12(p * 31.1 + 5.0) - 0.5) * 0.15;
-  v.x += T * jx * u_buoy_alpha;
-  v.y += T * u_buoy_alpha;
-  v.z += T * jz * u_buoy_alpha;
-  v *= 0.995;
+  v.x += T * jx * u_buoy_alpha * u_dt;
+  v.y += T * u_buoy_alpha * u_dt;
+  v.z += T * jz * u_buoy_alpha * u_dt;
+  v = clamp(v * 0.995, -0.4, 0.4);
   fragColor = vec4(v, 1.0);
 }
 EOF
@@ -279,7 +281,7 @@ void main(){
   float lap = (pL + pR + pD + pU + pF + pB - 6.0 * pC);
 
   float mu = pC * pC * pC - pC - u_surface_tension * lap;
-  float phi_new = pC + u_dt * 8.0 * mu;
+  float phi_new = pC - u_dt * 8.0 * mu;
   phi_new = clamp(phi_new, -1.5, 1.5);
   fragColor = vec4(phi_new, 0.0, 0.0, 1.0);
 }
@@ -316,7 +318,8 @@ vec3 fragToLocalXYZ(vec2 fragXY){
   float iy = floor(px.y / u_grid_n);
   vec2 local = (px - vec2(ix, iy) * u_grid_n) / u_grid_n;
   float zi = iy * u_atlas_slices + ix;
-  return vec3(clamp(local, 0.0, 1.0), zi);
+  return vec3(clamp(local, 0.0, 1.0),
+              zi / (u_atlas_slices * u_atlas_slices - 1.0));
 }
 
 vec3 hsv2rgb(vec3 c){

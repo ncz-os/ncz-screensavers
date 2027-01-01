@@ -163,7 +163,7 @@ COLOR_LABEL = {
     "whitehole": "White hole",
     "eht": "Event Horizon Telescope (orange ring)",
     "psychedelic": "Psychedelic (flowing rainbow)",
-    "synthwave": "Synthwave (magenta and pink)",
+    "synthwave": "Synthwave (cyan, magenta and sunset gold)",
     "cygnus": "Cygnus (magenta and cyan)",
 }
 # UI bounds in minutes.
@@ -396,7 +396,7 @@ def short_renderer(name: str) -> str:
 def class_summary(status: dict | None, gpus: list[dict] | None) -> str:
     """Text for the 'Graphics chips' row from status/gpus JSON.
 
-    Per-GPU verdict: the panel GPU is
+    Per-GPU verdict (UX requirement, operator 2026-09-30): the panel GPU is
     GPU0 and any offload candidates are GPU1..N. The plain class name from
     the cache (`status.gpu_class`) is only used as a fallback when the
     launcher did not include the per-GPU verdict (older builds).
@@ -472,6 +472,35 @@ def load_overlay() -> dict[str, dict]:
     if not isinstance(rows, list):
         return {}
     return {r["id"]: r for r in rows if isinstance(r, dict) and "id" in r}
+
+
+def black_hole_ray_status(cache: str | None = None) -> str:
+    """Whether Black Hole's ray marcher has been built here, from its program cache."""
+    if cache is None:
+        base = os.environ.get("XDG_CACHE_HOME", "")
+        if not base.startswith("/"):
+            base = os.path.expanduser("~/.cache")
+        cache = os.path.join(base, "ncz-os", "blackhole")
+    try:
+        names = os.listdir(cache)
+    except OSError:
+        names = []
+    gave_up = set()  # programs with all 3 attempts used; fewer are retried
+    for n in names:
+        if n.endswith(".tries"):
+            try:
+                with open(os.path.join(cache, n), encoding="ascii") as f:
+                    if int(f.read().split()[0]) >= 3:
+                        gave_up.add(n[: -len(".tries")])
+            except (OSError, ValueError, IndexError):
+                pass
+    if any(n.endswith(".job") and n[: -len(".job")] not in gave_up for n in names):
+        return "Ray march: preparing\u2026"
+    if any(n.startswith("prog-") and n.endswith(".bin") for n in names):
+        return "Ray march: Ready"
+    if gave_up:
+        return "Ray march: could not be prepared on this computer. The voxel engine is used."
+    return "Ray march: not prepared yet. The voxel engine is used until it is."
 
 
 def compute_groups(
@@ -567,6 +596,14 @@ def flag_warning(row: dict) -> str:
     return f"This screensaver may stutter on this graphics chip{note}. Run it anyway?"
 
 
+def wormhole_ready() -> bool:
+    """The saver marks this once it has built the wormhole's ray tracer."""
+    base = os.environ.get("XDG_CACHE_HOME", "")
+    if not base.startswith("/"):
+        base = os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.exists(os.path.join(base, "ncz-os", "blackhole", "wormhole.ready"))
+
+
 def load_option_schema(hack_id: str) -> list[dict]:
     """Rows of options/<hack>.tsv (same format the launcher reads)."""
     base = os.environ.get(
@@ -587,6 +624,8 @@ def load_option_schema(hack_id: str) -> list[dict]:
                     or c[1] not in ("bool", "int", "float", "enum", "string")
                 ):
                     continue
+                if c[0] in ("scene", "preset") and short == "blackhole" and not wormhole_ready():
+                    c[5] = ",".join(x for x in c[5].split(",") if x != "wormhole")
                 rows.append(
                     {
                         "name": c[0],
@@ -1314,6 +1353,10 @@ class ScreensaverWindow(_AdwApplicationWindow):  # type: ignore[misc,valid-type]
         )
         self._render_row.connect("notify::selected", self._on_render_changed)
         grp.add(self._render_row)
+        ray_row = Adw.ActionRow.new()
+        ray_row.set_title("NCZ Black Hole")
+        ray_row.set_subtitle(black_hole_ray_status())
+        grp.add(ray_row)
         self._render_height_row = Adw.SpinRow.new_with_range(0, 8192, 10)
         self._render_height_row.set_title("Maximum render height (advanced)")
         self._render_height_row.set_subtitle(
@@ -1338,7 +1381,7 @@ class ScreensaverWindow(_AdwApplicationWindow):  # type: ignore[misc,valid-type]
         # policy. Created once; the subtitle is refreshed in _load_status.
         # Hidden only when the launcher is older than 0.7.11 and has no
         # explanation. Current launchers explain single-GPU layouts.
-        # UX requirement.
+        # UX requirement, operator 2026-09-30.
         self._prime_row = Adw.ActionRow.new()
         self._prime_row.set_title("PRIME render offload")
         self._prime_row.set_visible(False)

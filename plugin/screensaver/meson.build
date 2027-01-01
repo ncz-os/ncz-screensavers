@@ -1,5 +1,5 @@
 shared_module('screensaver',
-  ['screensaver.vala', 'backend.vala', 'ncz_backend.vala'],
+  ['screensaver.vala', 'backend.vala', 'ncz_backend.vala', 'shuffle.c'],
   # libsoup-3.0: the 2026-10-07 singularity-1.0.vapi uses Soup.Session but its .deps
   # and singularity-1.0.pc Requires: do not list libsoup-3.0, so a consumer that
   # does not name it fails with "The symbol `Soup' could not be found".

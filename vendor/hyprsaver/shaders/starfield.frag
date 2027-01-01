@@ -1,17 +1,19 @@
 #version 320 es
 precision highp float;
+precision highp int;
 
+// SPDX-License-Identifier: Apache-2.0
 // ---------------------------------------------------------------------------
-// hyprsaver — starfield.frag
+// starfield.frag - flight through a field of stars.
+// Original NCZ work, Apache-2.0.
 //
-// Hyperspace warp starfield using the Art-of-Code multi-layer technique.
-// 20 layers of stars, each zooming outward from screen center via UV scaling.
-// Each layer cycles independently: fract(time/layers + offset) provides the
-// zoom phase, floor() re-randomizes the star pattern each cycle. With 20
-// layers, any single layer's birth/death is ~5% of visible stars — invisible.
-// Per-layer rotation breaks grid alignment. Y2K-style hard pixel dots with
-// dashed radial trails via dual time-offset sampling.
-// Fully stateless GLSL — no per-frame CPU work.
+// Plain perspective projection, seen along the flight axis. A star sits at a
+// fixed angle and a fixed distance r from the axis; at depth z it appears at
+// radius r / z, so it drifts outward and speeds up as it approaches. Its
+// streak is the radial segment between where it is now and where it was a
+// moment ago. The screen angle is divided into sectors with one star each per
+// layer, so a pixel only has to test the star of its own sector: cost is
+// LAYERS segment distances per pixel, with no loop over stars.
 // ---------------------------------------------------------------------------
 
 uniform float u_time;
@@ -19,158 +21,63 @@ uniform vec2  u_resolution;
 uniform vec2  u_mouse;
 uniform int   u_frame;
 
-const float NUM_LAYERS = 20.0;
-const float GRID_DENSITY = 8.0;   // cells per unit — controls star count per layer
-const float SPEED = 0.36;         // base warp speed
+const int   LAYERS  = 6;
+const float SECTORS = 90.0;
+const float TAU     = 6.28318530718;
 
-// ---------------------------------------------------------------------------
-// Hash functions
-// ---------------------------------------------------------------------------
-
-float Hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+// Three values in [0,1) from an integer key (multiply and xor-shift mixing).
+vec3 starRand(uint sector, uint layer, uint pass) {
+    uint h = sector * 2654435761u + layer * 2246822519u + pass * 3266489917u + 374761393u;
+    h ^= h >> 15; h *= 2246822519u;
+    h ^= h >> 13; h *= 3266489917u;
+    h ^= h >> 16;
+    uint h2 = h * 2654435761u;
+    uint h3 = h2 * 2246822519u + 668265263u;
+    return vec3(h >> 8, h2 >> 8, h3 >> 8) * (1.0 / 16777216.0);
 }
-
-vec2 Hash22(vec2 p) {
-    float n = Hash21(p);
-    return vec2(n, Hash21(p + n));
-}
-
-// ---------------------------------------------------------------------------
-// 2D rotation matrix
-// ---------------------------------------------------------------------------
-
-mat2 Rot(float a) {
-    float s = sin(a), c = cos(a);
-    return mat2(c, -s, s, c);
-}
-
-// ---------------------------------------------------------------------------
-// Single star layer
-//
-// uv       : screen coords (centered, aspect-corrected)
-// trans     : zoom phase [0, 1) — 0 = just born (center), 1 = flying off edges
-// cycle_id  : integer that increments each time this layer resets — used as
-//             random seed so each pass has a unique star pattern
-// layer_idx : which layer (0–19), used for rotation offset
-// ---------------------------------------------------------------------------
-
-vec3 StarLayer(vec2 uv, float trans, float cycle_id, float layer_idx) {
-    vec3 col = vec3(0.0);
-
-    // Scale UV from center — THIS is the warp zoom effect.
-    // trans=0: UV scaled to zero (everything at center, invisible).
-    // trans=1: UV at full scale (stars at their widest spread).
-    // Using trans*trans for acceleration (slow birth, fast exit).
-    float scale_now = mix(20.0, 0.15, trans);
-
-    // Per-layer rotation breaks grid alignment between layers.
-    // Golden angle (137.508°) ensures no two layers share grid axes.
-    // uv_rot is the rotated-but-not-scaled UV, needed for trail offset direction.
-    vec2 uv_rot = uv * Rot(layer_idx * 2.3999);
-    vec2 scaled = uv_rot * scale_now;
-
-    // Unique layer shift so star positions differ between layers
-    scaled += layer_idx * 31.416;
-
-    // Grid: floor = cell ID, fract = position within cell [-0.5, 0.5]
-    vec2 cell_id = floor(scaled);
-    vec2 gv = fract(scaled) - 0.5;
-
-    // Single cell check — stars are offset max ±0.35 and sized max 0.033,
-    // so they never reach the cell boundary at ±0.5; neighbor check is unnecessary.
-    {
-        vec2 this_cell = cell_id;
-
-        float n = Hash21(this_cell + cycle_id * 127.1);
-
-        // Compute star_pos up-front so the dead-zone check can use it.
-        vec2 star_pos = (Hash22(this_cell + cycle_id * 311.7) - 0.5) * 0.7;
-
-        // Spawn-time dead zone:
-        //
-        // The star's rotated-screen-space position is
-        //     uv_rot_star = (this_cell + 0.5 + star_pos - layer_idx * 31.416) / scale_now
-        // and |uv_rot_star| = |uv_star| (rotation preserves length from origin).
-        //
-        // At spawn (trans=0), scale_now = 20.0 (the first arg to mix() below).
-        // We reject stars whose spawn screen-radius is inside DEAD_ZONE_RADIUS,
-        // so no star ever traverses the center — they appear at the dead-zone
-        // boundary and fly outward past the viewer.
-        const float DEAD_ZONE_RADIUS = 0.06;
-        vec2  world_grid = this_cell + vec2(0.5) + star_pos - vec2(layer_idx * 31.416);
-        float spawn_screen_r = length(world_grid) / 20.0;
-        bool  in_dead_zone = spawn_screen_r < DEAD_ZONE_RADIUS;
-
-        if (n <= 0.36 && !in_dead_zone) {
-            vec2 delta = gv - star_pos;
-            float d2 = dot(delta, delta);
-
-            float size_hash = fract(n * 345.67);
-            float star_size = 0.0195 + size_hash * 0.03;   // 1.5× original (0.013→0.0195, 0.02→0.03)
-
-            float att = 1.0 - smoothstep(star_size * 0.85, star_size, sqrt(d2));
-
-            float hue = fract(n * 789.01);
-
-            // Trail dots: shift delta analytically using zoom-phase difference.
-            // At an earlier zoom phase the pixel mapped to a slightly different
-            // grid position; the difference is uv_rot * (S_prev - scale_now).
-            float dt = 0.018;
-            float trail_fade = smoothstep(0.0, 0.08, trans); // suppress on newborn stars
-
-            float S_prev1 = mix(20.0, 0.15, max(trans - dt, 0.0));
-            vec2 trail_delta1 = delta + uv_rot * (S_prev1 - scale_now);
-            float trail_att1 = (1.0 - smoothstep(star_size * 0.85, star_size, sqrt(dot(trail_delta1, trail_delta1)))) * trail_fade;
-
-            float S_prev2 = mix(20.0, 0.15, max(trans - dt * 2.0, 0.0));
-            vec2 trail_delta2 = delta + uv_rot * (S_prev2 - scale_now);
-            float trail_att2 = (1.0 - smoothstep(star_size * 0.85, star_size, sqrt(dot(trail_delta2, trail_delta2)))) * trail_fade;
-
-            col += palette(hue) * att;
-            col += palette(hue) * trail_att1 * 0.65;
-            col += palette(hue) * trail_att2 * 0.35;
-        }
-    }
-
-    return col;
-}
-
-// ---------------------------------------------------------------------------
 
 void main() {
     vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution.xy) / u_resolution.y;
-    vec3 col = vec3(0.0);
+    float rho = length(uv);
+    float turn = atan(uv.y, uv.x + 1e-6) / TAU + 0.5;      // 0..1 around the axis
+    float px = 1.0 / u_resolution.y;
+    float t = u_time * u_speed_scale * 0.11;
 
-    float t = u_time * u_speed_scale * SPEED;
+    // a faint glow ahead, in the palette's cool end
+    vec3 col = palette(0.65) * 0.05 * exp(-rho * 3.5);
 
-    for (float i = 0.0; i < 1.0; i += 1.0 / NUM_LAYERS) {
-        // Each layer has a unique time offset — distributes births evenly
-        float layer_time = t + i;
+    for (int k = 0; k < LAYERS; k++) {
+        float fk = float(k);
+        float u = turn * SECTORS + fk / float(LAYERS);     // layers are offset in angle
+        float sector = mod(floor(u), SECTORS);
+        vec3 who = starRand(uint(sector), uint(k), 0u);    // phase and speed of this lane
+        float run = t * (0.7 + 0.6 * who.y) + who.x;
+        float pass = floor(run);
+        vec3 h = starRand(uint(sector), uint(k), uint(mod(pass, 4096.0)) + 1u);
 
-        // Zoom phase: 0 = born at center, 1 = exiting at edges
-        float trans = fract(layer_time);
+        float z = 1.0 - fract(run) * 0.96;                  // 1 = far, 0.04 = passing
+        float r = mix(0.025, 0.40, h.x * h.x);              // distance from the axis
+        float head = r / z;
+        float tail = r / min(z + 0.015 + 0.05 * h.z, 1.0);
 
-        // Cycle ID: increments each time this layer wraps — new star pattern
-        float cycle_id = floor(layer_time);
+        // angle from the star's ray, then distance to the radial segment
+        float da = (fract(u) - (0.2 + 0.6 * h.y)) * TAU / SECTORS;
+        float along = rho * cos(da), across = rho * sin(da);
+        float s = clamp(along, tail, head);
+        float d = length(vec2(along - s, across));
 
-        // Fade: birth ramp + death fade
-        // smoothstep(0, 0.1, trans): fade in over first 10% (stars emerge from center)
-        // smoothstep(1, 0.85, trans): fade out over last 15% (stars dissolve at edges)
-        // With 20 layers, these brief transitions overlap so smoothly that
-        // no pop is visible.
-        float fade = smoothstep(0.0, 0.1, trans) * smoothstep(1.0, 0.92, trans);
+        float nearness = 1.0 - z;
+        float width = max(mix(0.0009, 0.0042, nearness * nearness), 0.9 * px);
+        float core = smoothstep(width + px, width * 0.35, d);
+        float halo = exp(-d / (width * 2.5)) * 0.25;
+        // fade in from the far end; taper the streak toward its tail
+        float fade = smoothstep(0.0, 0.25, nearness);
+        float taper = mix(0.25, 1.0, clamp((s - tail) / max(head - tail, 1e-4), 0.0, 1.0));
 
-        // Depth-based brightness: layers at mid-depth are brightest
-        float brightness = trans * fade;
-
-        col += StarLayer(uv, trans, cycle_id, i * NUM_LAYERS) * brightness;
+        vec3 tint = mix(palette(h.z), vec3(1.0), 0.45);
+        col += tint * (core + halo) * fade * taper * (0.55 + 0.9 * nearness);
     }
 
-    // Gentle tone-map to handle star overlaps
-    col = col / (col + 0.8);
-
+    col = col / (1.0 + 0.35 * col);
     fragColor = vec4(col, 1.0);
 }

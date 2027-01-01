@@ -126,7 +126,6 @@ SINGLE_STELLAR_BAND = {
 }
 SINGLE_SMBH_BAND = {"flyby": "drift", "distance-min": "15", "distance-max": "18"}
 QUASAR_BAND = {"flyby": "slow-orbit", "distance-min": "30", "distance-max": "33"}
-PALETTE_THERMAL = "thermal"
 
 # ASCII folding for names and captions (the telemetry font covers 0x20..0x7f).
 TRANSLIT = {
@@ -462,12 +461,22 @@ def fmt_number(value):
 DORMANT_RE = re.compile(r"dormant|inactive", re.I)
 RIAF_RE = re.compile(r"quiescent|low-luminosity|radiatively inefficient|\bLLAGN\b", re.I)
 JET_RE = re.compile(r"\b(?:jets?|blazars?|microquasars?)\b", re.I)
+# The spin_basis column can hold a status phrase such as "not measured (no
+# accretion, no resolved companion)": that says the object is not accreting,
+# so it counts like the dormant keyword and never falls through to a disk.
+NO_ACCRETION_RE = re.compile(r"not measured \(no accretion", re.I)
 
 
 def accretion_state(row, scene):
     if scene == "tidal-disruption":
         return "disk"
-    text = row["class"] + " " + row["caption"]
+    # A gravitational-wave detection measures the merger, not gas around it.
+    if row.get("group") == "gw":
+        return "none"
+    text = " ".join(
+        row.get(column) or ""
+        for column in ("class", "caption", "spin_basis")
+    )
     # Deep radio limits for the globular cluster candidates (Mahida et al.
     # 2025 and Miller-Jones et al. 2012) do not support a luminous disk.
     if row["id"] in {"omega-cen-imbh", "g1-imbh"}:
@@ -476,6 +485,11 @@ def accretion_state(row, scene):
     if "microlensing" in row["class"].lower() and row.get("companion_class") == "none":
         return "none"
     if DORMANT_RE.search(text):
+        return "none"
+    # A status phrase in any of those columns ("not measured (no accretion,
+    # no resolved companion)") says the object is not accreting; without
+    # this the extra clause falls through to the disk default.
+    if NO_ACCRETION_RE.search(text):
         return "none"
     if RIAF_RE.search(text):
         return "riaf"
@@ -492,8 +506,11 @@ def compact(value):
 
 ABOUT_SEP = "   *   "
 # Curator notes on what was checked ("(not re-verified)", "(unverified
-# constellation)") are for authors, not the screen.
+# constellation)") are for authors, not the screen. A caveat that states a
+# science status ("UNVERIFIED: ...") is a fact about the object, not a
+# curator note, so it survives.
 VERIFY_NOTE_RE = re.compile(r"\s*\([^)]*verif[^)]*\)", re.I)
+STATUS_VERIFIED_RE = re.compile(r"\bUNVERIFIED\b", re.I)
 # Caveats hold editorial notes for authors as well as science; the notes
 # (wording advice, layout, first person) stay out of the on-screen text.
 CAVEAT_SKIP_RE = re.compile(
@@ -504,13 +521,53 @@ CAVEAT_SKIP_RE = re.compile(
 
 def strip_verify_notes(text):
     """Drop parenthesised and whole-sentence notes about what the catalog
-    authors did or did not re-check; they are not facts about the object."""
+    authors did or did not re-check; they are not facts about the object.
+    A caveat that states a science status ("UNVERIFIED: ...") is a fact
+    about the object, not a curator note, so it survives."""
     text = VERIFY_NOTE_RE.sub("", text)
-    keep = [s for s in re.split(r"(?<=[.;])\s+", text) if not re.search(r"verif", s, re.I)]
+    keep = [
+        s
+        for s in re.split(r"(?<=[.;])\s+", text)
+        if not re.search(r"verif", s, re.I) or STATUS_VERIFIED_RE.search(s)
+    ]
     out = " ".join(keep).strip()
     if re.fullmatch(r"(Note|Mass|Host|Distance)[^:]*:\s*", out):
         return ""
     return out
+
+
+def _words(text):
+    return set(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def _said(value, *texts):
+    """Whether every word of value is already in the text shown before it."""
+    words = _words(value) - {"a", "an", "the", "black", "hole"}
+    return bool(words) and words <= _words(" ".join(texts))
+
+
+def _require_column(row, name):
+    """A required catalog column; raise a clear KeyError when it is absent.
+
+    The generator reads some columns without a default, so a row that lost
+    one would fail with a bare KeyError naming the column and nothing else.
+    """
+    if name not in row:
+        raise KeyError(
+            f"required column {name!r} is missing from row {row.get('id', '?')!r}"
+        )
+    return row[name]
+
+
+def orbital_period(hours):
+    days = hours / 24
+    # Same year as src/bh_scene_hud.h. The catalog uses days below two years.
+    if days >= 2 * 365.25:
+        return f"{days / 365.25:,.1f}".removesuffix(".0") + " years"
+    if days >= 2:
+        digits = 1 if days >= 10 else 2
+        return f"{days:,.{digits}f}".rstrip("0").rstrip(".") + " days"
+    return f"{hours:g} hours"
 
 
 def about_text(row, sources):
@@ -518,8 +575,21 @@ def about_text(row, sources):
     plain ASCII for the scrolling marquee. Only recorded values; no number is
     derived beyond unit conversion."""
     rid = row["id"]
+    conf = _require_column(row, "confidence").strip()
     name = display_name(row["name"], row["id"])
     cap = one_line(row["caption"])
+    per = parse_float(row.get("orbital_period_h") or "", rid, "orbital_period_h")
+    period = orbital_period(per) if per else ""
+    if period.endswith((" days", " years")):
+        # Only the orbital phrases in the summary, never an outburst interval.
+        cap = re.sub(r"(\borbited by [^.]+? every )[\d.]+ (?:days|years)\b", r"\g<1>" + period, cap)
+        number, unit = period.split()
+        cap = re.sub(r"\b[\d.]+-year orbit\b", f"{number}-{unit.removesuffix('s')} orbit", cap)
+    if "confidence" not in row:
+        raise KeyError(f"required column 'confidence' is missing from row {rid!r}")
+    cls = one_line(row["class"])
+    host = one_line(VERIFY_NOTE_RE.sub("", row["host"])).replace(" ,", ",")
+    con = one_line(row["constellation"])
     # The engine shows the object's name as a fixed label in front of the
     # scrolling text, so a caption that opens with the name drops it.
     if cap.lower().startswith(name.lower()):
@@ -528,29 +598,35 @@ def about_text(row, sources):
             cap = rest[1:].strip()
             cap = cap[:1].upper() + cap[1:]
     parts = [cap]
-    cls = one_line(row["class"])
-    if cls:
+    note = re.search(r"\(([^()]*)\)\s*$", cls)
+    if cls and not _said(cls[: note.start()] if note else cls, cap):
         parts.append("Type: " + cls)
-    host = one_line(VERIFY_NOTE_RE.sub("", row["host"])).replace(" ,", ",")
+    elif note:
+        parts.append("Catalog class: " + note.group(1))
     if host:
         parts.append("Host: " + host)
-    con = one_line(row["constellation"])
     if con and con.lower() not in host.lower():
         parts.append("Constellation: " + con)
     dist = parse_float(row["distance_pc"], rid, "distance_pc")
     if dist:
         method = one_line(row["distance_method"])
-        parts.append(f"Distance: {compact(dist * 3.26156)} light years"
-                     + (f" ({method})" if method else ""))
+        if method:
+            # A method text that already closes its own parenthesis (a
+            # nested citation) needs no wrapper; wrapping it would leave
+            # the About line with an unclosed parenthesis.
+            if method.endswith(")"):
+                method = f" {method}"
+            else:
+                method = f" ({method})"
+        if not method and (parse_float(row["redshift"], rid, "redshift") or 0) >= 0.01:
+            method = " (cosmological distance, not a light travel time)"
+        parts.append(f"Distance: {compact(dist * 3.26156)} light years{method}")
     z = parse_float(row["redshift"], rid, "redshift")
     if z:
         parts.append(f"Redshift: z = {z:g}")
     best = parse_float(row["mass_best_msun"], rid, "mass_best_msun")
     lo = parse_float(row["mass_lo_msun"], rid, "mass_lo_msun")
     hi = parse_float(row["mass_hi_msun"], rid, "mass_hi_msun")
-    if "confidence" not in row:
-        raise KeyError(f"required column 'confidence' is missing from row {rid!r}")
-    conf = row["confidence"].strip()
     mass = None
     if best:
         mass = f"Mass: {compact(best)} solar masses"
@@ -565,11 +641,15 @@ def about_text(row, sources):
     else:
         mass = "Mass: not measured"
     method = one_line(row["mass_method"])
+    # "none (no dynamical mass published)" only says "not measured" again.
+    if mass == "Mass: not measured" and method.lower().startswith("none"):
+        method = ""
     if method:
         mass += "; " + method
     if conf:
         mass += f" [{conf}]"
-    parts.append(mass)
+    if not (mass.startswith("Mass: not measured") and "no measured mass" in cap.lower()):
+        parts.append(mass)
     spin = parse_float(row["spin_best"], rid, "spin_best")
     if spin is not None and row["spin_best"].strip():
         basis = one_line(row["spin_basis"])
@@ -579,17 +659,21 @@ def about_text(row, sources):
     if ilo or ihi:
         inc = f"{ilo:g}" if ilo == ihi else f"{ilo or 0:g} to {ihi or 0:g}"
         parts.append(f"Inclination: {inc} degrees")
-    per = parse_float(row.get("orbital_period_h") or "", rid, "orbital_period_h")
-    if per:
-        parts.append(f"Orbital period: {per / 24:.3g} days" if per >= 48 else f"Orbital period: {per:g} hours")
+    if period:
+        parts.append("Orbital period: " + period)
     comp = one_line(row.get("companion_type") or "")
     if comp and row.get("companion_class", "") not in ("", "none"):
         basis = (row.get("companion_basis") or "").strip()
         parts.append(f"Companion star: {comp}" + (" (companion type unconfirmed)" if basis == "unverified" else ""))
     env = one_line(row["environment"])
-    if env and env.lower() not in ("supermassive", "stellar", "intermediate"):
+    if env and env.lower() not in ("supermassive", "stellar", "intermediate") and not _said(env, cap, cls):
         parts.append("Environment: " + env)
-    for cav in [c.strip() for c in ascii_fold(row["caveats"]).replace("\n", ";").split(";")]:
+    # The editorial marker ("caption-wrap: ...; wrap in HUD") is the last
+    # caveat clause; split it off first so its "caption" text cannot merge
+    # into the preceding science sentence and drop that sentence with it.
+    caveats = ascii_fold(row["caveats"]).replace("\n", ";")
+    caveats = re.split(r"[.;]\s*caption-wrap:", caveats, maxsplit=1, flags=re.I)[0]
+    for cav in [c.strip() for c in caveats.split(";")]:
         cav = " ".join(cav.lstrip("- ").split())
         if cav and not CAVEAT_SKIP_RE.search(cav):
             parts.append("Note: " + cav)
@@ -637,7 +721,7 @@ def build_object(row, sources, guesses):
         "mass_ratio": ratio,
         "progenitors": progenitors,
         "type": one_line(row["class"]),
-        "confidence": row["confidence"].strip(),
+        "confidence": _require_column(row, "confidence").strip(),
         "accretion": accretion_state(row, scene),
         "jet": int(bool(modeled_jet)),
         "mass_lo": parse_float(row["mass_lo_msun"], row["id"], "mass_lo_msun") or 0.0,
@@ -646,9 +730,7 @@ def build_object(row, sources, guesses):
         "description": caption,
         "sources": resolve_sources(row["sources"], sources),
         "environment": environment(row),
-        "palette": PALETTE_THERMAL
-        if row["group"].strip() in ("stellar", "gw") or scene in ("quasar", "binary")
-        else None,
+        "palette": None,  # the object.s look sets it (tools/bh_looks_gen.py)
         "companion": (row.get("companion_class") or "").strip() or None,
         "distance": parse_float(row["distance_pc"], row["id"], "distance_pc") or None,
         "redshift": parse_float(row["redshift"], row["id"], "redshift") or None,
@@ -701,7 +783,7 @@ def conf_text(obj):
         lines.append(f"mass-ratio={fmt_number(obj['mass_ratio'])}")
     if obj["environment"]:
         lines.append(f"environment={obj['environment']}")
-    if obj["palette"]:
+    if obj.get("palette"):
         lines.append(f"palette={obj['palette']}")
     band = band_for(obj)
     for key in ("flyby", "distance-min", "distance-max"):

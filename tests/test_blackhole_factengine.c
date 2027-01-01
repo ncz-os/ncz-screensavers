@@ -114,7 +114,28 @@ static void test_every_object_pool(void)
         CHECK(!strcmp(rows[r].tag, "illustrative"));   /* nothing here is an observed value */
         if (!strcmp(rows[r].label, "MASS")) saw_mass = 1;
     }
+    CHECK(!saw_mass);   /* a drawn mass is never a row */
+    /* a catalog object with no published mass says so, and gives no number */
+    bh_object bare;
+    memset(&bare, 0, sizeof bare);
+    bare.preset = "bare"; bare.name = "Bare"; bare.type = "quasar"; bare.group = "supermassive";
+    bhf_pool_build(&pool, &bare);
+    n = bhf_rows(&pool, &si, 90, rows, BHF_MAX_ROWS);
+    saw_mass = 0;
+    for (int r = 0; r < n; r++)
+        if (!strcmp(rows[r].label, "MASS")) { saw_mass = 1; CHECK(!strcmp(rows[r].value, "not measured")); }
     CHECK(saw_mass);
+    bare.preset = "1e-1740";
+    bhf_pool_build(&pool, &bare);
+    n = bhf_rows(&pool, &si, 90, rows, BHF_MAX_ROWS);
+    saw_mass = 0;
+    for (int r = 0; r < n; r++)
+        if (!strcmp(rows[r].label, "MASS")) {
+            saw_mass = 1;
+            CHECK(strstr(rows[r].value, "5 Suns") && strstr(rows[r].method, "no dynamical mass"));
+        }
+    CHECK(saw_mass);
+    bhf_pool_build(&pool, NULL);
     /* nothing to show for a bare scene without values: rows are omitted, never blank */
     bhf_scene_info none;
     memset(&none, 0, sizeof none);
@@ -160,7 +181,7 @@ static void test_rows_m87(void)
         if (!strcmp(rows[i].label, "OBSERVED EMISSION")) emission = &rows[i];
         if (!strcmp(rows[i].label, "EMISSION EPOCH")) epoch = &rows[i];
     }
-    CHECK(mass && !strcmp(mass->tag, "measured") && strstr(mass->value, "Msun"));
+    CHECK(mass && !strcmp(mass->tag, "measured") && strstr(mass->value, "Suns"));
     CHECK(spin && !strcmp(spin->tag, "illustrative"));   /* M87* has no measured spin: the drawn one says so */
     CHECK(view && !strcmp(view->tag, "estimated"));
     CHECK(emission && !strcmp(emission->tag, "measured"));
@@ -459,7 +480,7 @@ int main(void)
     int estimated_mass = 0;
     for (int i = 0; i < gaia_count; i++)
         if (!strcmp(gaia_rows[i].label, "MASS"))
-            estimated_mass = strstr(gaia_rows[i].value, "9.19") &&
+            estimated_mass = strstr(gaia_rows[i].value, "8.9") &&
                              !strcmp(gaia_rows[i].tag, "estimated");
     CHECK(estimated_mass);
     for (int j = 0; j < pool.n; j++)

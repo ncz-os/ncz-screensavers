@@ -12,7 +12,7 @@
 #include <stdint.h>
 
 #define NSW_RACES 7
-#define NSW_MAX_SHIPS 4
+#define NSW_MAX_SHIPS 6
 #define NSW_MAX_SHOTS 256
 #define NSW_MAX_PARTS 1024
 #define NSW_MAX_DEBRIS 320

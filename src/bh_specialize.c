@@ -38,10 +38,10 @@ static char g_bhs_fail[4][96];
 static int g_bhs_fail_n;
 
 int bhsp_renderer_allows(const char *renderer) {
-    /* The maintainer whitelist (NCZ_BH_RENDERER=<substring>) wins over
+    /* The operator whitelist (NCZ_BH_RENDERER=<substring>) wins over
      * everything: the evidence measured the win on ANGLE-over-Metal, Mesa
      * and ANGLE-over-D3D11, and this extends it to any renderer the
-     * maintainer has seen pass the self-check. */
+     * operator has seen pass the self-check. */
     const char *w = getenv("NCZ_BH_RENDERER");
     if (w && *w && str_has(renderer, w)) return 1;
     /* Software rasterisers: folding the constants risks numerics and the
@@ -202,18 +202,22 @@ int bhsp_fmt_int(int32_t x, char out[32]) {
  * galaxy-zoom keeps the zoom. Arrays (u_holes, u_shear_phase,
  * u_palette_data), samplers and structs are never baked regardless. */
 static const char *const COMMON[] = {
-    "u_fold", "u_disk_exposure",
+    "u_fold", "u_disk_exposure", "u_mini_light",
     "u_time", "u_resolution", "u_jitter", "u_dither",
     "u_fade", "u_fly_t", "u_camo", "u_drift",
     "u_jet", "u_jet_duty", "u_ejecta", "u_ejecta_rate", "u_ejecta_burst",
-    "u_lens_boost", "u_sky_ready", "u_observer_probe",
+    "u_lens_boost", "u_sky_ready", "u_observer_probe", "u_touch",
     "u_max_steps", "u_lite",
     "u_exposure", "u_frost_exposure", "u_ember_exposure", "u_thermal_exposure",
     "u_noise_on", "u_delay_on",
+    /* the palette changes under the running scene without a new program */
+    "u_pal_a", "u_pal_b", "u_pal_mix", "u_pal_ember", "u_pal_frost", "u_temperature",
     "u_view_geom", "u_spin_axis", "u_disk_axis", "u_disk_precess",
+    /* the spin table: rebaked as the view changes, and dissolved in and out */
+    "u_kerr_geometry", "u_kerr_blend",
     /* sprite pass (the infall program draws it; kept here so the main
      * program never bakes them either) */
-    "u_size", "u_sprite_jitter", "u_clock", "u_phase", "u_companion",
+    "u_size", "u_sprite_jitter", "u_clock", "u_phase", "u_companion", "u_stream", "u_gust",
     "u_nucleus_offset", "u_cluster_points",
 };
 /* Each set is NULL-terminated and its count is the number of real names
@@ -227,11 +231,11 @@ static const char *const SET_SINGLE[] = {"u_radius", NULL};
  * as the lattice bake even for large uint32 launch seeds. */
 static const char *const SET_GALAXY[] = {
     "u_zoom", "u_gal", "u_gal2", "u_galaxy_kind",
-    "u_star_density", "u_nebula_amt", "u_disk_emission", "u_seed",
+    "u_star_density", "u_nebula_amt", "u_disk_emission", "u_seed", "u_gal_eye","u_gal_off",
     /* the settings of the nucleus fade in during the dive */
     "u_closing", "u_radius", "u_bloom", "u_jet", "u_feed", "u_victim", "u_wind", NULL
 };
-#define SET_GALAXY_N 15
+#define SET_GALAXY_N 17
 static const char *const SET_TDE[] = {"u_tde", "u_tde2", "u_tde3", "u_gw2", NULL};
 #define SET_TDE_N 4
 static const char *const SET_ORBITAL[] = {"u_holes", "u_gw", "u_gw2", "u_scn", "u_fx", NULL};
@@ -259,6 +263,7 @@ const char *const *bhsp_dynamic_set(const char *scene, int *count) {
         {"merger", SET_ORBITAL, SET_ORBITAL_N},
         {"three-body", SET_ORBITAL, SET_ORBITAL_N},
         {"quasar", SET_NONE, 0},
+        {"wormhole", SET_NONE, 0},
     };
     for (size_t i = 0; i < sizeof table / sizeof *table; i++)
         if (scene && !strcmp(scene, table[i].name)) {

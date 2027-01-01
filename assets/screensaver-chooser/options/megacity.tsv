@@ -11,7 +11,7 @@ wet	float	1	0	1		Wet streets	How strongly wet streets and glass reflect the neon
 height	float	1	0.6	1.8		Building height	Multiplier on the height of every building, mega-structures included.	Look	NCZ_MEGACITY_HEIGHT
 mega	float	1	0	2		Mega-structures	How many blocks are mega-structures (arcology slabs, terraced masses, spire clusters with sky bridges). 0 is an ordinary skyscraper city.	Look	NCZ_MEGACITY_MEGA
 weather	enum	auto			auto,clear,rain,storm,snow,sleet,fog,smog,dust,ash	Weather	auto: seeded regimes of 3 to 8 minutes drawn from the weather set, each blended into the next along a quintic curve. Any other value holds that weather.	Weather	NCZ_MEGACITY_WEATHER
-weather-set	string	clear,rain,storm,snow,sleet,fog,smog,dust,ash			clear,rain,storm,snow,sleet,fog,smog,dust,ash	Weather set	Comma separated weather types the automatic regimes may use.	Weather	NCZ_MEGACITY_WEATHER_SET
+weather-set	string	clear,rain,storm,snow,fog,smog,dust,ash			clear,rain,storm,snow,sleet,fog,smog,dust,ash	Weather set	Comma separated weather types the automatic regimes may use.	Weather	NCZ_MEGACITY_WEATHER_SET
 weather-intensity	float	1	0	1.5		Weather intensity	Multiplier on precipitation and fog density.	Weather	NCZ_MEGACITY_WEATHER_INTENSITY
 regime-min	float	180	60	1200		Shortest regime (s)	Shortest automatic weather regime, seconds.	Weather	NCZ_MEGACITY_REGIME_MIN
 regime-max	float	480	60	1800		Longest regime (s)	Longest automatic weather regime, seconds.	Weather	NCZ_MEGACITY_REGIME_MAX

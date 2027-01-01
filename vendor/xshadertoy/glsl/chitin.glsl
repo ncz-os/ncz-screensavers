@@ -42,7 +42,7 @@
 // Cost: 6 noise evaluations (3 octaves x 2 channels), the layered relief once
 // plus 1-2 shadow taps of the ribs and conduits only, one pore lattice lookup.
 //
-// Original work (2026-09-30), Apache-2.0.
+// Original work (LEAD 29, 2026-09-30), Apache-2.0.
 
 //@saver id=chitin version=1 family=chitin director=90
 //@palette-native bg=#0b0b0c body=#d9d3c1 accent=#7fa398 accent2=#a0876a

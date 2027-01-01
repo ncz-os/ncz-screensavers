@@ -133,7 +133,7 @@ def test_shadow_boxes_and_radius_diagnostic():
     The director eye points toward the mass centroid in this diagnostic. A
     pan can satisfy all shadows exactly when their safe intervals intersect.
     The counts also preserve evidence of scene geometry that cannot satisfy
-    the maintainer's box and radius requirements through an aim change alone.
+    the operator's box and radius requirements through an aim change alone.
     """
     counts = {scene: {"fit": 0, "small": 0, "total": 0}
               for scene in (0, 1, 2, 3, 5)}

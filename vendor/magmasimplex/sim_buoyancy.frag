@@ -19,6 +19,7 @@ uniform sampler2D u_src;
 uniform sampler2D u_field;
 uniform vec2  u_resolution;
 uniform float u_buoy_alpha;
+uniform float u_dt;
 uniform float u_seed;
 uniform float u_time;
 uniform float u_emitter_pos_x;
@@ -39,11 +40,11 @@ void main(){
   // also have a meander. Not physically correct, but visually
   // pleasant — without it, plumes are dead straight.
   float jx = (hash12(uv * 23.7 + u_seed) - 0.5) * 0.15;
-  v.r += T * jx * u_buoy_alpha;
+  v.r += T * jx * u_buoy_alpha * u_dt;
   // Upward force proportional to T. y is screen-up in our coord
   // system (uv.y from bottom is gl_FragCoord.y / H).
-  v.g += T * u_buoy_alpha;
+  v.g += T * u_buoy_alpha * u_dt;
   // Damp velocity slightly so the simulation doesn't explode.
-  v.rg *= 0.995;
+  v.rg = clamp(v.rg * 0.995, -0.4, 0.4);
   fragColor = vec4(v.rg, 0.0, 1.0);
 }

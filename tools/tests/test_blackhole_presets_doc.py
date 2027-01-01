@@ -1,4 +1,4 @@
-"""Preset drift gates for `docs/BLACKHOLE-PRESETS.md` (brief 11).
+"""Preset drift gates for `docs/BLACKHOLE-PRESETS.md` (brief 11, FB183).
 
 `assets/screensaver-chooser/options/presets/blackhole/*.conf` is the source of
 truth for the presets; `src/blackhole_randomize.c` is what turns them into a
@@ -342,9 +342,15 @@ def test_randomizer_palette_list_matches_the_header():
     catalogue = read_catalogue()
     for name in hybrid_palettes:
         assert catalogue[name]["preset"]["randomize"] == "off"
-    assert table["palette"]["choices"].split(",") == [
-        *palettes, "ember", "frost", *hybrid_palettes,
-    ]
+    assert (
+        table["palette"]["choices"].split(",")
+        == [
+            *palettes,  # every standard palette can be drawn, Lilac included
+            "holidays",  # themes, not palettes
+            *hybrid_palettes[1:],  # the holiday palettes are chosen, never drawn
+            "random",
+        ]
+    )
     assert size == len(palettes)
     assert modulus == len(palettes), (
         f"the palette draw is modulo {modulus} over {len(palettes)} palettes"
@@ -370,8 +376,10 @@ def test_mutating_a_copy_of_the_presets_doc_fires_in_both_directions(tmp_path):
         return copy
 
     # A preset the catalogue does not have.
-    copy = mutated("| m87-jet | unmeasured |",
-                   "| no-such-preset | artistic | x |\n| m87-jet | unmeasured |")
+    copy = mutated(
+        "| m87-jet | unmeasured |",
+        "| no-such-preset | artistic | x |\n| m87-jet | unmeasured |",
+    )
     assert "preset documented but not in the catalogue: no-such-preset" in (
         preset_findings(parse_presets_doc(copy.read_text()), catalogue)
     )

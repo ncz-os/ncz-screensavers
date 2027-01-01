@@ -48,6 +48,13 @@ static void check_ownership(void)
     BH_CHECK(bhn_scene_done(&n, 1920, 1080) == 0);
     BH_CHECK(bhn_take(&n, &w, &h, &sw, &sh) == 0);
 
+    /* kept apart (a picture without text): deferred even at drawable size */
+    memset(&n, 0, sizeof n);
+    n.apart = 1;
+    bhn_announce(&n, 1920, 1080);
+    BH_CHECK(bhn_scene_done(&n, 1920, 1080) == 1);
+    BH_CHECK(bhn_take(&n, &w, &h, &sw, &sh) == 1 && w == 1920 && sw == 1920);
+
     /* the announcement is consumed: the next frame without one is in-scene */
     memset(&n, 0, sizeof n);
     bhn_announce(&n, 3840, 2160);

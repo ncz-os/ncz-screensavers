@@ -11,8 +11,16 @@
  *
  * Layout (MSB first, five bits per symbol):
  *
- *   place   format 2 | generator 5 | seed 24 | scene 4 | palette 6 |
+ *   place, format 0 (scenes single to quasar):
+ *           format 2 | generator 5 | seed 24 | scene 4 | palette 6 |
  *           spin 3 | labels 1                                  = 45 bits
+ *   place, format 1 (every later scene):
+ *           format 2 | generator 4 | seed 24 | scene 5 | palette 6 |
+ *           spin 3 | labels 1                                  = 45 bits
+ *
+ * The encoder writes format 0 whenever it can, so codes for the scenes of
+ * 0.8.41 and earlier do not change and older versions still read them; an
+ * older version answers "newer" to a format 1 code.
  *   moment  mode 2 | mode specific payload
  *           tour:  clock 7 | tour 6 | progress 10               = 25 bits
  *           probe: aim 6 | pass 7 | speed 6 | position 9        = 30 bits
@@ -32,8 +40,11 @@
 /* Data symbols carried by one code (the check symbol is not counted). */
 #define BH_CODE_MAX_SYMBOLS 30
 
-/* Code format version and generator version written into every place. */
-#define BH_CODE_FORMAT 0
+/* Code format versions and the generator version written into every place. */
+#define BH_CODE_FORMAT 0      /* four bit scene field */
+#define BH_CODE_FORMAT_WIDE 1 /* five bit scene field */
+/* Scene indexes below this one are written in BH_CODE_FORMAT. */
+#define BH_CODE_NARROW_SCENES 7
 #define BH_CODE_GENERATOR 0
 
 typedef enum {

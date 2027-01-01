@@ -6,9 +6,30 @@
 #include "blackhole_facts.h"
 #include "blackhole_overlay.h"
 
+/* The sourced general-fact ids from data/blackhole-facts-general.tsv must stay
+ * in the header, so a dropped TSV row is caught here. */
+static const char *required_general[] = {
+    "michell-1783", "schwarzschild-1916", "kerr-1963", "eht-2019", "eht-2022",
+    "ligo-first", "hawking-1974", "raytrace",
+};
+
+static const bh_fact *fact_by_id(const char *id)
+{
+    for (size_t i = 0; i < BH_FACT_COUNT; i++)
+        if (strcmp(bh_facts[i].id, id) == 0)
+            return &bh_facts[i];
+    return NULL;
+}
+
 int main(void)
 {
     BH_CHECK(BH_FACT_COUNT >= 100);
+    for (size_t r = 0; r < sizeof(required_general) / sizeof(required_general[0]); r++) {
+        char probe[64];
+        snprintf(probe, sizeof probe, "g-%s", required_general[r]);
+        const bh_fact *f = fact_by_id(probe);
+        BH_CHECK(f != NULL && f->text[0] != '\0');
+    }
     int shadow = 0, isco = 0;
     for (size_t i = 0; i < BH_FACT_COUNT; i++) {
         const char *t = bh_facts[i].text;

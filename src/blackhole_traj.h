@@ -7,8 +7,9 @@
  *     v_peri / c = sqrt((1 + e) / (2 rp / Rs))        speed at the closest point
  *     v_inf  / c = sqrt((e - 1) / (2 rp / Rs))        speed far away
  *     turn       = 2 asin(1 / e)                      how far the path bends (degrees)
- * This is the camera path, a Newtonian conic drawn in the scene. It is not a null geodesic and not a mission
- * ephemeris: the plan names (Voyager 2 / Neptune, ...) only borrow the shape of a real flyby. */
+ * This is a Newtonian guide conic. The powered camera steers toward it in one shot and lags it, so these are
+ * not the camera's measured path or speed. It is not a null geodesic and not a mission
+ * ephemeris: the plan names (Deep Dive, ...) only borrow the shape of a real flyby. */
 #ifndef NCZ_BLACKHOLE_TRAJ_H
 #define NCZ_BLACKHOLE_TRAJ_H
 #include <math.h>

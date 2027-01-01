@@ -148,78 +148,83 @@ def describe(a, b):
     return "; ".join(bits)
 
 
-print("== C numeric literals: scientific notation parses in full ==")
-# A C table entry may be written 1.2e-3 or 3E4; the parsers must keep the
-# exponent rather than truncating at the mantissa.
-for literal, want in (("1.2e-3", 1.2e-3), ("3E4", 3e4), ("1e+5", 1e5),
-                      (".5", 0.5), ("100.", 100.0), ("0", 0.0)):
-    fake = 'static double bh_scene_cost(const char*scene){\n {"x",%s},{NULL,0}\n}' % literal
-    got = parse_c_scene_cost(fake)
-    check(f"scene cost literal {literal} -> {want}", got.get("x") == want, repr(got))
-    fake = 'BH_GPU_SCORES[]={\n {"x",%s},{NULL,0}}' % literal
-    got = parse_c_gpu_scores(fake)
-    check(f"gpu score literal {literal} -> {want}", got.get("x") == want, repr(got))
+def main():
+    print("== C numeric literals: scientific notation parses in full ==")
+    # A C table entry may be written 1.2e-3 or 3E4; the parsers must keep the
+    # exponent rather than truncating at the mantissa.
+    for literal, want in (("1.2e-3", 1.2e-3), ("3E4", 3e4), ("1e+5", 1e5),
+                          (".5", 0.5), ("100.", 100.0), ("0", 0.0)):
+        fake = 'static double bh_scene_cost(const char*scene){\n {"x",%s},{NULL,0}\n}' % literal
+        got = parse_c_scene_cost(fake)
+        check(f"scene cost literal {literal} -> {want}", got.get("x") == want, repr(got))
+        fake = 'BH_GPU_SCORES[]={\n {"x",%s},{NULL,0}}' % literal
+        got = parse_c_gpu_scores(fake)
+        check(f"gpu score literal {literal} -> {want}", got.get("x") == want, repr(got))
 
-print("== C formatting changes do not break the table locators ==")
-# The same data, spelled with the whitespace and brace placement a C formatter
-# is free to choose: spaces around * and =, indent, line breaks inside the
-# table, and the closing brace on its own line or beside the last entry.
-SCENE_SPELLINGS = [
-    # compact, as the tree writes it today
-    'static double bh_scene_cost(const char*scene){\n static const struct{const char*n;double k;}t[]={{"x",12.},{"y",1.2e-3},{NULL,0}};\n}',
-    # spaced pointer and paren
-    'static double bh_scene_cost(const char *scene) {\n static const struct{const char*n;double k;}t[] = {\n  {"x", 12.}, {\n   "y", 1.2e-3}, {NULL, 0}\n };\n}',
-    # closing brace of the function on the last code line, no trailing newline
-    'static double bh_scene_cost (const char * scene) {\n t[]={{"x",12.},{"y",1.2e-3} }; }',
-]
-for n, spelling in enumerate(SCENE_SPELLINGS, 1):
-    got = parse_c_scene_cost(spelling)
-    check(f"scene table spelling {n} parses",
-          got == {"x": 12.0, "y": 1.2e-3}, repr(got))
+    print("== C formatting changes do not break the table locators ==")
+    # The same data, spelled with the whitespace and brace placement a C formatter
+    # is free to choose: spaces around * and =, indent, line breaks inside the
+    # table, and the closing brace on its own line or beside the last entry.
+    SCENE_SPELLINGS = [
+        # compact, as the tree writes it today
+        'static double bh_scene_cost(const char*scene){\n static const struct{const char*n;double k;}t[]={{"x",12.},{"y",1.2e-3},{NULL,0}};\n}',
+        # spaced pointer and paren
+        'static double bh_scene_cost(const char *scene) {\n static const struct{const char*n;double k;}t[] = {\n  {"x", 12.}, {\n   "y", 1.2e-3}, {NULL, 0}\n };\n}',
+        # closing brace of the function on the last code line, no trailing newline
+        'static double bh_scene_cost (const char * scene) {\n t[]={{"x",12.},{"y",1.2e-3} }; }',
+    ]
+    for n, spelling in enumerate(SCENE_SPELLINGS, 1):
+        got = parse_c_scene_cost(spelling)
+        check(f"scene table spelling {n} parses",
+              got == {"x": 12.0, "y": 1.2e-3}, repr(got))
 
-GPU_SPELLINGS = [
-    'typedef struct{const char*name;double score;}BhGpuScore;\nstatic const BhGpuScore BH_GPU_SCORES[]={\n {"x",1.5},{"y",.01},{NULL,0}\n};',
-    'typedef struct{const char*name;double score;}BhGpuScore;\nstatic const BhGpuScore BH_GPU_SCORES [ ] = {\n  { "x" , 1.5 },\n  { "y" , .01 }, { NULL , 0 } };',
-    'BhGpuScore BH_GPU_SCORES[ ]={\n {"x",1.5}, {"y",.01}, {NULL,0}};',
-]
-for n, spelling in enumerate(GPU_SPELLINGS, 1):
-    got = parse_c_gpu_scores(spelling)
-    check(f"gpu score table spelling {n} parses",
-          got == {"x": 1.5, "y": 0.01}, repr(got))
+    GPU_SPELLINGS = [
+        'typedef struct{const char*name;double score;}BhGpuScore;\nstatic const BhGpuScore BH_GPU_SCORES[]={\n {"x",1.5},{"y",.01},{NULL,0}\n};',
+        'typedef struct{const char*name;double score;}BhGpuScore;\nstatic const BhGpuScore BH_GPU_SCORES [ ] = {\n  { "x" , 1.5 },\n  { "y" , .01 }, { NULL , 0 } };',
+        'BhGpuScore BH_GPU_SCORES[ ]={\n {"x",1.5}, {"y",.01}, {NULL,0}};',
+    ]
+    for n, spelling in enumerate(GPU_SPELLINGS, 1):
+        got = parse_c_gpu_scores(spelling)
+        check(f"gpu score table spelling {n} parses",
+              got == {"x": 1.5, "y": 0.01}, repr(got))
     # a nested brace inside the table must not end the walk early
-check("braces inside a table entry are balanced",
-      parse_c_gpu_scores(
-          'BH_GPU_SCORES[]={{nested,{"x",1.5}},{"y",.01},{NULL,0}}')
-      == {"x": 1.5, "y": 0.01})
+    check("braces inside a table entry are balanced",
+          parse_c_gpu_scores(
+              'BH_GPU_SCORES[]={{nested,{"x",1.5}},{"y",.01},{NULL,0}}')
+          == {"x": 1.5, "y": 0.01})
 
-c_text = SCENE_C.read_text(encoding="utf-8")
-c_costs = parse_c_scene_cost(c_text)
-c_scores = parse_c_gpu_scores(c_text)
-table_costs, table_scores = parse_shared_table(TABLE)
-feed_costs, feed_scores = parse_feed_literals(FEED)
+    c_text = SCENE_C.read_text(encoding="utf-8")
+    c_costs = parse_c_scene_cost(c_text)
+    c_scores = parse_c_gpu_scores(c_text)
+    table_costs, table_scores = parse_shared_table(TABLE)
+    feed_costs, feed_scores = parse_feed_literals(FEED)
 
-print("== shared table matches the C saver ==")
-check("data/blackhole-scene-cost.tsv has the C scene costs",
-      values_equal(c_costs, table_costs), describe(c_costs, table_costs))
-check("data/blackhole-scene-cost.tsv has the C GPU scores",
-      values_equal(c_scores, table_scores), describe(c_scores, table_scores))
+    print("== shared table matches the C saver ==")
+    check("data/blackhole-scene-cost.tsv has the C scene costs",
+          values_equal(c_costs, table_costs), describe(c_costs, table_costs))
+    check("data/blackhole-scene-cost.tsv has the C GPU scores",
+          values_equal(c_scores, table_scores), describe(c_scores, table_scores))
 
-print("== the feed fallback literals match the C saver ==")
-check("ncz-screensaver-feed BH_SCENE_COST matches the C table",
-      values_equal(c_costs, feed_costs), describe(c_costs, feed_costs))
-check("ncz-screensaver-feed BH_GPU_SCORE matches the C table",
-      values_equal(c_scores, feed_scores), describe(c_scores, feed_scores))
+    print("== the feed fallback literals match the C saver ==")
+    check("ncz-screensaver-feed BH_SCENE_COST matches the C table",
+          values_equal(c_costs, feed_costs), describe(c_costs, feed_costs))
+    check("ncz-screensaver-feed BH_GPU_SCORE matches the C table",
+          values_equal(c_scores, feed_scores), describe(c_scores, feed_scores))
 
-print("== the feed reads the shared table ==")
-feed_text = FEED.read_text(encoding="utf-8")
-check("the feed names the shared table path",
-      "data/blackhole-scene-cost.tsv" in feed_text)
-check("the feed loads the shared table at runtime",
-      "def load_budget_tables(" in feed_text
-      and "def budget_tables(" in feed_text
-      and "gpu_score_table()" in feed_text
-      and "scene_cost_table()" in feed_text)
+    print("== the feed reads the shared table ==")
+    feed_text = FEED.read_text(encoding="utf-8")
+    check("the feed names the shared table path",
+          "data/blackhole-scene-cost.tsv" in feed_text)
+    check("the feed loads the shared table at runtime",
+          "def load_budget_tables(" in feed_text
+          and "def budget_tables(" in feed_text
+          and "gpu_score_table()" in feed_text
+          and "scene_cost_table()" in feed_text)
 
-print("")
-print("== RESULT: %s ==" % ("FAIL" if failed else "PASS"))
-sys.exit(1 if failed else 0)
+    print("")
+    print("== RESULT: %s ==" % ("FAIL" if failed else "PASS"))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

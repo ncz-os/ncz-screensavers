@@ -24,6 +24,15 @@ static inline int bh_gpu_named(const char *r, const char *const *names)
     return 0;
 }
 
+/* A three-digit Mali core of the series "g71" or "g72": G710, G715, G720, G725. The
+ * two-digit G71 and G72 of 2016 and 2017 are far slower and are not meant. */
+static inline int bh_gpu_mali_series(const char *r, const char *series)
+{
+    for (const char *p = r; (p = strcasestr(p, series)); ++p)
+        if (p[3] >= '0' && p[3] <= '9') return 1;
+    return 0;
+}
+
 /* Low-tier integrated parts, software and virtual GPUs. */
 static inline int bh_gpu_lite_igpu(const char *r)
 {
@@ -33,7 +42,7 @@ static inline int bh_gpu_lite_igpu(const char *r)
     /* Mali spans two orders of magnitude. The Immortalis parts and the G71x/G72x cores (the Sky1 board has a
      * Mali-G720-Immortalis, measured at 60 fps at 1080p) are full; the rest stay lite. */
     if (strcasestr(r, "mali"))
-        return !(strcasestr(r, "immortalis") || strcasestr(r, "g71") || strcasestr(r, "g72"));
+        return !(strcasestr(r, "immortalis") || bh_gpu_mali_series(r, "g71") || bh_gpu_mali_series(r, "g72"));
     return bh_gpu_named(r, names);
 }
 
@@ -55,6 +64,19 @@ static inline int bh_gpu_weak_intel(const char *r)
     static const char *const strong[] = {
         "arc(", "arc ", "(lnl", "(bmg", "(dg2", "(ptl", "0x000064a0", "0x00006420", NULL};
     return strcasestr(r, "intel") && !bh_gpu_named(r, strong);
+}
+
+/* Ray marching is not offered here at all: not in any menu, not from a saved
+ * setting, and it is not compiled. Intel graphics (all but Arc) through
+ * Direct3D: the Direct3D shader compiler needed more than 25 minutes for one
+ * scene on an Iris Xe. This is the one condition to lift once a fast compile
+ * has been measured there; NCZ_BLACKHOLE_INTEL_RAY=on lifts it for a
+ * measurement. */
+static inline int bh_gpu_ray_hidden(const char *r)
+{
+    const char *on = getenv("NCZ_BLACKHOLE_INTEL_RAY");
+    if (on && !strcmp(on, "on")) return 0;
+    return r && strcasestr(r, "direct3d") && bh_gpu_weak_intel(r);
 }
 
 /* AMD processors: up to 8 Vega or 4 newer compute units. */
@@ -104,6 +126,9 @@ static inline int bh_gpu_is_weak_igpu(const char *r)
     if (!r || !*r) return 0;
     if (strcasestr(r, "intel")) return bh_gpu_weak_intel(r) || strcasestr(r, "swiftshader") != NULL;
     if (r[0] == 'F' && r[1] == 'D' && r[2] >= '0' && r[2] <= '9') return 1; /* Adreno in Mesa: "FD690" */
+    /* Every Mali draws the cells by default, the large ones too: on Sky1 some
+     * ray-marched scenes take seconds a frame. Picture quality is unchanged. */
+    if (strcasestr(r, "mali")) return 1;
     return bh_gpu_lite_igpu(r) || bh_gpu_weak_radeon(r) || bh_gpu_apple_a(r) || bh_gpu_named(r, virtual_gpu);
 }
 

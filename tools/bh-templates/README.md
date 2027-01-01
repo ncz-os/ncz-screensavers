@@ -45,7 +45,7 @@ Then tile the PNGs into a contact sheet (the 100-entry grid is in
 
 ## Shortlist (matched to real reference frames)
 
-`shortlist.json` ranks the library against a reference video
+`shortlist.json` ranks the library against the MiniMax-H3 reference video
 (`bh-evidence/h3/h3-sheet.png`: near edge-on disc, strong beaming, thin photon
 ring on a black shadow, no jets, warm/neutral colour, modest nebula, crisp
 sparse stars). The top 12, by score:

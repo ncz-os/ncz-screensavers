@@ -36,9 +36,9 @@ def _by_id(path):
     return {row[0]: row for row in _rows(path)}
 
 
-def test_ship_set_has_the_inhouse_and_hits_the_74_floor():
+def test_ship_set_has_the_inhouse_and_hits_the_78_floor():
     ships = ship_set()
-    assert len(ships) == 74
+    assert len(ships) == 78
     assert SHIPPED in ships
     assert PORT not in ships
 

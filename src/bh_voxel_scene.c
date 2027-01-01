@@ -4,10 +4,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "bh_voxel_disk_density.h"
+#include "bh_compact.h"
 
 enum {
     DISK_RADIUS = 13, VOXEL_DISK = 720, VOXEL_SHADOW = 320,
-    VOXEL_OUTER = 900, VOXEL_STARS = 220, VOXEL_JETS = 280
+    VOXEL_OUTER = 900, VOXEL_STARS = 220, VOXEL_JETS = 280, VOXEL_COMPACT = 640
 };
 
 static void cube(float *out, int i, float x, float y, float z, float size,
@@ -73,12 +74,16 @@ static int build_scene(BhVoxelScene *v, const BhSceneCfg *cfg, const float color
                          z*.067f, .068f, 0.f, 0.f, 0.f);
 
     int outer_count = cfg->scene == BH_SC_GALAXY ? VOXEL_OUTER :
-                      VOXEL_STARS + (cfg->scene == BH_SC_QUASAR ? VOXEL_JETS : 0);
+                      VOXEL_STARS + (cfg->scene == BH_SC_QUASAR ? VOXEL_JETS : bhc_scene(cfg->scene) ? VOXEL_COMPACT : 0);
     for (int i = 0; i < outer_count; ++i) {
         float u = (float)bhs_u(cfg->seed, i, 90);
         float a = (float)bhs_u(cfg->seed, i, 91);
         float q = (float)bhs_u(cfg->seed, i, 92);
-        if (cfg->scene == BH_SC_GALAXY) {
+        if (bhc_scene(cfg->scene) && i < VOXEL_COMPACT) {
+            float c[7];
+            bhc_cube(cfg, i, c);
+            cube(v->outer, v->outer_count++, c[0], c[1], c[2], c[3], c[4], c[5], c[6]);
+        } else if (cfg->scene == BH_SC_GALAXY) {
             float r = .08f + .91f * u;
             float theta = 6.2831853f * (i % 3) / 3.f + 5.7f * r + .8f * (a - .5f);
             float l = .18f + .36f * q * (1.f - r);
@@ -251,7 +256,9 @@ int bh_voxel_frame(BhVoxelScene *v, const BhSceneCfg *cfg,
     if (!v->points.failed && !getenv("NCZ_BH_VOXEL_CUBES")) {
         BhVoxelLook look = v->look;
         if (!v->look_set) look.palette = 1;
-        if (!jets) look.jet = 0.f;
+        if (!jets && cfg->scene != BH_SC_JETS && cfg->scene != BH_SC_QUASAR)
+            look.jet = 0.f; /* in those two the jets are the subject */
+        look.whole = v->exact;
         if (!bvp_frame(&v->points, cfg, &look, time, w, h, inclination, jitter_x, jitter_y)) {
             if (cfg->scene == BH_SC_TDE) {
                 BhSceneFrame scene;
@@ -297,11 +304,11 @@ int bh_voxel_frame(BhVoxelScene *v, const BhSceneCfg *cfg,
         int galaxy = cfg->scene == BH_SC_GALAXY;
         matrix(m, sx, sy, galaxy ? zoom : 1.f, galaxy ? spin * .23f : 0.f,
                galaxy ? tilt : 0.f, dx / sx, dy / sy, galaxy ? -1.f : 0.f);
-        int skip = jet ? VOXEL_JETS : 0;
+        int skip = jet ? VOXEL_JETS : bhc_scene(cfg->scene) ? VOXEL_COMPACT : 0;
         if (!(galaxy && v->look.galaxy_off) &&
             bvx_gpu_draw(&v->cubes, v->outer + skip * BVX_INSTANCE_FLOATS,
                          v->outer_count - skip, m, light)) goto fail;
-        if (jet && jets) {
+        if (jet || bhc_scene(cfg->scene)) {
             matrix(m, sx, sy, 1.f, spin, tilt, dx / sx, dy / sy, 0);
             if (bvx_gpu_draw(&v->cubes, v->outer, skip, m, light)) goto fail;
         }
@@ -309,7 +316,8 @@ int bh_voxel_frame(BhVoxelScene *v, const BhSceneCfg *cfg,
 
     int multiple = cfg->scene == BH_SC_BINARY || cfg->scene == BH_SC_MERGER ||
                    cfg->scene == BH_SC_THREE;
-    for (int i = 0; i < (multiple ? 3 : 1); ++i) {
+    /* The neutron star scenes have no hole and no disk. */
+    for (int i = 0; i < (multiple ? 3 : bhc_scene(cfg->scene) ? 0 : 1); ++i) {
         const float *hole = scene.holes + 4*i;
         if (multiple && hole[3] <= .025f) continue;
         float scale = multiple ? .38f * sqrtf(hole[3]) :

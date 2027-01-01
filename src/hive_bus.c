@@ -718,18 +718,21 @@ static int network_server(const char *mount, char *server, size_t size) {
     char line[512], source[256], point[256], type[32];
     int found = 0;
     while (fgets(line, sizeof line, f)) {
+        /* %255s caps every field, so no field can overflow its buffer. */
         if (sscanf(line, "%255s %255s %31s", source, point, type) != 3 || strcmp(point, mount))
             continue;
         found = 0; /* a later entry on the same point hides an earlier one */
         for (size_t i = 0; i < sizeof types / sizeof types[0]; i++)
             if (!strcmp(type, types[i])) found = 1;
-        if (found) {
+        if (found && size) {
             const char *start = source;
             while (*start == '/') start++;
             const char *at = strchr(start, '@');
             if (at) start = at + 1;
             size_t n = strcspn(start, ":/");
-            snprintf(server, size, "%.*s", (int)n, start);
+            if (n >= size) n = size - 1;
+            memcpy(server, start, n);
+            server[n] = 0;
         }
     }
     fclose(f);
@@ -803,10 +806,12 @@ static int model_take(model_set *set, span v) {
 
 static void model_join(const model_set *set, char *out, size_t cap) {
     size_t o = 0;
+    if (!cap) return;
     out[0] = 0;
     for (int i = 0; i < set->n; i++) {
-        int w = snprintf(out + o, cap - o, "%s%s", i ? ", " : "", set->name[i]);
-        if (w < 0 || (size_t)w >= cap - o) break;
+        size_t room = cap - o;
+        int w = snprintf(out + o, room, "%s%s", i ? ", " : "", set->name[i]);
+        if (w < 0 || (size_t)w >= room) break;
         o += (size_t)w;
     }
 }

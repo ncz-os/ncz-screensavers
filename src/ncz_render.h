@@ -144,6 +144,7 @@ typedef struct {
     double full_max;     /* max_scale without a ceiling                     */
     double unlimited;    /* scale left by a ceiling; 0 if none              */
     double recent_ms;    /* recent frame time at this scale, warm-up included */
+    double elapsed_ms;        /* frame time seen, a second per frame at most */
 } NczRenderScale;
 
 /* Initialise the controller. `scale` is the configured scale (the starting

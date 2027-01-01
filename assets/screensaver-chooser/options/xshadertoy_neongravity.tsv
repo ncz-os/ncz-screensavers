@@ -11,6 +11,6 @@ spokes	float	0.5	0	1		Spokes	Number of spokes in the lattice.	Look	NCZ_XSHADERTO
 swirl	float	0.5	0	1		Swirl	How strongly the spokes wind up toward the centre.	Look	NCZ_XSHADERTOY_NEONGRAVITY_SWIRL
 horizon	float	0.5	0	1		Horizon size	Radius of the dark disc.	Look	NCZ_XSHADERTOY_NEONGRAVITY_HORIZON
 brightness	float	1	0.5	1.6		Brightness	Overall intensity of the neon.	Look	NCZ_XSHADERTOY_NEONGRAVITY_BRIGHTNESS
-randomize	bool	true				Randomize	Draw every option you have not set (and the palette) from the run seed, inside ranges chosen to stay coherent. Off: defaults.	System	NCZ_XSHADERTOY_NEONGRAVITY_RANDOMIZE
+randomize	bool	false				Randomize	Draw every option you have not set (and the palette) from the run seed, inside ranges chosen to stay coherent. Off: defaults.	System	NCZ_XSHADERTOY_NEONGRAVITY_RANDOMIZE
 quality	enum	auto			auto,low,medium,high	Quality	Detail tier. auto follows the GPU class of this machine (NCZ_SHADER_QUALITY still overrides it).	System	NCZ_XSHADERTOY_NEONGRAVITY_QUALITY
 seed	int	0	0	999999		Random seed	Fixes the run's randomness so it can be replayed exactly (same options). 0 = a new seed (1 to 999999) every run; the seed in use is logged.	System	NCZ_XSHADERTOY_NEONGRAVITY_SEED

@@ -72,6 +72,7 @@ def disk_difference(a, b):
 
 def test(executable, work):
     env = {k: v for k, v in os.environ.items() if not k.startswith("NCZ_BLACKHOLE_")}
+    env["NCZ_BLACKHOLE_BACKGROUND"] = "off"  # ray march in this process
     env.update(LIBGL_ALWAYS_SOFTWARE="1", NCZ_ALLOW_SOFTWARE="1", EGL_PLATFORM="surfaceless",
                NCZ_HARNESS_HEADLESS=f"{WIDTH}x{HEIGHT}", MESA_SHADER_CACHE_DIR=str(work),
                NCZ_BLACKHOLE_CONFIG=str(work / "absent.conf"), TMPDIR=str(work))

@@ -89,7 +89,7 @@ static int matrix(int reps) {
     printf("\ndamage by shots %.0f, rams %.0f, planet %.0f, chain %.0f\n", cause[0], cause[1], cause[2], cause[3]);
     printf("mean duration %.1f s, under 20 s: %d of %d, timeouts %d, boundary closed in %d\n",
            dur_sum / dur_n, short_n, dur_n, timeouts, contracted);
-    /* Balance metrics beyond win rate (review list). */
+    /* Balance metrics beyond win rate (Fable's list). */
     for (int i = 1; i < nttk; i++)
         for (int j = i; j > 0 && ttk[j - 1] > ttk[j]; j--) { float t = ttk[j]; ttk[j] = ttk[j - 1]; ttk[j - 1] = t; }
     float p10 = nttk ? ttk[nttk / 10] : 0, p50 = nttk ? ttk[nttk / 2] : 0, p90 = nttk ? ttk[nttk * 9 / 10] : 0;
@@ -210,12 +210,12 @@ static int replays(int nseeds) {
     }
     printf("replays: %d seeds, %d mismatched\n", nseeds, mismatches);
     if (mismatches) fails++;
-    printf("camera: %ld fight frames, smallest hull %.3f of the height (%ld frames under 6%%), "
+    printf("camera: %ld fight frames, smallest hull %.3f of the height (%ld frames under the floor), "
            "largest zoom step %.4f/frame, ship out of frame %ld frames (%.2f%%), longest %d frames\n",
            st.frames, st.min_frac, st.small, st.max_jump, st.lost, 100.0 * st.lost / (st.frames ? st.frames : 1), st.lost_run_max);
-    printf("  lost frames: %ld at the 6%% floor, %ld in a kill punch-in; by ships in battle: 2:%ld 3:%ld 4:%ld\n",
-           st.lost_floor, st.lost_punch, st.lost_n[2], st.lost_n[3], st.lost_n[4]);
-    if (st.small) { printf("FAIL hull under 6%% of the frame height\n"); fails++; }
+    printf("  lost frames: %ld at the floor, %ld in a kill punch-in; by ships in battle: 2:%ld 3:%ld 4:%ld 6:%ld\n",
+           st.lost_floor, st.lost_punch, st.lost_n[2], st.lost_n[3], st.lost_n[4], st.lost_n[6]);
+    if (st.small) { printf("FAIL hull under the zoom floor\n"); fails++; }
     if (st.max_jump > 0.03) { printf("FAIL camera zoom jumps (%.4f per frame)\n", st.max_jump); fails++; }
     if (st.lost > st.frames / 200 || st.lost_run_max > 90) { printf("FAIL camera loses ships\n"); fails++; }
     return fails;
@@ -245,8 +245,9 @@ static int configs(int n) {
                 b0 = w.battle;
                 for (int i = 0; i < w.nships; i++)
                     if (!(c.race_mask >> w.matchup[i] & 1u)) bad = 1;
-                int kind_n = c.matchups == NSW_MATCH_DUEL ? 2 : c.matchups == NSW_MATCH_TEAMS ? 4 :
-                             c.matchups == NSW_MATCH_FFA ? (want >= 3 ? 3 : 2) : w.nships;
+                int kind_n = c.matchups == NSW_MATCH_DUEL ? 2 :
+                             c.matchups == NSW_MATCH_TEAMS ? (w.nships == 6 ? 6 : 4) :
+                             c.matchups == NSW_MATCH_FFA ? (want >= 3 ? (want < 4 ? want : 4) : 2) : w.nships;
                 if (w.nships != kind_n) bad = 2;
             }
         }

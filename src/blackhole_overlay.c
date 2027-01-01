@@ -228,17 +228,17 @@ static int bho_line(bho_block *b, const char *text) {
     /* Telemetry is a single human-readable label, never source text. This is
      * defense in depth; scene lookup bounds are checked at the producer. */
     if (strpbrk(text, "#{};\n\r") || strstr(text, "uniform ") || strstr(text, "void main")) return 0;
-    snprintf(b->lines[b->line_count++], BHO_MAX_CHARS + 1, "%s", text);
+    /* A numeric field must fit with its unit. */
+    if ((int)strlen(text) > b->max_chars && strpbrk(text, "0123456789")) return 0;
+    snprintf(b->lines[b->line_count++], (size_t)b->max_chars + 1, "%s", text);
     return 1;
 }
 
 /* Plain-language units for the physical readouts. */
 static void bho_fmt_count(char *out, size_t n, double v, const char *unit) {
-    /* Compact suffixes (K, M, B; T above a thousand billion) keep each
-     * readout on one short telemetry line. */
-    if (v >= 1e12) snprintf(out, n, "%.3gT %s", v / 1e12, unit);
-    else if (v >= 1e9) snprintf(out, n, "%.3gB %s", v / 1e9, unit);
-    else if (v >= 1e6) snprintf(out, n, "%.3gM %s", v / 1e6, unit);
+    if (v >= 1e12) snprintf(out, n, "%.3g trillion %s", v / 1e12, unit);
+    else if (v >= 1e9) snprintf(out, n, "%.3g billion %s", v / 1e9, unit);
+    else if (v >= 1e6) snprintf(out, n, "%.3g million %s", v / 1e6, unit);
     else if (v >= 1e3) snprintf(out, n, "%.3gK %s", v / 1e3, unit);
     else snprintf(out, n, "%.3g %s", v, unit);
 }
@@ -268,23 +268,38 @@ static void bho_fmt_rate(char *out, size_t n, double r) {
     while (l && out[l - 1] == ' ') out[--l] = 0;
 }
 
-/* Spin, its basis and the disk's inner edge on one line. A line is cut at
- * BHO_MAX_CHARS, which used to drop the last digit and the unit of the edge
- * ("edge 4.3" for 4.36 Rs), so shorter forms are tried until one fits: the
- * spin loses decimals first, the edge value and its unit are kept. A
- * shortened spin is cut, not rounded, so 0.998 never reads as 1.00. */
-static void bho_fmt_spin_edge(char *line, size_t n, const bho_fields *f) {
-    static const struct { const char *form; int digits; } forms[] = {
-        {"spin %.3f%s%s edge %.3g Rs", 3}, {"spin %.2f%s%s edge %.3g Rs", 2}, {"spin %.2f%s%s edge %.3gRs", 2},
-        {"spin %.2f%s%s edge %.2gRs", 2},  {"spin %.1f%s%s edge %.2gRs", 1},
-    };
+/* Prefer the full precision. Split the readout when the corner is narrow. */
+static void bho_spin_edge(bho_block *b, const bho_fields *f) {
+    char spin[48], edge[48], both[96];
+    int limit = b->max_chars;
+    int cutoff = f->edge_only || f->disk_edge_rs != f->isco_rs;
+    snprintf(edge, sizeof edge, "%sedge %.4g Rs", cutoff ? "drawn " : "", (double)f->disk_edge_rs);
+    if ((int)strlen(edge) > limit)
+        snprintf(edge, sizeof edge, "%s%.4g Rs", limit >= 14 ? "edge " : "", (double)f->disk_edge_rs);
     const char *basis = f->spin_basis;
-    for (size_t i = 0; i < sizeof forms / sizeof forms[0]; i++) {
-        double unit = forms[i].digits == 3 ? 1000. : forms[i].digits == 2 ? 100. : 10.;
-        double spin = forms[i].digits == 3 ? (double)f->spin : trunc((double)f->spin * unit + (f->spin < 0 ? -1e-6 : 1e-6)) / unit;
-        snprintf(line, n, forms[i].form, spin, basis[0] ? " " : "", basis, (double)f->isco_rs);
-        if (strlen(line) <= BHO_MAX_CHARS) return;
+    snprintf(spin, sizeof spin, "spin %.3f%s%s", fabs((double)f->spin), *basis ? " " : "", basis);
+    if (cutoff) {
+        spin[0] = 0;
+        if (f->spin < 0.f) snprintf(spin, sizeof spin, "%s", limit >= 15 ? "disk retrograde" : "retro");
+    } else if (f->spin < 0.f) {
+        snprintf(spin, sizeof spin, "spin %.3f retro", fabs((double)f->spin));
+        if ((int)strlen(spin) > limit)
+            snprintf(spin, sizeof spin, "retro %.3f", fabs((double)f->spin));
+    } else if ((int)strlen(spin) > limit)
+        snprintf(spin, sizeof spin, "spin %.3f", fabs((double)f->spin));
+    if (!cutoff && (int)strlen(spin) > limit)
+        snprintf(spin, sizeof spin, "a %.3f", fabs((double)f->spin));
+    snprintf(both, sizeof both, "%s %s", spin, edge);
+    if (*spin && (int)strlen(both) <= limit) { bho_line(b, both); return; }
+    int direction = f->spin < 0.f && !strstr(spin, "retro");
+    int needed = (spin[0] != 0) + 1 + direction;
+    while (b->line_count + needed > BHO_MAX_LINES) {
+        /* Give up the scene stopwatch before a disk measurement. */
+        memmove(b->lines, b->lines + 1, (size_t)(--b->line_count) * sizeof b->lines[0]);
     }
+    if (direction) bho_line(b, "retro");
+    bho_line(b, spin);
+    if ((int)strlen(edge) <= limit) bho_line(b, edge);
 }
 
 /* TOP-LEFT: encounter. With a catalog object: name, class, distance, flight.
@@ -305,8 +320,8 @@ static void bho_block_tl(bho_block *b, const bho_fields *f) {
         bho_line(b, line);
     }
     if(f->encounter[0]) {
-        /* The plan name is only the style of the pass: label it as the trajectory and give its elements. */
-        snprintf(line, sizeof line, "traj %s", f->encounter);
+        /* The plan name is only the style of the pass: label it as the guide and give its elements. */
+        snprintf(line, sizeof line, "guide %s", f->encounter);
         bho_line(b, line);
         if (traj) {
             snprintf(line, sizeof line, "e %.2f r_p %.1f R_s", (double)f->traj_e, (double)f->periapsis_rs);
@@ -333,21 +348,34 @@ static void bho_block_tl(bho_block *b, const bho_fields *f) {
 }
 
 /* TOP-RIGHT: geometry. periapsis (R_s), inclination (deg), spin (a/M). */
+static void bho_notes(bho_block *b, const char *const lines[4]) {
+    for (int i = 0; i < 4 && lines[i]; i++) bho_line(b, lines[i]);
+}
+
 static void bho_block_tr(bho_block *b, const bho_fields *f) {
     char line[64];
+    if (f->notes) { bho_notes(b, f->notes[0]); return; }
     if(f->mass>0.) {
         {char v[48];
-         bho_fmt_count(v,sizeof v,f->mass,f->holes>1?"solar masses total":"solar masses");bho_line(b,v);
+         const char *unit=f->holes>1?(f->mass_is_remnant?"Suns remnant":"Suns total"):"Suns";
+         bho_fmt_count(v,sizeof v,f->mass,unit);
+         if((int)strlen(v)>b->max_chars)snprintf(v,sizeof v,"%.3g %s",f->mass,unit);
+         bho_line(b,v);
          if(f->mass_basis[0]){snprintf(line,sizeof line,"mass %s",f->mass_basis);bho_line(b,line);}
-         char d[48];bho_fmt_km(d,sizeof d,f->rs_km);
+         char d[48];if(f->rs_km>0){bho_fmt_km(d,sizeof d,f->rs_km);
          /* With several holes the radius is one hole's, never the total's. */
-         snprintf(line,sizeof line,"R_s %s%s",d,f->holes<2?"":f->holes_equal?" each":" largest");bho_line(b,line);}
+         const char *which=f->holes<2?"":f->holes_equal?" each":" largest";
+         snprintf(line,sizeof line,"R_s %s%s",d,which);
+         if((int)strlen(line)>b->max_chars)snprintf(line,sizeof line,"Rs %.3g km%s",f->rs_km,which);
+         bho_line(b,line);}}
         if(f->shadow_deg>0){snprintf(line,sizeof line,"shadow diam %.1f deg",f->shadow_deg);bho_line(b,line);}
         snprintf(line,sizeof line,"lens %.2f art",(double)f->lens_boost);bho_line(b,line);
         bho_line(b,!strcmp(f->palette,"radio")?"radio model":
                    !strncmp(f->palette,"thermal",7)?"thermal model":"color art");
         return;
     }
+    if (f->mass_note[0]) bho_line(b, f->mass_note);
+    if (f->mass_estimate[0]) bho_line(b, f->mass_estimate);
     if (f->has_observer) {
         snprintf(line,sizeof line,"z %.4f",(double)f->redshift);bho_line(b,line);
         snprintf(line,sizeof line,"dTau/dt %.4f",(double)f->lapse);bho_line(b,line);
@@ -368,7 +396,7 @@ static void bho_block_tr(bho_block *b, const bho_fields *f) {
         bho_line(b, line);
     }
     if (f->has_spin) {
-        snprintf(line, sizeof line, "a/M %.3f", (double)f->spin);
+        snprintf(line, sizeof line, "|a/M| %.3f%s", fabs((double)f->spin), f->spin < 0.f ? " retro disk" : "");
         bho_line(b, line);
     }
 }
@@ -404,19 +432,23 @@ static void bho_block_br(bho_block *b, const bho_fields *f) {
     bho_format_mmss(t, sizeof t, (double)f->scene_time_s);
     snprintf(line, sizeof line, "t %s", t);
     bho_line(b, line);
+    if (f->notes) { bho_notes(b, f->notes[1]); return; }
     if(f->mass>0.) {
         {char v[32];
          if(f->sim_s>=0&&f->time_rate>0){
           /* Time compression: physical time the disk motion has covered,
            * and how much faster (or slower) than real time it runs. */
-          bho_fmt_secs(v,sizeof v,f->sim_s);snprintf(line,sizeof line,"sim %s",v);bho_line(b,line);
-          bho_fmt_rate(line,sizeof line,f->time_rate);bho_line(b,line);
-         }else{
-          bho_fmt_secs(v,sizeof v,f->tg);snprintf(line,sizeof line,"1 tg = %s",v);bho_line(b,line);
+          bho_fmt_secs(v,sizeof v,f->sim_s);snprintf(line,sizeof line,"sim %s",v);
+          if((int)strlen(line)>b->max_chars)snprintf(line,sizeof line,"sim %.3g s",f->sim_s);
+          bho_line(b,line);
+          bho_fmt_rate(line,sizeof line,f->time_rate);
+          if((int)strlen(line)>b->max_chars)snprintf(line,sizeof line,"x%.3g",f->time_rate);
+          if((int)strlen(line)<=b->max_chars)bho_line(b,line);
+         }else if(f->tg>0){
+          bho_fmt_secs(v,sizeof v,f->tg);snprintf(line,sizeof line,"1 tg (ref) = %s",v);bho_line(b,line);
          }
-         bho_fmt_spin_edge(line,sizeof line,f);
-         bho_line(b,line);
-         if(f->sim_s<0){bho_fmt_secs(v,sizeof v,2.*f->tg);snprintf(line,sizeof line,"light across rs %s",v);bho_line(b,line);}}
+         if(f->disk_edge_rs>0.f)bho_spin_edge(b,f);
+         if(f->sim_s<0&&f->tg>0){bho_fmt_secs(v,sizeof v,2.*f->tg);snprintf(line,sizeof line,"R_s/c (ref) = %s",v);bho_line(b,line);}}
         return;
     }
     if (f->reroll_s >= 0.f) {
@@ -425,7 +457,8 @@ static void bho_block_br(bho_block *b, const bho_fields *f) {
         bho_line(b, line);
     }
     if (f->has_camera) {
-        snprintf(line, sizeof line, "cam %.1f R_s", (double)f->camera_rs);
+        snprintf(line, sizeof line, "%.1f R_s from center", (double)f->camera_rs);
+        if ((int)strlen(line) > b->max_chars) snprintf(line, sizeof line, "%.1f Rs", (double)f->camera_rs);
         bho_line(b, line);
     }
 }
@@ -446,6 +479,34 @@ int bho_glyph_scale(int shortside, int gh, int round_nearest) {
     return scale < 1 ? 1 : scale;
 }
 
+static float bho_inset[4]; /* left, top, right, bottom */
+static float bho_screen; /* short side the insets were measured on; 0: the drawing surface */
+
+void bho_safe_screen(float shortside) { bho_screen = shortside > 0.f ? shortside : 0.f; }
+
+void bho_safe_edges(float left, float top, float right, float bottom) {
+    bho_inset[0] = left > 0.f ? left : 0.f;
+    bho_inset[1] = top > 0.f ? top : 0.f;
+    bho_inset[2] = right > 0.f ? right : 0.f;
+    bho_inset[3] = bottom > 0.f ? bottom : 0.f;
+}
+
+static int bho_cover;
+void bho_host_cover(int on) { bho_cover = on; }
+int bho_host_covered(void) { return bho_cover; }
+
+void bho_safe_area(float inset_x, float inset_y) { bho_safe_edges(inset_x, inset_y, inset_x, inset_y); }
+
+float bho_margin_edge(int shortside, int edge) {
+    float k = bho_screen > 0.f ? (float)shortside / bho_screen : 1.f;
+    return fmaxf(roundf((float)shortside * BHO_MARGIN_FRAC), roundf(k * bho_inset[edge & 3]));
+}
+float bho_margin_x(int shortside) { return fmaxf(bho_margin_edge(shortside, BHO_LEFT), bho_margin_edge(shortside, BHO_RIGHT)); }
+float bho_margin_y(int shortside) { return fmaxf(bho_margin_edge(shortside, BHO_TOP), bho_margin_edge(shortside, BHO_BOTTOM)); }
+
+static float bho_foot_up;
+void bho_foot_reserve(float pixels) { bho_foot_up = pixels > 0.f ? pixels : 0.f; }
+
 int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
     if (!l) return -1;
     l->n = 0;
@@ -457,19 +518,21 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
     int gh = bho_font_height(font), gw = bho_font_width(font);
     int scale = bho_glyph_scale(shortside, gh, font == BHO_FONT_HUD);
     int px = gh * scale;
-    float margin = roundf((float)shortside * BHO_MARGIN_FRAC);
+    float left = bho_margin_edge(shortside, BHO_LEFT), right_m = bho_margin_edge(shortside, BHO_RIGHT);
+    float head = bho_margin_edge(shortside, BHO_TOP), foot = bho_margin_edge(shortside, BHO_BOTTOM);
+    float margin = fmaxf(left, right_m), edge = fmaxf(head, foot);
     int adv = bho_advance(px, font), pitch = (gh + BHO_LINE_GAP) * scale;
     /* The widest line a corner may hold: a quarter of the frame, leaving room
      * between quadrants, and never more than BHO_MAX_CHARS. */
     int max_chars = (int)(((float)w * 0.5f - 2.f * margin) / (float)adv);
     if (max_chars > BHO_MAX_CHARS) max_chars = BHO_MAX_CHARS;
-    if (max_chars < 8 || 2 * (BHO_MAX_LINES * pitch) + 2 * margin > h) return -1;
+    if (max_chars < 8 || 2 * (BHO_MAX_LINES * pitch) + 2 * edge > h) return -1;
     /* The bottom corners share the bottom edge with the centred promo line. On
      * a portrait frame the promo is a third of the width, so a corner that may
      * use half the frame would run into it: cap their lines at the promo's left
      * edge, with one margin of air. (The renderer name shortens to fit.) */
     int max_chars_bottom = max_chars;
-    {
+    if (f->promo_visible) {
         bho_layout pl;
         if (bho_promo_build(&pl, w, h) == 0 && pl.n > 0) {
             int room = (int)((pl.b[0].x - 2.f * margin) / (float)adv);
@@ -497,7 +560,6 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
 
         int longest = 0;
         for (int i = 0; i < b->line_count; i++) {
-            b->lines[i][mc] = 0;
             int len = (int)strlen(b->lines[i]);
             if (len > longest) longest = len;
         }
@@ -511,8 +573,8 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
         int bottom = (q == BHO_Q_BL || q == BHO_Q_BR);
         b->w = bw;
         b->h = bh;
-        b->x = right ? (float)w - margin - bw : margin;
-        b->y = bottom ? (float)h - margin - bh : margin;
+        b->x = right ? (float)w - right_m - bw : left;
+        b->y = bottom ? (float)h - foot - bho_foot_up - bh : head;
         if (b->x < 0.f) b->x = 0.f;
         if (b->y < 0.f) b->y = 0.f;
         l->b[l->n++] = blk;
@@ -523,6 +585,23 @@ int bho_layout_build(bho_layout *l, const bho_fields *f, int w, int h) {
 
 int bho_promo_build(bho_layout *l, int w, int h) {
     return bho_promo_build_lift(l, w, h, 0.f);
+}
+
+int bho_mark_place(bho_layout *l, int w, int h, float lift, int mode, int beside) {
+    if (bho_promo_build_lift(l, w, h, lift) != 0 || l->n < 1) return -1;
+    if (mode == 2 && h > w) l->b[0].y = roundf(.85f * (float)h - .5f * l->b[0].h);
+    if (beside && h > w) l->b[0].x = roundf((float)w - l->b[0].w - .04f * (float)w);
+    return 0;
+}
+
+float bho_mark_reserve(int w, int h, float lift, int mode) {
+    bho_layout l;
+    memset(&l, 0, sizeof l);
+    if (w < 1 || h < 1 || bho_mark_place(&l, w, h, lift, mode, 0) != 0) return 0.f;
+    int shortside = w < h ? w : h;
+    /* and a little air, more than the readouts drift against burn-in */
+    float above = (float)h - l.b[0].y - bho_margin_edge(shortside, BHO_BOTTOM) + roundf(.012f * (float)shortside);
+    return above > 0.f ? above : 0.f;
 }
 
 int bho_promo_build_lift(bho_layout *l, int w, int h, float lift) {
@@ -536,12 +615,17 @@ int bho_promo_build_lift(bho_layout *l, int w, int h, float lift) {
     int scale = bho_glyph_scale(shortside, gh, 1);
     scale *= BHO_PROMO_SCALE;
     int px = gh * scale;
-    float margin = roundf((float)shortside * BHO_MARGIN_FRAC);
+#ifdef _WIN32
+    /* It sits at the bottom, so only what covers the bottom lifts it. */
+    float margin = bho_margin_x(shortside), edge = bho_margin_edge(shortside, BHO_BOTTOM);
+#else
+    float margin = bho_margin_x(shortside), edge = bho_margin_y(shortside);
+#endif
     int adv = bho_advance(px, font);
     int len = (int)strlen(BHO_PROMO_TEXT);
     float bw = (float)((len - 1) * adv + gw * scale);
     float bh = (float)(gh * scale);
-    if (bw + 2.f * margin > (float)w || bh + lift + 2.f * margin > (float)h) return -1;
+    if (bw + 2.f * margin > (float)w || bh + lift + 2.f * edge > (float)h) return -1;
     bho_block *b = &l->b[0];
     memset(b, 0, sizeof *b);
     b->q = BHO_Q_PROMO;
@@ -552,7 +636,7 @@ int bho_promo_build_lift(bho_layout *l, int w, int h, float lift) {
     b->w = bw;
     b->h = bh;
     b->x = roundf(((float)w - bw) * 0.5f);
-    b->y = (float)h - margin - bh - lift;
+    b->y = (float)h - edge - bh - lift;
     l->n = 1;
     return 0;
 }
@@ -606,7 +690,7 @@ int bho_fact_layout(bho_layout *l, const char *text, int w, int h, float avail_w
     int gh = bho_font_height(BHO_FONT_HUD), gw = bho_font_width(BHO_FONT_HUD);
     int px = gh * scale;
     int adv = bho_advance(px, BHO_FONT_HUD);
-    float margin = roundf((float)shortside * BHO_MARGIN_FRAC);
+    float margin = bho_margin_x(shortside);
     float room = avail_w > 0.f && avail_w < (float)w - 2.f * margin ? avail_w : (float)w - 2.f * margin;
     int maxc = (int)(room / (float)adv);
     if (maxc > BH_CAPTION_MAX) maxc = BH_CAPTION_MAX;
@@ -635,7 +719,7 @@ int bho_fact_layout(bho_layout *l, const char *text, int w, int h, float avail_w
     }
     if (n == 0) return -1;
     float pitch = bho_fact_pitch(scale);
-    float y0 = (float)h - margin - 2.f * pitch;
+    float y0 = (float)h - bho_margin_edge(shortside, BHO_BOTTOM) - 2.f * pitch;
     l->font = BHO_FONT_HUD;
     for (int k = 0; k < n; k++) {
         bho_block *b = &l->b[k];
@@ -667,7 +751,7 @@ int bho_marquee_layout(bho_layout *l, const char *label, const char *text, int w
     int gh = bho_font_height(BHO_FONT_HUD), gw = bho_font_width(BHO_FONT_HUD);
     int px = gh * scale;
     int adv = bho_advance(px, BHO_FONT_HUD);
-    float margin = roundf((float)shortside * BHO_MARGIN_FRAC);
+    float margin = bho_margin_x(shortside);
     float room = avail_w > 0.f && avail_w < (float)w - 2.f * margin ? avail_w : (float)w - 2.f * margin;
     int maxc = (int)(room / (float)adv);
     if (maxc > BH_CAPTION_MAX - 2) maxc = BH_CAPTION_MAX - 2;
@@ -676,7 +760,7 @@ int bho_marquee_layout(bho_layout *l, const char *label, const char *text, int w
     room = (float)(maxc * adv);
     float left = roundf(((float)w - room) * 0.5f);
     float pitch = bho_fact_pitch(scale);
-    float y = (float)h - margin - pitch;
+    float y = (float)h - bho_margin_edge(shortside, BHO_BOTTOM) - pitch;
     l->font = BHO_FONT_HUD;
     /* Fixed label: "NAME:" and a space, at most half the band. */
     int lc = 0;
@@ -736,11 +820,12 @@ float bho_caption_anchor(int w, int h, int promo, int facts) {
     if (promo) {
         bho_layout p;
         memset(&p, 0, sizeof p);
-        if (bho_promo_build_lift(&p, w, h, lift) == 0 && p.n > 0) return p.b[0].y;
+        /* promo 2: the line a saved picture carries higher up (bho_mark_place) */
+        if (bho_mark_place(&p, w, h, lift, promo, 0) == 0) return p.b[0].y;
     }
     if (facts && w >= 64 && h >= 64) {
         int shortside = w < h ? w : h;
-        return (float)h - roundf((float)shortside * BHO_MARGIN_FRAC) - 2.f * bho_fact_pitch(bho_fact_scale(w, h));
+        return (float)h - bho_margin_edge(shortside, BHO_BOTTOM) - 2.f * bho_fact_pitch(bho_fact_scale(w, h));
     }
     return 0.f;
 }
@@ -772,7 +857,7 @@ void bho_caption_layout_above(bho_layout *layout, const bho_layout *corners,
      * so adjacent lines need 2 * scale beyond the plain pitch or their outlines
      * merge: glyph + gap + outline clearance on both sides. */
     int pitch = (fgh + BHO_LINE_GAP + 2) * scale;
-    int margin = (int)roundf((w < h ? w : h) * BHO_MARGIN_FRAC);
+    int margin = (int)bho_margin_x(w < h ? w : h);
     int columns = (w - 2 * margin) / adv;
     if (columns > BH_CAPTION_MAX) columns = BH_CAPTION_MAX;
     if (columns < 1) return;
@@ -810,7 +895,7 @@ void bho_caption_layout_above(bho_layout *layout, const bho_layout *corners,
     const char *src = parts[0];
     for (int part = 0; part < 2; part++) {
         src = parts[part];
-        while (*src && b.line_count < BHO_BLOCK_LINES) {
+        while (*src && b.line_count < 6) {
             int length = (int)strlen(src);
             if (length > columns) {
                 length = columns;
@@ -826,11 +911,12 @@ void bho_caption_layout_above(bho_layout *layout, const bho_layout *corners,
             if (*next == ' ') next++;
             src = next;
         }
-        if (*src) return; /* did not fit in BHO_BLOCK_LINES */
+        if (*src) return; /* did not fit in six lines */
     }
     if (b.line_count < 1) return;
 
-    float top = margin, bottom = h - margin;
+    float top = bho_margin_edge(w < h ? w : h, BHO_TOP);
+    float bottom = (float)h - bho_margin_edge(w < h ? w : h, BHO_BOTTOM);
     /* Bottom-anchor one line pitch above the promo/fact stack. */
     if (anchor_top > 0.f && anchor_top - pitch < bottom) bottom = anchor_top - pitch;
     for (int i = 0; i < corners->n; i++) {

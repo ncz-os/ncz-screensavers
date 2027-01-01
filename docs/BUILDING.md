@@ -150,4 +150,6 @@ inside a debian:forky container.
 [--timeout SECONDS] [--keep-work]` reproduces the thumbnails and
 contact sheets under `docs/screenshots/` (environment knobs `WIDTH`,
 `HEIGHT`, `FRAME_SKIP`, `SEED`, `THUMB_W`, `THUMB_H`); see
-`docs/screenshots/README.md`.
+`docs/screenshots/README.md`. `tools/bh-sweep.sh RUNS_ROOT SEED [SEED...]`
+runs seeded per-launch `blackhole_gles3` captures with the `[diag]`
+stderr beside the PNGs.

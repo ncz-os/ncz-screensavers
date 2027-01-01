@@ -130,7 +130,26 @@ void main() {
     vec2 np = q * 0.35 + u_cam.xy * 0.1;
     float n = vnoise(np * 2.0) * 0.6 + vnoise(np * 4.3 + 7.0) * 0.4;
     if (u_quality > 0.5) n = n * 0.75 + vnoise(np * 9.0 + 3.0) * 0.25;
-    col += mix(u_tint_a, u_tint_b, vnoise(np * 1.3 + 17.0)) * smoothstep(0.45, 0.9, n) * 0.10;
+    vec3 tint = mix(u_tint_a, u_tint_b, smoothstep(0.3, 0.7, vnoise(np * 1.3 + 17.0)));
+    col += tint * smoothstep(0.30, 0.9, n) * 0.45;
+    // Dust lanes across the gas, and a second, deeper cloud in its own color.
+    vec2 dp = q * 0.18 + u_cam.xy * 0.04 + u_seed * 0.01;
+    float m = vnoise(dp * 2.1) * 0.65 + vnoise(dp * 5.3 + 11.0) * 0.35;
+    col += vec3(0.10, 0.06, 0.20) * smoothstep(0.40, 0.95, m);
+    col *= 1.0 - 0.45 * smoothstep(0.55, 0.75, vnoise(np * 3.1 + 41.0)) * smoothstep(0.35, 0.9, n);
+    // A distant ringed world, dim enough to stay behind every hull.
+    vec2 w = q * 0.22 + u_cam.xy * 0.02 - vec2(cos(u_seed), sin(u_seed)) * 0.42;
+    float d = length(w);
+    float body = 1.0 - smoothstep(0.200, 0.203, d);
+    float lit = smoothstep(-0.20, 0.22, dot(w, vec2(-0.6, 0.8)));
+    vec3 surf = mix(u_tint_b, vec3(0.5, 0.45, 0.55), 0.5)
+              * (0.75 + 0.25 * vnoise(vec2(w.y * 38.0, w.x * 4.0)));
+    col = mix(col, surf * (0.05 + 0.42 * lit), body);
+    vec2 e = vec2(w.x * 0.94 + w.y * 0.34, (w.y * 0.94 - w.x * 0.34) * 3.6);
+    float er = length(e);
+    float ring = smoothstep(0.26, 0.28, er) * (1.0 - smoothstep(0.36, 0.39, er));
+    ring *= 0.6 + 0.4 * vnoise(vec2(er * 110.0, 0.0));
+    if (body < 0.5 || e.y < 0.0) col += vec3(0.16, 0.15, 0.18) * ring;
     o_col = vec4(col, 1.0);
 }
 #endif

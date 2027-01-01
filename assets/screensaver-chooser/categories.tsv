@@ -78,3 +78,7 @@ xshadertoy_neonhorizon_gles3	scenes	ncz	city,neon,retro-futurist,flight,synthwav
 xshadertoy_fluxcore_gles3	scenes	ported	machine,energy,sci-fi,core
 magmasimplex_gles3	fluid	ncz	lava lamp,wax,molten,psychedelic,light show
 hive_shm	retro	ncz	data screen,telemetry,bus,jobs,HUD
+ephemeris_gles3	fluid	ncz	matte,pigment,drawing,slow,generative
+xshadertoy_leviathan_gles3	space	ncz	ship,flight,stargate,cinematic
+neonspacewar_gles3	neon	ncz	vector,space battle,arcade
+megacity_gles3	scenes	ncz	city,future,rain,night,flight

@@ -19,7 +19,8 @@
 #include "ncz_gl.h"
 #include "ncz_platform.h"
 
-#define MAXL 12288
+#define MAXL 16384
+#define LINE_WEIGHT 1.7f    /* stroke width over the 1080-line reference */
 #define PI 3.14159265f
 
 typedef struct { float x0, y0, x1, y1, r, g, b, a, w, gr; } LineInst;
@@ -126,7 +127,7 @@ static GLuint program(const char *body, const char *vs, const char *fs) {
 
 void nsw_look_default(NswLook *l) {
     l->cam_fixed = 0;
-    l->max_frac = 0.28f;
+    l->max_frac = 0.38f;
     l->palette = NSW_PAL_RACE;
     l->glow = 1.f;
     l->trails = 1.f;
@@ -246,7 +247,7 @@ static void line_px(NswRender *r, float x0, float y0, float x1, float y1, const 
     LineInst *L = &r->lines[r->nl++];
     L->x0 = x0; L->y0 = y0; L->x1 = x1; L->y1 = y1;
     L->r = c[0]; L->g = c[1]; L->b = c[2]; L->a = a;
-    L->w = wpx * r->k; L->gr = glow * r->k;
+    L->w = wpx * LINE_WEIGHT * r->k; L->gr = glow * r->k;
 }
 static void line_w(NswRender *r, NswV2 a, NswV2 b, const float c[3], float al, float wpx, float glow) {
     float x0, y0, x1, y1;

@@ -29,7 +29,7 @@
 // Cost: per curtain 1 curl noise + 1-2 ray noises + a few sines; 2 curtains
 // at quality 0 (about 5 noise evaluations, L), 3 above (about 8-9, M-).
 //
-// Original work (2026-09-29), MIT.
+// Original work (LEAD 27, 2026-09-29), Apache-2.0.
 
 //@saver id=aurora version=2 family=aurora|night+cool director=75
 //@palette-native bg=#03060c body=#6ef0a8 accent=#e0607a accent2=#9a7ae0

@@ -26,7 +26,7 @@ that because the shipped binary was still the third-party port. That is now
 true:
 
 - `vendor/xshadertoy/glsl/neongravity.glsl` is an in-house original whose header
-  says it "replaces neongravity-1 (a port of a third-party
+  says it "replaces neongravity-0 and neongravity-1 (both ports of a third-party
   raymarcher; this is original work)". It was added in commit subject
   `wip(shaders): preserve new visual prototypes` with its options and presets.
 - It is now wired into `ncz_ship_bins` as `xshadertoy_neongravity_gles3`,
@@ -51,8 +51,10 @@ so this ledger refers to branch names and commit subjects, not old shas.
 
 | item | status | evidence | note |
 |---|---|---|---|
+| `xshadertoy_neongravity-0` | dropped-duplicate | `2c367d0`; changelog 0.8.2 | FXAA-only pass over `neongravity-1`; identical frames. Both third-party passes are now also superseded by the in-house `xshadertoy_neongravity_gles3` |
 | `xshadertoy_iridescence` | unknown | `2c367d0`; changelog 0.8.2 "dropped from the cohort" | in-house clean-room original; no reason stated beyond the cohort cut. `7224ae1` (blur/fidelity audit) found its softness to be design intent, not a defect |
 | `xshadertoy_stratus` | unknown | `2c367d0`; changelog 0.8.2 | in-house clean-room original; same as above |
+| `selfreflect`, `stardome`, `stripeytorus` | unknown | `3549bab`, `39c30fd`, `7224ae1` | moved out of the main package to `ncz-screensavers-extra` because they declare CC0 but embed `License: Unknown` snippets (`stardome` also a CC BY-NC-SA 3.0 snippet). This is a licence cut, not a quality one; it does not fit the quality/duplication vocabulary, so the status is `unknown` with the licence reason recorded. 2026-12-30: those snippets were replaced by NCZ code; packaging is unchanged |
 | vendored extras `attractor`, `aurora`, `caustics`, `caustictidepool`, `cellmosaic`, `chitin`, `hexlattice`, `marble`, `physarum`, `ridgeline`, `wellcurve` | unknown | `7224ae1` marks the set "opt-in not-yet-evaluated-for-shipping" | never in `ncz_ship_bins`; `ridgeline` is deliberately a calibration/stress shader |
 
 ## Provenance of our own fractal work (licence-relevant)

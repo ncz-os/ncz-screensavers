@@ -1,0 +1,4 @@
+# The news script only (tools/bh_news_gen.py); nothing here ships in an app.
+# pip install --require-hashes -r tools/requirements-news.txt
+feedparser==6.0.12 --hash=sha256:6bbff10f5a52662c00a2e3f86a38928c37c48f77b3c511aedcd51de933549324
+sgmllib3k==1.0.0 --hash=sha256:7868fb1c8bfa764c1ac563d3cf369c381d1325d36124933a726f29fcdaa812e9

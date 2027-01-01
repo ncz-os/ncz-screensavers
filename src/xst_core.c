@@ -263,6 +263,8 @@ int xst_spec_parse(XstSpec *s, const char *basename, const char *src) {
                     s->version = v ? atoi(v) : 1;
                     const char *f = kv_get(kv, n, "family");
                     snprintf(s->family, sizeof s->family, "%s", f ? f : "");
+                    const char *rz = kv_get(kv, n, "randomize");
+                    s->fixed_look = rz && !strcmp(rz, "off");
                     const char *d = kv_get(kv, n, "director");
                     if (d && atof(d) >= 5.0) s->director_period = atof(d);
                 } else if (pass == 1 && kind == D_NATIVE) {
@@ -315,7 +317,7 @@ int xst_spec_parse(XstSpec *s, const char *basename, const char *src) {
         }
     }
     if (!s->has_saver) return 0;
-    add_def(s, "randomize", NCZ_OPT_BOOL, "true", 0, 0, "", "Randomize",
+    add_def(s, "randomize", NCZ_OPT_BOOL, s->fixed_look ? "false" : "true", 0, 0, "", "Randomize",
             "Draw every option you have not set (and the palette) from the run seed, inside ranges chosen to stay coherent. Off: defaults.", "System");
     add_def(s, "quality", NCZ_OPT_ENUM, "auto", 0, 0, "auto,low,medium,high", "Quality",
             "Detail tier. auto follows the GPU class of this machine (NCZ_SHADER_QUALITY still overrides it).", "System");

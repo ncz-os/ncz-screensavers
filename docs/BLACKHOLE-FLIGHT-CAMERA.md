@@ -154,7 +154,7 @@ Three local hashed depth slabs supply sparse particles. Points are fixed in
 world cells; camera motion produces parallax. Streak half-length is
 `.035*min(speed,2)` rs, with zero intensity at rest and distance attenuation.
 This is a bounded three-cell-per-ray approximation, not a general particle
-simulation. Temporal popping and star readability still need maintainer review.
+simulation. Temporal popping and star readability still need operator review.
 
 The iris uses a distance brightness proxy `clamp((r/18)^.8,.24,1.15)` with
 `E_new=target+(E_old-target)*exp(-dt/tau)`: tau=1.5 s darkening, 7 s recovery.
@@ -179,21 +179,23 @@ and centre-distance conventions. Exact real mission replay is therefore not
 claimed. Existing catalogue values are preserved. The generated cinematic
 scale is `rp=clamp(3.4*periapsis_body_radii,3.4,40)` rs; it is an artistic scale,
 not equality between a planetary radius and a black-hole horizon.
-Eccentricity is 0.8 for Parker's bound guide and `1.2+.4*speed` otherwise.
+Eccentricity is 0.8 for the bound guide (Sun Diver) and `1.2+.4*speed` otherwise.
 These are **cinematic eccentricities**, not measured mission elements.
 
-| Plan id | Guide e (artistic) | Mapped rp rs | Inclination ° | Speed |
-|---|---:|---:|---:|---:|
-| voyager2-jupiter | 1.700 | 27.098 | 9 | 1.25 |
-| voyager2-saturn | 1.640 | 5.712 | 22 | 1.1 |
-| voyager2-uranus | 1.660 | 10.846 | 72 | 1.15 |
-| voyager2-neptune | 1.800 | 3.400 | 58 | 1.5 |
-| voyager1-jupiter | 1.600 | 16.592 | 12 | 1.0 |
-| voyager1-saturn | 1.680 | 7.004 | 34 | 1.2 |
-| new-horizons-pluto | 1.880 | 35.768 | 26 | 1.7 |
-| cassini-soi | 1.520 | 4.522 | 16 | 0.8 |
-| juno-perijove | 1.960 | 3.400 | 84 | 1.9 |
-| parker-perihelion | 0.800 | 29.784 | 6 | 2.2 |
+| Plan id | Name | What you see | Shape borrowed from | Guide e (artistic) | Mapped rp rs | Inclination ° | Speed |
+|---|---|---|---|---:|---:|---:|---:|
+| long-swing | Long Swing | A wide, nearly flat sweep that keeps its distance. | Voyager 2 at Jupiter | 1.700 | 27.098 | 9 | 1.25 |
+| ring-crossing | Ring Crossing | A close pass, tilted across the disk. | Voyager 2 at Saturn | 1.640 | 5.712 | 22 | 1.1 |
+| over-the-pole | Over the Pole | A steep climb high above the disk. | Voyager 2 at Uranus | 1.660 | 10.846 | 72 | 1.15 |
+| deep-dive | Deep Dive | Fast and very close, on a steep tilt. | Voyager 2 at Neptune | 1.800 | 4.080 | 58 | 1.5 |
+| grand-arrival | Grand Arrival | A broad, steady approach and departure. | Voyager 1 at Jupiter | 1.600 | 16.592 | 12 | 1.0 |
+| high-pass | High Pass | A close pass that rises well above the disk. | Voyager 1 at Saturn | 1.680 | 7.004 | 34 | 1.2 |
+| fast-and-far | Fast and Far | A quick flyby seen from a distance. | New Horizons at Pluto | 1.880 | 39.170 | 26 | 1.7 |
+| slow-capture | Slow Capture | A slow, close orbit-like pass. | Cassini at Saturn | 1.520 | 4.522 | 16 | 0.8 |
+| polar-skim | Polar Skim | Very close and nearly over the poles. | Juno at Jupiter | 1.960 | 3.600 | 84 | 1.9 |
+| sun-diver | Sun Diver | A fast, flat looping run. | Parker Solar Probe at Sun | 0.800 | 29.784 | 6 | 2.2 |
+
+The ids of earlier releases (for example `voyager2-neptune`) are still accepted in settings, presets and on the command line.
 
 ## Reproduction and hardware limits
 

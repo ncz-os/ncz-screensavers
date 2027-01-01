@@ -31,7 +31,7 @@ typedef struct {
 
 typedef enum {
     BH_GEO_RUNNING, /* still integrating */
-    BH_GEO_PLUNGE,  /* crossed the horizon (r <= 2.001) */
+    BH_GEO_PLUNGE,  /* reached the exterior cutoff (r <= 2.001) */
     BH_GEO_ESCAPE,  /* back out past the launch radius, outward */
     BH_GEO_BOUND    /* step cap reached without either */
 } BhGeoFate;
@@ -48,7 +48,11 @@ BhGeoFate bh_geo_fate(const BhGeoState *s, double r_start);
 double bh_geo_step_size(double r);
 
 /* One classical RK4 step of bh_geo_step_size(s->r) for the geodesic with
- * energy E and angular momentum L. */
+ * energy E and angular momentum L. A step that would cross the horizon is
+ * shortened to land on the exterior cutoff r = 2.001 instead: coordinate
+ * time diverges at r = 2, so no stage and no endpoint ever sits at or
+ * inside the horizon. A state already at or inside the cutoff is terminal
+ * and is left untouched. */
 void bh_geo_step(double E, double L, BhGeoState *s);
 
 /* The critical angular momentum for energy E: the unstable circular orbit
@@ -94,8 +98,11 @@ typedef struct {
 } BhProbeSample;
 
 /* The planned path: samples in tau order, the fate, the index of the
- * first sample at or inside each feature radius (-1 if the path does not reach it) and
- * the closest approach in rs. */
+ * first sample at or inside each feature radius (-1 if the path does not
+ * reach it) and the closest approach in rs. The horizon marker is the
+ * plunge's terminal sample on the exterior cutoff r = 2.001: samples never
+ * reach the physical horizon r = 2, and coordinate time is reported only
+ * up to the cutoff. */
 typedef struct {
     BhProbeSample s[BH_PROBE_MAX_SAMPLES];
     int n;

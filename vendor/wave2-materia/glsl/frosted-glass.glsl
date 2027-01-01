@@ -25,7 +25,7 @@
 // Cost: (sources x 3 channels) Gaussians and one profile: about 12 exp; no
 // noise at all except the grain hash.
 //
-// Original work (2026-09-30), MIT.
+// Original work (LEAD 27, 2026-09-30), Apache-2.0.
 
 //@saver id=frosted-glass version=2 family=light|mineral director=100
 //@palette-native bg=#3a3f52 body=#f0b48a accent=#fff4e0 accent2=#7d8ec4

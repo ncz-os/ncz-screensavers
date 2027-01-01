@@ -134,6 +134,9 @@ struct idled_settings {
     /* dev.sinty.lockscreen lock-on-suspend (the Singularity settings toggle);
      * true when that schema is not installed. */
     bool  shell_lock_on_suspend;
+    /* The shell will lock on idle (dev.sinty.lockscreen lock-enabled and a
+     * non-zero idle-delay); true when that cannot be read. */
+    bool  shell_idle_lock;
     /* dev.ncz.screensaver hive-saver-palette (owned), "color" default. */
     char *hive_saver_palette;
     char *hive_saver_policy;
@@ -147,13 +150,21 @@ struct idled_plan {
     bool lock_on_suspend;
 };
 
+/* Is the idle saver presented by the session lock (so not by this daemon)? */
+static bool lock_hosts_idle_saver(const struct idled_settings *s, bool delegated)
+{
+    return delegated && s->shell_idle_lock;
+}
+
 /* Pure: takes a settings snapshot and returns the derived plan. Used by the
  * dry-run code path too so output matches runtime behavior.
  *
  * `delegated` is set when the NCZ lock renderer is configured (the session lock
- * hosts the saver; a separate ncz-screensaver-feed renders it). In that mode
- * this daemon must not start its own wl_layer_shell saver, so `saver` is
- * disabled. The SHELL is the single idle-lock owner: the image hook
+ * hosts the saver; a separate ncz-screensaver-feed renders it). While the shell
+ * will lock on idle, this daemon must not start its own wl_layer_shell saver, so
+ * `saver` is disabled. With the shell's screen lock off there is no lock to host
+ * it, and the plan is the ordinary one: the daemon's own saver, and a lock only
+ * if this daemon's own lock-enabled asks for one. The SHELL is the single idle-lock owner: the image hook
  * post-install/64-ncz-lock-saver-plan.sh sets
  * dev.sinty.lockscreen:idle-delay = dev.ncz.screensaver:hack-idle-delay, so the
  * shell's own IdleManager locks at the saver time. This daemon must NOT also
@@ -172,10 +183,10 @@ static struct idled_plan plan_compute(const struct idled_settings *s, bool deleg
                            s->shell_lock_on_suspend,
     };
     bool screensaver_on = strcmp(s->mode, "off") != 0;
-    if (delegated) {
+    if (delegated) p.lock_on_suspend = s->lock_on_suspend && s->shell_lock_on_suspend;
+    if (delegated && s->shell_idle_lock) {
         /* The lock hosts the saver and the shell owns the idle lock, so arm no
          * idle lock timer of our own; keep suspend locking and DPMS. */
-        p.lock_on_suspend = s->lock_on_suspend && s->shell_lock_on_suspend;
         if (s->display_off_delay > 0) p.dpms = s->display_off_delay;
         return p;
     }
@@ -203,11 +214,47 @@ static void settings_clear(struct idled_settings *s)
  * daemon honours it as well as its own dev.ncz.screensaver key. */
 static GSettings *g_shell_lock_settings;
 
+/* The shell installs its schemas under /opt/singularity, which a systemd user
+ * service does not always have on its schema path. */
+static GSettings *shell_lock_settings_open(GSettingsSchemaSource *source)
+{
+    const char *dir = g_getenv("NCZ_SHELL_SCHEMA_DIR");
+    if (!dir || !*dir) dir = "/opt/singularity/share/glib-2.0/schemas";
+    GSettingsSchema *schema = source
+        ? g_settings_schema_source_lookup(source, "dev.sinty.lockscreen", TRUE) : NULL;
+    if (!schema) {
+        GSettingsSchemaSource *own =
+            g_settings_schema_source_new_from_directory(dir, source, FALSE, NULL);
+        if (own) {
+            schema = g_settings_schema_source_lookup(own, "dev.sinty.lockscreen", TRUE);
+            g_settings_schema_source_unref(own);
+        }
+    }
+    GSettings *settings = NULL;
+    if (schema && g_settings_schema_has_key(schema, "lock-on-suspend"))
+        settings = g_settings_new_full(schema, NULL, NULL);
+    g_clear_pointer(&schema, g_settings_schema_unref);
+    return settings;
+}
+
 static void settings_load(GSettings *settings, struct idled_settings *out)
 {
     settings_clear(out);
     out->shell_lock_on_suspend = g_shell_lock_settings
         ? g_settings_get_boolean(g_shell_lock_settings, "lock-on-suspend") : true;
+    out->shell_idle_lock = true;
+    if (g_shell_lock_settings) {
+        GSettingsSchema *ls = NULL;
+        g_object_get(g_shell_lock_settings, "settings-schema", &ls, NULL);
+        if (ls) {
+            if (g_settings_schema_has_key(ls, "lock-enabled") &&
+                g_settings_schema_has_key(ls, "idle-delay"))
+                out->shell_idle_lock =
+                    g_settings_get_boolean(g_shell_lock_settings, "lock-enabled") &&
+                    g_settings_get_int(g_shell_lock_settings, "idle-delay") > 0;
+            g_settings_schema_unref(ls);
+        }
+    }
     out->mode             = g_settings_get_string(settings, "mode");
     out->hack_idle_delay  = g_settings_get_int(settings, "hack-idle-delay");
     out->lock_enabled     = g_settings_get_boolean(settings, "lock-enabled");
@@ -525,12 +572,32 @@ static void delegated_lock(struct idled_state *st)
     g_strfreev(argv);
 }
 
+/* In delegated mode with the shell's screen lock off the daemon runs the saver
+ * itself; a lock asked for by hand or for suspend must not leave it rendering
+ * behind the lock surface. While the lock hosts the saver none of ours was ever
+ * started (saver_idled only records the idle notification), so nothing to do. */
+static void stop_own_saver(struct idled_state *st)
+{
+    if (!st->saver_idled || lock_hosts_idle_saver(&st->cur_settings, st->delegated)) return;
+    char *argv[] = { "ncz-screensaver", "stop", NULL };
+    GError *err = NULL;
+    GPid pid = -1;
+    if (g_spawn_async(NULL, argv, NULL,
+                      G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
+                      NULL, NULL, &pid, &err)) {
+        g_child_watch_add(pid, on_child_exited, st);
+    } else {
+        log_warn("lock: saver stop spawn failed: %s", err->message);
+        g_clear_error(&err);
+    }
+}
+
 static void notif_dispatch_idled(struct idled_state *st, enum notif_role r)
 {
     switch (r) {
     case ROLE_SAVER:
         st->saver_idled = true;
-        if (st->delegated) {
+        if (lock_hosts_idle_saver(&st->cur_settings, st->delegated)) {
             /* The lock hosts the saver; never start a layer-surface one. */
             log_debug("delegated: saver is hosted by the lock; not starting one");
             break;
@@ -557,7 +624,7 @@ static void notif_dispatch_idled(struct idled_state *st, enum notif_role r)
         break;
     case ROLE_LOCK:
         st->lock_idled = true;
-        if (st->delegated)
+        if (lock_hosts_idle_saver(&st->cur_settings, st->delegated))
             delegated_lock(st);
         else
             stop_then_lock(st);
@@ -1581,6 +1648,7 @@ static void logind_signal_cb(GDBusConnection *conn, const char *sender,
                 log_info("suspend: the shell locks before sleep; not locking from the daemon");
             } else if (st->cur_plan.lock_on_suspend) {
                 if (st->delegated) {
+                    stop_own_saver(st);
                     delegated_lock(st);
                 } else {
                     char *argv[] = { "ncz-screensaver", "stop", NULL };
@@ -1607,6 +1675,7 @@ static void logind_signal_cb(GDBusConnection *conn, const char *sender,
     } else if (g_strcmp0(interface, "org.freedesktop.login1.Session") == 0 &&
                g_strcmp0(signal, "Lock") == 0) {
         if (st->delegated) {
+            stop_own_saver(st);
             delegated_lock(st);
         } else if (st->cur_settings.lock_enabled) {
             char *argv[] = { "ncz-screensaver", "stop", NULL };
@@ -1834,7 +1903,7 @@ static int run_dry_run(struct idled_state *st)
     g_string_append_printf(s, "\"lock_on_suspend\":%s",
                            st->cur_plan.lock_on_suspend ? "true" : "false");
     /* Only present in delegated mode, so the non-delegated JSON is unchanged. */
-    if (st->delegated)
+    if (lock_hosts_idle_saver(&st->cur_settings, st->delegated))
         g_string_append_printf(s, ",\"delegated\":true");
     g_string_append(s, "}");
     g_print("%s\n", s->str);
@@ -1893,18 +1962,10 @@ int main(int argc, char **argv)
         return rc;
     }
 
-    {
-        GSettingsSchema *ls = source
-            ? g_settings_schema_source_lookup(source, "dev.sinty.lockscreen", TRUE) : NULL;
-        if (ls) {
-            if (g_settings_schema_has_key(ls, "lock-on-suspend"))
-                g_shell_lock_settings = g_settings_new("dev.sinty.lockscreen");
-            g_settings_schema_unref(ls);
-        }
-        if (!g_shell_lock_settings)
-            log_debug("dev.sinty.lockscreen lock-on-suspend not installed; "
-                      "using dev.ncz.screensaver lock-on-suspend alone");
-    }
+    g_shell_lock_settings = shell_lock_settings_open(source);
+    if (!g_shell_lock_settings)
+        log_debug("dev.sinty.lockscreen not installed; assuming the shell locks "
+                  "and using dev.ncz.screensaver lock-on-suspend alone");
 
     if (st.opt_dry_run) {
         int rc = run_dry_run(&st);
@@ -1926,7 +1987,7 @@ int main(int argc, char **argv)
 
     g_signal_connect(st.gsettings, "changed", G_CALLBACK(on_settings_changed), &st);
     if (g_shell_lock_settings)
-        g_signal_connect(g_shell_lock_settings, "changed::lock-on-suspend",
+        g_signal_connect(g_shell_lock_settings, "changed",
                          G_CALLBACK(on_settings_changed), &st);
 
     g_unix_signal_add(SIGTERM, on_signal_term, &st);

@@ -22,7 +22,7 @@
 //     any non-uniform control flow;
 //   - octaves finer than the pixel footprint are faded out (xst_octave_fade).
 //
-// Original work (2026-09-29), Apache-2.0.
+// Original work (LEAD 27, 2026-09-29), Apache-2.0.
 
 #define XST_PI  3.14159265359
 #define XST_TAU 6.28318530718

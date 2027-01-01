@@ -169,14 +169,20 @@ static void test_disk_scaling(void)
  bh_scene_frame(&cfg,16.,&frame);
  assert(fabs(63.1*bh_disk_mass_fraction(cfg.scene,&frame,0)-35.6)<1.e-4);
  assert(fabs(63.1*bh_disk_mass_fraction(cfg.scene,&frame,1)-30.6)<1.e-4);
+ // Before the merger the pair outweighs the remnant by the radiated mass.
+ assert(fabs(bh_scene_total_mass(cfg.scene,&frame,63.1)-66.2)<1.e-4);
  assert(bh_disk_spin(cfg.scene,12,0,.69f,0)!=.69f);
  assert(bh_disk_spin(cfg.scene,12,2,.69f,0)==.69f);
  bh_scene_frame(&cfg,66.,&frame);
  assert(bh_disk_mass_fraction(cfg.scene,&frame,2)==1.);
+ assert(fabs(bh_scene_total_mass(cfg.scene,&frame,63.1)-63.1)<1.e-4);
  assert(bh_disk_edge(.69,1)<3. && bh_disk_edge(.69,-1)>3.);
 }
 
 int main(void){
+ /* A merger draws no disk, as its pages say; the other scenes keep theirs. */
+ assert(bh_scene_disk_emission(BH_SC_MERGER,1.f)==0.f);
+ assert(bh_scene_disk_emission(BH_SC_BINARY,.7f)==.7f&&bh_scene_disk_emission(BH_SC_SINGLE,1.f)==1.f);
  assert(bh_effect_layers(NULL)==bh_effect_layers("auto"));
  assert(bh_effect_layers("")==bh_effect_layers("auto"));
  test_disk_scaling();

@@ -76,6 +76,10 @@
 #include "ncz_options.h"
 #include "ncz_harness_cfg.h"
 #include "ncz_render.h"
+#ifdef __APPLE__
+/* Compiled in here, so that only this platform carries it. */
+#include "../vendor/scenes/engine/magma_variety.c"
+#endif
 #include "magmasimplex_goo.h"
 
 #define MAX_BLOBS 8
@@ -87,6 +91,21 @@ typedef enum {
   TIER_LOW_2D = 0,   /* 2D field on the plane. Default on Intel UHD.  */
   TIER_HIGH_3D = 1   /* Voxel volumetric on a tiled 3D atlas.        */
 } Tier;
+
+/* Uniforms the simulation shaders take; SIM_NAMES is in the same order. */
+enum { U_SRC, U_FIELD, U_RESOLUTION, U_ATLAS_SIZE, U_ATLAS_SLICES, U_GRID_N,
+       U_DT, U_TIME, U_SEED, U_EMITTER_X, U_EMITTER_Y, U_EMITTER_R,
+       U_EMITTER_STRENGTH, U_HOTNESS, U_AMB_COOL, U_BUOY_ALPHA,
+       U_SURFACE_TENSION, U_SUBTRACT, U_WRITE_HUE, U_BLOB_COUNT,
+       U_BLOB0, SIM_UNIFORM_COUNT = U_BLOB0 + 8 };
+#define SIM_PROGRAM_MAX 24
+static const char *const SIM_NAMES[SIM_UNIFORM_COUNT] = {
+  "u_src", "u_field", "u_resolution", "u_atlas_size", "u_atlas_slices", "u_grid_n",
+  "u_dt", "u_time", "u_seed", "u_emitter_pos_x", "u_emitter_pos_y", "u_emitter_r",
+  "u_emitter_strength", "u_hotness", "u_amb_cool", "u_buoy_alpha",
+  "u_surface_tension", "u_subtract", "u_write_hue", "u_blob_count",
+  "u_blob0", "u_blob1", "u_blob2", "u_blob3", "u_blob4", "u_blob5", "u_blob6", "u_blob7",
+};
 
 /* ------------------------------------------------------------------ */
 /* State                                                                */
@@ -123,6 +142,7 @@ typedef struct {
   GLuint fbo_t_a, fbo_t_b;     GLuint tex_t_a, tex_t_b;
   GLuint fbo_p_a, fbo_p_b;     GLuint tex_p_a, tex_p_b;
   GLuint fbo_hue;              GLuint tex_hue;
+  GLuint fbo_hue_b;            GLuint tex_hue_b;   /* 2D hue advection target */
   GLuint fbo_pressure_a, fbo_pressure_b;
   GLuint                       tex_pressure_a, tex_pressure_b;
 
@@ -144,21 +164,9 @@ typedef struct {
   GLint u_render_atlas_size, u_render_atlas_slices, u_render_grid_n;
   GLint u_project_subtract, u_project3d_subtract;
 
-  GLint u_sim_tex_src;
-  GLint u_sim_resolution;
-  GLint u_sim_dt;
-  GLint u_sim_viscosity;
-  GLint u_sim_emitter_pos;
-  GLint u_sim_emitter_r;
-  GLint u_sim_emitter_strength;
-  GLint u_sim_hotness;
-  GLint u_sim_amb_cool;
-  GLint u_sim_buoy_alpha;
-  GLint u_sim_surface_tension;
-  GLint u_sim_seed;
-  GLint u_sim_blob_count;
-  GLint u_sim_blob0, u_sim_blob1, u_sim_blob2, u_sim_blob3;
-  GLint u_sim_blob4, u_sim_blob5, u_sim_blob6, u_sim_blob7;
+  /* Uniform locations differ between programs, so each sim program has its
+   * own set, filled the first time the program is used. */
+  struct SimLocs { GLuint program; GLint at[SIM_UNIFORM_COUNT]; } sim_locs[SIM_PROGRAM_MAX];
 
   /* ---- Per-launch state ---- */
   Tier tier;
@@ -505,65 +513,62 @@ static void make_2d_fbo_pair(GLuint *fbo_a, GLuint *fbo_b,
 }
 
 /* ------------------------------------------------------------------ */
-/* Cached-uniform lookup                                                 */
-/* ------------------------------------------------------------------ */
-static void fetch_sim_uniforms(State *s, GLuint p){
-  s->u_sim_tex_src           = glGetUniformLocation(p, "u_src");
-  s->u_sim_resolution        = glGetUniformLocation(p, "u_resolution");
-  s->u_sim_dt                = glGetUniformLocation(p, "u_dt");
-  s->u_sim_viscosity         = glGetUniformLocation(p, "u_viscosity");
-  s->u_sim_emitter_pos       = glGetUniformLocation(p, "u_emitter_pos");
-  s->u_sim_emitter_r         = glGetUniformLocation(p, "u_emitter_r");
-  s->u_sim_emitter_strength  = glGetUniformLocation(p, "u_emitter_strength");
-  s->u_sim_hotness           = glGetUniformLocation(p, "u_hotness");
-  s->u_sim_amb_cool          = glGetUniformLocation(p, "u_amb_cool");
-  s->u_sim_buoy_alpha        = glGetUniformLocation(p, "u_buoy_alpha");
-  s->u_sim_surface_tension   = glGetUniformLocation(p, "u_surface_tension");
-  s->u_sim_seed              = glGetUniformLocation(p, "u_seed");
-  s->u_sim_blob_count        = glGetUniformLocation(p, "u_blob_count");
-  s->u_sim_blob0 = glGetUniformLocation(p, "u_blob0");
-  s->u_sim_blob1 = glGetUniformLocation(p, "u_blob1");
-  s->u_sim_blob2 = glGetUniformLocation(p, "u_blob2");
-  s->u_sim_blob3 = glGetUniformLocation(p, "u_blob3");
-  s->u_sim_blob4 = glGetUniformLocation(p, "u_blob4");
-  s->u_sim_blob5 = glGetUniformLocation(p, "u_blob5");
-  s->u_sim_blob6 = glGetUniformLocation(p, "u_blob6");
-  s->u_sim_blob7 = glGetUniformLocation(p, "u_blob7");
-}
-
-/* ------------------------------------------------------------------ */
 /* Sim-step helpers                                                      */
 /* ------------------------------------------------------------------ */
+static const GLint *sim_locations(State *s, GLuint p){
+  int i = 0;
+  while(i < SIM_PROGRAM_MAX - 1 && s->sim_locs[i].program && s->sim_locs[i].program != p) i++;
+  if(s->sim_locs[i].program != p){
+    s->sim_locs[i].program = p;
+    for(int u = 0; u < SIM_UNIFORM_COUNT; u++)
+      s->sim_locs[i].at[u] = glGetUniformLocation(p, SIM_NAMES[u]);
+  }
+  return s->sim_locs[i].at;
+}
+
 static void sim_bind_dst(GLuint dst_fbo, int w, int h){
   glBindFramebuffer(GL_FRAMEBUFFER, dst_fbo);
   glViewport(0, 0, w, h);
   glDisable(GL_DEPTH_TEST);
 }
 
-static void sim_set_common(State *s, GLuint src_tex){
-  /* unit 0: u_src */
+/* Set every uniform of the sim program in use. A uniform a shader does not
+ * declare has location -1, which GL ignores. */
+static void sim_set_common(State *s, GLuint program, GLuint src_tex){
+  const GLint *at = sim_locations(s, program);
+  float size[2] = {0.f, 0.f}, slices = 0.f, grid = 0.f;
+  bhatlas_uniforms(s->grid_n, size, &slices, &grid);
+  /* unit 0: u_src, unit 1: u_field */
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, src_tex);
-  if(s->u_sim_tex_src >= 0)      glUniform1i(s->u_sim_tex_src, 0);
-  if(s->u_sim_dt >= 0)           glUniform1f(s->u_sim_dt, 1.0f / 60.0f);
-  if(s->u_sim_viscosity >= 0)    glUniform1f(s->u_sim_viscosity, s->viscosity);
-  if(s->u_sim_emitter_pos >= 0)  glUniform2f(s->u_sim_emitter_pos, s->emitter_x, s->emitter_y);
-  if(s->u_sim_emitter_r >= 0)    glUniform1f(s->u_sim_emitter_r, s->emitter_r);
-  if(s->u_sim_emitter_strength >= 0) glUniform1f(s->u_sim_emitter_strength, s->emitter_strength);
-  if(s->u_sim_hotness >= 0)      glUniform1f(s->u_sim_hotness, s->hotness);
-  if(s->u_sim_amb_cool >= 0)     glUniform1f(s->u_sim_amb_cool, s->amb_cool);
-  if(s->u_sim_buoy_alpha >= 0)   glUniform1f(s->u_sim_buoy_alpha, s->buoyancy_alpha);
-  if(s->u_sim_surface_tension >= 0) glUniform1f(s->u_sim_surface_tension, s->surface_tension);
-  if(s->u_sim_seed >= 0)         glUniform1f(s->u_sim_seed, (float)s->seed * 1e-5f);
-  if(s->u_sim_blob_count >= 0)   glUniform1f(s->u_sim_blob_count, 6.0f);
-  if(s->u_sim_blob0 >= 0) glUniform4f(s->u_sim_blob0, s->bx[0], s->by[0], s->bz[0], s->br[0]);
-  if(s->u_sim_blob1 >= 0) glUniform4f(s->u_sim_blob1, s->bx[1], s->by[1], s->bz[1], s->br[1]);
-  if(s->u_sim_blob2 >= 0) glUniform4f(s->u_sim_blob2, s->bx[2], s->by[2], s->bz[2], s->br[2]);
-  if(s->u_sim_blob3 >= 0) glUniform4f(s->u_sim_blob3, s->bx[3], s->by[3], s->bz[3], s->br[3]);
-  if(s->u_sim_blob4 >= 0) glUniform4f(s->u_sim_blob4, s->bx[4], s->by[4], s->bz[4], s->br[4]);
-  if(s->u_sim_blob5 >= 0) glUniform4f(s->u_sim_blob5, s->bx[5], s->by[5], s->bz[5], s->br[5]);
-  if(s->u_sim_blob6 >= 0) glUniform4f(s->u_sim_blob6, s->bx[6], s->by[6], s->bz[6], s->br[6]);
-  if(s->u_sim_blob7 >= 0) glUniform4f(s->u_sim_blob7, s->bx[7], s->by[7], s->bz[7], s->br[7]);
+  glUniform1i(at[U_SRC], 0);
+  glUniform1i(at[U_FIELD], 1);
+  glUniform2f(at[U_RESOLUTION], (float)s->grid_w, (float)s->grid_h);
+  glUniform2f(at[U_ATLAS_SIZE], size[0], size[1]);
+  glUniform1f(at[U_ATLAS_SLICES], slices);
+  glUniform1f(at[U_GRID_N], grid);
+  glUniform1f(at[U_DT], 1.0f / 60.0f);
+  glUniform1f(at[U_TIME], (float)s->sim_tick / 60.0f);
+  glUniform1f(at[U_SEED], (float)s->seed * 1e-5f);
+  glUniform1f(at[U_EMITTER_X], s->emitter_x);
+  glUniform1f(at[U_EMITTER_Y], s->emitter_y);
+  glUniform1f(at[U_EMITTER_R], s->emitter_r);
+  glUniform1f(at[U_EMITTER_STRENGTH], s->emitter_strength);
+  glUniform1f(at[U_HOTNESS], s->hotness);
+  glUniform1f(at[U_AMB_COOL], s->amb_cool);
+  glUniform1f(at[U_BUOY_ALPHA], s->buoyancy_alpha);
+  glUniform1f(at[U_SURFACE_TENSION], s->surface_tension);
+  /* These two persist in the program, so the normal pass sets them back. */
+  glUniform1f(at[U_SUBTRACT], 0.0f);
+  glUniform1f(at[U_WRITE_HUE], 0.0f);
+  glUniform1f(at[U_BLOB_COUNT], 6.0f);
+  for(int i = 0; i < 8; i++){
+    /* The 2D seed takes (x, y, radius, hue); the 3D seed (x, y, z, radius). */
+    if(program == s->program_init_seed)
+      glUniform4f(at[U_BLOB0 + i], s->bx[i], s->by[i], s->br[i], s->bhue[i]);
+    else
+      glUniform4f(at[U_BLOB0 + i], s->bx[i], s->by[i], s->bz[i], s->br[i]);
+  }
 }
 
 static void draw_quad(State *s){
@@ -590,7 +595,7 @@ static void bind_field_unit1(GLuint p, GLuint field_tex){
 static void sim_pass2(State *s, GLuint p, GLuint src_tex, GLuint dst_fbo,
                       int w, int h, GLuint field_tex){
   glUseProgram(p);
-  sim_set_common(s, src_tex);
+  sim_set_common(s, p, src_tex);
   bind_field_unit1(p, field_tex);
   sim_bind_dst(dst_fbo, w, h);
   draw_quad(s);
@@ -645,7 +650,7 @@ static void step_2d(State *s){
   /* Subtract grad(p) from v. The project shader branches on
    * u_subtract (>=0.5 = do subtraction). */
   glUseProgram(s->program_project);
-  sim_set_common(s, v_tex[v_i]);
+  sim_set_common(s, s->program_project, v_tex[v_i]);
   if(s->u_project_subtract >= 0) glUniform1f(s->u_project_subtract, 1.0f);
   bind_field_unit1(s->program_project, pr_tex[pr_i]);
   sim_bind_dst(v_fbo[1 - v_i], W, H);
@@ -674,7 +679,14 @@ static void step_2d(State *s){
   { GLuint tf = s->fbo_p_a; s->fbo_p_a = s->fbo_p_b; s->fbo_p_b = tf; }
 
   /* Advect hue (single FBO). */
-  sim_pass2(s, s->program_advect_h, v_tex[v_i], s->fbo_hue, W, H, s->tex_hue);
+  sim_pass2(s, s->program_advect_h, v_tex[v_i], s->fbo_hue_b, W, H, s->tex_hue);
+  { GLuint tt = s->tex_hue; s->tex_hue = s->tex_hue_b; s->tex_hue_b = tt; }
+  { GLuint tf = s->fbo_hue; s->fbo_hue = s->fbo_hue_b; s->fbo_hue_b = tf; }
+  /* Three velocity passes: the next step reads "a", so swap the latest into it. */
+  if(v_i == 1){
+    GLuint tt = s->tex_v_a; s->tex_v_a = s->tex_v_b; s->tex_v_b = tt;
+    GLuint tf = s->fbo_v_a; s->fbo_v_a = s->fbo_v_b; s->fbo_v_b = tf;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -707,7 +719,7 @@ static void step_3d(State *s){
     pr_i = 1 - pr_i;
   }
   glUseProgram(s->program_project_3d);
-  sim_set_common(s, v_tex[v_i]);
+  sim_set_common(s, s->program_project_3d, v_tex[v_i]);
   if(s->u_project3d_subtract >= 0) glUniform1f(s->u_project3d_subtract, 1.0f);
   bind_field_unit1(s->program_project_3d, pr_tex[pr_i]);
   sim_bind_dst(v_fbo[1 - v_i], AW, AH);
@@ -734,6 +746,10 @@ static void step_3d(State *s){
   sim_pass2(s, s->program_advect_h_3d, v_tex[v_i], s->fbo_atlas_hue_b, AW, AH, s->atlas_hue_a);
   { GLuint tt = s->atlas_hue_a; s->atlas_hue_a = s->atlas_hue_b; s->atlas_hue_b = tt; }
   { GLuint tf = s->fbo_atlas_hue_a; s->fbo_atlas_hue_a = s->fbo_atlas_hue_b; s->fbo_atlas_hue_b = tf; }
+  if(v_i == 1){
+    GLuint tt = s->atlas_v_a; s->atlas_v_a = s->atlas_v_b; s->atlas_v_b = tt;
+    GLuint tf = s->fbo_atlas_v_a; s->fbo_atlas_v_a = s->fbo_atlas_v_b; s->fbo_atlas_v_b = tf;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -766,7 +782,7 @@ static void seed_fields(State *s){
 
   /* Seed hue in the same call (init_seed branches on u_write_hue). */
   glUseProgram(s->program_init_seed);
-  sim_set_common(s, s->tex_p_a);
+  sim_set_common(s, s->program_init_seed, s->tex_p_a);
   GLint loc_h = glGetUniformLocation(s->program_init_seed, "u_write_hue");
   if(loc_h >= 0) glUniform1f(loc_h, 1.0f);
   sim_bind_dst(s->fbo_hue, W, H);
@@ -791,7 +807,7 @@ static void seed_fields(State *s){
     { GLuint tt = s->atlas_p_a; s->atlas_p_a = s->atlas_p_b; s->atlas_p_b = tt; }
     { GLuint tf = s->fbo_atlas_p_a; s->fbo_atlas_p_a = s->fbo_atlas_p_b; s->fbo_atlas_p_b = tf; }
     glUseProgram(s->program_init_seed_3d);
-    sim_set_common(s, s->atlas_p_a);
+    sim_set_common(s, s->program_init_seed_3d, s->atlas_p_a);
     GLint loc_h3 = glGetUniformLocation(s->program_init_seed_3d, "u_write_hue");
     if(loc_h3 >= 0) glUniform1f(loc_h3, 1.0f);
     sim_bind_dst(s->fbo_atlas_hue_b, AW, AH);
@@ -825,6 +841,11 @@ static void init_magmasimplex(ModeInfo *m){
 
   const ncz_opts *o = ncz_harness_opts();
   const char *engine = o ? ncz_opts_get(o, "engine") : "goo";
+#ifdef __APPLE__
+  /* The fluid engine does not draw correctly on the Mac, and earlier builds let
+   * it be chosen. A saved or typed choice of it is ignored. */
+  engine = "goo";
+#endif
   if(!engine || strcmp(engine, "fluid") != 0){
     uint32_t z = pattern_run_seed(o);
     s->seed = z;
@@ -835,6 +856,18 @@ static void init_magmasimplex(ModeInfo *m){
 #define ENUMV(n) (SET(n) ? ncz_opts_get(o, n) : NULL)
     const char *v;
     c.randomize = !((v = ENUMV("randomize")) && !strcmp(v, "off"));
+#ifdef __APPLE__
+    /* A new start draws what the scene engine draws for "Inside the Wax": that
+     * scene's preset, then its own colors and shape. Settings below still win. */
+    if(c.randomize){
+      c.view = MS_VIEW_INSIDE;
+      c.world = MS_WORLD_TANK;
+      magma_variety(&c, z);
+      /* A chosen era needs the palette drawn again, from that era. A chosen
+       * palette is read further down and wins over both, as it always has. */
+      if(SET("palette-era") && strcmp(ncz_opts_get(o, "palette-era"), "auto")) c.palette = MS_UNSET_I;
+    }
+#endif
     if((v = ENUMV("view")) && strcmp(v, "auto")){
       static const char *VN[] = {"inside", "glass", "show", "field", "butterfly"};
       for(int i = 0; i < 5; i++) if(!strcmp(v, VN[i])) c.view = i;
@@ -1003,7 +1036,6 @@ static void init_magmasimplex(ModeInfo *m){
      !s->program_zero || !s->program_render){
     ncz_harness_die(1); return;
   }
-  fetch_sim_uniforms(s, s->program_advect_v);
 
   if(s->tier == TIER_HIGH_3D){
     s->program_advect_v_3d = make_program(fullscreen_vs, sim_advect_v_3d, "advect_v_3d");
@@ -1064,21 +1096,8 @@ static void init_magmasimplex(ModeInfo *m){
   make_2d_fbo_pair(&s->fbo_p_a, &s->fbo_p_b, &s->tex_p_a, &s->tex_p_b,
                    s->grid_w, s->grid_h, pf, GL_RGBA, pt);
 
-  glGenFramebuffers(1, &s->fbo_hue);
-  glGenTextures(1, &s->tex_hue);
-  glBindTexture(GL_TEXTURE_2D, s->tex_hue);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, s->grid_w, s->grid_h, 0,
-               GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-  glBindFramebuffer(GL_FRAMEBUFFER, s->fbo_hue);
-  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                         GL_TEXTURE_2D, s->tex_hue, 0);
-  check_fbo("hue");
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
-  glBindTexture(GL_TEXTURE_2D, 0);
+  make_2d_fbo_pair(&s->fbo_hue, &s->fbo_hue_b, &s->tex_hue, &s->tex_hue_b,
+                   s->grid_w, s->grid_h, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
 
   make_2d_fbo_pair(&s->fbo_pressure_a, &s->fbo_pressure_b,
                    &s->tex_pressure_a, &s->tex_pressure_b,
@@ -1140,7 +1159,7 @@ static void init_magmasimplex(ModeInfo *m){
   s->clear_liquid = wp->clear;
 
   /* Emitter offset: a different hot spot per seed, bounded so the lamp stays
-   * centred (two seeds must never start the same). Not
+   * centred (operator, 2026-10-05: two seeds must never start the same). Not
    * taken from the rnd() stream, so the other per-launch draws are unchanged. */
   s->emitter_x = -0.12f + 0.24f * (float)((s->seed * 2654435761u >> 9 & 0xffffu) / 65535.0f);
   s->emitter_y = -0.85f;
@@ -1224,13 +1243,17 @@ static void draw_magmasimplex(ModeInfo *m){
   /* Step the simulation. Two substeps per render frame so the
    * lava-lamp cycle emerges at modest frame rates. */
   int substeps = 2;
+  /* The caller's target is not framebuffer 0 once the harness scales the
+   * render size, so keep it and draw back into it after the passes. */
+  GLint target = 0;
+  glGetIntegerv(GL_FRAMEBUFFER_BINDING, &target);
   for(int sub = 0; sub < substeps; sub++){
     if(s->tier == TIER_HIGH_3D) step_3d(s);
     else                        step_2d(s);
   }
   s->sim_tick += substeps;
 
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)target);
   glViewport(0, 0, w, h);
   glDisable(GL_DEPTH_TEST);
   glClear(GL_COLOR_BUFFER_BIT);
@@ -1352,7 +1375,9 @@ static void free_magmasimplex(ModeInfo *m){
   destroy_fbo_pair(&s->fbo_p_a, &s->fbo_p_b, &s->tex_p_a, &s->tex_p_b);
   destroy_fbo_pair(&s->fbo_pressure_a, &s->fbo_pressure_b, &s->tex_pressure_a, &s->tex_pressure_b);
   if(s->fbo_hue){ glDeleteFramebuffers(1, &s->fbo_hue); s->fbo_hue = 0; }
+  if(s->fbo_hue_b){ glDeleteFramebuffers(1, &s->fbo_hue_b); s->fbo_hue_b = 0; }
   if(s->tex_hue){ glDeleteTextures(1, &s->tex_hue); s->tex_hue = 0; }
+  if(s->tex_hue_b){ glDeleteTextures(1, &s->tex_hue_b); s->tex_hue_b = 0; }
   destroy_fbo_pair(&s->fbo_atlas_v_a, &s->fbo_atlas_v_b, &s->atlas_v_a, &s->atlas_v_b);
   destroy_fbo_pair(&s->fbo_atlas_t_a, &s->fbo_atlas_t_b, &s->atlas_t_a, &s->atlas_t_b);
   destroy_fbo_pair(&s->fbo_atlas_p_a, &s->fbo_atlas_p_b, &s->atlas_p_a, &s->atlas_p_b);

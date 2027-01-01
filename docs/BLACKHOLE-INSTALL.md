@@ -1,8 +1,10 @@
 # Black Hole: install
 
-A real-time black hole you can leave running, in seven scenes (single, binary, merger, tidal disruption, galaxy
-zoom, three-body, quasar), with presets for real objects such as M87*, Sagittarius A* and TON 618. The default scene is
-`random`; it changes every 5 minutes.
+A real-time black hole you can leave running, with scenes of a black hole (single, binary, merger, tidal
+disruption, galaxy zoom, three-body, quasar, birth by collapse and by merger) and of other objects (pulsar,
+magnetar, X-ray binary, precessing jets, colliding winds, supernova remnant, Type Ia supernova, a hypothetical
+wormhole, core-collapse supernova and gamma-ray burst), and presets for real objects such as M87*,
+Sagittarius A* and TON 618. The default scene is `random`; it changes every 5 minutes.
 
 What is real, what is artistic, and where the data comes from: [BLACKHOLE-FIDELITY.md](BLACKHOLE-FIDELITY.md).
 
@@ -25,7 +27,7 @@ The installer is signed with a Developer ID certificate and notarized by Apple.
 
 To remove it, open the disk image again and double-click **Uninstall NCZ Black Hole**.
 
-## Windows 10 and 11 (x64)
+## Windows 10 22H2 (build 19045) and Windows 11 (x64)
 
 1. Download `NCZ-BlackHole-Setup-<version>.exe` and run it. Choose **Just me** (no administrator rights, the default) or
    **All users** (needs administrator rights).
@@ -35,7 +37,8 @@ To remove it, open the disk image again and double-click **Uninstall NCZ Black H
 3. Open Settings > Personalization > Lock screen > Screen saver to check that **NCZ Black Hole** is selected.
 
 Silent install: `NCZ-BlackHole-Setup-<version>.exe /S` (add `/ALLUSERS` from an elevated prompt for all users; add
-`/SETDEFAULT=0` to keep your current screen saver). Uninstall from Apps > Installed apps.
+`/SETDEFAULT=0` to keep your current screen saver). Uninstall from Apps > Installed apps. Details:
+[WINDOWS-INSTALL.md](WINDOWS-INSTALL.md).
 
 The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time. Click **More
 info**, then **Run anyway**. On a work or school PC an administrator policy may block unsigned installers.
@@ -59,6 +62,8 @@ To build from source, see [BUILDING.md](BUILDING.md).
 
 Everything is a setting: [BLACKHOLE_OPTIONS.md](BLACKHOLE_OPTIONS.md). Settings apps ship for macOS, Windows and Linux.
 Known problems, with measurements: [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+
+Contact: contact@ncz-os.com
 
 ## Gallery
 

@@ -1,4 +1,4 @@
-"""Gate: the black-hole options doc must stay in sync with source.
+"""FB49 (from FB29): the black-hole options doc must stay in sync with source.
 
 `docs/BLACKHOLE_OPTIONS.md` documents every option `blackhole_gles3` exposes
 and every shader uniform it drives. This test is the drift gate:
@@ -100,7 +100,9 @@ def doc_option_names():
 
 def header_option_names():
     text = OPTS_H.read_text()
-    return set(re.findall(r'^\s*\{"([a-z0-9-]+)"', text, re.MULTILINE))
+    # "Retired" rows are read for old settings only and are not options to document.
+    retired = set(re.findall(r'^\s*\{"([a-z0-9-]+)"[^{}]*"Retired"\}', text, re.MULTILINE))
+    return set(re.findall(r'^\s*\{"([a-z0-9-]+)"', text, re.MULTILINE)) - retired
 
 
 def tsv_option_names():
@@ -270,6 +272,8 @@ def opt_table():
             f"BH_OPTS row has {len(fields)} fields: {entry[:60]!r}"
         )
         name = c_string(fields[0])
+        if c_string(fields[10]) == "Retired":
+            continue
         choices = fields[5].strip()
         if choices.startswith('"'):
             choices = c_string(choices)

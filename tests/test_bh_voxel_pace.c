@@ -66,6 +66,46 @@ int main(void)
         CHECK(changes <= 40);
     }
 
+    /* Bound by the cells: they are given up, the picture keeps its size. */
+    Gpu vertex = {17., .5, .5, 1, 0.};
+    bv_pace_init(&p, BVQ_AUTO, 60, 0, 2);
+    run(&p, &vertex, 3000, &changes);
+    CHECK(run(&p, &vertex, 3000, &changes) == 0 && !changes);
+    CHECK(work(&vertex, &p) <= .86 * 1000. / 60.);
+    CHECK(p.trim == 1.f && bv_pace_scale(&p, 1920, 1080) == 1.f && bv_pace_cells(&p) < .85f);
+
+    /* Bound by the pixels: fewer cells do not pay, so the picture shrinks. */
+    Gpu fill = {1., 17., .5, 1, 0.};
+    bv_pace_init(&p, BVQ_AUTO, 60, 0, 2);
+    run(&p, &fill, 3000, &changes);
+    CHECK(run(&p, &fill, 3000, &changes) == 0 && !changes);
+    CHECK(work(&fill, &p) <= .86 * 1000. / 60.);
+    CHECK(p.trim < 1.f && bv_pace_cells(&p) > .85f);
+    /* and comes back when the load goes */
+    run(&p, &strong, 3000, &changes);
+    CHECK(p.trim == 1.f && bv_pace_cells(&p) == 1.f);
+
+    /* A detonation is answered within a few frames. */
+    bv_pace_init(&p, BVQ_AUTO, 60, 0, 2);
+    bv_pace_ease(&p, 16.7);
+    for (int i = 0; i < 90; ++i) bv_pace_frame(&p, 16.7, 9.);
+    int after = 0;
+    while (after < 100 && !bv_pace_frame(&p, 33.3, 30.)) ++after;
+    CHECK(after < 6 && p.level < .81f && bv_pace_ease(&p, 16.7) < .9f);
+    for (int i = 0; i < 60; ++i) bv_pace_frame(&p, 33.3, 30.);
+    CHECK(p.level <= .41f);
+
+    /* The cells on screen move slowly toward the target. */
+    bv_pace_init(&p, BVQ_AUTO, 60, 0, 2);
+    CHECK(bv_pace_ease(&p, 16.7) == 1.f);
+    p.level = .5f;
+    float first = bv_pace_ease(&p, 1000. / 60.);
+    CHECK(first < 1.f && first > .99f);
+    for (int i = 0; i < 600; ++i) bv_pace_ease(&p, 1000. / 60.);
+    CHECK(fabsf(p.shown - bv_pace_cells(&p)) < 1e-4f);
+    p.level = 1.f;
+    CHECK(bv_pace_ease(&p, 1000. / 60.) - bv_pace_cells(&p) < -.3f);
+
     /* Fixed settings stay fixed, whatever the load. */
     Gpu slow = {90., 20., 2., 1, 0.};
     bv_pace_init(&p, BVQ_HIGH, 30, 100, 0);
@@ -110,15 +150,89 @@ int main(void)
     run(&p, &strong, 6000, &changes);
     CHECK(bv_pace_fps(&p) == 60 && p.level == 1.f);
 
+    /* One long frame, as when a shader is built or the device is turned,
+     * takes nothing from the picture. */
+    bv_pace_init(&p, BVQ_AUTO, 0, 0, 2);
+    for (int i = 0; i < 3000; ++i) {
+        int hitch = i % 600 == 300;
+        CHECK(!bv_pace_frame(&p, hitch ? 250. : 1000. / 60., hitch ? 250. : work(&strong, &p)));
+    }
+    CHECK(p.level == 1.f && bv_pace_fps(&p) == 60);
+    /* Three seconds of heavy load, as while the ray marcher is built behind
+     * the cells: the picture is back within ten seconds of its end. */
+    Gpu heavy = {40., 12., 6., 1, 0.};
+    bv_pace_init(&p, BVQ_AUTO, 0, 0, 2);
+    run(&p, &strong, 600, &changes);
+    run(&p, &heavy, 180, &changes);
+    CHECK(p.level < .9f);
+    int back = 0;
+    while (back < 6000 && !(p.level >= .9f && bv_pace_fps(&p) == 60)) { run(&p, &strong, 30, &changes); back += 30; }
+    CHECK(back <= 600);
+    CHECK(run(&p, &strong, 3000, &changes) == 0 && p.level == 1.f);
+
+    /* The same without a timer, as on a phone, where a frame in a hundred
+     * is late for reasons of its own: back within thirty seconds. */
+    Gpu blind = {4., 2., .5, 0, 0.}, blind_heavy = {40., 12., 6., 0, 0.};
+    bv_pace_init(&p, BVQ_AUTO, 60, 0, 2);
+    run(&p, &blind, 600, &changes);
+    run(&p, &blind_heavy, 180, &changes);
+    CHECK(p.level < .8f);
+    back = 0;
+    while (back < 12000 && p.level < .9f) {
+        bv_pace_frame(&p, back % 100 == 50 ? 40. : 1000. / 60., -1.);
+        back++;
+    }
+    CHECK(back <= 1800);
+
     /* Heat lowers even a chosen tier, and gives it back. */
     bv_pace_init(&p, BVQ_HIGH, 60, 100, 2);
     float last = 2.f;
+    /* A television sheds cells and picture when hot and keeps an even 30. */
+    {
+        BvPace tv;
+        bv_pace_init(&tv, 0, 0, 0, 2);
+        tv.steady = 1;
+        tv.heat = 2;
+        CHECK(bv_pace_wanted(&tv) == 30);
+        CHECK(bv_pace_cells(&tv) <= .30f);
+        CHECK(bv_pace_scale(&tv, 1920, 1080) <= .5f);
+        float hot = bv_pace_cells(&tv);
+        tv.heat = 3;
+        CHECK(bv_pace_wanted(&tv) == 8);
+        CHECK(bv_pace_cells(&tv) <= hot);
+    }
+    /* The dive measured on an Apple TV: 13.7 ms of GPU a 60 Hz frame. A
+     * television draws less before it misses more; others hold. */
+    for (int steady = 0; steady < 2; ++steady) {
+        BvPace dive;
+        bv_pace_init(&dive, 0, 0, 0, 2);
+        dive.steady = steady;
+        float before = dive.level;
+        for (int i = 0; i < 4 * BVP_WINDOW; ++i) bv_pace_frame(&dive, 1000. / 60, 13.7);
+        CHECK(steady ? dive.level < before || dive.trim < 1.f : dive.level == before && dive.trim == 1.f);
+    }
+    /* A thin structure keeps its cells and gives up pixels first; heat still
+     * comes before both. The diagnostics say which of them it is. */
+    {
+        BvPace thin;
+        float most;
+        bv_pace_init(&thin, 0, 0, 0, 2);
+        thin.least = .30f;
+        CHECK(!strcmp(bv_pace_limit(&thin, &most), "cap") && most == 1.f);
+        for (int i = 0; i < 40 * BVP_WINDOW; ++i) bv_pace_frame(&thin, 1000. / 30, 45.);
+        CHECK(bv_pace_cells(&thin) >= .30f && thin.trim < 1.f);
+        CHECK(!strcmp(bv_pace_limit(&thin, &most), "GPU"));
+        thin.heat = 3;
+        CHECK(bv_pace_cells(&thin) <= .15f && !strcmp(bv_pace_limit(&thin, &most), "heat"));
+    }
     for (int heat = 0; heat < 4; ++heat) {
         p.heat = heat;
         CHECK(bv_pace_cells(&p) < last);
         last = bv_pace_cells(&p);
+        /* Hot holds 15 frames a second and critical 8, whatever was chosen. */
+        CHECK(bv_pace_wanted(&p) == (heat < 2 ? 60 : heat == 2 ? 15 : 8));
     }
-    CHECK(bv_pace_fps(&p) == 15);
+    CHECK(bv_pace_fps(&p) == 8);
     p.heat = 0;
     CHECK(bv_pace_cells(&p) == 1.f && bv_pace_fps(&p) == 60);
 
@@ -150,5 +264,18 @@ int main(void)
     bv_pace_restore(&q, NULL);
     CHECK(q.target == 60 && q.level == .5f);
     puts("bh-voxel-pace: ok");
+    {
+        BvPace p;
+    /* At a steady 30 with fixed work the intervals say nothing about
+     * headroom. Enough delayed results under 12 ms allow a return to 60. */
+    bv_pace_init(&p, BVQ_HIGH, 0, 100, 2);
+    bv_pace_retarget(&p, 30, 1.f);
+    for (int i = 0; i < 30 * BVP_WINDOW; ++i) bv_pace_frame(&p, 1000. / 30., -1.);
+    CHECK(p.target == 30);
+    for (int i = 0; p.target == 30 && i < 2 * p.patience * BVP_WINDOW; ++i)
+        bv_pace_frame(&p, 1000. / 30., i % BVP_WINDOW < BVP_TIMED ? 10. : -1.);
+    CHECK(p.target == 60 && p.gpu_ms == 10.);
+
+    }
     return 0;
 }

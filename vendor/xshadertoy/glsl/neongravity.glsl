@@ -3,7 +3,7 @@
 // toward the centre while glowing bodies spiral in along Kepler-like arcs.
 //
 // What it is: a stylized top view of infall, analytic per pixel, no marching.
-// It replaces neongravity-1 (a port of a third-party
+// It replaces neongravity-0 and neongravity-1 (both ports of a third-party
 // raymarcher; this is original work).
 //   - The lattice lives in log-polar coordinates: rings at equal steps of
 //     log r (so they crowd toward the centre), spokes at equal steps of angle
@@ -24,28 +24,42 @@
 // two smoothstep (8 bodies at quality 0, up to 14 above); plus one log and one atan for
 // the lattice, which has no loop at all.
 //
-// Original work (2026-09-30), Apache-2.0.
+// Original work (LEAD 27, 2026-09-30), Apache-2.0.
 
-//@saver id=neongravity version=2 family=dark director=80
-//@palette-native bg=#04030a body=#26e0ff accent=#ff3fa0 accent2=#9a6bff
-//@option name=bodies type=int default=9 min=2 max=14 rand=6:12 group=Simulation
+//@saver id=neongravity version=3 family=dark director=80 randomize=off
+//@palette-native bg=#060627 body=#1e5aff accent=#00e6c8 accent2=#ffecc4
+//@option name=bodies type=int default=9 min=2 max=14 rand=6:12 group=Simulation bind=uNg0.x
 //@+ label="Bodies" desc="Number of glowing bodies falling in (quality 0 draws at most 8)."
-//@option name=infall type=float default=0.5 min=0 max=1 rand=0.3:0.7 group=Simulation
+//@option name=infall type=float default=0.5 min=0 max=1 rand=0.3:0.7 group=Simulation bind=uNg0.y
 //@+ label="Infall speed" desc="How fast the bodies fall from the outer edge to the horizon."
-//@option name=trail type=float default=0.5 min=0 max=1 rand=0.3:0.75 group=Simulation
+//@option name=trail type=float default=0.5 min=0 max=1 rand=0.3:0.75 group=Simulation bind=uNg0.z
 //@+ label="Trail length" desc="How much of its orbit each body draws behind it."
-//@option name=rings type=float default=0.5 min=0 max=1 rand=0.3:0.7 group=Look
+//@option name=rings type=float default=0.5 min=0 max=1 rand=0.3:0.7 group=Look bind=uNg0.w
 //@+ label="Rings" desc="Number of rings in the lattice."
-//@option name=spokes type=float default=0.5 min=0 max=1 rand=0.3:0.7 group=Look
+//@option name=spokes type=float default=0.5 min=0 max=1 rand=0.3:0.7 group=Look bind=uNg1.x
 //@+ label="Spokes" desc="Number of spokes in the lattice."
-//@option name=swirl type=float default=0.5 min=0 max=1 rand=0.2:0.7 group=Look
+//@option name=swirl type=float default=0.5 min=0 max=1 rand=0.2:0.7 group=Look bind=uNg1.y
 //@+ label="Swirl" desc="How strongly the spokes wind up toward the centre."
-//@option name=horizon type=float default=0.5 min=0 max=1 rand=0.35:0.65 group=Look
+//@option name=horizon type=float default=0.5 min=0 max=1 rand=0.35:0.65 group=Look bind=uNg1.z
 //@+ label="Horizon size" desc="Radius of the dark disc."
-//@option name=brightness type=float default=1 min=0.5 max=1.6 rand=0.85:1.2 group=Look
+//@option name=brightness type=float default=1 min=0.5 max=1.6 rand=0.85:1.2 group=Look bind=uNg1.w
 //@+ label="Brightness" desc="Overall intensity of the neon."
 
 #include "xst_common.glsl"
+
+// The options are uniforms (bind=), not text, so one compiled program per quality
+// tier serves every value and every seed. The Mac build compiles ahead of time and
+// cannot make a new program for each run.
+uniform vec4 uNg0;
+uniform vec4 uNg1;
+#define OPT_BODIES     int(uNg0.x + 0.5)
+#define OPT_INFALL     uNg0.y
+#define OPT_TRAIL      uNg0.z
+#define OPT_RINGS      uNg0.w
+#define OPT_SPOKES     uNg1.x
+#define OPT_SWIRL      uNg1.y
+#define OPT_HORIZON    uNg1.z
+#define OPT_BRIGHTNESS uNg1.w
 
 #if NCZ_QUALITY == 0
 #define MAXB 8

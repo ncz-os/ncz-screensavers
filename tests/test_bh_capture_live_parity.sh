@@ -24,7 +24,7 @@
 #
 # usage: test_bh_capture_live_parity.sh [path-to-blackhole_gles3] [WxH]
 #   WxH is the live frame size used to map the centre crop into frame coords
-#   (default 1536x960, the test laptop A eDP logical size from the evidence recipe).
+#   (default 1536x960, the laptop-c eDP logical size from the evidence recipe).
 
 set -u
 EXE="${1:-${BLACKHOLE_EXE:-}}"

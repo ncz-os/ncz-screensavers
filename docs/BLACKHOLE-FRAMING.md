@@ -2,13 +2,20 @@
 
 ## Why
 
-Maintainer finding: a playlist preset that starts from a super far out zoom wastes
+Operator finding: a playlist preset that starts from a super far out zoom wastes
 its first seconds on a speck. From **frame 1** the hole's shadow should cover
 about a **quarter of the frame height** (`BFW_MIN_SHADOW_FRAC` = 0.25), and no
 approach to that framing may run longer than **5 s**
 (`BFW_MAX_APPROACH_S`). A scene with a deliberate dolly — `galaxy-zoom`, which
 opens on the whole galaxy and dives to the nucleus — keeps its dive and is
 exempt.
+
+## What the percentages are
+
+The "shadow %" figures on this page are a framing score, not the size drawn on screen. The score divides by
+`lens * tan(fov / 2)`, while the shader's ray tangent is `p / u_radius`, so the drawn shadow height is about
+`lens * tan(alpha)` of the frame height, two to three times smaller than the score. The opening distances were
+tuned by eye with this score and are kept; changing the formula would move every opening camera.
 
 ## The rule
 
@@ -17,9 +24,7 @@ The one place the rule lives is `src/bh_framing.h`:
 - `bfw_shadow_sine(r)` — sine of the shadow's angular radius from a static
   observer at `r` r_s (`b_crit * sqrt(1 - 1/r) / r`).
 - `bfw_shadow_height_frac(r, fov, lens)` — the shadow's diameter across the
-  frame, as a fraction of the frame height. This is the same geometry the
-  shader's `u_radius` (the `lens`) and the fixed 60° projection use, so the
-  HUD's `shadow N deg` and the opening rule cannot disagree.
+  frame, as the framing score described above.
 - `bfw_furthest_ok_distance(frac, fov, lens)` — the **furthest** distance at
   which the shadow still covers `frac` of the frame height. The shadow shrinks
   as the camera moves out, so this is the boundary beyond which the framing is

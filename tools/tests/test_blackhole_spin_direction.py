@@ -179,7 +179,7 @@ def test_render_diff_prograde_vs_retrograde(tmp_path):
         out = tmp_path / f"spin-{direction}.png"
         env = dict(os.environ,
                    NCZ_HARNESS_HEADLESS="96x64", NCZ_ALLOW_SOFTWARE="1",
-                   NCZ_BLACKHOLE_SEED="7",
+                   NCZ_BLACKHOLE_SEED="7", NCZ_BLACKHOLE_SCENE="single",
                    NCZ_BLACKHOLE_SPIN_DIRECTION=direction,
                    NCZ_BLACKHOLE_FLYBY="slow-orbit",
                    NCZ_BLACKHOLE_PALETTE="faithful")

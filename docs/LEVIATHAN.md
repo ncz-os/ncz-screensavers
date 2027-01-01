@@ -6,11 +6,11 @@ A chaptered flight to, across and into a vessel too large to take in, through a 
 - Shader: `vendor/xshadertoy/glsl/leviathan.glsl`. It keeps the Shadertoy `mainImage` convention, so the headless smoke tester still renders it with default options.
 - Options: `src/leviathan_opts.h` (option group `xshadertoy_leviathan`, the launcher short name, so the key file is `~/.config/ncz-screensavers/xshadertoy_leviathan.conf`; env `NCZ_LEVIATHAN_*`). Schemas are `assets/screensaver-chooser/options/xshadertoy_leviathan.tsv` (canonical; the launcher looks schemas up by short name) and `xshadertoy_leviathan.json` (derived, via `tools/schema-tsv-to-json.py`). Presets are in `assets/screensaver-chooser/options/presets/xshadertoy_leviathan/` (where the launcher lists scenes).
 - Tests: `leviathan-schema-in-sync`, `leviathan-schema-json-in-sync`, `leviathan-preset-precedence`, `leviathan-randomize`.
-- Not in `ncz_ship_bins` or `hacks.tsv`: the maintainer decides.
+- Not in `ncz_ship_bins` or `hacks.tsv`: the operator decides.
 
 ## Why v2 (2026-09-29)
 
-The maintainer's verdict on v1: "it might be leviathan but it is not convincing as being a flight through a gigantic spaceship / 2001 space odyssey ending". A review diagnosed the causes:
+The operator's verdict on v1: "it might be leviathan but it is not convincing as being a flight through a gigantic spaceship / 2001 space odyssey ending". A Fable consult diagnosed the causes:
 
 - Scale-free primitives: glowing sphere shells in fog read as rings.
 - One octave of detail.
@@ -33,8 +33,7 @@ One chapter lasts 390-420 arc seconds; the length comes from the seed, or the `c
 | 150-270 | interior | The aperture is crossed without a cut. Exposure adapts over 3 s. The hangar is 240 wide by 68 tall, with arches every 16 units (heavy every 4th, a spar every 12th), slotted light shafts with lit pools on the floor, floor machinery and stores with real relief, and dust at three depths that brightens inside the shafts. Speed ramps from 1x to 2.1x. |
 | 250-276 | into the gate | The arches retract into the walls, lamps smear into lines along the travel axis, and a horizon slit forms ahead. The run into the gate accelerates to 12x (C1). |
 | 270-314 | the gate | Two planes of streaks above and below a stable horizon slit, built in display space from capped OKLab lightness. |
-| 306-331 | colour fields | The planes dissolve into drifting colour fields and soft panels. |
-| 331-356 | coda | False-colour terrain (solarised lightness bands; mid and strong only; weak keeps the colour fields). |
+| 306-356 | the far side | The streaks shorten back into stars, thin gas in the gate hue fades, and the camera turns slowly toward the chapter's planet. (Replaces the color-field panels and false-color terrain of 2026-09-29, which did not read as part of the flight.) |
 | 360-end | quiet | A still, low-contrast chamber lit from the floor, turning slowly. It thins from the ceiling down back to the stars and ends at the orientation where the next chapter's silhouette begins, so the stars do not jump across the chapter boundary. |
 
 Each chapter re-seeds everything except the star field: hull proportions, landmark (a ring the runway passes under, or three fins), window palette, planet, interior light, gate hue path, and the side the vessel appears on. The side is set by mirroring the ship frame; screen x is mirrored for the ship rays, and the world rays used for the stars are made consistent with it (see `actExterior`).
@@ -73,7 +72,7 @@ Each chapter re-seeds everything except the star field: hull proportions, landma
 
 ## Options, presets, randomization
 
-These follow the maintainer rule for new savers: simulations with variable settings and randomization.
+These follow the operator rule for new savers: simulations with variable settings and randomization.
 
 - **Options** (env `NCZ_LEVIATHAN_*`, `--option=value`, the key file, `--preset`): `hull`, `landmark`, `palette` (warm, cool, sodium, white, or harmonic: a colourway generated per chapter that the gate follows), `aperture-side`, `planet` (none included), `interior`, `chapter-length`, `arc-scale`, `gate-hue`, `gate-intensity`, `star-density`, `randomize`, `quality`, `seed`.
 - **Automatic values.** Every enum defaults to `auto`, drawn per chapter from the run seed.
@@ -86,7 +85,7 @@ These follow the maintainer rule for new savers: simulations with variable setti
 The contact sheet uses the same seed (0.137, 0.421, 0.731, 0.953) and time codes 5/20/45/90/150/240/300/360/400 s. Rows are v1, v2 rich, v2 weak; the sheet was built on the dev proxy host (see the round notes for its path).
 
 - **v1:** the lavender ring lattice at every time code except 45 and 240 s (pink terrain).
-- **v2:** t=5 a hull edge beside a planet; t=20 a long lit hull, a ring and the bay; t=45/90 the runway toward the superstructure; t=150/240 the hangar; t=300 the gate; t=360 the coda handing to the quiet room; t=400 the room thinning to stars.
+- **v2:** t=5 a hull edge beside a planet; t=20 a long lit hull, a ring and the bay; t=45/90 the runway toward the superstructure; t=150/240 the hangar; t=300 the gate; t=360 the coda handing to the quiet room (v2 as first measured); t=400 the room thinning to stars.
 
 ## Measurements
 
@@ -95,12 +94,12 @@ Method: in-session runs through the harness `[stats]` line, with ncz-screensaver
 | host | GPU | setting | worst act | tiers cell |
 |---|---|---|---|---|
 | test host A | Intel UHD 630 (CML GT2), gpu-offload off | render scale 0.5 (weak default, quality weak) | every act at vsync | 60.0/17.0 |
-| test host A | Intel UHD 630 | native 1080p (quality weak) | hull pass 45-140 s: 16 fps, p95 62-64 ms; hall 30 fps; gate, coda and quiet 60 fps | 16.4/63.6 |
+| test host A | Intel UHD 630 | native 1080p (quality weak) | hull pass 45-140 s: 16 fps, p95 62-64 ms; hall 30 fps; gate, coda and quiet 60 fps (before the far-side act and gantries; not re-measured) | 16.4/63.6 |
 | MS-R1 | Mali-G720 Immortalis | 1080p cap (quality mid; strong also 60 fps on the hull) | coda: p95 18.6 ms; every other act 16.7 ms | 58.2/18.6 |
 | test host A | RTX 2060 (PRIME offload) | native (quality strong) | every act at vsync | 60.0/16.9 |
 | dev proxy (headless incl. readback) | Radeon 780M | 960x540 | weak 2.3-6.1 ms, rich 2.5-8.8 ms; v1 16.2 ms | - |
 
-`tools/measure-tiers.py` classifies it as **weak** (UHD 630 at scale 0.5 and Mali both hold 30 fps with p95 <= 40 ms). Navi14 was not measured: test host B is reserved.
+`tools/measure-tiers.py` classifies it as **weak** (UHD 630 at scale 0.5 and Mali both hold 30 fps with p95 <= 40 ms). The row is in `tiers-pending.tsv`. Navi14 was not measured: test host B is reserved.
 
 The evidence behind these numbers (not kept in the repository):
 - `perf-logs/` (every `[stats]` log);
@@ -124,6 +123,6 @@ v2's frame budget removes the cause. Measured SIGTERM-to-exit: 52-118 ms on ever
 
 ## Unproven
 
-- The human blind test: the brief asks for two people who have not read it. That has not been run. A proxy has: two fresh AI model sessions with no brief and no file names were shown both t=20 s frames unlabeled and asked "what is this?". New frame: "a space station or ring structure in orbit above a blue-and-white planet" (high confidence) and "space station ... orbiting above a planet with atmosphere" (high). Old frame: "glowing purple rings and bubbles ... abstract bokeh or screensaver pattern" (high) and "glowing neon concentric rings and spheres floating in dark space" (high). By the brief's pass rule (ship / station / spacecraft) the proxy passes; people may still differ.
+- The human blind test: the brief asks for two people who have not read it. That has not been run. A proxy has: two fresh model sessions (Sonnet, Haiku) with no brief and no file names were shown both t=20 s frames unlabeled and asked "what is this?". New frame: "a space station or ring structure in orbit above a blue-and-white planet" (high confidence) and "space station ... orbiting above a planet with atmosphere" (high). Old frame: "glowing purple rings and bubbles ... abstract bokeh or screensaver pattern" (high) and "glowing neon concentric rings and spheres floating in dark space" (high). By the brief's pass rule (ship / station / spacecraft) the proxy passes; people may still differ.
 - Navi14 timing.
 - UHD 630 at native 1080p runs the hull pass at 16 fps. This is inside the rule, since the weak default is scale 0.5, but a weak machine forced to native will stutter there.

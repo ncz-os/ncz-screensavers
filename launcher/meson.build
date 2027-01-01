@@ -89,6 +89,10 @@ test('idled-dryrun',
   find_program('tests/test-idled-dryrun.sh'),
   args: [ncz_screensaver_idled],
   timeout: 30)
+test('idled-lock-off',
+  find_program('tests/test-idled-lock-off.sh'),
+  args: [ncz_screensaver_idled],
+  timeout: 60)
 
 # Black Hole probe-encounter tooling: the script that writes one flight plan
 # into the saver options, and the plans it reads. Run by hand. No timer runs it:

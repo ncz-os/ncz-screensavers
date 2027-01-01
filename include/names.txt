@@ -94,6 +94,7 @@ u_jet_sweep_rate
 u_jet_width
 u_jitter
 u_kerr_atlas
+u_kerr_blend
 u_kerr_direction
 u_kerr_edge
 u_kerr_geometry

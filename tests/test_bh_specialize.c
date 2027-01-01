@@ -220,7 +220,7 @@ static void test_rewrite_real_shader(void) {
         "u_rotation", "u_inclination", "u_orbit_rate", "u_jet", "u_star_density", "u_camera_mode",
         "u_palette", "u_approach", "u_periapsis", "u_palette_phase", "u_palette_rate",
         "u_palette_contrast", "u_pal_a", "u_pal_b", "u_pal_mix", "u_hardening", "u_shear",
-        "u_delay_on", "u_radio", "u_thermal_exposure", "u_kerr_geometry", "u_kerr_inclination",
+        "u_delay_on", "u_radio", "u_thermal_exposure", "u_kerr_geometry", "u_kerr_blend", "u_kerr_inclination",
         "u_kerr_edge", "u_kerr_direction", "u_kerr_grid", "u_spin", "u_isco", "u_exposure",
         "u_beaming", "u_bloom", "u_fringe", "u_doppler", "u_doppler_shift", "u_jet_axis",
         "u_jet_opening", "u_jet_asymmetry", "u_flight_view", "u_flight_beta", "u_flight_velocity",
@@ -244,7 +244,7 @@ static void test_rewrite_real_shader(void) {
         "u_cluster_points", "u_cloud_light",
     };
     int counts[] = {                    4, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-                    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+                    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                     1, 1, 1, 1, 1, 4, 3, 3, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                     1, 1, 4, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 4, 2, 4, 4, 1, 1, 1, 4, 4,
@@ -320,12 +320,12 @@ static void test_dynamic_set(void) {
     d = bhsp_dynamic_set("single", &n);
     CHECK(d && n == 1 && !strcmp(d[0], "u_radius"));
     d = bhsp_dynamic_set("galaxy", &n);
-    CHECK(d && n == 15 && !strcmp(d[0], "u_zoom") && !strcmp(d[3], "u_galaxy_kind"));
+    CHECK(d && n == 17 && !strcmp(d[0], "u_zoom") && !strcmp(d[3], "u_galaxy_kind"));
     CHECK(!strcmp(d[4], "u_star_density") && !strcmp(d[5], "u_nebula_amt") &&
           !strcmp(d[6], "u_disk_emission") && !strcmp(d[7], "u_seed"));
     const char *const *galaxy = d;
     d = bhsp_dynamic_set("galaxy-zoom", &n);
-    CHECK(d == galaxy && n == 15);
+    CHECK(d == galaxy && n == 17);
     d = bhsp_dynamic_set("binary", &n);
     CHECK(d && n == 5);
     d = bhsp_dynamic_set("merger", &n);

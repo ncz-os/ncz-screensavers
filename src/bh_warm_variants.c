@@ -49,6 +49,9 @@ static const BhShaderVariant bh_warm_table[] = {
     { BH_SC_THREE,      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     /* quasar */
     { BH_SC_QUASAR,     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    /* black hole birth: stellar collapse, neutron stars */
+    { BH_SC_BIRTH,      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { BH_SC_BIRTH_NS,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     /* Remaining galaxy primary programs, in load() define order. */
     { BH_SC_GALAXY,     0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0 },
     { BH_SC_GALAXY,     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 },

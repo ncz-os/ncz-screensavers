@@ -8,7 +8,7 @@
 #include <string.h>
 
 enum {
-    BH_SEASON_AUTO = -2, BH_SEASON_NONE = -1,
+    BH_SEASON_NONE = -1,
     BH_PALETTE_LILAC = 12, BH_PALETTE_HALLOWEEN, BH_PALETTE_WINTER,
     BH_PALETTE_VALENTINE, BH_PALETTE_STPATRICK, BH_PALETTE_INDEPENDENCE,
     BH_PALETTE_PRIDE, BH_PALETTE_LUNARNEW, BH_PALETTE_DIWALI,
@@ -183,14 +183,20 @@ static inline int bh_season_override(const char *date, int *active)
     return 1;
 }
 
-static inline int bh_season_select(int mode, int palette_set, int active,
-                                   uint32_t seed, uint32_t cycle)
+/* The Palette choice that follows the calendar. */
+#define BH_PALETTE_HOLIDAYS "holidays"
+#define BH_PALETTE_HOLIDAYS_LABEL "Holiday colors, by date"
+
+/* The one Palette choice, from the palette value and the retired "seasonal"
+ * setting that old files, variables and share codes may still carry: a palette
+ * name there replaced the palette, "auto" asked for holiday colors where no
+ * palette was chosen, "off" says nothing. keep_palette: the palette was given
+ * by a later source than the old setting, so it is the newer choice. */
+static inline const char *bh_palette_choice(const char *seasonal, const char *palette,
+                                            int palette_set, int keep_palette)
 {
-    if (mode != BH_SEASON_AUTO) return mode;
-    if (palette_set || active == BH_SEASON_NONE) return BH_SEASON_NONE;
-    uint32_t bits = seed ^ (0x9e3779b9u*(cycle+1u));
-    bits = (bits ^ (bits >> 16))*0x7feb352du;
-    bits = (bits ^ (bits >> 15))*0x846ca68bu;
-    return ((bits ^ (bits >> 16)) & 1u) ? active : BH_SEASON_NONE;
+    if (!seasonal || !*seasonal || !strcmp(seasonal,"off") || keep_palette) return palette;
+    if (strcmp(seasonal,"auto")) return seasonal;
+    return palette_set ? palette : BH_PALETTE_HOLIDAYS;
 }
 #endif

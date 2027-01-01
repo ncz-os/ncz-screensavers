@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* test_magmasimplex_variety.c - pattern variety and determinism (2026-10-05).
  *
- * The maintainer saw the same Flowerchild/show marbling and the same Lava
+ * The operator saw the same Flowerchild/show marbling and the same Lava
  * arrangement at different palettes. Two properties must hold:
  *   determinism  the same seed resolves to the same pattern parameters and
  *                the same initial body layout, bit for bit;

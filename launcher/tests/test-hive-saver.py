@@ -251,6 +251,11 @@ for call in ("glBlendFunc((GLenum)prev_src, (GLenum)prev_dst)",
              "glActiveTexture((GLenum)prev_unit)"):
     check(f"hud: restores queried state verbatim: {call}", hud_src.count(call) == 1)
 
+# The seat model join writes into seat-sized buffers; a null capacity must
+# not dereference out before checking it.
+bus_src = (REPO / "src/hive_bus.c").read_text()
+check("bus: model_join guards a null capacity", "if (!cap) return;" in bus_src)
+
 # ---- a running saver is replaced when the rule starts to apply ----------
 # Feed.hive_recheck runs every few seconds: a saver already on screen when a
 # worker becomes active must be switched to the Hive screen, and switched back
@@ -279,6 +284,9 @@ class _FeedStub:
     _start_renderer = feed.Feed._start_renderer
     schedule_restart = feed.Feed.schedule_restart
     do_rotation = feed.Feed.do_rotation
+    data_role = feed.Feed.data_role
+    primary_index = 0
+    bh_session = "test"
 
     def __init__(self, hacks):
         self.outputs = [_R(hack, i) for i, hack in enumerate(hacks)]
@@ -479,11 +487,11 @@ with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {
 
 f = _FeedStub([ORDINARY])
 f.hive_guard = mock.Mock()
-f.voxel_latch = mock.Mock()
 f.hive_guard.close.side_effect = OSError
 f.outputs = [mock.Mock()]
 f.log_cadence = f.logfile = mock.Mock()
 f.lock_fd = None
+f.voxel_latch = Path("/nonexistent")
 feed.Feed.shutdown(f)
 check("feed shutdown stops renderers even when closing the guard fails",
       f.outputs[0].stop.call_args == mock.call(quiet=True))
@@ -534,7 +542,6 @@ with subprocess.Popen(
     finally:
         if old.poll() is None:
             old.kill()
-
 
 with tempfile.TemporaryDirectory() as tmp:
     conf = Path(tmp) / "hive-saver.conf"

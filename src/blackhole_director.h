@@ -68,7 +68,7 @@ static void bhd_init(BhDirector *d, uint32_t seed, double near_, double far_) {
 }
 
 /* Start the first shot at `r` r_s instead of far_ * 1.1 (the opening camera).
- * The maintainer finding is that a preset must not open from a super far out
+ * The operator finding is that a preset must not open from a super far out
  * zoom; the 25% shadow floor is the rule (src/bh_framing.h, which the engine
  * applies before calling this, with bfw_opening_distance()). Only the first
  * shot's start distance changes: the shot plan, its height and its azimuth

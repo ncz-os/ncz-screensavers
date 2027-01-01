@@ -4,7 +4,10 @@
  "note": "The engine exposes orbit-e, periapsis and flightplan. flight_e and flight_periapsis_rs are explicit cinematic mappings, NOT verified mission elements: this historical catalogue lacks eccentricities/state vectors and stores centre distance throughout (altitude values were converted). Scale: clamp(3.4 * periapsis_body_radii, 3.4, 40) rs. Preserve historical fields for existing clients.",
  "plans": [
   {
-   "id": "voyager2-jupiter",
+   "id": "long-swing",
+   "aliases": ["voyager2-jupiter"],
+   "name": "Long Swing",
+   "description": "A wide, nearly flat sweep that keeps its distance.",
    "probe": "Voyager 2",
    "body": "Jupiter",
    "date": "1979-07-09",
@@ -24,7 +27,10 @@
    "flight_periapsis_rs": 27.098
   },
   {
-   "id": "voyager2-saturn",
+   "id": "ring-crossing",
+   "aliases": ["voyager2-saturn"],
+   "name": "Ring Crossing",
+   "description": "A close pass, tilted across the disk.",
    "probe": "Voyager 2",
    "body": "Saturn",
    "date": "1981-08-26",
@@ -44,7 +50,10 @@
    "flight_periapsis_rs": 5.712
   },
   {
-   "id": "voyager2-uranus",
+   "id": "over-the-pole",
+   "aliases": ["voyager2-uranus"],
+   "name": "Over the Pole",
+   "description": "A steep climb high above the disk.",
    "probe": "Voyager 2",
    "body": "Uranus",
    "date": "1986-01-24",
@@ -64,7 +73,10 @@
    "flight_periapsis_rs": 10.846
   },
   {
-   "id": "voyager2-neptune",
+   "id": "deep-dive",
+   "aliases": ["voyager2-neptune"],
+   "name": "Deep Dive",
+   "description": "Fast and very close, on a steep tilt.",
    "probe": "Voyager 2",
    "body": "Neptune",
    "date": "1989-08-25",
@@ -84,7 +96,10 @@
    "flight_periapsis_rs": 4.08
   },
   {
-   "id": "voyager1-jupiter",
+   "id": "grand-arrival",
+   "aliases": ["voyager1-jupiter"],
+   "name": "Grand Arrival",
+   "description": "A broad, steady approach and departure.",
    "probe": "Voyager 1",
    "body": "Jupiter",
    "date": "1979-03-05",
@@ -104,7 +119,10 @@
    "flight_periapsis_rs": 16.592
   },
   {
-   "id": "voyager1-saturn",
+   "id": "high-pass",
+   "aliases": ["voyager1-saturn"],
+   "name": "High Pass",
+   "description": "A close pass that rises well above the disk.",
    "probe": "Voyager 1",
    "body": "Saturn",
    "date": "1980-11-12",
@@ -124,7 +142,10 @@
    "flight_periapsis_rs": 7.004
   },
   {
-   "id": "new-horizons-pluto",
+   "id": "fast-and-far",
+   "aliases": ["new-horizons-pluto"],
+   "name": "Fast and Far",
+   "description": "A quick flyby seen from a distance.",
    "probe": "New Horizons",
    "body": "Pluto",
    "date": "2015-07-14",
@@ -144,7 +165,10 @@
    "flight_periapsis_rs": 39.17
   },
   {
-   "id": "cassini-soi",
+   "id": "slow-capture",
+   "aliases": ["cassini-soi"],
+   "name": "Slow Capture",
+   "description": "A slow, close orbit-like pass.",
    "probe": "Cassini",
    "body": "Saturn",
    "date": "2004-07-01",
@@ -164,7 +188,10 @@
    "flight_periapsis_rs": 4.522
   },
   {
-   "id": "juno-perijove",
+   "id": "polar-skim",
+   "aliases": ["juno-perijove"],
+   "name": "Polar Skim",
+   "description": "Very close and nearly over the poles.",
    "probe": "Juno",
    "body": "Jupiter",
    "date": "2016-07-04",
@@ -184,7 +211,10 @@
    "flight_periapsis_rs": 3.6
   },
   {
-   "id": "parker-perihelion",
+   "id": "sun-diver",
+   "aliases": ["parker-perihelion"],
+   "name": "Sun Diver",
+   "description": "A fast, flat looping run.",
    "probe": "Parker Solar Probe",
    "body": "Sun",
    "date": "2025-03-22",

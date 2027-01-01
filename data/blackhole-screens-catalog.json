@@ -1,0 +1,3146 @@
+{
+ "note": "Additions to catalog object sheets, each from a source opened on 2026-12-25. Run tools/bh_screens_gen.py after any edit.",
+ "sheets": {
+  "3a-1524-617": {
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 6.2,
+     "unit": "h",
+     "confidence": "measured",
+     "plus": 0.2,
+     "minus": 0.2,
+     "cite": [
+      "cite:blackcat-6"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 8.0,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 0.9,
+     "minus": 0.9,
+     "cite": [
+      "cite:blackcat-6"
+     ]
+    },
+    {
+     "key": "mass",
+     "label": "Mass",
+     "value": 5.8,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "plus": 3.0,
+     "minus": 2.4,
+     "cite": [
+      "cite:blackcat-6"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1974.",
+      "The mass comes from the width of a spectral line, not from a full orbit solution.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It flared again in 1990."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A firmer mass needs a full measurement of the companion's orbit."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1974",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-6"
+   ],
+   "summary": "3A 1524-617 KY TrA: an X-ray transient and candidate black hole, with an indirect mass estimate of about 6 Suns.",
+   "drop": [
+    "Caveats"
+   ],
+   "replace_method": true,
+   "subtitle": "Candidate black-hole X-ray transient"
+  },
+  "4u-1630-472": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "unit": "kpc",
+     "confidence": "inferred",
+     "lo": 4.7,
+     "hi": 11.5,
+     "cite": [
+      "cite:blackcat-2"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1969.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It flares again and again, about every 600 to 700 days, for 100 to 200 days at a time."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1969",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-2"
+   ]
+  },
+  "4u-1755-338": {
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 4.4,
+     "unit": "h",
+     "confidence": "measured",
+     "qualifier": "about",
+     "cite": [
+      "cite:blackcat-4"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 6.5,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 2.5,
+     "minus": 2.5,
+     "cite": [
+      "cite:blackcat-4"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1971.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It stayed bright for about 25 years, until 1996, and flared again in 2020."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1971",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-4"
+   ]
+  },
+  "at-2019wey": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 1,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "qualifier": "at least",
+     "cite": [
+      "cite:blackcat-69"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2019.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2019",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-69"
+   ]
+  },
+  "cen-x-2": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1966.",
+      "It is listed as the first X-ray binary ever discovered.",
+      "Its position on the sky is uncertain."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1966",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-1"
+   ]
+  },
+  "exo-1846-031": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 7,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "cite:blackcat-11"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1985.",
+      "It flared again in 2019."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1985",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-11"
+   ]
+  },
+  "grs-1730-312": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1994.",
+      "Its position is known only roughly, to about 3 arcminutes."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1994",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-22"
+   ]
+  },
+  "grs-1737-31": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1997.",
+      "It is thought to lie near the center of the galaxy."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1997",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-25"
+   ]
+  },
+  "grs-1739-278": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 7.25,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 1.25,
+     "minus": 1.25,
+     "cite": [
+      "cite:blackcat-24"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1996.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It flared again in 2014 and 2016."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1996",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-24"
+   ]
+  },
+  "gs-1734-275": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1988."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1988",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-14"
+   ]
+  },
+  "h-1743-322": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 10,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "cite:blackcat-8"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1977.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It has flared several times."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1977",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-8"
+   ]
+  },
+  "igr-j17091": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2003.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It also flared in 2007 and 2011, and older data show earlier activity."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2003",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-37"
+   ]
+  },
+  "igr-j17098-3628": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 10.5,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "cite:blackcat-38"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2005.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2005",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-38"
+   ]
+  },
+  "igr-j17451-3022": {
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 6.284,
+     "unit": "h",
+     "confidence": "measured",
+     "plus": 0.001,
+     "minus": 0.001,
+     "cite": [
+      "cite:blackcat-58"
+     ]
+    },
+    {
+     "key": "inclination",
+     "label": "Inclination",
+     "value": 73,
+     "unit": "deg",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "cite:blackcat-58"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2014.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "Its X-rays are eclipsed once per orbit, so we see the orbit nearly edge-on."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A model of the eclipses favors a neutron star instead of a black hole.",
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2014",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-58"
+   ]
+  },
+  "igr-j17454-2919": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2014.",
+      "The nature of this source is still unclear."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2014",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-59"
+   ]
+  },
+  "igr-j17497-2821": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2006.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It is probably in the central bulge of the galaxy."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2006",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-43"
+   ]
+  },
+  "maxi-j0637-430": {
+   "figures": [
+    {
+     "key": "mass",
+     "label": "Mass",
+     "unit": "Msun",
+     "confidence": "inferred",
+     "lo": 5,
+     "hi": 12,
+     "cite": [
+      "cite:blackcat-68"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2019.",
+      "The mass range comes from X-ray modeling and assumes a distance.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "As it faded, it brightened again at least once."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A firmer mass needs a full measurement of the companion's orbit.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2019",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-68"
+   ]
+  },
+  "maxi-j1348-630": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 2.2,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 0.5,
+     "minus": 0.6,
+     "cite": [
+      "cite:blackcat-67"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2019.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It brightened again several times in 2019 and 2020."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2019",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-67"
+   ]
+  },
+  "maxi-j1535-571": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2017.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It brightened again at least five times between July 2018 and January 2019."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2017",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-60"
+   ]
+  },
+  "maxi-j1543-564": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 8.5,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "qualifier": "at least",
+     "cite": [
+      "cite:blackcat-51"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2011.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "Several stars lie close to its position, which makes the counterpart hard to pick out."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2011",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-51"
+   ]
+  },
+  "maxi-j1631-479": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2018.",
+      "A star seen near its position seems to be unrelated."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2018",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-64"
+   ]
+  },
+  "maxi-j1744-294": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2025.",
+      "It lies about 1 parsec from Sgr A*, the black hole at the center of the galaxy."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2025",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-73"
+   ]
+  },
+  "maxi-j1803-298": {
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 7.0,
+     "unit": "h",
+     "confidence": "measured",
+     "plus": 0.2,
+     "minus": 0.2,
+     "cite": [
+      "cite:blackcat-70"
+     ]
+    },
+    {
+     "key": "mass",
+     "label": "Mass",
+     "unit": "Msun",
+     "confidence": "inferred",
+     "lo": 3,
+     "hi": 10,
+     "cite": [
+      "cite:blackcat-70"
+     ]
+    },
+    {
+     "key": "inclination",
+     "label": "Inclination",
+     "value": 65,
+     "unit": "deg",
+     "confidence": "inferred",
+     "qualifier": "at least",
+     "cite": [
+      "cite:blackcat-70"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2021.",
+      "Another study gives a range of 3.5 to 12.5 solar masses.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A firmer mass needs a full measurement of the companion's orbit.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2021",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-70"
+   ],
+   "summary": "MAXI J1803-298: an X-ray transient and candidate black hole; indirect estimates put it at a few to 12 Suns.",
+   "drop": [
+    "Caveats"
+   ],
+   "replace_method": true,
+   "subtitle": "Candidate black-hole X-ray transient"
+  },
+  "maxi-j1810-222": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 6,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "cite:blackcat-65"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2018.",
+      "Its X-ray colors support a black hole, but its nature is still unclear."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2018",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-65"
+   ]
+  },
+  "maxi-j1813-095": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2018.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "A radio signal was detected from it."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2018",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-62"
+   ]
+  },
+  "maxi-j1828-249": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2013.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2013",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-57"
+   ]
+  },
+  "maxi-j1836-194": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 7,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 3,
+     "minus": 3,
+     "cite": [
+      "cite:blackcat-52"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2011.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "A field star lies very close to it on the sky."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2011",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-52"
+   ]
+  },
+  "sax-j1711-6-3808": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2001.",
+      "A star inside the X-ray position has not been confirmed as its companion."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2001",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-34"
+   ]
+  },
+  "slx-1746-331": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1985.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It lies toward the galactic center, behind a great deal of dust.",
+      "It also flared in 2003, 2007 and 2023."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT.",
+      "One X-ray study puts a lower limit of about 3 solar masses on the compact object."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1985",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-10"
+   ]
+  },
+  "swift-j1357-2-0933": {
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 2.8,
+     "unit": "h",
+     "confidence": "measured",
+     "plus": 0.3,
+     "minus": 0.3,
+     "cite": [
+      "cite:blackcat-50"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 2.29,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "qualifier": "at least",
+     "cite": [
+      "cite:blackcat-50"
+     ]
+    },
+    {
+     "key": "mass",
+     "label": "Mass",
+     "value": 12.4,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "plus": 3.6,
+     "minus": 3.6,
+     "cite": [
+      "cite:blackcat-50"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2011.",
+      "The companion star has not been detected, so this is not a full dynamical mass.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It flared again in 2017, 2019 and 2021."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A firmer mass needs a full measurement of the companion's orbit."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2011",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-50"
+   ],
+   "summary": "Swift J1357.2-0933: an X-ray transient whose orbit points to a black hole, though its companion star is unseen.",
+   "drop": [
+    "Caveats"
+   ],
+   "replace_method": true,
+   "subtitle": "Candidate black-hole X-ray transient"
+  },
+  "swift-j151857-0-572147": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2024."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2024",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-72"
+   ]
+  },
+  "swift-j1539-2-6227": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2008.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2008",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-46"
+   ]
+  },
+  "swift-j1658-2-4242": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2018.",
+      "Dust dims its field very strongly."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2018",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-61"
+   ]
+  },
+  "swift-j1727-8-1613": {
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 10.804,
+     "unit": "h",
+     "confidence": "measured",
+     "plus": 0.001,
+     "minus": 0.001,
+     "cite": [
+      "cite:blackcat-71"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 3.4,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 0.3,
+     "minus": 0.3,
+     "cite": [
+      "cite:blackcat-71"
+     ]
+    },
+    {
+     "key": "mass",
+     "label": "Mass",
+     "value": 3.1,
+     "unit": "Msun",
+     "confidence": "measured",
+     "qualifier": "at least",
+     "cite": [
+      "cite:blackcat-71"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2023.",
+      "The orbit of the companion star shows the unseen object is too heavy for a neutron star.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2023",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-71"
+   ],
+   "summary": "Swift J1727.8-1613: a black hole confirmed by its companion's orbit, at least 3.1 times the mass of the Sun.",
+   "drop": [
+    "Caveats"
+   ],
+   "replace_method": true,
+   "subtitle": "Black-hole X-ray transient",
+   "confidence": "measured"
+  },
+  "swift-j1728-9-3613": {
+   "figures": [
+    {
+     "key": "mass",
+     "label": "Mass",
+     "value": 4.6,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "qualifier": "at least",
+     "cite": [
+      "cite:blackcat-66"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2019.",
+      "This lower limit is listed without an orbit for the companion star."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A firmer mass needs a full measurement of the companion's orbit.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2019",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-66"
+   ],
+   "summary": "Swift J1728.9-3613: an X-ray transient and candidate black hole, with a listed mass above 4.6 Suns.",
+   "drop": [
+    "Caveats"
+   ],
+   "replace_method": true,
+   "subtitle": "Candidate black-hole X-ray transient"
+  },
+  "swift-j174510-8-262411": {
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 21,
+     "unit": "h",
+     "confidence": "measured",
+     "qualifier": "at most",
+     "cite": [
+      "cite:blackcat-55"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2012.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2012",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-55"
+   ]
+  },
+  "swift-j174540-2-290005": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2006.",
+      "It lies about 1 parsec from Sgr A* on the assumed distance.",
+      "It could also be a magnetar or a neutron star."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2006",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-44"
+   ]
+  },
+  "swift-j1753-5-0127": {
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 3.26,
+     "unit": "h",
+     "confidence": "measured",
+     "plus": 0.02,
+     "minus": 0.02,
+     "cite": [
+      "cite:blackcat-39"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 3.9,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 0.7,
+     "minus": 0.7,
+     "cite": [
+      "cite:blackcat-39"
+     ]
+    },
+    {
+     "key": "mass",
+     "label": "Mass",
+     "value": 8.8,
+     "unit": "Msun",
+     "confidence": "disputed",
+     "plus": 1.3,
+     "minus": 1.3,
+     "cite": [
+      "cite:blackcat-39"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2005.",
+      "Studies disagree; another value is 7.4 solar masses.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It stayed active from 2005 until 2016."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A firmer mass needs a full measurement of the companion's orbit."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2005",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-39"
+   ],
+   "summary": "Swift J1753.5-0127: an X-ray transient and likely black hole; estimates of its mass disagree.",
+   "drop": [
+    "Caveats"
+   ],
+   "replace_method": true,
+   "subtitle": "Candidate black-hole X-ray transient"
+  },
+  "swift-j1753-7-2544": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2013.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2013",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-56"
+   ]
+  },
+  "swift-j1842-5-1124": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2008.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It flared again in 2020."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2008",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-45"
+   ]
+  },
+  "swift-j1910-2-0546": {
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 6.2,
+     "unit": "h",
+     "confidence": "measured",
+     "qualifier": "at least",
+     "cite": [
+      "cite:blackcat-54"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2012.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It flared again in 2022."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2012",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-54"
+   ]
+  },
+  "xte-j1652-453": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2009.",
+      "Which nearby object is its infrared counterpart is not certain."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2009",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-47"
+   ]
+  },
+  "xte-j1720-318": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 6.5,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 3.5,
+     "minus": 3.5,
+     "cite": [
+      "cite:blackcat-36"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2003.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2003",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-36"
+   ]
+  },
+  "xte-j1726-476": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2005.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2005",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-41"
+   ]
+  },
+  "xte-j1748-288": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 8,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "qualifier": "at least",
+     "cite": [
+      "cite:blackcat-28"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1998.",
+      "An unresolved radio source was detected during the outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1998",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-28"
+   ]
+  },
+  "xte-j1752-223": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 6,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 2,
+     "minus": 2,
+     "cite": [
+      "cite:blackcat-48"
+     ]
+    },
+    {
+     "key": "mass",
+     "label": "Mass",
+     "value": 9.5,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "plus": 1.1,
+     "minus": 1.1,
+     "cite": [
+      "cite:blackcat-48"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2009.",
+      "The mass rests on patterns in the X-ray spectrum and is uncertain.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A firmer mass needs a full measurement of the companion's orbit.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2009",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-48"
+   ]
+  },
+  "xte-j1755-324": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1997.",
+      "Its position is known to about 1 arcminute."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1997",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-26"
+   ]
+  },
+  "xte-j1817-330": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 5.5,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 4.5,
+     "minus": 4.5,
+     "cite": [
+      "cite:blackcat-42"
+     ]
+    },
+    {
+     "key": "mass",
+     "label": "Mass",
+     "value": 6,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "plus": 4,
+     "minus": 2,
+     "cite": [
+      "cite:blackcat-42"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2006.",
+      "The mass is uncertain.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A firmer mass needs a full measurement of the companion's orbit.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2006",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-42"
+   ]
+  },
+  "xte-j1818-245": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 3.55,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 0.75,
+     "minus": 0.75,
+     "cite": [
+      "cite:blackcat-40"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2005.",
+      "BlackCAT lists its visible or infrared brightness during an outburst."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2005",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-40"
+   ]
+  },
+  "xte-j1856": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1996.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "It tends to flare twice, about 70 days apart."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT.",
+      "One X-ray study estimates a compact object of 1.3 to 4.2 solar masses."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1996",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-23",
+    "doi:10.1051/0004-6361:200809875"
+   ]
+  },
+  "xte-j1908": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 6.5,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 3.5,
+     "minus": 3.5,
+     "cite": [
+      "cite:blackcat-35"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 2002.",
+      "It flared again in 2013."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2002",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-35"
+   ]
+  },
+  "xte-j2012": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in 1998.",
+      "BlackCAT lists its visible or infrared brightness during an outburst.",
+      "Its visible light is blended with a nearby star."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "BlackCAT lists no mass measurement, so it remains a candidate black hole.",
+      "The orbital period is not listed in BlackCAT.",
+      "The distance is not listed in BlackCAT."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1998",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "cite:blackcat-29"
+   ]
+  },
+  "igr-j11321-5311": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "INTEGRAL detected it in June 2005.",
+      "It was seen only once, active for about 3.5 hours."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2005",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "doi:10.1051/0004-6361:20077439"
+   ]
+  },
+  "igr-j17177-3656": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "A hard X-ray transient first studied in detail in March 2011.",
+      "It is proposed to be a low-mass X-ray binary seen nearly edge-on, probably with a black hole."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1088/0004-637X/738/2/183"
+   ]
+  },
+  "igr-j17285-2922": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "INTEGRAL saw its one period of activity in September 2003.",
+      "It could host either a black hole or a neutron star."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2003",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "doi:10.1051/0004-6361:200500131"
+   ]
+  },
+  "igr-j18175-1530": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "A follow-up with the Swift X-ray telescope did not detect it.",
+      "It varies in hard X-rays, so it is difficult to catch."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1111/j.1365-2966.2010.16183.x"
+   ]
+  },
+  "igr-j18539-0727": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "Its X-ray flickering in April 2003 marks it as a black hole candidate."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1134/1.1624457"
+   ]
+  },
+  "ks-1739-304": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "Chandra did not detect it, which shows that it comes and goes."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1086/377473"
+   ]
+  },
+  "maxi-j1727-203": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "Its 2018 outburst lasted about four months.",
+      "It passed through the usual states of a black hole outburst, soft and hard."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2018",
+     "label": "Outburst"
+    }
+   ],
+   "sources": [
+    "doi:10.1093/mnras/staa2168"
+   ]
+  },
+  "maxi-j1848-015": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "Radio telescopes watched material flying out of it, a first for an outburst inside a star cluster."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A black hole fits the data but is not confirmed.",
+      "One study argues for a black hole from a high spin measurement."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.3847/2041-8213/accde1",
+    "doi:10.3847/1538-4357/ac5258"
+   ]
+  },
+  "swift-j1713-4-4219": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "An outburst in 2019 and older images suggest a binary with a low-mass star."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1093/mnras/stab315"
+   ]
+  },
+  "xte-j1637-498": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "A possible infrared counterpart has been found near the galactic center."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "The link between that star and the X-ray source still needs checking."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1051/0004-6361/201117208"
+   ]
+  },
+  "xte-j1719-291": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was discovered in an outburst in March 2008 that lasted at least 46 days.",
+      "It is a very faint X-ray transient."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2008",
+     "label": "Discovery"
+    }
+   ],
+   "sources": [
+    "doi:10.1111/j.1365-2966.2011.19308.x"
+   ]
+  },
+  "xte-j1812-182": {
+   "figures": [
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 14,
+     "unit": "kpc",
+     "confidence": "inferred",
+     "plus": 2,
+     "minus": 2,
+     "cite": [
+      "doi:10.1093/mnras/stz1094"
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "Thermonuclear bursts found in its 2008 outburst show that it is a neutron star, not a black hole."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1093/mnras/stz1094"
+   ],
+   "summary": "XTE J1812-182: once listed as a black hole candidate, it is a neutron star.",
+   "drop": [
+    "Caveats"
+   ],
+   "replace_method": true,
+   "subtitle": "Neutron star X-ray binary",
+   "confidence": "measured"
+  },
+  "xte-j1901": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "RXTE discovered it in 2002; it shows very short, bright outbursts."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "What kind of object it is has not been established."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1134/S1063773708110042"
+   ]
+  },
+  "grs-1758-258": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It is a microquasar in our galaxy.",
+      "An infrared study picked a giant star as its likely companion."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "An 18.4 day X-ray period has also been reported for it."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1086/345546"
+   ]
+  },
+  "4u-1957-115": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It was observed in a bright, soft X-ray state between 2016 and 2019."
+     ]
+    },
+    {
+     "heading": "Not yet settled",
+     "items": [
+      "A spin near 0.95 has been reported from X-ray reflection modeling."
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1093/mnras/stac2952",
+    "doi:10.3847/1538-4357/acafe7"
+   ],
+   "estimate_labels": {
+    "mass": "Mass assuming a distance of 22 kpc",
+    "distance": "Distance assuming zero spin"
+   }
+  },
+  "cl-cam": {
+   "sections": [
+    {
+     "heading": "What is known",
+     "items": [
+      "It had a sudden X-ray outburst in March 1998.",
+      "Radio images then showed material expanding outward."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "1998",
+     "label": "Outburst"
+    }
+   ],
+   "sources": [
+    "doi:10.1086/424376"
+   ]
+  },
+  "ic10-x1": {
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 34.4,
+     "unit": "h",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1086/523755"
+     ]
+    }
+   ],
+   "sources": [
+    "doi:10.1086/523755"
+   ]
+  },
+  "phoenix-a": {
+   "figures": [
+    {
+     "key": "cooling",
+     "label": "Gas cooling out of the cluster",
+     "value": 3820,
+     "unit": "Msun per year",
+     "confidence": "inferred",
+     "cite": [
+      "ref-1208.2962"
+     ],
+     "plus": 530,
+     "minus": 530
+    },
+    {
+     "key": "stars",
+     "label": "New stars in the central galaxy",
+     "value": 740,
+     "unit": "Msun per year",
+     "confidence": "inferred",
+     "cite": [
+      "ref-1208.2962"
+     ],
+     "qualifier": "about"
+    },
+    {
+     "key": "gas",
+     "label": "Cold gas in the central galaxy",
+     "value": 21000000000.0,
+     "unit": "Msun",
+     "confidence": "measured",
+     "cite": [
+      "ref-1611.00017"
+     ],
+     "plus": 3000000000.0,
+     "minus": 3000000000.0
+    }
+   ],
+   "sections": [
+    {
+     "heading": "Observations",
+     "items": [
+      "Chandra X-ray data show hot cluster gas cooling and flowing toward the central galaxy far faster than in other clusters.",
+      "Deep Chandra, Hubble and Very Large Array images show cavities in the hot gas that the radio jets appear to have inflated.",
+      "Cool gas lies along a filament north of the center and wraps around those cavities.",
+      "ALMA sees long filaments of cold molecular gas wrapping the radio bubbles."
+     ]
+    }
+   ],
+   "dates": [
+    {
+     "date": "2011",
+     "label": "Cluster reported in a South Pole Telescope survey"
+    },
+    {
+     "date": "2012",
+     "label": "Record cooling flow and starburst reported"
+    }
+   ],
+   "sources": [
+    "cite:mcdonald-2019",
+    "cite:williamson-2011",
+    "ref-1208.2962",
+    "ref-1611.00017"
+   ]
+  },
+  "hlx-1": {
+   "figures": [
+    {
+     "key": "mass",
+     "label": "Mass from the Eddington limit",
+     "value": 500,
+     "qualifier": "at least",
+     "unit": "Msun",
+     "confidence": "inferred",
+     "cite": [
+      "ref-1001.0567"
+     ]
+    },
+    {
+     "key": "mass_spectrum",
+     "label": "Mass from the disk spectrum (90% interval)",
+     "lo": 3000,
+     "hi": 300000,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "interval": "90%",
+     "cite": [
+      "ref-1104.2614"
+     ]
+    }
+   ],
+   "sources": [
+    "ref-1001.0567",
+    "ref-1104.2614"
+   ]
+  },
+  "gw230529": {
+   "figures": [
+    {
+     "key": "secondary_mass",
+     "role": "secondary",
+     "label": "Secondary mass",
+     "value": 1.4,
+     "plus": 0.6,
+     "minus": 0.2,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "interval": "90%",
+     "cite": [
+      "ref-2404.04248"
+     ]
+    },
+    {
+     "key": "total_mass",
+     "role": "total",
+     "label": "Total system mass",
+     "value": 5.1,
+     "plus": 0.6,
+     "minus": 0.6,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "interval": "90%",
+     "cite": [
+      "ref-2404.04248"
+     ]
+    }
+   ],
+   "sources": [
+    "ref-2404.04248"
+   ]
+  },
+  "cygnus-x-1": {
+   "sources": [
+    "cite:chandra-cyg-x1-2011",
+    "cite:nasa-imagine-cyg-x1",
+    "doi:10.1038/232246a0",
+    "doi:10.1038/235037a0",
+    "doi:10.1038/235271b0",
+    "doi:10.1126/science.147.3656.394",
+    "doi:10.1126/science.abb3363"
+   ],
+   "sections": [
+    {
+     "heading": "How it was found",
+     "items": [
+      "Rocket flights in 1964 found it as one of a handful of new X-ray sources.",
+      "In 1971 radio waves were detected from it.",
+      "In 1972 Webster and Murdin, and separately Bolton, tied it to the blue star HDE 226868, which orbits an unseen, heavy companion.",
+      "In 1974 Stephen Hawking bet Kip Thorne that it was not a black hole; by 1990 the evidence was strong enough that Hawking conceded.",
+      "In 2021 new radio measurements put it farther away, about 7,200 light years, and raised the mass to about 21 Suns."
+     ]
+    }
+   ]
+  },
+  "sagittarius-a-star": {
+   "sources": [
+    "cite:nobel-2020-press",
+    "doi:10.1038/nature01121",
+    "doi:10.1086/153242",
+    "doi:10.3847/2041-8213/ac6674"
+   ],
+   "sections": [
+    {
+     "heading": "How it was found",
+     "items": [
+      "In 1974 Balick and Brown reported a tiny, strong radio source at the center of the Milky Way.",
+      "From the early 1990s teams led by Reinhard Genzel and Andrea Ghez followed the stars around it.",
+      "In 2002 one team reported a star on a 15.2-year orbit around it.",
+      "Genzel and Ghez shared half of the 2020 Nobel Prize in Physics for finding a supermassive compact object there.",
+      "In 2022 the Event Horizon Telescope published an image of it, from data taken in 2017."
+     ]
+    }
+   ]
+  },
+  "m87-star": {
+   "sources": [
+    "doi:10.1086/156077",
+    "doi:10.1086/187588",
+    "doi:10.3847/2041-8213/ab0ec7"
+   ],
+   "sections": [
+    {
+     "heading": "How it was found",
+     "items": [
+      "In 1978 the motions of its galaxy's stars showed a great mass packed into the center.",
+      "In 1994 the Hubble Space Telescope found a disk of gas circling it, evidence of a massive black hole.",
+      "In 2019 the Event Horizon Telescope published an image of its shadow."
+     ]
+    }
+   ]
+  },
+  "ton-618": {
+   "sources": [
+    "doi:10.1086/182182"
+   ],
+   "sections": [
+    {
+     "heading": "How it was found",
+     "items": [
+      "In 1976 Marie-Helene Ulrich reported that this object, B2 1225+31, is a quasar of extremely high luminosity."
+     ]
+    }
+   ]
+  },
+  "3c-273": {
+   "sources": [
+    "doi:10.1038/1971040a0",
+    "doi:10.1038/s41586-018-0731-9"
+   ],
+   "sections": [
+    {
+     "heading": "How it was found",
+     "items": [
+      "In 1963 Maarten Schmidt showed that this star-like object has a large redshift, so it is very far away.",
+      "In 2018 the GRAVITY instrument resolved rotating gas around its black hole."
+     ]
+    }
+   ]
+  },
+  "gaia-bh1": {
+   "sources": [
+    "doi:10.1093/mnras/stac3140"
+   ],
+   "sections": [
+    {
+     "heading": "How it was found",
+     "items": [
+      "In 2022 El-Badry and colleagues reported a Sun-like star orbiting something dark.",
+      "The Gaia mission's measurements of the star's wobble showed the orbit, and the star's speed confirmed it."
+     ]
+    }
+   ]
+  },
+  "gw150914": {
+   "sources": [
+    "doi:10.1103/PhysRevLett.116.061102"
+   ],
+   "sections": [
+    {
+     "heading": "How it was found",
+     "items": [
+      "On September 14, 2015 the two LIGO detectors recorded gravitational waves from two black holes merging.",
+      "The discovery was published in February 2016."
+     ]
+    }
+   ]
+  },
+  "v404-cyg": {
+   "sources": [
+    "doi:10.1038/355614a0"
+   ],
+   "sections": [
+    {
+     "heading": "How it was found",
+     "items": [
+      "In 1992 Casares, Charles and Naylor found its 6.5-day orbit, which implies a black hole."
+     ]
+    }
+   ]
+  },
+  "a0620-00": {
+   "sources": [
+    "doi:10.1038/257656a0",
+    "doi:10.1086/164482"
+   ],
+   "sections": [
+    {
+     "heading": "How it was found",
+     "items": [
+      "In 1975 the Ariel V satellite found it as a powerful, sudden source of X-rays.",
+      "In 1986 McClintock and Remillard measured the orbit of its companion star and reported it as a black hole binary."
+     ]
+    }
+   ]
+  },
+  "grs-1915": {
+   "sources": [
+    "doi:10.1038/35107019",
+    "doi:10.1038/371046a0"
+   ],
+   "sections": [
+    {
+     "heading": "How it was found",
+     "items": [
+      "In 1994 Mirabel and Rodriguez reported blobs from it that seemed to move faster than light, an effect of a fast jet.",
+      "In 2001 Greiner and colleagues weighed it and found an unusually heavy stellar black hole."
+     ]
+    }
+   ]
+  }
+ },
+ "sources": {
+  "cite:blackcat-6": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: 3A 1524-617 KY TrA",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=6",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-2": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: 4U 1630-472 Nor X-1",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=2",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-4": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: 4U 1755-338 V4134 Sgr",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=4",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-69": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: AT 2019wey",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=69",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-1": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Cen X-2",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=1",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-11": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: EXO 1846-031",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=11",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-22": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: GRS 1730-312 KS 1730-312",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=22",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-25": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: GRS 1737-31",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=25",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-24": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: GRS 1739-278 V2606 Oph",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=24",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-14": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: GS 1734-275 GRO 1735-27 = KS 1732-273",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=14",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-8": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: H 1743-322 XTE J1746-322 = IGR J17464-3213",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=8",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-37": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: IGR J17091-3624 SAX J1709.1-3624",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=37",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-38": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: IGR J17098-3628",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=38",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-58": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: IGR J17451-3022",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=58",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-59": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: IGR J17454-2919",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=59",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-43": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: IGR J17497-2821",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=43",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-68": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J0637-430",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=68",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-67": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J1348-630",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=67",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-60": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J1535-571 GRB 170902A",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=60",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-51": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J1543-564",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=51",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-64": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J1631-479",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=64",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-73": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J1744-294",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=73",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-70": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J1803-298",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=70",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-65": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J1810-222",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=65",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-62": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J1813-095",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=62",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-57": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J1828-249",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=57",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-52": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: MAXI J1836-194",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=52",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-34": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: SAX J1711.6-3808",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=34",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-10": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: SLX 1746-331",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=10",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-50": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J1357.2-0933",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=50",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-72": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J151857.0-572147",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=72",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-46": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J1539.2-6227",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=46",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-61": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J1658.2-4242",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=61",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-71": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J1727.8-1613",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=71",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-66": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J1728.9-3613 MAXI J1728-360",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=66",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-55": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J174510.8-262411",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=55",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-44": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J174540.2-290005",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=44",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-39": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J1753.5-0127",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=39",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-56": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J1753.7-2544",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=56",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-45": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J1842.5-1124",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=45",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-54": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: Swift J1910.2-0546 MAXI J1910-057",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=54",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-47": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J1652-453",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=47",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-36": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J1720-318 V1228 Sco",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=36",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-41": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J1726-476 IGR J17269-4737",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=41",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-28": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J1748-288",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=28",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-48": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J1752-223 V5678 Sgr",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=48",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-26": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J1755-324",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=26",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-42": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J1817-330",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=42",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-40": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J1818-245",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=40",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-23": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J1856+053",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=23",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-35": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J1908+094",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=35",
+   "verified": "web 2026-12-25"
+  },
+  "cite:blackcat-29": {
+   "authors": "Corral-Santana et al.",
+   "title": "BlackCAT: XTE J2012+381",
+   "venue": "www.astro.puc.cl/BlackCAT/info.php?id=29",
+   "verified": "web 2026-12-25"
+  },
+  "doi:10.1051/0004-6361:20077439": {
+   "authors": "Sguera et al.",
+   "year": 2007,
+   "title": "INTEGRAL high energy detection of the transient IGR J11321-5311",
+   "venue": "Astronomy & Astrophysics",
+   "doi": "10.1051/0004-6361:20077439",
+   "arxiv": "0704.2737",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1088/0004-637X/738/2/183": {
+   "authors": "Paizis et al.",
+   "year": 2011,
+   "title": "Unveiling the nature of IGR J17177-3656 with X-ray, NIR and Radio observations",
+   "venue": "ApJ",
+   "doi": "10.1088/0004-637X/738/2/183",
+   "arxiv": "1107.0201",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1051/0004-6361:200500131": {
+   "authors": "Barlow et al.",
+   "year": 2005,
+   "title": "Detection and analysis of a new INTEGRAL hard X-ray transient, IGR J17285-2922",
+   "venue": "Astronomy & Astrophysics",
+   "doi": "10.1051/0004-6361:200500131",
+   "arxiv": "astro-ph/0505405",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1111/j.1365-2966.2010.16183.x": {
+   "authors": "Landi et al.",
+   "year": 2010,
+   "title": "Swift/XRT observations of unidentified INTEGRAL/IBIS sources",
+   "venue": "MNRAS",
+   "doi": "10.1111/j.1365-2966.2010.16183.x",
+   "arxiv": "0912.1519",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1134/1.1624457": {
+   "authors": "Lutovinov & Revnivtsev",
+   "year": 2003,
+   "title": "RXTE observations of X-ray transients IGR J17091-3624 and IGR J18539+0727",
+   "venue": "Astronomy Letters",
+   "doi": "10.1134/1.1624457",
+   "arxiv": "astro-ph/0306406",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1086/377473": {
+   "authors": "Wilson et al.",
+   "year": 2003,
+   "title": "Chandra Observations of the Faintest Low-Mass X-ray Binaries",
+   "venue": "ApJ",
+   "doi": "10.1086/377473",
+   "arxiv": "astro-ph/0307045",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1093/mnras/staa2168": {
+   "authors": "Alabarta et al.",
+   "year": 2020,
+   "title": "X-ray Spectral and Timing evolution of MAXI J1727-203 with NICER",
+   "venue": "MNRAS",
+   "doi": "10.1093/mnras/staa2168",
+   "arxiv": "2007.11373",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.3847/2041-8213/accde1": {
+   "authors": "Bahramian et al.",
+   "year": 2023,
+   "title": "MAXI J1848-015: The First Detection of Relativistically Moving Outflows from a Globular Cluster X-ray Binary",
+   "venue": "ApJ Letters",
+   "doi": "10.3847/2041-8213/accde1",
+   "arxiv": "2305.03764",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.3847/1538-4357/ac5258": {
+   "authors": "Pike et al.",
+   "year": 2022,
+   "title": "MAXI and NuSTAR observations of the faint X-ray transient MAXI J1848-015",
+   "venue": "ApJ",
+   "doi": "10.3847/1538-4357/ac5258",
+   "arxiv": "2202.02883",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1093/mnras/stab315": {
+   "authors": "Onori et al.",
+   "year": 2021,
+   "title": "Multi-wavelength observations of the Galactic X-ray binaries IGR J20155+3827 and Swift J1713.4-4219",
+   "venue": "MNRAS",
+   "doi": "10.1093/mnras/stab315",
+   "arxiv": "2102.01638",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1051/0004-6361/201117208": {
+   "authors": "Curran et al.",
+   "year": 2011,
+   "title": "Discovery and identification of infrared counterpart candidates of four Galactic centre low mass X-ray binaries",
+   "venue": "Astronomy & Astrophysics",
+   "doi": "10.1051/0004-6361/201117208",
+   "arxiv": "1107.2045",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1111/j.1365-2966.2011.19308.x": {
+   "authors": "Armas Padilla et al.",
+   "year": 2011,
+   "title": "X-ray softening in the new X-ray transient XTE J1719-291 during its 2008 outburst decay",
+   "venue": "MNRAS",
+   "doi": "10.1111/j.1365-2966.2011.19308.x",
+   "arxiv": "1104.3423",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1093/mnras/stz1094": {
+   "authors": "Goodwin et al.",
+   "year": 2019,
+   "title": "XMMU J181227.8-181234: a new ultracompact X-ray binary candidate",
+   "venue": "MNRAS",
+   "doi": "10.1093/mnras/stz1094",
+   "arxiv": "1904.10970",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1051/0004-6361:200809875": {
+   "authors": "Sala et al.",
+   "year": 2008,
+   "title": "The 2007 outburst of the X-ray binary XTE J1856+053",
+   "venue": "Astronomy & Astrophysics",
+   "doi": "10.1051/0004-6361:200809875",
+   "arxiv": "0810.1523",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1134/S1063773708110042": {
+   "authors": "Karasev et al.",
+   "year": 2008,
+   "title": "XTE J1901+014, the First Low-Mass Fast X-ray Transient?",
+   "venue": "Astronomy Letters",
+   "doi": "10.1134/S1063773708110042",
+   "arxiv": "0810.2090",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1086/345546": {
+   "authors": "Rothstein et al.",
+   "year": 2002,
+   "title": "The Infrared Counterpart of the Microquasar GRS 1758-258",
+   "venue": "ApJ",
+   "doi": "10.1086/345546",
+   "arxiv": "astro-ph/0210350",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.3847/1538-4357/acafe7": {
+   "authors": "Draghis et al.",
+   "year": 2023,
+   "title": "A Systematic View of Ten New Black Hole Spins",
+   "venue": "ApJ",
+   "doi": "10.3847/1538-4357/acafe7",
+   "arxiv": "2210.02479",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1093/mnras/stac2952": {
+   "authors": "Mudambi et al.",
+   "year": 2022,
+   "title": "Spectral characteristics of the black hole binary 4U 1957+115",
+   "venue": "MNRAS",
+   "doi": "10.1093/mnras/stac2952",
+   "arxiv": "2210.05606",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1086/424376": {
+   "authors": "Mioduszewski & Rupen",
+   "year": 2004,
+   "title": "CI Cam: A Shell-shocked X-ray Nova",
+   "venue": "ApJ",
+   "doi": "10.1086/424376",
+   "arxiv": "astro-ph/0407277",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1086/523755": {
+   "authors": "Prestwich et al.",
+   "year": 2007,
+   "title": "The Orbital Period of the Wolf-Rayet Binary IC 10 X-1",
+   "venue": "ApJ Letters",
+   "doi": "10.1086/523755",
+   "arxiv": "0709.2892",
+   "verified": "arxiv 2026-12-25"
+  },
+  "cite:mcdonald-2019": {
+   "authors": "McDonald, M. et al.",
+   "year": 2019,
+   "title": "Anatomy of a Cooling Flow: The Feedback Response to Pure Cooling in the Core of the Phoenix Cluster",
+   "venue": "ApJ",
+   "arxiv": "1904.08942",
+   "doi": "10.3847/1538-4357/ab464c",
+   "verified": "web 2026-12-25"
+  },
+  "cite:williamson-2011": {
+   "authors": "Williamson, R. et al.",
+   "year": 2011,
+   "title": "An SZ-selected sample of the most massive galaxy clusters in the 2500-square-degree South Pole Telescope survey",
+   "venue": "ApJ 738, 139",
+   "arxiv": "1101.1290",
+   "doi": "10.1088/0004-637X/738/2/139",
+   "verified": "web 2026-12-25"
+  }
+ }
+}

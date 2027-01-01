@@ -402,3 +402,15 @@ def test_overlay_shader_fixes_from_review():
     assert "< 0" in init and "goto fail" in init, (
         "uniform locations are fetched but never rejected"
     )
+
+
+def test_scene_readouts_follow_the_current_frame():
+    hud = (ROOT / "src/bh_scene_hud.h").read_text()
+    assert "s->voxel.points.galaxy:s->galaxy_geometry" in hud
+    assert "if(g.scale<=0.f)" in hud and "if(g.arms>0)" in hud
+    assert "s->sf.gal[" not in hud
+    assert "ts,whole,g_b.sc.grb_burst" in hud
+    assert "T/whole:1.)/bsh_speed()" in hud
+    assert "f->has_spin=!bhx_scene(" in C_SRC
+    assert "if(f->no_horizon||" in C_SRC
+    assert "st.has_spin=f.has_spin" in C_SRC

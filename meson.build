@@ -13,12 +13,16 @@ project(
         'warning_level=2',
         # Default -O0/-g; downstream packagers usually override.
     ],
-    version: '0.8.42',
+    version: '0.8.53',
     license: 'Apache-2.0',
 )
 
+# Some app-port tests are absent from the published Linux source; their
+# registrations are skipped there.
+fs = import('fs')
+
 # ---------------------------------------------------------------------------
-# Ship set (2026-09-29) — the ONLY executables that are
+# Ship set (operator-ratified 2026-09-29) — the ONLY executables that are
 # installed into the ncz-screensavers package. Everything else in this file
 # builds for development/validation only (install: false).
 # ---------------------------------------------------------------------------
@@ -101,6 +105,10 @@ ncz_ship_bins = [
     'datatowers_gles3',
     'fractasia_gles3',
     'magmasimplex_gles3',
+    'ephemeris_gles3',
+    'xshadertoy_leviathan_gles3',
+    'neonspacewar_gles3',
+    'megacity_gles3',
 ]
 
 # Driver families shared by the Wayland and SDL build graphs.
@@ -135,10 +143,10 @@ xshadertoy_shaders = [
     'caustictidepool', 'darktransit', 'downfall',
     'elementalring', 'fluxcore', 'gimbalharmonics', 'goldenapollian',
     'hexlattice', 'hexplasma', 'iridescence', 'logarithmiccircles',
-    'neongravity', 'neongravity-1', 'neonhorizon', 'neontriangulator',
+    'neongravity', 'neongravity-0', 'neongravity-1', 'neonhorizon', 'neontriangulator',
     'noxfire', 'polarnight', 'prococean', 'protophore',
-    'rigrekt', 'skyline', 'starnest',
-    'stratus', 'topologica', 'trainmandala',
+    'rigrekt', 'selfreflect', 'skyline', 'stardome', 'starnest',
+    'stratus', 'stripeytorus', 'topologica', 'trainmandala',
     'trizm', 'truchetzoom', 'universeball',
     'physarum',
     'attractor',
@@ -465,6 +473,9 @@ endif
 
 foreach s : xshadertoy_shaders
     xshadertoy_extra_c_args = []
+    if s == 'neongravity-0'
+        xshadertoy_extra_c_args += ['-DNCZ_NEONGRAVITY_FXAA']
+    endif
     if xshadertoy_audio_hacks.contains(s)
         # Opt in (src/gles3_xshadertoy.c's hook reads the define), bind the
         # shared bus's 512x2 audio texture to iChannel0 and build in capture.
@@ -475,8 +486,8 @@ foreach s : xshadertoy_shaders
                      install_dir: shader_install_dir, install_tag: 'runtime-shaders')
     endif
     # Hyphen-to-underscore substitution for the C identifier stem.
-    # The shader basenames `bestill0-0`..`bestill5-0` and
-    # `neongravity-1` carry hyphens which are illegal in C
+    # The shader basenames `bestill0-0`..`bestill5-0`, `neongravity-0`
+    # and `neongravity-1` carry hyphens which are illegal in C
     # identifiers; the driver .c has separate HACK_PREFIX (display)
     # and HACK_PREFIX_ID (C-symbol stem) macros for that reason.
     s_id = s.replace('-', '_')
@@ -752,11 +763,22 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_audio_options.py')],
          timeout: 120,
          is_parallel: false)
-    # Doc-drift gates: docs/BLACKHOLE_OPTIONS.md must stay in sync with
+    # Doc-drift gates (FB49): docs/BLACKHOLE_OPTIONS.md must stay in sync with
     # the BH_OPTS option table and the bound shader uniforms, and
     # docs/BUILDING.md must stay in sync with the meson options and the
     # launcher / meson test names it cites. Pure source reads; no GPU.
     # The flightplan menu offers exactly the flight plan ids (pure source read).
+    # Every sound choice in the apps says what it is (pure source reads).
+    test('bh-sound-guide',
+        pytest,
+        args: ['-q', files('tools/tests/test_bh_sound_guide.py')],
+        timeout: 60,
+        is_parallel: false)
+    test('bh-merger-disk',
+        pytest,
+        args: ['-q', files('tools/tests/test_bh_merger_disk.py')],
+        timeout: 60,
+        is_parallel: false)
     test('blackhole-flightplan-choices',
          pytest,
          args: ['-q', files('tools/tests/test_blackhole_flightplan_choices.py')],
@@ -774,6 +796,11 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_settings_page_contract.py')],
          timeout: 60,
          is_parallel: false)
+    test('settings-wheel-randomize',
+         pytest,
+         args: ['-q', files('tools/tests/test_settings_wheel_randomize.py')],
+         timeout: 60,
+         is_parallel: false)
     test('blackhole-options-doc',
          pytest,
          args: ['-q', files('tools/tests/test_blackhole_options_doc.py')],
@@ -786,7 +813,7 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_blackhole_cinematic_post.py')],
          timeout: 120,
          is_parallel: false)
-    # The disk options: chooser TSV, both option docs, the bundled
+    # The FB1640 disk options: chooser TSV, both option docs, the bundled
     # cinematic-disk preset and the regenerated catalog, plus the shader's
     # guarded wiring; one optional render metric per option.
     test('blackhole-cinematic-disk',
@@ -806,7 +833,13 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_bh_public_text.py')],
          timeout: 120,
          is_parallel: false)
-    # Object-data audit: every hand-written preset mass and spin must
+    # Every catalog object has its own default look and no two look alike.
+    test('blackhole-object-looks',
+         pytest,
+         args: ['-q', files('tools/tests/test_bh_object_looks.py')],
+         timeout: 300,
+         is_parallel: false)
+    # Object-data audit (FB1660): every hand-written preset mass and spin must
     # match the research-derived catalog, and docs/BLACKHOLE-OBJECTS.md must
     # quote the catalog numbers for the six named objects. Pure source reads.
     test('blackhole-object-audit',
@@ -814,7 +847,7 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_bh_object_audit.py')],
          timeout: 120,
          is_parallel: false)
-    # tools-catalog: the ship set, hacks.tsv freshness/determinism,
+    # tools-catalog (FB151): the ship set, hacks.tsv freshness/determinism,
     # the per-hack options-schema-or-marker rule and the
     # schema-tsv-to-json round trip. Pure source reads; no GPU.
     test('tools-catalog',
@@ -833,9 +866,32 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_bh_sky_catalog.py')],
          timeout: 120,
          is_parallel: false)
+    # The credits the Windows windows draw are generated from the file the
+    # Apple apps read. Pure source reads.
+    test('bh-credits',
+         pytest,
+         args: ['-q', files('tools/tests/test_bh_credits.py')],
+         timeout: 60)
+    # A Metal build's shader library must hold the Credits film's programs:
+    # builds the renderer and engine and records a run. Skipped off a Mac.
+    if fs.exists('tools/tests/test_bh_metal_film.py')
+        test('bh-metal-film',
+             pytest,
+             args: ['-q', files('tools/tests/test_bh_metal_film.py')],
+             timeout: 900,
+             is_parallel: false)
+    endif
+    # The scene-engine design document: its file:line citations must stay
+    # true against the tree, and tools/bh-scene-variants.py must keep the
+    # design's program-variant counts honest. Pure source reads; no GPU.
+    test('blackhole-scene-engine-design',
+         pytest,
+         args: ['-q', files('tools/tests/test_blackhole_scene_engine_design.py')],
+         timeout: 120,
+         is_parallel: false)
     # MEMORY BOUND (G2): the savers are children of ncz-screensaver-idled, so the
     # unit MemoryMax is what keeps a saver leak from OOM-killing the session
-    # (test laptop C 7.3.0 died that way at 26 h). Pure source read.
+    # (laptop-a 7.3.0 died that way at 26 h). Pure source read.
     test('screensaver-unit-memory',
          pytest,
          args: ['-q', files('tools/tests/test_screensaver_unit_memory.py')],
@@ -854,6 +910,20 @@ bh_zoom_source = custom_target('bh-zoom-shader',
     input: 'vendor/blackhole/blackhole.frag',
     output: 'bh_zoom_shader.h',
     command: [find_program('python3'), files('tools/bh_shader_header.py'), '@INPUT@', '@OUTPUT@'])
+# The data page (the apps' Info content in large type) needs Pango, Cairo and
+# libjpeg; without them the data screen stays as it was.
+dep_pangocairo = dependency('pangocairo', required: false)
+dep_libjpeg = dependency('libjpeg', required: false)
+bh_info_deps = []
+bh_info_sources = []
+bh_info_args = []
+if dep_pangocairo.found() and dep_libjpeg.found()
+    bh_picture_dir = get_option('datadir') / 'ncz-screensavers' / 'blackhole' / 'learn'
+    bh_info_deps = [dep_pangocairo, dep_libjpeg]
+    bh_info_sources = ['src/blackhole_infopage.c']
+    bh_info_args = ['-DNCZ_INFOPAGE', '-DBHI_PICTURE_DIR="' + get_option('prefix') / bh_picture_dir + '"']
+    install_subdir('apple/Resources/learn', install_dir: bh_picture_dir, strip_directory: true)
+endif
 blackhole_exe = executable(
     'blackhole_gles3',
     files(common_gles3_sources + [
@@ -862,7 +932,8 @@ blackhole_exe = executable(
         'src/bh_infall.c',
         'src/bh_tde_gpu.c',
         'src/bh_vox.c',
-        'src/bh_voxel_scene.c', 'src/bh_voxel_points.c',
+        'src/bh_voxel_scene.c', 'src/bh_voxel_points.c', 'src/bh_voxel_bursts.c',
+        'src/bh_traveler.c',
         'src/bh_thermal.c',
         'src/bh_atlas.c',
         'src/bh_tde_particles.c',
@@ -870,6 +941,7 @@ blackhole_exe = executable(
         'src/bh_noise_bake.c',
         'src/bh_warm_variants.c',
         'src/bh_specialize.c',
+        'src/bh_bg_build.c',
         'src/bh_capture.c',
         'src/bh_capture_gl.c',
         # The four-corner telemetry overlay the engine draws itself (it
@@ -881,12 +953,12 @@ blackhole_exe = executable(
         # Second screen: the data panel (CPU render + GL presenter).
         'src/blackhole_datapanel.c', 'src/blackhole_factengine.c',
         'src/blackhole_datapanel_gl.c',
-    ]) + gen_sources + [bh_voxel_density, bh_zoom_source],
+    ] + bh_info_sources) + gen_sources + [bh_voxel_density, bh_zoom_source],
     include_directories: inc,
-    dependencies: common_gles3_deps + [dependency('threads')],
+    dependencies: common_gles3_deps + [dependency('threads')] + bh_info_deps,
     c_args: gles3_native_c_args + [
         '-DHACK_TABLE=blackhole_xscreensaver_function_table', '-DBH_EMBED_ZOOM',
-    ] + ncz_audio_capture_c_args,
+    ] + ncz_audio_capture_c_args + bh_info_args,
     install: ncz_ship_bins.contains('blackhole_gles3'), install_dir: ncz_libdir,
 )
 
@@ -988,7 +1060,7 @@ magmasimplex_exe = executable(
 # feature that separates this from a generic tunnel shader) plus a
 # tiny "fade + rotate" pass that spirals the wakes each frame. Trail
 # buffer is intentionally half-resolution: full-resolution on Intel
-# UHD nearly doubled per-frame cost (measured on test laptop B 2026-09-25)
+# UHD nearly doubled per-frame cost (measured on laptop-b 2026-09-25)
 # and trails are intentionally soft.
 if install_extras
 install_data('vendor/genxvectorcade/genxvectorcade.frag',
@@ -1012,8 +1084,8 @@ executable(
 # Ephemeris (docs/EPHEMERIS.md). Matte surface,
 # short-lived CPU workers that see only an asynchronously read-back 32x32
 # mip of it, and a GPU evaluator they cannot see. One driver plus one GLSL
-# file holding every pass. Not in ncz_ship_bins until the maintainer decides.
-if install_extras
+# file holding every pass. Shipped.
+if install_extras or ncz_ship_bins.contains('ephemeris_gles3')
 install_data('vendor/ephemeris/ephemeris.glsl',
              install_dir: shader_install_dir, install_tag: 'runtime-shaders')
 endif
@@ -1036,8 +1108,8 @@ ephemeris_exe = executable(
 # luminox (bright, high-key) lightings joined by a stateless sunrise and sunset,
 # seeded weather regimes, lightning within the photosensitivity caps, and paperback
 # cover-art ships. One driver, one GLSL file, one stateless logic header
-# (src/megacity_logic.h, unit-tested). Not in ncz_ship_bins until the maintainer decides.
-if install_extras
+# (src/megacity_logic.h, unit-tested). Shipped.
+if install_extras or ncz_ship_bins.contains('megacity_gles3')
 install_data('vendor/megacity/megacity.glsl',
              install_dir: shader_install_dir, install_tag: 'runtime-shaders')
 endif
@@ -1087,6 +1159,7 @@ if not meson.is_cross_build()
     test('megacity-coverage',
          gles3_megacity_smoke,
          args: ['night', 'audit', megacity_audit_dir, '--coverage-audit'],
+         env: ['NCZ_SOURCE_ROOT=' + meson.project_source_root()],
          timeout: 600,
          is_parallel: false)
 endif
@@ -1098,13 +1171,13 @@ endif
 # and still renders in the headless smoke tester with default options. The
 # binary keeps its xshadertoy_ name so the launcher and measure-tiers.py treat
 # it as a shader hack (weak-class render scale 0.5, common render options); its
-# schema is options/xshadertoy_leviathan.tsv (the launcher's short name). Not
-# in ncz_ship_bins until the maintainer decides.
-if install_extras and ncz_ship_bins.contains('xshadertoy_leviathan_gles3')
+# schema is options/xshadertoy_leviathan.tsv (the launcher's short name). 
+# Shipped.
+if ncz_ship_bins.contains('xshadertoy_leviathan_gles3')
 install_data('vendor/xshadertoy/glsl/leviathan.glsl',
              install_dir: shader_install_dir, install_tag: 'runtime-shaders')
 endif
-if install_extras and ncz_ship_bins.contains('xshadertoy_leviathan_gles3')
+if ncz_ship_bins.contains('xshadertoy_leviathan_gles3')
 install_subdir('assets/screensaver-chooser/options/presets/xshadertoy_leviathan',
                install_dir: get_option('prefix') / 'share' / 'ncz-screensavers' / 'presets')
 endif
@@ -1136,7 +1209,7 @@ leviathan_exe = executable(
 # install_data rule below ensures the binary works when launched
 # from / — the cwd-relative-only path was a real ship-blocker on
 # the flagship blackhole hack).
-if install_extras
+if install_extras or ncz_ship_bins.contains('neonspacewar_gles3')
 install_data('vendor/neonspacewar/composite.frag',
              install_dir: shader_install_dir, install_tag: 'runtime-shaders')
 install_data('vendor/neonspacewar/lines.frag',
@@ -1162,7 +1235,7 @@ neonspacewar_exe = executable(
 )
 
 
-# rss-sdl2 family REMOVED 2026-09-26 -- all 13 targets cut after maintainer
+# rss-sdl2 family REMOVED 2026-09-26 -- all 13 targets cut after operator
 # visual judgement on real hardware: 1 of 5 reviewed was worth keeping, and
 # that one (fireworks) is better rebuilt as a shader. See
 # docs/superpowers/specs/2026-09-26-afterimage-design.md.
@@ -1259,6 +1332,10 @@ install_data('assets/screensaver-chooser/hacks.tsv',
 install_subdir('assets/screensaver-chooser/options/presets/blackhole',
                install_dir: get_option('prefix') / 'share' / 'ncz-screensavers' / 'presets')
 # Candidate hacks install their schema and scenes only once they ship.
+if ncz_ship_bins.contains('megacity_gles3')
+    install_data('assets/screensaver-chooser/options/megacity.tsv',
+                 install_dir: get_option('prefix') / 'share' / 'ncz-screensavers' / 'options')
+endif
 foreach h : ['neonspacewar', 'ephemeris', 'magmasimplex']
     if ncz_ship_bins.contains(h + '_gles3')
         install_subdir('assets/screensaver-chooser/options/presets/' + h,
@@ -1388,6 +1465,20 @@ test_bh_scene_pool = executable(
     install: false,
 )
 test('bh-scene-pool', test_bh_scene_pool)
+# Core collapse and gamma-ray burst: timelines, directions, one slow swell of light.
+test('bh-exotic-collapse', executable('test_bh_exotic_collapse', files(['tests/test_bh_exotic_collapse.c']),
+     include_directories: inc, c_args: ['-D_GNU_SOURCE'], dependencies: [dep_m], install: false))
+# The collapse scenes' star stays whole in the picture: every time, tour and screen shape.
+test('bh-collapse-framing', executable('test_bh_collapse_framing',
+     files(['tests/test_bh_collapse_framing.c', 'src/bh_voxel_bursts.c']),
+     include_directories: inc, c_args: ['-D_GNU_SOURCE'], dependencies: [dep_egl, dep_glesv2, dep_m],
+     install: false), timeout: 180)
+# The Credits film: cue order, continuity and the craft's passes.
+test('bh-traveler', executable('test_bh_traveler', files(['tests/test_bh_traveler.c']),
+     include_directories: inc, c_args: ['-D_GNU_SOURCE'], dependencies: [dep_m], install: false))
+# The Black Hole Birth timelines: phase order, one slow flash, its off switch.
+test('bh-birth', executable('test_bh_birth', files(['tests/test_bh_birth.c']),
+     include_directories: inc, c_args: ['-D_GNU_SOURCE'], dependencies: [dep_m], install: false))
 # Continuous render-scale controller (replaces the old 1.0/0.75/0.5/0.35
 # ladder): convergence, no oscillation under noisy frame times, clamping at
 # the minimum and the maximum, and the render-height cap.
@@ -1477,6 +1568,8 @@ test_blackhole_randomize = executable(
     install: false,
 )
 test('blackhole-randomize-roll', test_blackhole_randomize)
+test_bh_shuffle = executable('test_bh_shuffle', files('tests/test_bh_shuffle.c'))
+test('blackhole-shuffle', test_bh_shuffle)
 # Baked noise field (src/bh_noise_bake.c): the Black Hole shader's four-octave
 # value-noise fbm is now baked once on the CPU into a tileable RGBA8 texture
 # instead of being hashed per pixel. The test pins the properties the shader
@@ -1504,6 +1597,37 @@ test_bh_warm_variants = executable(
     install: false,
 )
 test('bh-warm-variants', test_bh_warm_variants)
+
+# The warm-cache command-line modes of the SDL harness (src/ncz_sdl_warm.h):
+# --warm-cache keeps its old single-program meaning, and --warm-cache=all,
+# =light, =lite and a scene list select the variants a warm-up pass compiles.
+# Pure source reads of the variant table; no GPU and no window.
+test_sdl_warm_args = executable(
+    'test_sdl_warm_args',
+    files(['tests/test_sdl_warm_args.c', 'src/bh_warm_variants.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('sdl-warm-args', test_sdl_warm_args)
+
+# The warm-up fragment source (src/bh_warm_source.h): the defines block of a
+# variant spliced in after the #version line of the shipped blackhole.frag. The
+# bounds the splice depends on -- the line ends inside the file, the allocation
+# cannot overflow -- and the splice itself, proved without a GPU. The shipped
+# shader is read from the source tree, so the check also proves the file the
+# saver ships.
+test_bh_warm_source = executable(
+    'test_bh_warm_source',
+    files(['tests/test_bh_warm_source.c', 'src/bh_warm_variants.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('bh-warm-source', test_bh_warm_source,
+     env: ['NCZ_SOURCE_ROOT=' + meson.project_source_root()])
 
 # Async program state machine: the pending / ready / swap transitions the
 # draw loop uses while a program compiles asynchronously, including the
@@ -1600,6 +1724,20 @@ test_bh_tde_quality = executable(
     install: false,
 )
 test('bh-tde-quality', test_bh_tde_quality)
+if host_machine.system() != 'windows'
+    test('bh-bg-build', executable('test_bh_bg_build',
+         ['tests/test_bh_bg_build.c', 'src/bh_bg_build.c'], include_directories: inc,
+         c_args: ['-UNDEBUG']), timeout: 120)
+endif
+if host_machine.system() == 'linux'
+    test('bh-background-build', find_program('python3'),
+         args: ['-m', 'pytest', '-q', files('tools/tests/test_bh_background_build.py')],
+         env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()], depends: blackhole_exe,
+         is_parallel: false, timeout: 600)
+endif
+test('bh-flight-names', executable('test_bh_flight_names',
+     ['tests/test_bh_flight_names.c', 'src/ncz_options.c'], include_directories: inc, dependencies: dep_m,
+     c_args: ['-UNDEBUG', '-D_GNU_SOURCE']))
 test('bh-gpu-class', executable('test_bh_gpu_class', ['tests/test_bh_gpu_class.c'], include_directories: inc))
 test('bh-engine', executable('test_bh_engine',
      ['tests/test_bh_engine.c'], include_directories: inc,
@@ -1649,7 +1787,7 @@ test('bh-tde-particles', test_bh_tde_particles, timeout: 180)
 test_bh_tde_gpu_gl = executable(
     'test_bh_tde_gpu_gl',
     files(['tests/test_bh_tde_gpu_gl.c', 'src/bh_tde_gpu.c',
-           'src/bh_tde_particles.c', 'src/bh_voxel_scene.c', 'src/bh_voxel_points.c',
+           'src/bh_tde_particles.c', 'src/bh_voxel_scene.c', 'src/bh_voxel_points.c', 'src/bh_voxel_bursts.c',
            'src/bh_vox.c', 'src/bh_atlas.c']) + [bh_voxel_density],
     include_directories: inc,
     c_args: ['-D_GNU_SOURCE'],
@@ -1660,9 +1798,22 @@ test_bh_tde_gpu_gl = executable(
 test('bh-tde-gpu-gl', test_bh_tde_gpu_gl, timeout: 180)
 # The geodesic tables the cell renderer lenses with, against known light paths.
 test('bh-voxel-lens', executable('test_bh_voxel_lens',
-     files(['tests/test_bh_voxel_lens.c', 'src/bh_voxel_points.c']),
+     files(['tests/test_bh_voxel_lens.c', 'src/bh_voxel_points.c', 'src/bh_voxel_bursts.c']),
      include_directories: inc, c_args: ['-D_GNU_SOURCE'],
      dependencies: [dep_egl, dep_glesv2, dep_m], install: false), timeout: 180)
+# The cell renderer's jets, measured from rendered frames.
+test('bh-voxel-jets', executable('test_bh_voxel_jets',
+     files(['tests/test_bh_voxel_jets.c', 'src/bh_voxel_points.c', 'src/bh_voxel_bursts.c']) + [bh_voxel_density],
+     include_directories: inc, c_args: ['-D_GNU_SOURCE'],
+     dependencies: [dep_egl, dep_glesv2, dep_m], install: false), timeout: 600)
+# The ray renderer's jets, measured from its own shader functions.
+test('bh-ray-jets', executable('test_bh_ray_jets', files('tests/test_bh_ray_jets.c'),
+     dependencies: [dep_egl, dep_glesv2, dep_m], install: false),
+     args: [files('vendor/blackhole/blackhole.frag')], timeout: 600)
+# The exotic binary scenes: orbits, camera, catalog entries, status line.
+test('bh-exotic-binaries', executable('test_bh_exotic_binaries',
+     files('tests/test_bh_exotic_binaries.c'), include_directories: inc,
+     c_args: ['-D_GNU_SOURCE'], dependencies: [dep_m], install: false))
 test('bh-voxel-density', find_program('python3'),
      args: [files('tools/tests/test_bh_voxel_density.py')])
 # The shared voxel grid (design step A4.2): bin, occupied cells, instance
@@ -1725,6 +1876,29 @@ test_bh_framing = executable(
     install: false,
 )
 test('blackhole-framing', test_bh_framing)
+# The true-size galaxy dive: its path, units and words (src/bh_truescale.h).
+test('blackhole-truescale', executable(
+    'test_bh_truescale',
+    files(['tests/test_bh_truescale.c']),
+    include_directories: inc, dependencies: [dep_m], install: false))
+# Its table of targets is generated; the header must match the data.
+test('blackhole-dive-table', find_program('python3'),
+    args: [files('tools/bh_dive_table.py'), '--check'])
+# Light at a distance (src/bh_skyview.h) and the what-if rules of each object
+# scene (src/bh_whatif.h, data/bh-whatif.tsv).
+foreach name : ['skyview', 'whatif']
+    test('bh-' + name, executable(
+        'test_bh_' + name,
+        files(['tests/test_bh_' + name + '.c']),
+        include_directories: inc,
+        dependencies: [dep_m],
+        install: false,
+    ))
+endforeach
+# The pulsar and magnetar scenes: clock, camera, flare and texts (no GL).
+test_bh_compact = executable('test_bh_compact', files(['tests/test_bh_compact.c']),
+    include_directories: inc, c_args: ['-D_GNU_SOURCE'], dependencies: [dep_m], install: false)
+test('blackhole-compact', test_bh_compact)
 # The harness opening judge with the saver hook DEFINED (the companion to
 # test_bh_framing.c, which runs with no hook): frame 1 is judged against the
 # floor, a negative readout is neutral, and only frame 1 is judged.
@@ -1751,6 +1925,16 @@ test_blackhole_overlay = executable(
     install: false,
 )
 test('blackhole-telemetry-layout', test_blackhole_overlay)
+# The selectable readout styles: formulas, clocks and layout, no GL.
+test_bh_hud = executable(
+    'test_bh_hud',
+    files(['tests/test_bh_hud.c', 'src/blackhole_overlay.c', 'src/bho_glyphs.c']),
+    include_directories: inc,
+    c_args: ['-D_GNU_SOURCE'],
+    dependencies: [dep_m],
+    install: false,
+)
+test('blackhole-hud', test_bh_hud)
 
 # The black hole catalog export: the C tool writes catalog.json and
 # strings.json from the compiled-in tables; tools tests check the counts,
@@ -1780,6 +1964,14 @@ test('blackhole-catalog-export', find_program('python3'),
      timeout: 120,
      is_parallel: false)
 
+# The Xcode String Catalog generator: merges the export's strings.json with
+# the UI chrome keys into Localizable.xcstrings (sorted keys, sourceLanguage
+# en, version 1.0); a key in both inputs exits 2.
+test('blackhole-xcstrings', find_program('python3'),
+     args: [files('tools/tests/test_bh_xcstrings_gen.py')],
+     env: ['NCZ_BH_CATALOG_EXPORT=' + bh_catalog_export.full_path()],
+     timeout: 120,
+     is_parallel: false)
 
 # Graphical Hive dashboard geometry, paging and motion without a GL context.
 test_hive_hud = executable(
@@ -1885,6 +2077,8 @@ test_blackhole_factengine = executable(
     install: false,
 )
 test('blackhole-factengine', test_blackhole_factengine)
+test('bh-mass-source', executable('test_bh_mass_source', 'tests/test_bh_mass_source.c',
+     include_directories: inc, c_args: ['-D_GNU_SOURCE'], dependencies: [dep_m], install: false))
 test('blackhole-enrichment-generated', find_program('python3'),
      args: [files('tools/bh_enrichment_gen.py'), '--check'])
 test('blackhole-enrichment-provenance', find_program('python3'),
@@ -1901,6 +2095,28 @@ bh_datapanel_cli = executable(
     dependencies: [dep_m],
     install: false,
 )
+test('blackhole-visual-data', find_program('python3'),
+     args: [files('tools/bh_visual_check.py')])
+if pytest.found()
+    test('blackhole-visual-checker', pytest,
+         args: ['-q', files('tools/tests/test_bh_visual_check.py')])
+endif
+test('blackhole-screens-generated', find_program('python3'),
+     args: [files('tools/bh_screens_gen.py'), '--check'])
+if pytest.found()
+    test('blackhole-screens', pytest,
+         args: ['-q', files('tools/tests/test_bh_screens_gen.py')])
+endif
+test('blackhole-illustrations-generated', find_program('python3'),
+    args: [files('tools/bh_learn_gen.py'), '--check'])
+if pytest.found()
+    test('blackhole-illustrations', pytest,
+        args: ['-q', files('tools/tests/test_bh_learn_gen.py')])
+endif
+if pytest.found()
+    test('blackhole-cards', pytest,
+        args: ['-q', files('tools/tests/test_bh_cards.py')])
+endif
 test('blackhole-datapanel-generated', find_program('python3'),
      args: [files('tools/bh_object_data_gen.py'), '--check'])
 
@@ -1929,6 +2145,14 @@ test_blackhole_galaxy_stages = executable(
 )
 test('blackhole-galaxy-stages', test_blackhole_galaxy_stages)
 
+# The .scr display name ("NCZ Black Hole") that Screen Saver Settings shows
+# comes from string resource 1; checks the .rc, package.sh and the PE reader
+# without Windows or the cross toolchain.
+if fs.exists('tests/test_windows_saver_name.py')
+    test('windows-saver-name', find_program('python3'),
+         args: [files('tests/test_windows_saver_name.py')])
+endif
+
 # The seed log header must compile with mingw (open() flags it lacks).
 test('seed-log-portable', find_program('python3'),
      args: [files('tests/test_seed_log_portable.py')])
@@ -1947,7 +2171,7 @@ test_blackhole_cinematic_post_opt = executable(
 test('blackhole-cinematic-post-option', test_blackhole_cinematic_post_opt,
      args: [meson.project_source_root()])
 
-# The cinematic-disk options: disk-blackbody, disk-core,
+# The FB1640 cinematic-disk options: disk-blackbody, disk-core,
 # photon-ring-glow, disk-noise-mode and disk-thickness-floor. All five default
 # to the pre-option disk; the test drives the REAL table through the shared
 # parser (default, key file, environment, command line) and the preset.
@@ -1959,6 +2183,8 @@ test_blackhole_disk_cine_opt = executable(
     dependencies: [dep_m],
     install: false,
 )
+test('launcher-unlisted-scenes', find_program('python3'),
+     args: [meson.project_source_root() / 'launcher/tests/test_unlisted_scenes.py'])
 test('blackhole-disk-cine-option', test_blackhole_disk_cine_opt,
      args: [meson.project_source_root()])
 
@@ -1998,6 +2224,58 @@ test_blackhole_caption_stack = executable(
     install: false,
 )
 test('blackhole-caption-stack', test_blackhole_caption_stack)
+
+if fs.exists('tests/test_windows_saver_plan.c')
+    test_windows_saver_plan = executable(
+        'test_windows_saver_plan',
+        files(['tests/test_windows_saver_plan.c']),
+        install: false,
+    )
+    test('windows-saver-plan', test_windows_saver_plan)
+endif
+test_update_manifest = executable('test_update_manifest',
+    files('tests/test_update_manifest.c', 'src/bh_update_manifest.c', 'src/third_party/tweetnacl/tweetnacl.c'),
+    include_directories: include_directories('src'), install: false)
+test('update-manifest', find_program('python3'),
+    args: [files('tests/test_update_manifest.py'), test_update_manifest])
+if fs.exists('tests/test_windows_conf_rules.c')
+    test('windows-conf-rules', executable('test_windows_conf_rules',
+        files('tests/test_windows_conf_rules.c'), install: false,
+        dependencies: meson.get_compiler('c').find_library('m', required: false)))
+endif
+if fs.exists('tests/test_windows_data_place.c')
+    test('windows-data-place', executable('test_windows_data_place',
+        files('tests/test_windows_data_place.c'), install: false))
+endif
+
+# The interactive window's view, gestures and controls (src/bh_app.h).
+if fs.exists('src/bh_app.h') and fs.exists('tests/test_bh_app.c')
+    test('bh-app', executable('test_bh_app', files('tests/test_bh_app.c'),
+        include_directories: include_directories('src'),
+        dependencies: meson.get_compiler('c').find_library('m', required: false), install: false))
+endif
+
+# Platform-neutral collection host library (ports/common): parses
+# collection.conf, picks the next saver id, builds engine paths. Used by the
+# generic Windows .scr and macOS saver views (docs/COLLECTION-CONFIG-FORMAT.md).
+if fs.exists('ports/common/meson.build')
+    subdir('ports/common')
+endif
+
+# The collection format doc must only cite repo paths that exist; the macOS
+# port plan it once cited was withdrawn, so pin the citations.
+if fs.exists('tools/tests/test_collection_format_doc.py')
+    test('collection-format-doc', find_program('python3'),
+         args: [files('tools/tests/test_collection_format_doc.py')])
+endif
+
+# The two Windows installers (machine-wide and per-user) come from one NSIS
+# script; checks the flavors, the staged files, the launcher lookup order and
+# the shared version, and compiles both when makensis is installed.
+if fs.exists('tests/test_windows_installer.py')
+    test('windows-installer', find_program('python3'),
+         args: [files('tests/test_windows_installer.py')])
+endif
 
 # The Black Hole render-budget tables in src/gles3_blackhole.c, the shared
 # data/blackhole-scene-cost.tsv table and the feed's fallback literals must
@@ -2045,7 +2323,7 @@ test('blackhole-native-overlay', test_blackhole_overlay_native)
 
 test('blackhole-bipolar-opts', test_blackhole_bipolar)
 # magmasimplex goo: several distinct wax masses at 20/60/120/300 s and never
-# fewer than two, over 240 seeded runs (the blob gate).
+# fewer than two, over 240 seeded runs (the operator's blob gate).
 test_magmasimplex_goo = executable(
     'test_magmasimplex_goo',
     files(['tests/test_magmasimplex_goo.c', 'src/magmasimplex_goo_sim.c']),
@@ -2078,7 +2356,7 @@ test_ncz_audio_bus = executable(
 )
 # magmasimplex variety: the light-show pattern parameters and the initial
 # wax-body layout are reproducible for one seed and clearly different across
-# seeds (the repeat-layout complaint, 2026-10-05).
+# seeds (the operator's repeat-layout complaint, 2026-10-05).
 test_magmasimplex_variety = executable(
     'test_magmasimplex_variety',
     files(['tests/test_magmasimplex_variety.c', 'src/magmasimplex_goo_sim.c', 'src/magmasimplex_pattern.c']),
@@ -2218,7 +2496,9 @@ test_magmasimplex_beat = executable(
 test('magmasimplex-beat-adapter', test_magmasimplex_beat, timeout: 180)
 test('magmasimplex-dendrites', test_magmasimplex_dendrites, timeout: 60)
 test('magmasimplex-variety', test_magmasimplex_variety, timeout: 120)
-test('magmasimplex-opts', test_magmasimplex_opts, timeout: 60)
+test('magmasimplex-opts', test_magmasimplex_opts,
+     env: ['NCZ_SOURCE_ROOT=' + meson.project_source_root()],
+     timeout: 60)
 # Not a test: prints the simulation motion statistics for the real-lamp
 # calibration table in docs/MAGMASIMPLEX-60S.md.
 magmasimplex_calib = executable(
@@ -2599,6 +2879,13 @@ scale_test = executable('test_bh_scale', 'tests/test_bh_scale.c',
     include_directories: include_directories('src'), dependencies: dep_m)
 test('blackhole-scale-reference', scale_test, timeout: 60)
 
+jet_class_test = executable('test_bh_jet_class', 'tests/test_bh_jet_class.c',
+    include_directories: include_directories('src'))
+test('blackhole-jet-class', jet_class_test, timeout: 60)
+companion_test = executable('test_bh_companion', 'tests/test_bh_companion.c',
+    include_directories: include_directories('src'))
+test('blackhole-companion', companion_test, timeout: 30)
+
 infall_images_test = executable('test_bh_infall_images',
     ['tests/test_bh_infall_images.c', 'src/bh_infall.c'],
     include_directories: include_directories('src'), dependencies: dep_m)
@@ -2612,6 +2899,12 @@ bh_code_test = executable('test_bh_code',
     dependencies: dep_m,
     c_args: ['-ffp-contract=off'])
 test('blackhole-code', bh_code_test, timeout: 120)
+
+# The scene registry: names, indexes and per-scene tables.
+test('blackhole-scene-table', executable('test_bh_scene_table',
+    files('tests/test_bh_scene_table.c'),
+    include_directories: include_directories('src', 'tests'),
+    dependencies: dep_m))
 
 # Schwarzschild free-fall integrator and probe paths.
 bh_geodesic_test = executable('test_bh_geodesic',
@@ -2635,9 +2928,17 @@ test('blackhole-trajectory', trajectory_test, timeout: 120)
 flyphase_test = executable('test_bh_flyphase', 'tests/test_bh_flyphase.c',
     include_directories: include_directories('src'), dependencies: dep_m)
 test('blackhole-flyphase', flyphase_test, timeout: 30)
+autotour_test = executable('test_bh_autotour', 'tests/test_bh_autotour.c',
+    include_directories: include_directories('src'), dependencies: dep_m)
+test('blackhole-autotour', autotour_test, timeout: 180)
+test('blackhole-maneuver', executable('test_bh_maneuver', 'tests/test_bh_maneuver.c',
+  include_directories: include_directories('src'), dependencies: meson.get_compiler('c').find_library('m', required: false)))
 kerr_test = executable('test_bh_kerr', 'tests/test_bh_kerr.c',
     include_directories: include_directories('src'), dependencies: dep_m)
 test('blackhole-kerr', kerr_test, timeout: 120)
+kerr_auto_test = executable('test_bh_kerr_auto', 'tests/test_bh_kerr_auto.c',
+    include_directories: include_directories('src'), dependencies: dep_m)
+test('blackhole-kerr-auto', kerr_auto_test, timeout: 180)
 test('blackhole-kerr-render', find_program('python3'),
     args: [files('tests/blackhole_kerr_render.py'), blackhole_exe, meson.current_build_dir()],
     timeout: 600)
@@ -2654,12 +2955,37 @@ overlay_gl_test = executable('test_blackhole_overlay_gl',
     c_args: ['-DNCZ_GLES3_BUILD=1'], dependencies: [dep_egl, dep_glesv2, dep_m])
 test('blackhole-overlay-gl', overlay_gl_test, timeout: 60,
     env: ['MESA_SHADER_CACHE_DISABLE=true'])
+if bh_info_sources != []
+    bh_infopage_test = executable('test_blackhole_infopage',
+        files(['tests/test_blackhole_infopage.c', 'src/blackhole_infopage.c', 'src/blackhole_datapanel.c',
+               'src/blackhole_factengine.c', 'src/bho_glyphs.c']),
+        include_directories: inc,
+        dependencies: [dep_m, dependency('threads')] + bh_info_deps,
+    )
+    test('blackhole-infopage', bh_infopage_test,
+         env: ['NCZ_BLACKHOLE_LEARN_DIR=' + meson.project_source_root() / 'apple/Resources/learn'],
+         timeout: 600)
+endif
+test('blackhole-info-generated', find_program('python3'),
+     args: [files('tools/bh_info_gen.py'), '--check'])
+
 datapanel_gl_test = executable('test_blackhole_datapanel_gl',
     ['tests/test_blackhole_datapanel_gl.c', 'src/blackhole_datapanel.c', 'src/blackhole_factengine.c', 'src/blackhole_datapanel_gl.c', 'src/bho_glyphs.c'],
     include_directories: include_directories('src'),
     c_args: ['-DNCZ_GLES3_BUILD=1', '-D_GNU_SOURCE'], dependencies: [dep_egl, dep_glesv2, dep_m])
 test('blackhole-datapanel-gl', datapanel_gl_test, timeout: 60,
     env: ['MESA_SHADER_CACHE_DISABLE=true'])
+# Every shipped hyprsaver shader compiles as the savers prepare it.
+hyprsaver_shader_args = []
+foreach s : hyprsaver_shaders
+    hyprsaver_shader_args += [hyprsaver_audio_hacks.contains(s) ? s + ':audio' : s]
+endforeach
+test('hyprsaver-shaders',
+    executable('test_hyprsaver_shaders', 'tests/test_hyprsaver_shaders.c',
+        include_directories: include_directories('src'), dependencies: [dep_egl, dep_glesv2]),
+    args: [meson.project_source_root() / 'vendor/hyprsaver/shaders'] + hyprsaver_shader_args,
+    env: ['LIBGL_ALWAYS_SOFTWARE=1'], timeout: 300)
+
 framebuffer_test = executable('test_bh_framebuffer', 'tests/test_bh_framebuffer.c',
     include_directories: include_directories('src'), dependencies: [dep_egl, dep_glesv2, dep_m])
 test('blackhole-framebuffer', framebuffer_test,
@@ -2675,6 +3001,11 @@ if pytest.found()
         env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path(),
               'NCZ_PRESET_DIR=' + meson.project_source_root() / 'assets/screensaver-chooser/options/presets/blackhole'],
         depends: blackhole_exe, timeout: 600)
+    test('blackhole-readout-parity', pytest,
+        args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-parity',
+               files('tools/tests/test_blackhole_readout_parity.py')],
+        env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+        depends: blackhole_exe, timeout: 1500)
     bh_draw_guard = shared_library('bh_draw_guard', 'tests/bh_draw_guard.c',
         dependencies: [dep_glesv2, meson.get_compiler('c').find_library('dl', required: false)])
     test('blackhole-voxel', pytest,
@@ -2683,7 +3014,23 @@ if pytest.found()
         env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path(),
               'NCZ_BH_DRAW_GUARD=' + bh_draw_guard.full_path()],
         depends: [blackhole_exe, bh_draw_guard], timeout: 900, is_parallel: false)
+    test('blackhole-scene-fixes', pytest,
+        args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-scene-fixes',
+               files('tools/tests/test_bh_scene_fixes.py')],
+        env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+        depends: blackhole_exe, timeout: 900, is_parallel: false)
     # Auto on weak integrated graphics: cells only, no ray marcher build, named engines win.
+    # No path compiles the ray marcher in the process that draws.
+    test('blackhole-ray-gate', pytest,
+        args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-ray-gate',
+               files('tools/tests/test_bh_ray_gate.py')],
+        env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+        depends: blackhole_exe, timeout: 900, is_parallel: false)
+    test('blackhole-shuffle-engine', pytest,
+        args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-shuffle',
+               files('tools/tests/test_bh_shuffle.py')],
+        env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+        depends: blackhole_exe, timeout: 400)
     test('blackhole-weak-igpu', pytest,
         args: ['-q', '--basetemp', meson.current_build_dir() / 'bh-weak-igpu',
                files('tools/tests/test_bh_weak_igpu.py')],
@@ -2747,7 +3094,16 @@ if pytest.found()
     args: ['-q', files('tools/tests/test_blackhole_zoom_nucleus.py')],
     env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
     depends: [blackhole_exe], timeout: 900, is_parallel: false)
-  test('blackhole-zoom-motion', pytest,
+  test('blackhole-record-picture', pytest,
+    args: ['-q', files('tools/tests/test_blackhole_record_picture.py')],
+    env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+    depends: [blackhole_exe], timeout: 900, is_parallel: false)
+  test('blackhole-zoom-mode', find_program('python3'),
+    args: ['-m', 'pytest', '-q', files('tools/tests/test_blackhole_zoom_mode.py')],
+    env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
+    depends: blackhole_exe,
+    timeout: 600)
+test('blackhole-zoom-motion', pytest,
     args: ['-q', '-s', files('tools/tests/test_blackhole_zoom_motion.py')],
     env: ['NCZ_BH_TEST_BINARY=' + blackhole_exe.full_path()],
     depends: [blackhole_exe], timeout: 900, is_parallel: false)
@@ -2798,3 +3154,7 @@ if pytest.found()
          args: ['-q', files('tools/tests/test_blackhole_folded_disks.py')],
          env: ['LIBGL_ALWAYS_SOFTWARE=1'], timeout: 180)
 endif
+
+# Tests draw the ray marcher they compile themselves; the builder process is
+# covered by bh-bg-build and blackhole-ray-gate, which switch this back on.
+add_test_setup('default', env: ['NCZ_BLACKHOLE_BACKGROUND=off'], is_default: true)

@@ -59,7 +59,7 @@ int main(void){
     subprocess.run([exe], check=True)
 
 
-@pytest.mark.parametrize("case", ["off", "sky", "noise", "observer", "contrast"])
+@pytest.mark.parametrize("case", ["off", "sky", "noise", "observer", "contrast", "async"])
 def test_bakes_and_observer_on_gles(tmp_path, case):
     """Set BH_TEST_GL_FLAGS for non-pkg-config GLES/EGL installations."""
     flags = os.getenv('BH_TEST_GL_FLAGS')
@@ -80,11 +80,14 @@ def test_bakes_and_observer_on_gles(tmp_path, case):
 #include "bh_sky_bake.h"
 #include "bh_noise_bake.h"
 #include "blackhole_overlay.h"
+#include "bh_voxel_points.h"
 #include <math.h>
 static float g_sample_peak;
+static struct {int on;} g_cap;
 typedef struct {GLuint sky_tx,noise_tx,observer_vao,observer_fbo,observer_tx,program,vbo;
- GLint observer_probe; int sky_attempted,noise_ready,nucleus;float v[1],observer_R,observer_lens,observer_inc;} State;
-static struct {float nebula;} g_b;
+ GLint observer_probe; int sky_attempted,noise_ready,nucleus;float v[1],observer_R,observer_lens,observer_inc;
+ int voxel_active,hole_frame;float hole_at[4];GLuint hole_pbo[3];struct {BhVoxelPoints points;} voxel;} State;
+static struct {float nebula;struct {int scene;} sc;} g_b;
 static int g_o;
 static const char *extras="on";
 static const char *ncz_opts_get(int *o,const char *key){return !strcmp(key,"sky-extras")?extras:"on";}
@@ -94,7 +97,8 @@ static void bh_dump_shader(const char *stage,const char *src){(void)stage;(void)
     comp = SCENE.split('static GLuint comp(GLenum t,const char*x){', 1)[1].split('\n', 1)[0]
     source = pre + 'static GLuint comp(GLenum t,const char*x){' + comp + '\n'
     source += next(line for line in SCENE.splitlines() if line.startswith("static uint64_t bh_fnv64(")) + "\n"
-    for sig in ('static void bh_sky_upload(', 'static void bh_noise_upload(', 'static void bh_observer_probe(', 'static float bh_telemetry_sample_corner('):
+    source += next(line for line in SCENE.splitlines() if line.startswith("typedef struct{GLuint pbo;")) + "\n"
+    for sig in ('static float bh_sample_async(', 'static void bh_sky_upload(', 'static void bh_noise_upload(', 'static void bh_observer_probe(', 'static float bh_telemetry_sample_corner('):
         source += function(sig) + '\n'
     source += r'''
 int main(int argc,char **argv){
@@ -132,8 +136,23 @@ int main(int argc,char **argv){
  if(!strcmp(argv[1],"contrast")){
   float scene[16*16*3]={0};bho_block block={.x=-2,.y=0,.w=11,.h=8};glViewport(1,0,15,16);
   for(int y=8;y<16;y++)for(int x=1;x<9;x++)for(int c=0;c<3;c++)scene[3*(y*16+x)+c]=1.f;
-  assert(bh_telemetry_sample_corner(&block,16,16,scene)>.999f && g_sample_peak>.999f);
-  block.y=8;assert(bh_telemetry_sample_corner(&block,16,16,scene)==0 && g_sample_peak==0);
+  assert(bh_telemetry_sample_corner(&block,16,16,scene,NULL)>.999f && g_sample_peak>.999f);
+  block.y=8;assert(bh_telemetry_sample_corner(&block,16,16,scene,NULL)==0 && g_sample_peak==0);
+ }
+ if(!strcmp(argv[1],"async")){
+  /* A live frame gets the answer on the next call, never by waiting; a
+   * capture gets it at once. Pack state is left as it was. */
+  BhSample q={0};bho_block block={.x=0,.y=0,.w=4,.h=4};glViewport(0,0,4,4);
+  GLuint mine;glGenBuffers(1,&mine);glBindBuffer(GL_PIXEL_PACK_BUFFER,mine);
+  glClearColor(1,1,1,1);glClear(GL_COLOR_BUFFER_BIT);
+  assert(bh_telemetry_sample_corner(&block,4,4,NULL,&q)==-1.f && q.fence);
+  GLint bound;glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING,&bound);assert(bound==(GLint)mine);
+  glClearColor(0,0,0,1);glClear(GL_COLOR_BUFFER_BIT);glFinish();
+  assert(bh_telemetry_sample_corner(&block,4,4,NULL,&q)>.999f && g_sample_peak>.999f);
+  glFinish();assert(bh_telemetry_sample_corner(&block,4,4,NULL,&q)==0.f);
+  g_cap.on=1;glClearColor(1,1,1,1);glClear(GL_COLOR_BUFFER_BIT);glBindBuffer(GL_PIXEL_PACK_BUFFER,0);
+  assert(bh_telemetry_sample_corner(&block,4,4,NULL,&q)>.999f);
+  assert(glGetError()==GL_NO_ERROR);
  }
  if(!strcmp(argv[1],"observer")){
   GLuint v=comp(GL_VERTEX_SHADER,"#version 300 es\nlayout(location=0) in vec2 p;void main(){gl_Position=vec4(p,0,1);}"),

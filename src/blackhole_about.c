@@ -19,6 +19,7 @@ const char *blackhole_about_text(void)
         "This app does not collect data and works offline.\n"
         "Privacy policy: https://www.ncz-os.com/privacy/\n"
         "Help and support: https://www.ncz-os.com/black-hole/ (Help menu)\n"
+        "Contact: contact@ncz-os.com\n"
         "Settings: Command-comma. Full screen: Control-Command-F; Esc leaves it.\n"
         "\n"
         "THIRD-PARTY NOTICES\n"
@@ -62,7 +63,9 @@ const char *blackhole_about_text(void)
         "\n"
         "Bundled libraries:\n"
         "- SDL3 3.4: zlib license, Copyright (C) 1997-2026 Sam Lantinga.\n"
+#ifndef __APPLE__
         "- ANGLE: BSD-3-Clause, Copyright The ANGLE Project Authors.\n"
+#endif
         "- libpng 1.6: PNG Reference Library License version 2.\n"
         "\n"
         "The full license texts are included in the app bundle under "

@@ -7,6 +7,9 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef NCZ_MAGMA_METAL
+int magma_audio_signals(NczAudioSignals *out);
+#endif
 
 static float clampf(float v, float a, float b) {
     if (!(v == v)) return a;
@@ -151,7 +154,13 @@ void ms_beat_set_mode(MsBeat *b, int mode, int world) {
 void ms_beat_update(MsBeat *b, float dt) {
     if (!b) return;
     ncz_audio_bus_update(b->bus, dt);
+#ifdef NCZ_MAGMA_METAL
+    NczAudioSignals live; /* the app's own audio analysis, when it hears something */
+    ms_beat_map_signals(b->mode, b->world, b->opts.dynamics,
+                        magma_audio_signals(&live) ? &live : ncz_audio_bus_signals(b->bus), &b->drive);
+#else
     ms_beat_map_signals(b->mode, b->world, b->opts.dynamics, ncz_audio_bus_signals(b->bus), &b->drive);
+#endif
 }
 
 const MsBeatDrive *ms_beat_drive(const MsBeat *b) {

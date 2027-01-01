@@ -30,7 +30,7 @@ enum { MS_DEND_OFF = 0, MS_DEND_INK = 1, MS_DEND_VEINS = 2 };
 /* projector-mask-size: 0 = the style's default (now a large disc that fills
  * most of the screen); otherwise the dish/disc radius as a fraction of the
  * viewport's half short side, clamped to [0.30, 1.00]. The legacy small dish
- * (the 1969 footage, the 0.47 reading) is the `fillmore-small`
+ * (the 1969 footage, the operator's 0.47 reading) is the `fillmore-small`
  * scene. */
 #define MS_MASK_SIZE_DEFAULT 0.92f
 #define MS_MASK_SIZE_MIN 0.30f

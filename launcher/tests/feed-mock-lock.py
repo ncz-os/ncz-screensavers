@@ -86,6 +86,10 @@ def main():
                     help="file created while paused (lets the test inspect the renderer)")
     ap.add_argument("--require-nonblack", action="store_true",
                     help="fail unless at least one frame has visible (non-black) pixels")
+    ap.add_argument("--dump", default="",
+                    help="directory: write each output's last frame as output-N.ppm")
+    ap.add_argument("--seconds", type=float, default=0.0,
+                    help="run this long instead of counting frames")
     ap.add_argument("--result", required=True)
     ap.add_argument("--timeout", type=float,
                     default=float(os.environ.get("NCZ_TEST_TIMEOUT", "45")))
@@ -102,6 +106,7 @@ def main():
     else:
         outs.append((name_hash("mock-0"), a.width, a.height, a.scale * 120))
 
+    last = {}
     res = {"frames": 0, "errors": [], "sizes": [], "seen": {}, "hold": False,
            "first_frame_s": None}
     t0 = time.monotonic()
@@ -138,7 +143,8 @@ def main():
         # frames
         expect = 0
         deadline = time.monotonic() + a.timeout
-        while res["frames"] < a.frames:
+        started = time.monotonic()
+        while (time.monotonic() - started < a.seconds if a.seconds else res["frames"] < a.frames):
             if time.monotonic() > deadline:
                 res["errors"].append("timeout waiting for frames")
                 break
@@ -208,6 +214,9 @@ def main():
                     hv = (hv * 31 + mm[off]) & 0xFFFFFFFF
                     if off + 2 < sz and max(mm[off], mm[off + 1], mm[off + 2]) > 8:
                         res["nonblack"] = True
+                if a.dump:
+                    rows = [mm[offset + y * stride:offset + y * stride + w * 4] for y in range(hh)]
+                    last[oh] = (w, hh, b"".join(rows))
                 mm.close()
                 res.setdefault("hashes", [])
                 if hv not in res["hashes"]:
@@ -266,6 +275,13 @@ def main():
             except OSError:
                 pass
         srv.close()
+    for i, (h, _w, _h, _s) in enumerate(outs):
+        if h in last:                                   # B, G, R, X in memory
+            w, hh, px = last[h]
+            rgb = bytearray(w * hh * 3)
+            rgb[0::3], rgb[1::3], rgb[2::3] = px[2::4], px[1::4], px[0::4]
+            with open(os.path.join(a.dump, f"output-{i}.ppm"), "wb") as fh:
+                fh.write(b"P6 %d %d 255\n" % (w, hh) + rgb)
     if a.pause_at and res["frames"] <= res.get("resumed_at_frame", 1 << 30):
         res["errors"].append("no frame after RESUME")
     if a.require_nonblack and not res.get("nonblack"):

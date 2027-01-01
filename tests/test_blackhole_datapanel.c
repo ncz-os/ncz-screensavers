@@ -74,9 +74,9 @@ static long lit(const unsigned char *px, int w, int h, int *x0, int *y0, int *x1
 static void test_format(void)
 {
     char b[120];
-    bhd_fmt_mass(b, sizeof b, 4.297e6); CHECK(!strcmp(b, "4.297 million Msun"));
-    bhd_fmt_mass(b, sizeof b, 21.2); CHECK(!strcmp(b, "21.2 Msun"));
-    bhd_fmt_mass(b, sizeof b, 6.6e10); CHECK(!strcmp(b, "66 billion Msun"));
+    bhd_fmt_mass(b, sizeof b, 4.297e6); CHECK(!strcmp(b, "4.297 million Suns"));
+    bhd_fmt_mass(b, sizeof b, 21.2); CHECK(!strcmp(b, "21.2 Suns"));
+    bhd_fmt_mass(b, sizeof b, 6.6e10); CHECK(!strcmp(b, "66 billion Suns"));
     bhd_fmt_distance(b, sizeof b, 8277); CHECK(strstr(b, "8,277 pc") && strstr(b, "ly)"));
     bhd_fmt_distance(b, sizeof b, 16.8e6); CHECK(strstr(b, "16.8 Mpc"));
     bhd_fmt_duration(b, sizeof b, 0.0042); CHECK(!strcmp(b, "4.2 ms"));
@@ -108,6 +108,9 @@ static void test_state_file(void)
     snprintf(a.shot, sizeof a.shot, "wall approach 4s\nevil=1");   /* a newline must not inject a key */
     snprintf(a.rendered_flow, sizeof a.rendered_flow, "hot flow");
     a.rendered_jet = 0;
+    a.burst = -1;
+    strcpy(a.phase_id, "orbit-day");
+    a.phase_value = 2.1; a.phase_period = 5.6;
     a.wall_ms = 1234567890123ll;
     char text[2048];
     CHECK(bhd_state_format(&a, text, sizeof text) > 0);
@@ -115,6 +118,8 @@ static void test_state_file(void)
     CHECK(b.valid && !strcmp(b.preset, "m87-star") && b.seed == 4000000000ul);
     CHECK(b.mass_msun == 6.5e9 && b.jet == 1 && b.render_w == 1280);
     CHECK(b.wall_ms == 1234567890123ll && b.spin < -0.89f);
+    CHECK(b.burst == -1);
+    CHECK(!strcmp(b.phase_id, "orbit-day") && b.phase_value == 2.1 && b.phase_period == 5.6);
     CHECK(!strcmp(b.rendered_flow, "hot flow") && b.rendered_jet == 0);
     bhd_view view;
     bhd_compose(&b, 0, 0, 0, &view);
@@ -168,7 +173,7 @@ static void test_compose(void)
     CHECK(strstr(v.type, "nucleus") != NULL);
     CHECK(v.host[0] != 0);
     CHECK(row(&v, "DISTANCE") && (strstr(row(&v, "DISTANCE"), "8,277 pc") || strstr(row(&v, "DISTANCE"), "kpc")));
-    CHECK(row(&v, "MASS") && strstr(row(&v, "MASS"), "million Msun") && strstr(row(&v, "MASS"), "[measured]"));
+    CHECK(row(&v, "MASS") && strstr(row(&v, "MASS"), "million Suns") && strstr(row(&v, "MASS"), "[measured]"));
     /* an object whose catalog gives a mass range shows it */
     for (size_t i = 0; i < BH_OBJECTS_GEN_COUNT; i++) {
         const bh_object *r = &bh_objects_gen[i];
@@ -202,9 +207,18 @@ static void test_compose(void)
     /* stale link */
     bhd_compose(&st, 30.0, 60.0, 0.0, &v);
     CHECK(strstr(v.link, "lost") != NULL);
+    CHECK(!strcmp(row(&v, "PHYSICAL TIME"), "unavailable"));
+    CHECK(!strcmp(row(&v, "TIME RATE"), "unavailable"));
     /* standby */
     bhd_compose(NULL, 0, 5.0, 0.0, &v);
     CHECK(v.standby && v.marquee && v.title[0]);
+    bhd_state_init(&st); st.valid = 1;
+    strcpy(st.scene, "grb");
+    bhd_compose(&st, 0, 1, 0, &v);
+    CHECK(row(&v, "LONG BURSTS THAT MISS US FOR EACH THAT POINTS AT US"));
+    strcpy(st.scene, "pulsar");
+    bhd_compose(&st, 0, 1, 0, &v);
+    CHECK(row(&v, "MASS") && strstr(row(&v, "MASS"), "1 to 3 Suns"));
     /* no catalog object: an illustrative scene, mass labelled as such */
     bhd_state_init(&st); st.valid = 1;
     snprintf(st.scene, sizeof st.scene, "binary"); st.mass_msun = 1e6;
@@ -255,7 +269,7 @@ static void test_system_rows(void)
     const char *sys = row(&v, "SYSTEM"), *comp = row(&v, "COMPANION"), *lt = row(&v, "LIGHT TRAVEL");
     CHECK(sys && strstr(sys, "X-ray binary"));
     CHECK(comp && strstr(comp, "supergiant"));
-    CHECK(lt && strstr(lt, "light-years") && strstr(lt, "7,2") && strstr(lt, "reach Earth"));
+    CHECK(lt && strstr(lt, "light-years") && strstr(lt, "7,2") && strstr(lt, "to arrive"));
     CHECK(row(&v, "LOCATION") != NULL);
     const char *distant[] = {"3c-273", "gw150914", "gw190521", "at2022cmc", "ton-618"};
     for (size_t i = 0; i < sizeof distant / sizeof *distant; i++) {
@@ -307,7 +321,7 @@ static void test_trajectory_rows(void)
 {
     bhkep_orbit k;
     CHECK(bhkep_hyperbola(1.8, 4.08, &k) == 0);
-    /* Voyager 2 / Neptune plan: e 1.8, rp 4.08 R_s. v_peri/c = sqrt(2.8 / 8.16), v_inf/c = sqrt(0.8 / 8.16) */
+    /* Deep Dive plan: e 1.8, rp 4.08 R_s. v_peri/c = sqrt(2.8 / 8.16), v_inf/c = sqrt(0.8 / 8.16) */
     CHECK(fabs(k.vperi_c - 0.58578) < 1e-4);
     CHECK(fabs(k.vinf_c - 0.31311) < 1e-4);
     CHECK(fabs(k.turn_deg - 67.498) < 0.01);       /* 2 asin(1 / 1.8) */
@@ -319,16 +333,18 @@ static void test_trajectory_rows(void)
     bhd_state st; bhd_view v;
     bhd_state_init(&st);
     st.valid = 1; snprintf(st.scene, sizeof st.scene, "single"); st.mass_msun = 4.3e6;
-    snprintf(st.encounter, sizeof st.encounter, "Voyager 2 / Neptune");
+    snprintf(st.encounter, sizeof st.encounter, "Deep Dive");
     snprintf(st.shot, sizeof st.shot, "plunge approach 40s");
     st.traj_e = 1.8; st.traj_rp_rs = 4.08;
     bhd_compose(&st, 0.5, 100.0, 7.0, &v);
-    const char *t = row(&v, "TRAJECTORY"), *p = row(&v, "PATH"), *sp = row(&v, "PATH SPEED"), *bd = row(&v, "PATH BEND");
-    CHECK(t && strstr(t, "Voyager 2 / Neptune"));
+    const char *t = row(&v, "GUIDE PLAN"), *p = row(&v, "GUIDE PATH"), *sp = row(&v, "GUIDE SPEED"), *bd = row(&v, "GUIDE BEND");
+    CHECK(t && strstr(t, "Deep Dive"));
     CHECK(p && strstr(p, "e 1.80") && strstr(p, "r_p 4.08 R_s"));
     CHECK(sp && strstr(sp, "0.59 c") && strstr(sp, "0.31 c"));
     CHECK(bd && strstr(bd, "67 deg"));
-    CHECK(row(&v, "CLOSEST") && strstr(row(&v, "CLOSEST"), "million km"));
+    CHECK(row(&v, "GUIDE CLOSEST") && strstr(row(&v, "GUIDE CLOSEST"), "million km"));
+    /* the guide is never presented as the camera's own path */
+    CHECK(!row(&v, "PATH") && !row(&v, "PATH SPEED") && !row(&v, "CLOSEST"));
     CHECK(row(&v, "SHOT") && strstr(row(&v, "SHOT"), "plunge"));
     /* the state file round trip keeps the elements */
     char buf[2048]; bhd_state back;
@@ -337,7 +353,7 @@ static void test_trajectory_rows(void)
     /* a plan name without elements (older writer) is not dressed up as a trajectory */
     st.traj_e = 0; st.traj_rp_rs = 0;
     bhd_compose(&st, 0.5, 100.0, 7.0, &v);
-    CHECK(!row(&v, "PATH") && !row(&v, "TRAJECTORY"));
+    CHECK(!row(&v, "GUIDE PATH") && !row(&v, "GUIDE PLAN"));
 }
 
 static void test_render(void)

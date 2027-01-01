@@ -418,6 +418,16 @@ int ncz_opts_set_default(ncz_opts *o, const char *name, const char *value) {
     return 1;
 }
 
+int ncz_opts_put(ncz_opts *o, const char *name, const char *value) {
+    int i = find(o, name, strlen(name));
+    char out[NCZ_OPT_VALMAX];
+    if (i < 0 || o->set[i] || ncz_opt_validate(&o->defs[i], value, out, sizeof out, NULL, 0) != 0) return 0;
+    snprintf(o->val[i], NCZ_OPT_VALMAX, "%s", out);
+    o->set[i] = 1;
+    o->src[i] = NCZ_SRC_PRESET;
+    return 1;
+}
+
 int ncz_opts_adopt(ncz_opts *o, const ncz_opts *from, const char *name) {
     int i = find(o, name, strlen(name));
     if (i < 0 || o->set[i] || !ncz_opts_is_set(from, name)) return 0;
@@ -461,6 +471,7 @@ static const char *type_name(ncz_opt_type t) {
 void ncz_opts_print_list(const ncz_opts *o, FILE *f, const char *prefix) {
     for (size_t i = 0; i < o->n; i++) {
         const ncz_opt_def *d = &o->defs[i];
+        if (d->group && !strcmp(d->group, NCZ_OPT_RETIRED)) continue;
         char nm[128], range[160] = "";
         envname(prefix, d->name, nm, sizeof nm);
         if (d->type == NCZ_OPT_INT || d->type == NCZ_OPT_FLOAT) snprintf(range, sizeof range, "%g..%g", d->min, d->max);
@@ -477,6 +488,7 @@ void ncz_opts_print_help(const ncz_opts *o, FILE *f, const char *prefix, const c
     const char *group = "";
     for (size_t i = 0; i < o->n; i++) {
         const ncz_opt_def *d = &o->defs[i];
+        if (d->group && !strcmp(d->group, NCZ_OPT_RETIRED)) continue;
         if (strcmp(group, d->group) != 0) { group = d->group; fprintf(f, "%s:\n", group); }
         fprintf(f, "  --%s=%s  (%s)\n      %s\n", d->name,
                 d->type == NCZ_OPT_ENUM || d->type == NCZ_OPT_LIST ? d->choices : type_name(d->type),

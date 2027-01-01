@@ -33,6 +33,8 @@ void rot(inout vec2 p, float a) {
   p = vec2(p.x*c + p.y*s, -p.x*s + p.y*c);
 }
 
+// From hg_sdf (https://mercury.sexy/hg_sdf/), MIT License,
+// Copyright (c) 2011-2021 Mercury Demogroup. NOTICES.md section 3.6.
 vec2 mod2(inout vec2 p, vec2 size) {
   vec2 c = floor((p + size*0.5)/size);
   p = mod(p + size*0.5,size) - size*0.5;
@@ -43,6 +45,8 @@ float circle(vec2 p, float r) {
   return length(p) - r;
 }
 
+// From Inigo Quilez (https://iquilezles.org/), MIT License,
+// Copyright (c) Inigo Quilez. NOTICES.md section 3.6.
 float egg(vec2 p, float ra, float rb) {
   const float k = sqrt(3.0);
   p.x = abs(p.x);
@@ -57,6 +61,8 @@ vec2 hash(vec2 p) {
   return -1. + 2.*fract (sin (p)*43758.5453123);
 }
 
+// From Inigo Quilez (https://iquilezles.org/), MIT License,
+// Copyright (c) Inigo Quilez. NOTICES.md section 3.6.
 vec2 raySphere(vec3 ro, vec3 rd, vec4 sphere) {
   vec3 center = sphere.xyz;
   float radius = sphere.w;

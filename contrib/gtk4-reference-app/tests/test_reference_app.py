@@ -361,7 +361,7 @@ def test_pool_mapping_and_labels(harness, stored, shown):
 
 def test_class_summary_and_gpu_choices(harness):
     d = harness(WEAK_LIST, gpus=[DISPLAY_GPU, NVIDIA_GPU])
-    # Per-GPU verdict: GPU0/panel is Weak,
+    # Per-GPU verdict (UX requirement, operator 2026-09-30): GPU0/panel is Weak,
     # GPU1/offload is Strong. Each row carries the calibration score.
     assert d["gpu_class_summary"] == (
         "GPU0 (Weak) (46.5 ms on the calibration test), "

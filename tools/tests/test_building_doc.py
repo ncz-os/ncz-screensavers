@@ -1,4 +1,4 @@
-"""docs/BUILDING.md must stay in sync with the build files.
+"""FB49: docs/BUILDING.md must stay in sync with the build files.
 
 The doc documents the build options and a set of commands; this is the
 drift gate that fails when a command or option cited in the doc no longer

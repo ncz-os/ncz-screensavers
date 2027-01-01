@@ -163,11 +163,15 @@ int main(int argc,char **argv){
  double emitted=6500.*pow(.75,.75),g=sqrt(.75*(1.-beta*beta))/(1.-beta);
  double xyz[2][3],linear[2][3];
  bh_thermal_xyz(emitted*g,xyz[0]);bh_thermal_xyz(emitted,xyz[1]);
+ /* The thermal palette is a color code for temperature drawn at the
+  * Planck spectrum's brightness: BH_THERMAL_CODE scaled to luminance Y. */
  for(int i=0;i<2;i++){
-  double x=xyz[i][0],y=xyz[i][1],z=xyz[i][2];
-  linear[i][0]=3.2406*x-1.5372*y-.4986*z;
-  linear[i][1]=-.9689*x+1.8758*y+.0415*z;
-  linear[i][2]=.0557*x-.2040*y+1.057*z;
+  double kelvin=i?emitted:emitted*g;
+  double t=4.*fmin(fmax(log(kelvin/1800.)/log(6500./1800.),0.),1.);
+  int lo=t<3.?(int)t:3;double code[3],luma;
+  for(int k=0;k<3;k++)code[k]=BH_THERMAL_CODE[lo][k]+(t-lo)*(BH_THERMAL_CODE[lo+1][k]-BH_THERMAL_CODE[lo][k]);
+  luma=.2126*code[0]+.7152*code[1]+.0722*code[2];
+  for(int k=0;k<3;k++)linear[i][k]=code[k]*xyz[i][1]/luma;
  }
  CHECK(fabs(linear[0][0]/linear[1][0]-linear[0][2]/linear[1][2])>.1);
  glUniform3f(glGetUniformLocation(prog,"spectralRatio"),linear[0][0]/linear[1][0],

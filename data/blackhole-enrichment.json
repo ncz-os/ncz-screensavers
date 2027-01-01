@@ -4,11 +4,11 @@
  "objects": {
   "sgr-a-star": {
    "emission": {
-     "accretion": "Variable horizon-scale radio emission",
-     "epoch": "2017 EHT campaign",
-     "refs": [
-       "ref-doi-10-3847-2041-8213-ac6674"
-     ]
+    "accretion": "Variable horizon-scale radio emission",
+    "epoch": "2017 EHT campaign",
+    "refs": [
+     "ref-doi-10-3847-2041-8213-ac6674"
+    ]
    },
    "designations": [
     "Sgr A*",
@@ -135,11 +135,11 @@
   },
   "m87-star": {
    "emission": {
-     "accretion": "Compact radio emission around the shadow",
-     "epoch": "2017 EHT campaign",
-     "refs": [
-       "ref-1906.11243"
-     ]
+    "accretion": "Compact radio emission around the shadow",
+    "epoch": "2017 EHT campaign",
+    "refs": [
+     "ref-1906.11243"
+    ]
    },
    "designations": [
     "M87*",
@@ -288,7 +288,7 @@
      "ref-astro-ph-0406559"
     ]
    },
-   "summary": "TON 618 is a very luminous radio-loud quasar at redshift 2.219. A single-epoch virial method gives a black hole mass near 6.6e10 solar masses, with an uncertainty of a factor of a few.",
+   "summary": "TON 618 is a very luminous radio-loud quasar at redshift 2.219. A single-epoch virial method gives a black hole mass near 6.6e10 solar masses; another published estimate is near 4.1e10. Either is uncertain by a factor of a few.",
    "science_note": "The mass comes from one near-infrared spectrum of the H-beta line (FWHM 10527 km/s from the best fit) and the quasar's 5100 Angstrom luminosity, giving log M = 10.82 in Shemmer et al. (2004). Single-epoch virial masses rely on a radius-luminosity relation extrapolated to extreme luminosity and carry a systematic uncertainty of a few tenths of a dex or more; the paper gives no error on this object. It is not established as the most massive known black hole.",
    "refs": [
     "ref-astro-ph-0406559"
@@ -372,8 +372,8 @@
      "ref-1208.2962"
     ]
    },
-   "summary": "Phoenix A is the central galaxy of the Phoenix cluster at redshift 0.596. Its black hole mass has not been measured; one paper suggests it 'might' be of order 1e11 solar masses.",
-   "science_note": "No dynamical or other direct mass exists. Brockamp et al. (2016) argue from a model of core regrowth driven by black hole accretion that the Phoenix cluster's central black hole might have a mass of order 1e11 solar masses; this is a model-based candidate statement, not a measurement, and gives no uncertainty. The cluster has an exceptionally strong cooling flow (3820 +/- 530 solar masses per year) and a large central starburst. The figure is not a measured mass.",
+   "summary": "Phoenix A is the central galaxy of the Phoenix cluster at redshift 0.596. Its black hole mass has not been measured; indirect estimates range from about 2e10 to of order 1e11 solar masses.",
+   "science_note": "No dynamical or other direct mass exists. McDonald et al. (2012) estimate about 1.8e10 solar masses (6e9 to 4.3e10) from a relation between black hole mass and galaxy light, and call it highly uncertain. Brockamp et al. (2016) argue from a model of core regrowth driven by black hole accretion that the Phoenix cluster's central black hole might have a mass of order 1e11 solar masses; this is a model-based candidate statement, not a measurement, and gives no uncertainty. The cluster has an exceptionally strong cooling flow (3820 +/- 530 solar masses per year) and a large central starburst. Neither figure is a measured mass.",
    "refs": [
     "ref-1208.2962",
     "ref-1509.04782",
@@ -629,18 +629,19 @@
     ]
    },
    "mass": {
-    "best_msun": 40000000000,
-    "err_lo_msun": 8000000000,
-    "err_hi_msun": 8000000000,
-    "ci": "unstated",
-    "method": "axisymmetric Schwarzschild orbit models of MUSE stellar kinematics",
+    "best_msun": 21600000000,
+    "err_lo_msun": 1800000000,
+    "err_hi_msun": 2300000000,
+    "ci": "68%",
+    "method": "triaxial Schwarzschild orbit models of Keck KCWI stellar kinematics",
     "refs": [
-     "ref-1907.10608"
+     "ref-2501.01493"
     ]
    },
-   "summary": "Holm 15A is the brightest galaxy of the cluster Abell 85, with an unusually large, diffuse core. Orbit models of its stellar kinematics give a central black hole of about 4e10 solar masses.",
-   "science_note": "Mehrgan et al. (2019) fit Schwarzschild orbit models to wide-field MUSE data and obtain (4.0 +/- 0.8) e10 solar masses, which they describe as the most massive black hole with a direct dynamical detection in the local universe. Lopez-Cruz et al. (2014) had earlier found the galaxy's core is the largest known and estimated 1e9-1e11 solar masses from scaling laws. The confidence level of the quoted error is not stated in the abstract.",
+   "summary": "Holm 15A is the brightest galaxy of the cluster Abell 85, with an unusually large, diffuse core. Triaxial orbit models of its stellar kinematics give a central black hole of about 2.2e10 solar masses; an earlier axisymmetric study gave about 4e10.",
+   "science_note": "Liepold, Ma and Walsh (2025) fit triaxial Schwarzschild orbit models to Keck KCWI data and obtain (2.16 +0.23 -0.18) e10 solar masses (68 percent). Their axisymmetric fit gives (2.55 +/- 0.20) e10 and matches the data less well. Mehrgan et al. (2019) had obtained (4.0 +/- 0.8) e10 from axisymmetric models of MUSE data. Lopez-Cruz et al. (2014) had earlier found the galaxy's core is the largest known and estimated 1e9-1e11 solar masses from scaling laws.",
    "refs": [
+    "ref-2501.01493",
     "ref-1907.10608",
     "ref-1405.7758"
    ],
@@ -658,20 +659,20 @@
     "catalog_checks": [
      {
       "field": "mass_best_msun",
-      "catalog": "4e10",
+      "catalog": "2.16e10",
       "finding": "matches",
-      "detail": "(4.0 +/- 0.80) e10.",
+      "detail": "Liepold et al. 2025: (2.16 +0.23 -0.18) e10.",
       "evidence_refs": [
-       "ref-1907.10608"
+       "ref-2501.01493"
       ]
      },
      {
       "field": "mass_lo/hi",
-      "catalog": "3.2e10/4.8e10",
+      "catalog": "1.98e10/2.39e10",
       "finding": "matches",
-      "detail": "4.0e10 +/- 0.8e10.",
+      "detail": "68 percent interval of the same fit.",
       "evidence_refs": [
-       "ref-1907.10608"
+       "ref-2501.01493"
       ]
      },
      {
@@ -682,10 +683,21 @@
       "evidence_refs": []
      }
     ],
-    "corrections": [],
-    "notes": "No newer dynamical measurement found in a limited search."
+    "corrections": [
+     {
+      "field": "mass_best_msun",
+      "old": "4e10",
+      "new": "2.16e10",
+      "why": "Newer triaxial orbit modeling replaces the 2019 axisymmetric value, which stays listed as an earlier estimate.",
+      "evidence_refs": [
+       "ref-2501.01493",
+       "ref-1907.10608"
+      ]
+     }
+    ],
+    "notes": "Newer value read from the paper."
    },
-   "last_verified": "2026-12-13"
+   "last_verified": "2026-12-28"
   },
   "s5-0014-81": {
    "designations": [
@@ -810,6 +822,7 @@
     "err_lo_msun": 7920000,
     "err_hi_msun": 7920000,
     "ci": "unstated (formal error inside the binary model)",
+    "scope": "primary",
     "method": "fit of precessing binary impact-flare model to outburst timings; primary mass",
     "refs": [
      "ref-1808.09309"
@@ -922,6 +935,7 @@
     "value_deg": 12,
     "err_lo_deg": 2,
     "err_hi_deg": 2,
+    "axis": "broad-line region",
     "what": "other (BLR rotation axis; 90% interval)",
     "refs": [
      "ref-1811.11195"
@@ -1207,7 +1221,13 @@
    "last_verified": "2026-12-13"
   },
   "cygnus-a": {
-   "jet": {"status": "observed", "facts": "Two-sided jet resolved with 7 mm VLBI down to about 400 Schwarzschild radii.", "refs": ["ref-1509.06250"]},
+   "jet": {
+    "status": "observed",
+    "facts": "Two-sided jet resolved with 7 mm VLBI down to about 400 Schwarzschild radii.",
+    "refs": [
+     "ref-1509.06250"
+    ]
+   },
    "designations": [
     "Cygnus A",
     "3C 405"
@@ -1956,6 +1976,7 @@
     "err_lo_msun": 8000000000,
     "err_hi_msun": 8000000000,
     "ci": "unstated",
+    "scope": "total",
     "method": "Jeans anisotropic modeling of integral-field stellar kinematics (total binary mass)",
     "refs": [
      "ref-2312.07766"
@@ -2412,7 +2433,13 @@
    "last_verified": "2026-12-13"
   },
   "ngc-1275": {
-   "jet": {"status": "observed", "facts": "Edge-brightened jet resolved with RadioAstron space VLBI from about 100 gravitational radii.", "refs": ["ref-1804.02198"]},
+   "jet": {
+    "status": "observed",
+    "facts": "Edge-brightened jet resolved with RadioAstron space VLBI from about 100 gravitational radii.",
+    "refs": [
+     "ref-1804.02198"
+    ]
+   },
    "designations": [
     "3C 84",
     "Perseus A",
@@ -5888,6 +5915,8 @@
     "value_deg": 50,
     "err_lo_deg": 3,
     "err_hi_deg": 3,
+    "axis": "orbital",
+    "bound": "lower",
     "what": "lower limit (R-band amplitude, no disk contribution)",
     "refs": [
      "ref-astro-ph-0404343"
@@ -9126,11 +9155,11 @@
   },
   "at2022cmc": {
    "emission": {
-     "accretion": "Tidal-disruption flare",
-     "epoch": "2022 discovery and follow-up",
-     "refs": [
-       "ref-2211.16530"
-     ]
+    "accretion": "Tidal-disruption flare",
+    "epoch": "2022 discovery and follow-up",
+    "refs": [
+     "ref-2211.16530"
+    ]
    },
    "designations": [
     "ZTF22aaajecp",
@@ -12705,8 +12734,8 @@
   "gaia-bh27": {
    "designations": [],
    "host": "Milky Way",
-   "summary": "Gaia BH27 is a dormant black hole candidate with a magnetic white dwarf. An independent, unreviewed reanalysis estimates about 9 solar masses at 130 pc.",
-   "science_note": "The discovery fit combined astrometry with timing of a carbon-atmosphere white dwarf and estimated 8.9 +/- 0.3 solar masses on a 16.3-year orbit. The discovery preprint was temporarily withdrawn pending consultation with collaborators. The unreviewed public-data reanalysis estimates 9.19 +0.53/-0.49 solar masses and 130.4 +/- 1.1 pc. Its fit without timing gives a three-sigma lower limit of 6.3 solar masses.",
+   "summary": "Gaia BH27 is a dormant black hole candidate with a magnetic white dwarf. Its discovery preprint, not yet peer reviewed, puts it at about 9 solar masses and 129 pc.",
+   "science_note": "The discovery fit combined astrometry with timing of a carbon-atmosphere white dwarf and estimated 8.9 +/- 0.3 solar masses on a 16.3-year orbit. The preprint, not peer reviewed, was withdrawn on 2026-12-07 and reposted on 2026-12-24 with results unchanged; it gives 129.4 +/- 1.3 pc. The unreviewed public-data reanalysis estimates 9.19 +0.53/-0.49 solar masses and 130.4 +/- 1.1 pc. Its fit without timing gives a three-sigma lower limit of 6.3 solar masses.",
    "refs": [
     "ref-2612.05617",
     "ref-zenodo-25084091"
@@ -12724,27 +12753,1437 @@
    ],
    "audit": {
     "status": "partly-verified",
-    "notes": "The public-data reanalysis supplies the candidate estimates. The withdrawn discovery version is historical provenance."
+    "notes": "The discovery preprint (v3) supplies the candidate estimates; the public-data reanalysis is a second unreviewed fit."
    },
-   "last_verified": "2026-12-13",
+   "last_verified": "2026-12-26",
    "mass": {
-    "best_msun": 9.19,
-    "err_lo_msun": 0.49,
-    "err_hi_msun": 0.53,
-    "method": "Unreviewed reanalysis of Gaia DR4 epoch astrometry and ZTF spin timing (Mathur 2026).",
+    "best_msun": 8.9,
+    "err_lo_msun": 0.3,
+    "err_hi_msun": 0.3,
+    "method": "Orbit fit in the discovery preprint (El-Badry et al. 2026, not peer reviewed).",
     "refs": [
-     "ref-zenodo-25084091"
+     "ref-2612.05617"
     ]
    },
    "distance": {
-    "value_pc": 130.4,
-    "err_lo_pc": 1.1,
-    "err_hi_pc": 1.1,
-    "method": "Orbital parallax from the unreviewed public-data reanalysis.",
+    "value_pc": 129.4,
+    "err_lo_pc": 1.3,
+    "err_hi_pc": 1.3,
+    "method": "Orbit fit in the discovery preprint (not peer reviewed).",
     "refs": [
-     "ref-zenodo-25084091"
+     "ref-2612.05617"
     ]
    }
+  },
+  "ngc-1600": {
+   "mass": {
+    "method": "stellar dynamics (orbit-superposition models), measured",
+    "refs": [
+     "ref-1604.01400"
+    ],
+    "best_msun": 17000000000.0,
+    "err_lo_msun": 1500000000.0,
+    "err_hi_msun": 1500000000.0
+   },
+   "distance": {
+    "value_pc": 64000000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1604.01400"
+    ]
+   },
+   "discovery": {
+    "year": 2016,
+    "method": "stellar orbit modeling",
+    "refs": [
+     "ref-1604.01400"
+    ]
+   },
+   "summary": "NGC 1600 is a large elliptical galaxy about 64 Mpc away. Modeling of the motions of its stars gives a central black hole of about 17 billion solar masses.",
+   "science_note": "Thomas and colleagues fit orbit-superposition models to the stellar velocities. They report 1.7 plus or minus 0.15 times 10 to the 10 solar masses. The galaxy has an unusually large and faint core, about as wide as the region the black hole dominates.",
+   "refs": [
+    "ref-1604.01400"
+   ],
+   "field_confidence": {
+    "summary": "measured",
+    "mass": "measured",
+    "distance": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "ngc-6166": {
+   "mass": {
+    "method": "published estimates differ by about ten times (stellar model; velocity-dispersion relation)",
+    "refs": [
+     "ref-astro-ph/0012194"
+    ],
+    "range_msun": [
+     1000000000.0,
+     10000000000.0
+    ]
+   },
+   "distance": {
+    "value_pc": 130800000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1411.2598"
+    ]
+   },
+   "jet": {
+    "status": "observed",
+    "refs": [
+     "ref-astro-ph/0012194"
+    ]
+   },
+   "summary": "NGC 6166 is the central galaxy of the cluster Abell 2199 and hosts a radio jet. Published black hole mass estimates run from about 1 billion to 10 billion solar masses.",
+   "science_note": "An early stellar model suggested about 10 billion solar masses. A later study using the velocity dispersion relation gives about 1 billion. No modern dynamical measurement was found, so no single best value is given.",
+   "refs": [
+    "ref-astro-ph/0012194",
+    "ref-1411.2598",
+    "ref-2408.12537"
+   ],
+   "field_confidence": {
+    "summary": "contested",
+    "mass": "contested",
+    "distance": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "abell-1201-bcg": {
+   "mass": {
+    "method": "strong-lensing model of a background galaxy (3 sigma range)",
+    "refs": [
+     "ref-2303.15514"
+    ],
+    "best_msun": 32700000000.0,
+    "err_lo_msun": 21200000000.0,
+    "err_hi_msun": 21200000000.0
+   },
+   "redshift": {
+    "value": 0.169,
+    "refs": [
+     "ref-2303.15514"
+    ]
+   },
+   "discovery": {
+    "year": 2023,
+    "method": "strong gravitational lensing",
+    "refs": [
+     "ref-2303.15514"
+    ]
+   },
+   "summary": "The central galaxy of the cluster Abell 1201 lenses a more distant galaxy into an arc close to its core. Lens modeling favors a black hole of about 33 billion solar masses.",
+   "science_note": "Nightingale and colleagues model Hubble images with a point mass at the center. The quoted value is 3.27 plus or minus 2.12 times 10 to the 10 solar masses at 3 sigma. One other model fits without a black hole, which the authors argue is not physical.",
+   "refs": [
+    "ref-2303.15514"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "abell-2261-bcg": {
+   "mass": {
+    "method": "extrapolated from the core size; no dynamical or accretion detection",
+    "refs": [
+     "ref-1205.3839"
+    ],
+    "best_msun": 10000000000.0
+   },
+   "redshift": {
+    "value": 0.2233,
+    "refs": [
+     "ref-1205.3839"
+    ]
+   },
+   "jet": {
+    "status": "observed",
+    "refs": [
+     "ref-2010.13980"
+    ]
+   },
+   "discovery": {
+    "year": 2012,
+    "method": "Hubble imaging of the core",
+    "refs": [
+     "ref-1205.3839"
+    ]
+   },
+   "summary": "The brightest galaxy of Abell 2261 has the largest stellar core found when it was published. A black hole of about 10 billion solar masses is inferred from the core, but none has been detected.",
+   "science_note": "Postman and colleagues measured a cusp radius of 3.2 kpc. X-ray follow-up found no point source, so any such black hole is barely accreting or has been thrown out of the center. The mass is an extrapolation from core relations.",
+   "refs": [
+    "ref-1205.3839",
+    "ref-2010.13980"
+   ],
+   "field_confidence": {
+    "summary": "unverified",
+    "mass": "unverified",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "cosmic-horseshoe": {
+   "mass": {
+    "method": "joint lensing and stellar dynamics model (log M = 10.56)",
+    "refs": [
+     "ref-2502.13788"
+    ],
+    "best_msun": 36300000000.0,
+    "err_lo_msun": 6100000000.0,
+    "err_hi_msun": 6400000000.0
+   },
+   "redshift": {
+    "value": 0.44,
+    "refs": [
+     "ref-2502.13788"
+    ]
+   },
+   "discovery": {
+    "year": 2025,
+    "method": "lensing plus stellar dynamics",
+    "refs": [
+     "ref-2502.13788"
+    ]
+   },
+   "summary": "The Cosmic Horseshoe is a gravitational lens in which a massive galaxy bends a distant galaxy into a near-complete ring. Lens and stellar modeling give a central black hole of about 36 billion solar masses.",
+   "science_note": "Melo-Carneiro and colleagues model the radial arc together with stellar kinematics. They report log mass 10.56 with a further 0.12 dex systematic uncertainty. The result is a 5 sigma preference for a black hole.",
+   "refs": [
+    "ref-2502.13788"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "j0313-1806": {
+   "mass": {
+    "method": "single-epoch Mg II virial estimate",
+    "refs": [
+     "ref-2101.03179"
+    ],
+    "best_msun": 1600000000.0,
+    "err_lo_msun": 400000000.0,
+    "err_hi_msun": 400000000.0
+   },
+   "redshift": {
+    "value": 7.6423,
+    "refs": [
+     "ref-2101.03179"
+    ]
+   },
+   "discovery": {
+    "year": 2021,
+    "method": "spectroscopy of a high-redshift quasar",
+    "refs": [
+     "ref-2101.03179"
+    ]
+   },
+   "summary": "J0313-1806 is a quasar at redshift 7.642 with a black hole of about 1.6 billion solar masses. Gas is leaving it at up to about a fifth of the speed of light.",
+   "science_note": "Wang and colleagues measured the Mg II line to estimate the mass. They report an Eddington ratio of 0.67 plus or minus 0.14. The host galaxy is forming stars at about 200 solar masses a year.",
+   "refs": [
+    "ref-2101.03179"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "ulas-j1342": {
+   "mass": {
+    "method": "single-epoch Mg II virial estimate",
+    "refs": [
+     "ref-1712.01860"
+    ],
+    "best_msun": 780000000.0,
+    "err_lo_msun": 190000000.0,
+    "err_hi_msun": 330000000.0
+   },
+   "redshift": {
+    "value": 7.54,
+    "refs": [
+     "ref-1712.01860"
+    ]
+   },
+   "discovery": {
+    "year": 2017,
+    "method": "spectroscopy of a high-redshift quasar",
+    "refs": [
+     "ref-1712.01860"
+    ]
+   },
+   "summary": "ULAS J1342+0928 is a quasar at redshift 7.54, seen when the Universe was about 690 million years old. Its black hole is about 800 million solar masses.",
+   "science_note": "Banados and colleagues estimate the mass from the Mg II line width and quasar luminosity. The bolometric luminosity is about 4 times 10 to the 13 solar luminosities. The spectrum also shows a largely neutral surrounding gas.",
+   "refs": [
+    "ref-1712.01860"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "j0100-2802": {
+   "mass": {
+    "method": "rest-frame UV and optical virial estimates",
+    "refs": [
+     "ref-2211.16261",
+     "ref-1502.07418"
+    ],
+    "best_msun": 10000000000.0
+   },
+   "redshift": {
+    "value": 6.327,
+    "refs": [
+     "ref-2211.16261"
+    ]
+   },
+   "discovery": {
+    "year": 2015,
+    "method": "discovery spectroscopy",
+    "refs": [
+     "ref-1502.07418"
+    ]
+   },
+   "summary": "SDSS J0100+2802 is one of the most luminous quasars known beyond redshift 6. Its black hole is about 10 to 12 billion solar masses.",
+   "science_note": "The discovery paper estimated 1.2 times 10 to the 10 solar masses from the Mg II line. JWST spectroscopy later found consistent values near 10 to the 10. Imaging shows no sign that a gravitational lens is brightening it.",
+   "refs": [
+    "ref-1502.07418",
+    "ref-2211.16261"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "j1148-5251": {
+   "mass": {
+    "method": "Mg II virial estimate",
+    "refs": [
+     "ref-astro-ph/0303062"
+    ],
+    "best_msun": 3000000000.0
+   },
+   "redshift": {
+    "value": 6.41,
+    "refs": [
+     "ref-astro-ph/0303062"
+    ]
+   },
+   "summary": "SDSS J1148+5251 is a quasar at redshift 6.41. Its black hole is about 3 billion solar masses and it shines close to the Eddington limit.",
+   "science_note": "Willott and colleagues used the Mg II line in near-infrared spectra. The luminosity implies accretion near the maximum allowed rate for that mass. No sign of lensing was reported in the images then available.",
+   "refs": [
+    "ref-astro-ph/0303062"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "gn-z11": {
+   "mass": {
+    "method": "virial relations from JWST spectra (log M = 6.2)",
+    "refs": [
+     "ref-2305.12492"
+    ],
+    "best_msun": 1580000.0,
+    "err_lo_msun": 790000.0,
+    "err_hi_msun": 1580000.0
+   },
+   "redshift": {
+    "value": 10.603,
+    "refs": [
+     "ref-2305.12492"
+    ]
+   },
+   "discovery": {
+    "year": 2023,
+    "method": "JWST spectroscopy",
+    "refs": [
+     "ref-2305.12492"
+    ]
+   },
+   "summary": "GN-z11 is a very bright galaxy at redshift 10.6. JWST spectra suggest it holds an accreting black hole of about 1.6 million solar masses.",
+   "science_note": "Maiolino and colleagues report high-ionization lines and dense gas typical of an active nucleus. The mass comes from local scaling relations applied to this early galaxy. They estimate accretion at about 5 times the Eddington rate.",
+   "refs": [
+    "ref-2305.12492"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "ceers-1019": {
+   "mass": {
+    "method": "broad H-beta virial estimate (log M = 6.95)",
+    "refs": [
+     "ref-2303.08918"
+    ],
+    "best_msun": 8900000.0,
+    "err_lo_msun": 5100000.0,
+    "err_hi_msun": 12100000.0
+   },
+   "redshift": {
+    "value": 8.679,
+    "refs": [
+     "ref-2303.08918"
+    ]
+   },
+   "discovery": {
+    "year": 2023,
+    "method": "JWST spectroscopy",
+    "refs": [
+     "ref-2303.08918"
+    ]
+   },
+   "summary": "CEERS 1019 is a galaxy at redshift 8.679 with an accreting black hole of about 9 million solar masses. Its host is compact, metal-poor and forming stars quickly.",
+   "science_note": "Larson and colleagues detect a broad hydrogen beta line in JWST spectra. They estimate accretion near 1.2 times the Eddington limit. The host galaxy is about 3 billion solar masses in stars.",
+   "refs": [
+    "ref-2303.08918"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "m81-star": {
+   "mass": {
+    "method": "gas dynamics (a jet-model estimate of 2e7 differs)",
+    "refs": [
+     "ref-1211.2816",
+     "ref-0708.0396",
+     "ref-1107.0704"
+    ],
+    "best_msun": 80000000.0,
+    "err_lo_msun": 11000000.0,
+    "err_hi_msun": 20000000.0
+   },
+   "distance": {
+    "value_pc": 3630000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1107.0704"
+    ],
+    "err_lo_pc": 340000.0,
+    "err_hi_pc": 340000.0
+   },
+   "jet": {
+    "status": "observed",
+    "refs": [
+     "ref-1107.0704"
+    ]
+   },
+   "summary": "M81 is a nearby spiral whose nucleus is a weakly active black hole of about 80 million solar masses. A small radio jet points north-east and seems to precess.",
+   "science_note": "The mass comes from gas kinematics. A radio jet study using a different method gets about 20 million, so the two disagree. The broad emission line gas extends to about 1 parsec.",
+   "refs": [
+    "ref-1211.2816",
+    "ref-0708.0396",
+    "ref-1107.0704"
+   ],
+   "field_confidence": {
+    "summary": "measured",
+    "mass": "measured",
+    "distance": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "circinus-nucleus": {
+   "mass": {
+    "method": "water maser disk kinematics",
+    "refs": [
+     "ref-astro-ph/0302533"
+    ],
+    "best_msun": 1700000.0,
+    "err_lo_msun": 300000.0,
+    "err_hi_msun": 300000.0
+   },
+   "distance": {
+    "value_pc": 4200000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-astro-ph/0302533"
+    ],
+    "err_lo_pc": 800000.0,
+    "err_hi_pc": 800000.0
+   },
+   "summary": "The Circinus galaxy has one of the nearest active nuclei seen edge-on. Radio masers trace a thin warped disk around about 1.7 million solar masses.",
+   "science_note": "Greenhill and colleagues map the masers from 0.11 to about 0.4 pc. The disk is warped and nearly edge-on, and masers also trace a wide outflow. A dust model adds a thin disk and a polar cone of dust.",
+   "refs": [
+    "ref-astro-ph/0302533",
+    "ref-1211.2816",
+    "ref-1901.05488"
+   ],
+   "field_confidence": {
+    "summary": "measured",
+    "mass": "measured",
+    "distance": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "ngc-4649": {
+   "mass": {
+    "method": "stellar and globular cluster orbit models",
+    "refs": [
+     "ref-1211.2816",
+     "ref-0910.4168"
+    ],
+    "best_msun": 4700000000.0,
+    "err_lo_msun": 1000000000.0,
+    "err_hi_msun": 1100000000.0
+   },
+   "distance": {
+    "value_pc": 16500000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1211.2816"
+    ]
+   },
+   "summary": "M60 is a giant elliptical galaxy in the Virgo cluster. Orbit models put its central black hole near 4.5 to 4.7 billion solar masses.",
+   "science_note": "Shen and Gebhardt combine Hubble, stellar and globular cluster data. The compiled update gives 4.7 billion at a distance of 16.5 Mpc. Their models assume an edge-on galaxy.",
+   "refs": [
+    "ref-0910.4168",
+    "ref-1211.2816"
+   ],
+   "field_confidence": {
+    "summary": "measured",
+    "mass": "measured",
+    "distance": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "ngc-3115": {
+   "mass": {
+    "method": "stellar dynamics (an X-ray Bondi-radius estimate of 2e9 is higher)",
+    "refs": [
+     "ref-1211.2816",
+     "ref-1106.3069"
+    ],
+    "best_msun": 890000000.0,
+    "err_lo_msun": 270000000.0,
+    "err_hi_msun": 510000000.0
+   },
+   "distance": {
+    "value_pc": 9500000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1211.2816"
+    ]
+   },
+   "summary": "NGC 3115 is a nearby lenticular galaxy with a very quiet black hole. X-ray observations resolve hot gas inside the region the black hole captures.",
+   "science_note": "The compiled stellar-dynamical mass is about 890 million solar masses. An X-ray estimate from the Bondi radius gives about 2 billion. The nucleus is among the faintest known relative to its mass.",
+   "refs": [
+    "ref-1211.2816",
+    "ref-1106.3069",
+    "ref-1311.0868"
+   ],
+   "field_confidence": {
+    "summary": "measured",
+    "mass": "measured",
+    "distance": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "m84": {
+   "mass": {
+    "method": "gas dynamics of a nuclear disk",
+    "refs": [
+     "ref-1008.0005",
+     "ref-1211.2816"
+    ],
+    "best_msun": 850000000.0,
+    "err_lo_msun": 80000000.0,
+    "err_hi_msun": 90000000.0
+   },
+   "distance": {
+    "value_pc": 17000000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1008.0005"
+    ]
+   },
+   "inclination": {
+    "value_deg": 72,
+    "what": "disk inclination",
+    "axis": "disk",
+    "method": "gas disk model",
+    "refs": [
+     "ref-1008.0005"
+    ]
+   },
+   "jet": {
+    "status": "observed",
+    "refs": [
+     "ref-1008.0005"
+    ]
+   },
+   "summary": "M84 is a giant elliptical in the Virgo cluster with a radio jet. A gas disk about 70 pc wide gives a black hole of about 850 million solar masses.",
+   "science_note": "Walsh and colleagues remodeled archival Hubble spectra. Their best disk inclination is 72 degrees. Earlier gas studies of the same data disagreed by a factor of almost four.",
+   "refs": [
+    "ref-1008.0005",
+    "ref-1211.2816"
+   ],
+   "field_confidence": {
+    "summary": "measured",
+    "mass": "measured",
+    "distance": "estimated",
+    "inclination": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "3c-279": {
+   "mass": {
+    "method": "host-galaxy luminosity relation (log M = 8.9 +/- 0.5)",
+    "refs": [
+     "ref-0908.1618"
+    ],
+    "best_msun": 790000000.0,
+    "err_lo_msun": 540000000.0,
+    "err_hi_msun": 1710000000.0
+   },
+   "redshift": {
+    "value": 0.538,
+    "refs": [
+     "ref-0908.1618"
+    ]
+   },
+   "inclination": {
+    "value_deg": 2.1,
+    "what": "jet viewing angle",
+    "axis": "jet",
+    "method": "VLBA jet kinematics",
+    "refs": [
+     "ref-astro-ph/0502501"
+    ],
+    "err_lo_deg": 1.1,
+    "err_hi_deg": 1.1
+   },
+   "jet": {
+    "status": "observed",
+    "refs": [
+     "ref-2607.16104"
+    ]
+   },
+   "summary": "3C 279 is a blazar at redshift 0.536 whose jet points within a few degrees of us. Knots in the jet appear to move many times faster than light.",
+   "science_note": "Jorstad and colleagues measured apparent speeds up to 17 times light and a viewing angle near 2 degrees. Event Horizon Telescope images suggest the inner jet bends even closer to our line of sight. The black hole mass rests on host galaxy brightness and is uncertain by several times.",
+   "refs": [
+    "ref-0908.1618",
+    "ref-astro-ph/0502501",
+    "ref-2607.16104"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "redshift": "measured",
+    "inclination": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "ngc-4395": {
+   "mass": {
+    "method": "reverberation and gas dynamics give very different masses",
+    "refs": [
+     "ref-1905.00145",
+     "ref-astro-ph/0506665",
+     "ref-1507.04358"
+    ],
+    "range_msun": [
+     9100.0,
+     400000.0
+    ]
+   },
+   "distance": {
+    "value_pc": 4400000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1507.04358"
+    ]
+   },
+   "summary": "NGC 4395 is a small galaxy without a bulge that hosts one of the lightest active black holes known. Measurements range from about 10 thousand to 400 thousand solar masses.",
+   "science_note": "Woo and colleagues found a light-travel lag of 83 minutes and about 9100 solar masses. Earlier ultraviolet reverberation gave 360 thousand, and gas dynamics about 400 thousand. The Eddington ratio is very low.",
+   "refs": [
+    "ref-1905.00145",
+    "ref-astro-ph/0506665",
+    "ref-1507.04358"
+   ],
+   "field_confidence": {
+    "summary": "contested",
+    "mass": "contested",
+    "distance": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "47-tuc-imbh": {
+   "mass": {
+    "method": "pulsar timing claim of 2300; stellar kinematics upper limit of 578",
+    "refs": [
+     "ref-2310.15221",
+     "ref-1702.02149"
+    ],
+    "upper_limit_msun": 578
+   },
+   "distance": {
+    "value_pc": 4340,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-2310.15221"
+    ]
+   },
+   "discovery": {
+    "year": 2017,
+    "method": "pulsar dynamics",
+    "refs": [
+     "ref-1702.02149"
+    ]
+   },
+   "summary": "47 Tucanae is a bright globular cluster where a central black hole has been claimed and disputed. A 2017 study suggested about 2300 solar masses; a later one limits it below 578.",
+   "science_note": "Kiziltan and colleagues used pulsar motions. Della Croce and colleagues fit three-dimensional stellar motions and find a 3 sigma limit of 578. A faint central radio source leaves open a small black hole.",
+   "refs": [
+    "ref-1702.02149",
+    "ref-2310.15221",
+    "ref-2401.09692"
+   ],
+   "field_confidence": {
+    "summary": "contested",
+    "mass": "contested",
+    "distance": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "irs-13e": {
+   "distance": {
+    "value_pc": 8000,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-astro-ph/0404450"
+    ]
+   },
+   "discovery": {
+    "year": 2004,
+    "method": "adaptive optics imaging",
+    "refs": [
+     "ref-astro-ph/0404450"
+    ]
+   },
+   "summary": "IRS 13E is a tight group of massive stars close to Sagittarius A*. An intermediate-mass black hole inside it has been proposed but looks unlikely.",
+   "science_note": "Maillard and colleagues suggested about 1300 solar masses. Schoedel and colleagues found the proper motions would need at least 10 thousand. No matching X-ray or radio point source supports so large a mass.",
+   "refs": [
+    "ref-astro-ph/0404450",
+    "ref-astro-ph/0504474"
+   ],
+   "field_confidence": {
+    "summary": "contested",
+    "distance": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "3xmm-j2150": {
+   "mass": {
+    "method": "thermal disk fits to the X-ray outburst",
+    "refs": [
+     "ref-1806.05692"
+    ],
+    "range_msun": [
+     50000.0,
+     100000.0
+    ]
+   },
+   "distance": {
+    "value_pc": 247000000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1806.05692"
+    ]
+   },
+   "redshift": {
+    "value": 0.055,
+    "refs": [
+     "ref-1806.05692"
+    ]
+   },
+   "discovery": {
+    "year": 2018,
+    "method": "X-ray outburst",
+    "refs": [
+     "ref-1806.05692"
+    ]
+   },
+   "summary": "3XMM J215022.4-055108 is an X-ray outburst from a star cluster far out in a large galaxy. It is best explained by a black hole of 50 to 100 thousand solar masses tearing apart a star.",
+   "science_note": "Lin and colleagues model the soft X-rays with an accretion disk that cooled as it faded. Hubble resolves the optical counterpart as a star cluster about 27 pc in half-light radius. It lies about 12.5 kpc from the galaxy center.",
+   "refs": [
+    "ref-1806.05692",
+    "ref-2002.04618"
+   ],
+   "field_confidence": {
+    "summary": "unverified",
+    "mass": "unverified",
+    "distance": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "swift-j1644": {
+   "mass": {
+    "method": "host galaxy relations and light curve timing",
+    "refs": [
+     "ref-1104.3257"
+    ],
+    "range_msun": [
+     1000000.0,
+     10000000.0
+    ]
+   },
+   "redshift": {
+    "value": 0.354,
+    "refs": [
+     "ref-1106.3568"
+    ]
+   },
+   "jet": {
+    "status": "observed",
+    "refs": [
+     "ref-1104.3257"
+    ]
+   },
+   "discovery": {
+    "year": 2011,
+    "method": "Swift gamma-ray trigger",
+    "refs": [
+     "ref-1104.3257"
+    ]
+   },
+   "summary": "Swift J1644+57 was a sudden outburst from the center of a quiet galaxy at redshift 0.354. A torn-apart star fed a black hole that launched a fast jet.",
+   "science_note": "The black hole is estimated between 1 and 10 million solar masses. Radio data show a newly born outflow, and the gamma rays imply a jet with a Lorentz factor near 10. X-rays showed a 200 second quasi-periodic signal.",
+   "refs": [
+    "ref-1104.3257",
+    "ref-1104.4787",
+    "ref-1106.3568",
+    "ref-1208.1046"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "asassn-14li": {
+   "mass": {
+    "method": "X-ray disk emitting area (assumes no spin)",
+    "refs": [
+     "ref-1510.06348"
+    ],
+    "best_msun": 1900000.0
+   },
+   "distance": {
+    "value_pc": 90300000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1507.01598"
+    ]
+   },
+   "redshift": {
+    "value": 0.0206,
+    "refs": [
+     "ref-1507.01598"
+    ]
+   },
+   "jet": {
+    "status": "observed",
+    "refs": [
+     "ref-1511.08803"
+    ]
+   },
+   "discovery": {
+    "year": 2014,
+    "method": "ASAS-SN optical survey",
+    "refs": [
+     "ref-1507.01598"
+    ]
+   },
+   "summary": "ASASSN-14li is a star torn apart in the center of a galaxy 90 Mpc away. It glowed in ultraviolet and soft X-rays, drove gas outward and produced radio emission.",
+   "science_note": "Miller and colleagues find a black hole of about 1.9 million solar masses if it does not spin. Pasham and colleagues found a stable 131 second X-ray period that suggests fast spin. Radio data were read as a new jet.",
+   "refs": [
+    "ref-1507.01598",
+    "ref-1510.06348",
+    "ref-1511.08803",
+    "ref-1810.10713"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "distance": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "at2019dsg": {
+   "mass": {
+    "method": "scaling from the host galaxy bulge mass",
+    "refs": [
+     "ref-2005.05340"
+    ],
+    "best_msun": 30000000.0
+   },
+   "distance": {
+    "value_pc": 230000000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-2005.05340"
+    ]
+   },
+   "redshift": {
+    "value": 0.051,
+    "refs": [
+     "ref-2005.05340"
+    ]
+   },
+   "jet": {
+    "status": "observed",
+    "refs": [
+     "ref-2103.06299"
+    ]
+   },
+   "discovery": {
+    "year": 2019,
+    "method": "Zwicky Transient Facility",
+    "refs": [
+     "ref-2005.05340"
+    ]
+   },
+   "summary": "AT2019dsg is a tidal disruption event at redshift 0.051 found by the Zwicky Transient Facility. It was linked to a high-energy neutrino detected by IceCube.",
+   "science_note": "Stein and colleagues estimate a black hole near 30 million solar masses from the host galaxy. Radio data from Cendes and colleagues show an outflow near 0.07 times light speed. That team doubts the neutrino link.",
+   "refs": [
+    "ref-2005.05340",
+    "ref-2103.06299"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "distance": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "at2018hyz": {
+   "mass": {
+    "method": "light curve fit (log M = 6.55)",
+    "refs": [
+     "ref-2003.09427"
+    ],
+    "best_msun": 3550000.0,
+    "err_lo_msun": 950000.0,
+    "err_hi_msun": 1650000.0
+   },
+   "distance": {
+    "value_pc": 204000000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-2206.14297"
+    ]
+   },
+   "redshift": {
+    "value": 0.0457,
+    "refs": [
+     "ref-2206.14297"
+    ]
+   },
+   "discovery": {
+    "year": 2018,
+    "method": "optical survey",
+    "refs": [
+     "ref-2003.09427"
+    ]
+   },
+   "summary": "AT2018hyz is a tidal disruption event at redshift 0.0457 with the first clearly double-peaked emission lines seen in one. A radio outflow started about two years after the star was torn apart.",
+   "science_note": "Hung and colleagues fit the line shape with a nearly circular accretion disk. Their light curve fit gives about 3.5 million solar masses. Cendes and colleagues find the late outflow moves at about a quarter to more than half light speed.",
+   "refs": [
+    "ref-2003.09427",
+    "ref-2206.14297"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "distance": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "ps1-10jh": {
+   "mass": {
+    "method": "light curve fit, scaled by the disrupted star's mass and radius",
+    "refs": [
+     "ref-1205.0252"
+    ],
+    "best_msun": 1900000.0,
+    "err_lo_msun": 100000.0,
+    "err_hi_msun": 100000.0
+   },
+   "distance": {
+    "value_pc": 816000000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1205.0252"
+    ]
+   },
+   "redshift": {
+    "value": 0.1696,
+    "refs": [
+     "ref-1205.0252"
+    ]
+   },
+   "discovery": {
+    "year": 2010,
+    "method": "Pan-STARRS survey",
+    "refs": [
+     "ref-1205.0252"
+    ]
+   },
+   "summary": "PS1-10jh is an ultraviolet and optical flare from a quiet galaxy at redshift 0.17. It was read as a helium-rich stellar core torn apart by a black hole of about 2 million solar masses.",
+   "science_note": "Gezari and colleagues followed the rise and fall, which fits a simple fallback rate. The mass depends on the unknown star's mass and radius. Strong ionized helium emission points to a stripped star.",
+   "refs": [
+    "ref-1205.0252"
+   ],
+   "field_confidence": {
+    "summary": "estimated",
+    "mass": "estimated",
+    "distance": "estimated",
+    "redshift": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "vfts-243": {
+   "mass": {
+    "method": "radial-velocity orbit and primary mass",
+    "refs": [
+     "ref-2207.07675"
+    ],
+    "best_msun": 10.1,
+    "err_lo_msun": 2.1,
+    "err_hi_msun": 2.0
+   },
+   "discovery": {
+    "year": 2022,
+    "method": "spectroscopic binary survey",
+    "refs": [
+     "ref-2207.07675"
+    ]
+   },
+   "summary": "VFTS 243 is a massive binary in the Large Magellanic Cloud. A 25 solar mass O star circles an unseen black hole of at least 9 solar masses every 10.4 days.",
+   "science_note": "Shenar and colleagues rule out a normal star as the hidden companion at 5 sigma. The orbit is nearly circular, suggesting the black hole formed with little or no kick. Light variations allow an inclination between 40 and 90 degrees.",
+   "refs": [
+    "ref-2207.07675"
+   ],
+   "field_confidence": {
+    "summary": "measured",
+    "mass": "measured"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "ngc-3201-bh1": {
+   "mass": {
+    "method": "minimum mass from the companion's orbit",
+    "refs": [
+     "ref-1909.04050"
+    ],
+    "lower_limit_msun": 4.53
+   },
+   "distance": {
+    "value_pc": 4800,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1801.05642"
+    ]
+   },
+   "discovery": {
+    "year": 2018,
+    "method": "multi-epoch MUSE spectroscopy",
+    "refs": [
+     "ref-1801.05642"
+    ]
+   },
+   "summary": "NGC 3201 BH1 is a black hole in a wide binary in the globular cluster NGC 3201. A 0.8 solar mass star orbits it every 167 days.",
+   "science_note": "Giesers and colleagues follow the star's radial velocity, which swings by about 100 km per second. Only a minimum mass of 4.53 solar masses follows because the tilt of the orbit is unknown. The orbit is strongly eccentric.",
+   "refs": [
+    "ref-1801.05642",
+    "ref-1909.04050"
+   ],
+   "field_confidence": {
+    "summary": "measured",
+    "mass": "measured",
+    "distance": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "ngc-3201-bh2": {
+   "mass": {
+    "method": "minimum mass from the companion's orbit",
+    "refs": [
+     "ref-1909.04050"
+    ],
+    "lower_limit_msun": 7.68
+   },
+   "distance": {
+    "value_pc": 4800,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-1801.05642"
+    ]
+   },
+   "discovery": {
+    "year": 2019,
+    "method": "multi-epoch MUSE spectroscopy",
+    "refs": [
+     "ref-1909.04050"
+    ]
+   },
+   "summary": "NGC 3201 BH2 is a black hole candidate in the globular cluster NGC 3201. A small star orbits an unseen companion of at least 7.7 solar masses every 2.24 days.",
+   "science_note": "Giesers and colleagues found it in a survey of thousands of cluster stars. The minimum mass of 7.68 solar masses assumes a companion near 0.6 solar masses. The star is faint, so the authors call it a candidate.",
+   "refs": [
+    "ref-1909.04050",
+    "ref-1801.05642"
+   ],
+   "field_confidence": {
+    "summary": "unverified",
+    "mass": "unverified",
+    "distance": "estimated"
+   },
+   "illustrative_fields": [
+    "spin"
+   ],
+   "audit": {
+    "status": "partly-verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
+  },
+  "gw230814": {
+   "mass": {
+    "method": "matched-filter waveform parameter estimation (gravitational waves); source-frame remnant derived from detector-frame mass and redshift",
+    "refs": [
+     "ref-2509.07348"
+    ],
+    "best_msun": 59.2,
+    "scope": "remnant"
+   },
+   "distance": {
+    "value_pc": 289000000.0,
+    "method": "as stated in the cited paper",
+    "refs": [
+     "ref-2509.07348"
+    ],
+    "err_lo_pc": 130000000.0,
+    "err_hi_pc": 183000000.0
+   },
+   "redshift": {
+    "value": 0.06,
+    "refs": [
+     "ref-2509.07348"
+    ]
+   },
+   "spin": {
+    "value": 0.68,
+    "err_lo": 0.02,
+    "err_hi": 0.02,
+    "method": "remnant spin from waveform fit",
+    "refs": [
+     "ref-2509.07348"
+    ]
+   },
+   "discovery": {
+    "year": 2023,
+    "method": "LIGO Livingston detector",
+    "refs": [
+     "ref-2509.07348"
+    ]
+   },
+   "summary": "GW230814 is a merger of two black holes of about 34 and 30 solar masses heard by the LIGO Livingston detector. It was very loud, with a signal-to-noise ratio above 40.",
+   "science_note": "The LIGO collaboration reports a remnant spin of 0.68 and a distance near 290 Mpc. The viewing angle favors edge-on. Small deviations in the ringdown tests are consistent with noise.",
+   "refs": [
+    "ref-2509.07348"
+   ],
+   "field_confidence": {
+    "summary": "measured",
+    "mass": "estimated",
+    "distance": "measured",
+    "redshift": "estimated",
+    "spin": "measured"
+   },
+   "illustrative_fields": [],
+   "audit": {
+    "status": "verified",
+    "catalog_checks": [],
+    "corrections": [],
+    "notes": "Values entered from the cited papers on 2026-12-27; quoted text for each is in data/blackhole-visual.json."
+   },
+   "last_verified": "2026-12-27"
   }
  }
 }

@@ -466,6 +466,18 @@ int main(int argc, char **argv)
     BH_CHECK(argc == 2);
     BH_CHECK(sizeof bh_objects / sizeof bh_objects[0] == 6);
     BH_CHECK(!bh_object_find("microquasar"));
+    {
+        /* An automatic quasar always has jets, and which one varies. */
+        const bh_object *first = NULL, *other = NULL;
+        for (unsigned seed = 0; seed < 4000; seed++) {
+            const bh_object *o = bh_object_for_scene("quasar", seed);
+            BH_CHECK(o && !strcmp(o->scene, "quasar") && o->jet);
+            if (!o) break;
+            if (!first) first = o;
+            else if (o != first) other = o;
+        }
+        BH_CHECK(other != NULL);
+    }
     test_phrase_scan_exhaustion();
     for (size_t i = 0; i < sizeof bh_objects / sizeof bh_objects[0]; i++) {
         test_object(&bh_objects[i], argv[1]);

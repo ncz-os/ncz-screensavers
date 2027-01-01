@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* test_blackhole_disk_cine_opt.c - the cinematic-disk options:
+/* test_blackhole_disk_cine_opt.c - the FB1640 cinematic-disk options:
  * disk-blackbody, disk-core, photon-ring-glow, disk-noise-mode and
  * disk-thickness-floor.
  *
@@ -60,7 +60,7 @@ static void test_rows(void) {
         ok(d->type == NCZ_OPT_ENUM, "disk-blackbody is an enum");
         ok(!strcmp(d->def, "off"), "disk-blackbody defaults to off");
         ok(!strcmp(d->choices, "off,on"), "disk-blackbody choices are off,on");
-        ok(d->group && !strcmp(d->group, "Look"), "disk-blackbody is in the Look group");
+        ok(d->group && !strcmp(d->group, "Style"), "disk-blackbody is in the Style group");
         ok(d->desc[0] != 0, "disk-blackbody has a description");
     }
     d = row("disk-core");

@@ -74,6 +74,7 @@ def draw(tmp_path_factory):
     decoder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(decoder)
     env = {k: v for k, v in os.environ.items() if not k.startswith("NCZ_BLACKHOLE_")}
+    env["NCZ_BLACKHOLE_BACKGROUND"] = "off"  # ray march in this process
     env.update(
         LIBGL_ALWAYS_SOFTWARE="1",
         NCZ_ALLOW_SOFTWARE="1",

@@ -24,7 +24,7 @@
 // Cost: 3 fold terms + 1 wrinkle term (sin/cos only) + 1 gradient-noise
 // evaluation for the tonal drift: L on every tier.
 //
-// Original work (wave2-materia 2026-09-26, rebuilt 2026-09-29), MIT.
+// Original work (wave2-materia 2026-09-26, rebuilt 2026-09-29 by LEAD 27), Apache-2.0.
 
 //@saver id=satin-wind version=2 family=light+textile director=85
 //@palette-native bg=#a28b6e body=#dcc9ab accent=#f8efe0 accent2=#6d5a45
@@ -106,16 +106,19 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     hy += wa * ka * cos(al) * cos(wph);
 
     // --- shading
-    vec3 N = normalize(vec3(-hx * 0.20, -hy * 0.20, 1.0));
+    vec3 N = normalize(vec3(-hx * 0.28, -hy * 0.28, 1.0));
     vec3 L = normalize(vec3(-0.75 + 0.3 * (DIR_P3 - 0.5), 0.35, 0.55));
     vec3 V = vec3(0.0, 0.0, 1.0);
-    float wrap = 0.15;
+    float wrap = 0.05;
     float diff = clamp((dot(N, L) + wrap) / (1.0 + wrap), 0.0, 1.0);
     float tone = xst_noise(uv * 0.5 + 3.0);        // broad, still tonal drift of the dye
-    vec3 base = mix(PAL_ACCENT2, PAL_BODY, clamp(0.15 + 0.95 * diff + 0.06 * tone, 0.0, 1.0));
-    base = mix(base, PAL_BG, 0.25);
-    float valley = smoothstep(0.1, -0.9, h / max(amp, 1e-3));
-    base = mix(base, PAL_ACCENT2, valley * 0.25);
+    // the shadow side goes well below the shadow role, the lit side reaches
+    // the body color, so each fold reads as round
+    float lit = smoothstep(0.02, 0.98, diff + 0.05 * tone);
+    vec3 base = mix(PAL_ACCENT2 * 0.72, PAL_BG, smoothstep(0.0, 0.55, lit));
+    base = mix(base, PAL_BODY, smoothstep(0.45, 1.0, lit));
+    float valley = smoothstep(0.25, -0.8, h / max(amp, 1e-3));
+    base *= 1.0 - 0.22 * valley;
 
     // Kajiya-Kay along the weft threads (across the folds), two lobes: the
     // tangent tilts with the fold slope, so the sheen rides the crests
@@ -124,9 +127,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec3 H = normalize(L + V);
     float th2 = dot(T, H);
     float sinTH = sqrt(max(1.0 - th2 * th2, 0.0));
-    float spec = 0.30 * pow(sinTH, 60.0) + 0.16 * pow(sinTH, 10.0);
+    float spec = 0.34 * pow(sinTH, 90.0) + 0.10 * pow(sinTH, 16.0);
     spec *= smoothstep(0.0, 0.25, dot(N, L));
-    vec3 col = base + OPT_SHEEN * spec * mix(PAL_ACCENT, vec3(1.0), 0.3);
+    vec3 col = base + OPT_SHEEN * spec * (1.0 - 0.7 * valley) * mix(PAL_ACCENT, vec3(1.0), 0.3);
 
     col *= 1.0 - 0.14 * dot(uv * vec2(0.55, 0.9), uv * vec2(0.55, 0.9));
     fragColor = xst_output(col, fragCoord);

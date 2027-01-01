@@ -129,6 +129,32 @@ void main() {
 }
 #endif
 
+// ---------------------------------------------------------------- init: the colors of the apparent past
+#ifdef PASS_INIT_PIG
+uniform vec2 u_size;
+uniform vec4 u_mass[4];
+uniform vec3 u_masscol[4];
+uniform vec3 u_pal[8];
+uniform int u_nmass;
+uniform uint u_salt;
+out vec4 o_col;
+void main() {
+    vec2 uv = gl_FragCoord.xy / u_size;
+    float asp = u_size.x / u_size.y;
+    vec2 pa = uv * vec2(asp, 1.0);
+    // Broad, soft regions of one pigment each, grayed: old work, not new.
+    float a = eph_fbm(pa * 1.6 + 23.0, u_salt + 301u);
+    int i = min(1 + int(clamp((a - 0.25) * 2.0, 0.0, 0.999) * 7.0), 7);
+    vec3 col = mix(u_pal[i], vec3(0.24, 0.21, 0.19), 0.35);
+    for (int k = 0; k < 4; k++) {
+        if (k >= u_nmass) break;
+        float d = length((uv - u_mass[k].xy) * vec2(asp, 1.0));
+        col = mix(col, u_masscol[k], 0.8 * (1.0 - smoothstep(0.4 * u_mass[k].z, u_mass[k].z, d)));
+    }
+    o_col = vec4(col, 1.0);
+}
+#endif
+
 // ---------------------------------------------------------------- evaluator
 // One output texel per worker slot. It reads the real surface around the head
 // of the stroke, at full resolution, and compares that with what the worker
@@ -145,6 +171,7 @@ uniform uint u_salt;
 uniform uint u_epoch;         // coarse clock for outages
 uniform uint u_frame;
 uniform vec2 u_full;          // (density, probability): ground this full refuses most new work
+uniform vec2 u_crowd;         // (mean density around, probability): the same for a crowded neighbourhood
 out vec4 o_col;
 float dens(vec2 uv) {
     vec4 s = textureLod(u_surface, clamp(uv, vec2(0.0), vec2(1.0)), 0.0);
@@ -172,6 +199,15 @@ void main() {
     float roll = eph_h1(uvec3(uint(i), u_frame / 20u, u_salt));
     bool reject = miss > u_tol && roll < 0.85;
     if (a > u_full.x && eph_h1(uvec3(uint(i) + 311u, u_frame / 20u, u_salt)) < u_full.y) reject = true;
+    if (u_crowd.y > 0.0) {
+        float n = 0.0;
+        for (int k = 0; k < 12; k++) {
+            float t = 0.5235988 * float(k);
+            float q = (k & 1) == 0 ? 0.028 : 0.060;
+            n += dens(seg.zw + vec2(cos(t), sin(t)) * q * toUv);
+        }
+        if (n / 12.0 > u_crowd.x && eph_h1(uvec3(uint(i) + 733u, u_frame / 150u, u_salt)) < u_crowd.y) reject = true;
+    }
     // A slot that is out of favour for this epoch. The cost is time.
     if (eph_h1(uvec3(uint(i) + 977u, u_epoch, u_salt)) < u_outage) reject = true;
     o_col = vec4(reject ? 0.0 : 1.0, 0.0, 0.0, 1.0);
@@ -190,6 +226,8 @@ flat out float v_len;
 flat out float v_rad;
 flat out float v_weight;
 flat out float v_kind;
+uniform vec4 u_col[48];
+flat out vec3 v_col;
 void main() {
     int i = min(gl_InstanceID, 47);          // at most 48 instances are drawn
     vec4 seg = u_seg[i];
@@ -201,6 +239,7 @@ void main() {
     float l = length(d);
     if (ok < 0.5 || x.y <= 0.0 || l > 0.05) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        v_col = vec3(0.0);
         v_local = vec2(0.0); v_len = 0.0; v_rad = 0.0; v_weight = 0.0; v_kind = 0.0;
         return;
     }
@@ -215,11 +254,13 @@ void main() {
     gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
     v_local = vec2(along, across);
     v_len = l; v_rad = x.w; v_weight = x.y; v_kind = x.z;
+    v_col = u_col[i].rgb;
 }
 #endif
 
 #ifdef PASS_DEPOSIT
 uniform vec2 u_size;
+uniform float u_colpass;      // 1: write the pigment's color into the color layer
 uniform float u_flow;
 uniform uint u_salt;
 uniform float u_now;
@@ -242,6 +283,7 @@ flat in float v_len;
 flat in float v_rad;
 flat in float v_weight;
 flat in float v_kind;
+flat in vec3 v_col;
 out vec4 o_col;
 void main() {
     float t = clamp(v_local.x, 0.0, v_len);
@@ -267,6 +309,11 @@ void main() {
     // Saturating blend in the driver: dst + src * (1 - dst). Charcoal lines
     // and washes are the same pigment (red); iron oxide is green. Blue marks
     // freshness for every kind.
+    if (u_colpass > 0.5) {
+        // Dry pigment covers what it touches: opaque where it lands firmly.
+        o_col = vec4(v_col, clamp(p * 4.0, 0.0, 1.0));
+        return;
+    }
     o_col = oxide ? vec4(0.0, p, p, 0.0) : vec4(p, 0.0, p, 0.0);
 }
 #endif
@@ -297,6 +344,7 @@ void main() {
 uniform vec2 u_size;
 uniform vec4 u_lift;          // x, y, radius, active
 uniform uint u_salt;
+uniform float u_colpass;
 out vec4 o_col;
 void main() {
     vec2 uv = gl_FragCoord.xy / u_size;
@@ -307,6 +355,10 @@ void main() {
     float target = 0.25 + 0.2 * (eph_fbm(uv * 9.0, u_salt + 409u) - 0.5);
     float fc = pow(clamp(target, 0.05, 1.0), 1.0 / 8.0);
     float fo = pow(0.5, 1.0 / 8.0);
+    if (u_colpass > 0.5) {
+        o_col = vec4(0.30, 0.28, 0.26, 0.20 * k);
+        return;
+    }
     o_col = vec4(mix(1.0, fc, k), mix(1.0, fo, k), 1.0, 1.0);
 }
 #endif
@@ -317,6 +369,8 @@ uniform sampler2D u_surface;
 uniform vec2 u_res;       // render size in pixels (from the harness)
 uniform float u_tone;     // paper lightness
 uniform float u_dram;     // 1 for the dramatic composition
+uniform sampler2D u_pig;  // palette=pigments: the color lying on top
+uniform float u_multi;
 uniform uint u_salt;
 out vec4 o_col;
 void main() {
@@ -333,6 +387,11 @@ void main() {
     float c = s.r * (0.9 + 0.1 * s.b);
     vec3 col = mix(paper, charcoal, clamp(c * 0.94, 0.0, 1.0));
     col = mix(col, oxide * mix(1.0, 0.55, s.r), clamp(s.g * mix(0.8, 0.85, u_dram), 0.0, 1.0));
+    if (u_multi > 0.5) {
+        float cover = clamp((s.r + s.g * 0.9) * (0.9 + 0.1 * s.b), 0.0, 1.0);
+        vec3 pig = textureLod(u_pig, uv, 0.0).rgb * (0.93 + 0.14 * tooth);
+        col = mix(paper, pig, clamp(cover * 1.12, 0.0, 0.95));
+    }
     float dither = eph_h1(uvec3(uvec2(gl_FragCoord.xy), u_salt + 9u)) - 0.5;
     o_col = vec4(col + dither / 255.0, 1.0);
 }

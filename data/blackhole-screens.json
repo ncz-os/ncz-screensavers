@@ -1,0 +1,5626 @@
+{
+ "schema": 1,
+ "note": "Hand-maintained scene sheets for the data screens. Run tools/bh_screens_gen.py after any edit.",
+ "scenes": {
+  "single": "scene-single",
+  "quasar": "scene-quasar",
+  "binary": "scene-binary",
+  "merger": "scene-merger",
+  "three-body": "scene-three-body",
+  "tidal-disruption": "scene-tidal",
+  "galaxy-zoom": "scene-galaxy-zoom",
+  "pulsar": "pulsar",
+  "magnetar": "magnetar",
+  "xray-binary": "xray-binary",
+  "precessing-jets": "precessing-jets",
+  "colliding-winds": "colliding-winds",
+  "supernova-remnant": "supernova-remnant",
+  "type-ia": "type-ia",
+  "wormhole": "wormhole",
+  "birth-collapse": "birth-collapse",
+  "birth-neutron": "birth-neutron",
+  "core-collapse": "core-collapse",
+  "grb": "grb",
+  "traveler": "traveler",
+  "birth-and-burst": "birth-and-burst",
+  "grb-far": "grb-far"
+ },
+ "sheets": {
+  "scene-single": {
+   "title": "Black hole",
+   "subtitle": "A single black hole and its disk",
+   "summary": "Hot gas circles the hole, and gravity bends its light around the shadow.",
+   "confidence": "inferred",
+   "scene": "single",
+   "figures": [
+    {
+     "key": "shadow",
+     "label": "Shadow vs horizon",
+     "value": 2.6,
+     "unit": "x",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.3847/2041-8213/ab1141"
+     ]
+    },
+    {
+     "key": "m87_mass",
+     "label": "M87* mass",
+     "value": 6500000000,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "plus": 700000000,
+     "minus": 700000000,
+     "cite": [
+      "doi:10.3847/2041-8213/ab1141"
+     ]
+    },
+    {
+     "key": "sgra_mass",
+     "label": "Sgr A* mass",
+     "value": 4300000,
+     "unit": "Msun",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1051/0004-6361/202142465"
+     ]
+    },
+    {
+     "key": "sun_horizon",
+     "label": "1-Sun horizon width",
+     "value": 5.9,
+     "unit": "km",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "cite:nobel-2020"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "mass_msun",
+     "label": "Mass in this scene",
+     "source": "mass_msun",
+     "unit": "Msun"
+    },
+    {
+     "key": "spin",
+     "label": "Spin in this scene",
+     "source": "spin",
+     "unit": ""
+    },
+    {
+     "key": "view_deg",
+     "label": "View above the disk",
+     "source": "view_deg",
+     "unit": "deg"
+    },
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    },
+    {
+     "key": "sim_s",
+     "label": "Physical time covered",
+     "source": "sim_s",
+     "unit": "s"
+    },
+    {
+     "key": "time_rate",
+     "label": "Times faster than real",
+     "source": "time_rate",
+     "unit": "x"
+    }
+   ],
+   "phases": [],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "You see the far side of the disk above and below the shadow, because gravity bends its light.",
+      "The dark middle is the shadow: about 2.6 times as wide as the horizon of a hole that does not spin.",
+      "One side of the disk is often brighter, because its gas moves toward you very fast."
+     ]
+    },
+    {
+     "heading": "What it is",
+     "items": [
+      "A region where the speed needed to escape is faster than light.",
+      "Its edge is called the event horizon.",
+      "Light can circle close to the hole and form thin rings at the edge of the shadow."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "The Event Horizon Telescope imaged a bright ring around a dark center in M87 and in our own galaxy.",
+      "Stars orbiting the center of the Milky Way show a very heavy, unseen object there."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "What happens at the very center is not known; general relativity predicts infinite density there.",
+      "How jets are launched from near the disk is not fully understood."
+     ]
+    },
+    {
+     "heading": "What is modeled",
+     "items": [
+      "The disk is a rendering model, not an observation of one object."
+     ]
+    }
+   ],
+   "facts": [
+    "The first image of a black hole's shadow, M87*, was published in 2019.",
+    "A black hole with no gas around it gives off no light of its own."
+   ],
+   "dates": [
+    {
+     "label": "Schwarzschild solves Einstein's equations for a point mass",
+     "date": "1916"
+    },
+    {
+     "label": "Penrose shows that black holes can really form",
+     "date": "1965"
+    },
+    {
+     "label": "First image of a black hole, M87*",
+     "date": "2019"
+    },
+    {
+     "label": "Image of Sgr A*, at the center of the Milky Way",
+     "date": "2022"
+    }
+   ],
+   "sources": [
+    "cite:nasa-anatomy",
+    "cite:nobel-2020",
+    "doi:10.1051/0004-6361/202142465",
+    "doi:10.3847/2041-8213/ab0ec7",
+    "doi:10.3847/2041-8213/ab1141",
+    "doi:10.3847/2041-8213/ac6674"
+   ]
+  },
+  "scene-quasar": {
+   "title": "Quasar",
+   "subtitle": "A supermassive black hole feeding fast",
+   "summary": "A supermassive black hole that swallows gas quickly.",
+   "confidence": "inferred",
+   "scene": "quasar",
+   "figures": [
+    {
+     "key": "far_z",
+     "label": "Quasar redshift",
+     "value": 7.642,
+     "unit": "z",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.3847/2041-8213/abd8c6"
+     ]
+    },
+    {
+     "key": "far_mass",
+     "label": "Its black hole",
+     "value": 1600000000,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "plus": 400000000,
+     "minus": 400000000,
+     "cite": [
+      "doi:10.3847/2041-8213/abd8c6"
+     ]
+    },
+    {
+     "key": "far_age",
+     "label": "Time after Big Bang",
+     "value": 670000000,
+     "unit": "yr",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.3847/2041-8213/abd8c6"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "mass_msun",
+     "label": "Mass in this scene",
+     "source": "mass_msun",
+     "unit": "Msun"
+    },
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    },
+    {
+     "key": "sim_s",
+     "label": "Physical time covered",
+     "source": "sim_s",
+     "unit": "s"
+    },
+    {
+     "key": "time_rate",
+     "label": "Times faster than real",
+     "source": "time_rate",
+     "unit": "x"
+    }
+   ],
+   "phases": [],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "The glowing disk can outshine its whole galaxy.",
+      "Most quasars have no large jets. Only about one in ten is radio-loud, the kind that can drive powerful jets."
+     ]
+    },
+    {
+     "heading": "What it is",
+     "items": [
+      "A very bright center of a galaxy, powered by gas falling into a supermassive black hole."
+     ]
+    },
+    {
+     "heading": "Proposed early, seen recently",
+     "items": [
+      "In 1963 Maarten Schmidt showed that the star-like 3C 273 has a large redshift, so it is very far away.",
+      "In 1964 Edwin Salpeter and Yakov Zeldovich separately proposed that gas falling onto a massive compact object releases great energy.",
+      "In 1969 Donald Lynden-Bell argued that galaxy centers hold massive black holes left over from old quasars.",
+      "By 1984 Martin Rees was reviewing black hole models of active galaxy centers.",
+      "In the 2000s star orbits pointed to a massive black hole at the center of our own galaxy, which is not a quasar.",
+      "In 2018 the GRAVITY instrument resolved rotating gas around the black hole of 3C 273.",
+      "In 2019 the Event Horizon Telescope imaged the shadow of M87*, an active galaxy center but not a quasar."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "Light from the quasar 3C 273 travels more than a billion years to reach us.",
+      "To look so bright from there, it must shine like several hundred galaxies."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "How black holes grew so heavy so early in the universe is a challenge to current models."
+     ]
+    },
+    {
+     "heading": "What is modeled",
+     "items": [
+      "The scene draws a jet pair by default, though most quasars have no large jets."
+     ]
+    }
+   ],
+   "facts": [
+    "Quasar J0313-1806 drives gas outward at up to about a fifth of the speed of light."
+   ],
+   "dates": [
+    {
+     "label": "3C 273 is recognized as a very distant object: a quasar",
+     "date": "1963"
+    },
+    {
+     "label": "A quasar at redshift 7.642 is reported",
+     "date": "2021"
+    }
+   ],
+   "sources": [
+    "cite:ivezic-et-al-2002",
+    "cite:nobel-2020",
+    "cite:zeldovich-1964",
+    "doi:10.1038/1971040a0",
+    "doi:10.1038/223690a0",
+    "doi:10.1038/nature01121",
+    "doi:10.1038/s41586-018-0731-9",
+    "doi:10.1086/147973",
+    "doi:10.1146/annurev.aa.22.090184.002351",
+    "doi:10.3847/2041-8213/ab0ec7",
+    "doi:10.3847/2041-8213/abd8c6"
+   ]
+  },
+  "scene-binary": {
+   "title": "Two black holes",
+   "subtitle": "A binary system",
+   "summary": "Two black holes orbit each other.",
+   "confidence": "inferred",
+   "scene": "binary",
+   "figures": [
+    {
+     "key": "oj_cycle",
+     "label": "OJ 287 cycle",
+     "value": 12,
+     "unit": "yr",
+     "confidence": "measured",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1038/nature06896"
+     ]
+    },
+    {
+     "key": "pg_period",
+     "label": "PG 1302 cycle",
+     "value": 1884,
+     "unit": "d",
+     "confidence": "measured",
+     "plus": 88,
+     "minus": 88,
+     "cite": [
+      "doi:10.1038/nature14143"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "mass_msun",
+     "label": "Total mass in this scene",
+     "source": "mass_msun",
+     "unit": "Msun"
+    }
+   ],
+   "phases": [],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "Here each black hole is surrounded by glowing gas, so this view looks far brighter than a merger in empty space.",
+      "Each hole bends the light of the other."
+     ]
+    },
+    {
+     "heading": "What it is",
+     "items": [
+      "Two black holes bound to each other by gravity.",
+      "Pairs of supermassive black holes are expected after galaxies merge."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "The quasar OJ 287 flares in a repeating pattern that fits two black holes.",
+      "The light of the quasar PG 1302-102 rises and falls smoothly, as a close pair could cause.",
+      "Gravitational waves showed that pairs of star-sized black holes exist."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "The black holes in OJ 287 and PG 1302-102 are candidates.",
+      "What causes the cycle of PG 1302-102 is still uncertain."
+     ]
+    }
+   ],
+   "facts": [
+    "A 2007 flare of OJ 287 came within a day of the time the two-hole model predicted."
+   ],
+   "dates": [
+    {
+     "label": "Flare timing supports a black hole pair in OJ 287",
+     "date": "2008"
+    },
+    {
+     "label": "A possible close pair is reported in PG 1302-102",
+     "date": "2015"
+    },
+    {
+     "label": "GW150914 shows that black hole pairs exist",
+     "date": "2015"
+    }
+   ],
+   "sources": [
+    "cite:nasa-types",
+    "doi:10.1038/nature06896",
+    "doi:10.1038/nature14143",
+    "doi:10.1103/PhysRevLett.116.061102"
+   ]
+  },
+  "scene-merger": {
+   "title": "Merger",
+   "subtitle": "Two black holes become one",
+   "summary": "Two black holes spiral together and become one.",
+   "confidence": "inferred",
+   "scene": "merger",
+   "figures": [
+    {
+     "key": "m1",
+     "label": "First hole",
+     "value": 36,
+     "unit": "Msun",
+     "confidence": "measured",
+     "plus": 5,
+     "minus": 4,
+     "cite": [
+      "doi:10.1103/PhysRevLett.116.061102"
+     ]
+    },
+    {
+     "key": "m2",
+     "label": "Second hole",
+     "value": 29,
+     "unit": "Msun",
+     "confidence": "measured",
+     "plus": 4,
+     "minus": 4,
+     "cite": [
+      "doi:10.1103/PhysRevLett.116.061102"
+     ]
+    },
+    {
+     "key": "final",
+     "label": "Merged hole",
+     "value": 62,
+     "unit": "Msun",
+     "confidence": "measured",
+     "plus": 4,
+     "minus": 4,
+     "cite": [
+      "doi:10.1103/PhysRevLett.116.061102"
+     ]
+    },
+    {
+     "key": "radiated",
+     "label": "Turned to waves",
+     "value": 3,
+     "unit": "Msun",
+     "confidence": "measured",
+     "plus": 0.5,
+     "minus": 0.5,
+     "cite": [
+      "doi:10.1103/PhysRevLett.116.061102"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 410,
+     "unit": "Mpc",
+     "confidence": "inferred",
+     "plus": 160,
+     "minus": 180,
+     "cite": [
+      "doi:10.1103/PhysRevLett.116.061102"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "mass_msun",
+     "label": "Mass of the remnant",
+     "source": "mass_msun",
+     "unit": "Msun"
+    }
+   ],
+   "phases": [],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "Two black holes merging in empty space give off no light. What you see around them is a background galaxy, added for illustration, its light bent by their gravity. Its color is chosen for viewing, not measured.",
+      "Gravitational waves carry energy away and draw the holes together.",
+      "No glowing disk is shown in a simulation of a merger in a vacuum.",
+      "In the voxel view, the sky bent by the holes is drawn in blocks. The wobble of the new hole's shadow is enlarged so you can see it."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "LIGO's two detectors recorded the same signal, GW150914, at once.",
+      "The signal matched general relativity for two black holes spiraling in, merging and ringing down."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "Some black holes heard merging are heavier than a single dying star is expected to leave.",
+      "They may have formed in other ways, such as earlier mergers."
+     ]
+    },
+    {
+     "heading": "What is slowed",
+     "items": [
+      "The ringdown is slowed for viewing."
+     ]
+    }
+   ],
+   "facts": [
+    "GW190521 left a black hole of about 142 solar masses.",
+    "GW231123 joined two black holes of roughly 137 and 101 solar masses."
+   ],
+   "dates": [
+    {
+     "label": "GW150914, the first gravitational waves detected",
+     "date": "2015-09-14"
+    },
+    {
+     "label": "Nobel Prize for observing gravitational waves",
+     "date": "2017"
+    },
+    {
+     "label": "GW190521, an unusually heavy merger",
+     "date": "2019"
+    }
+   ],
+   "sources": [
+    "cite:nobel-2017",
+    "doi:10.1103/PhysRevLett.116.061102",
+    "doi:10.1103/PhysRevLett.125.101102",
+    "doi:10.3847/2041-8213/ae0c9c"
+   ]
+  },
+  "scene-three-body": {
+   "title": "Three black holes",
+   "subtitle": "A three-body orbit",
+   "summary": "Three black holes pull on each other.",
+   "confidence": "inferred",
+   "scene": "three-body",
+   "figures": [
+    {
+     "key": "j0849_sep",
+     "label": "J0849 spacing",
+     "value": 10,
+     "unit": "kpc",
+     "confidence": "measured",
+     "qualifier": "at most",
+     "cite": [
+      "doi:10.3847/1538-4357/ab3a9b"
+     ]
+    },
+    {
+     "key": "j0849_z",
+     "label": "J0849 redshift",
+     "value": 0.077,
+     "unit": "z",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.3847/1538-4357/ab3a9b"
+     ]
+    },
+    {
+     "key": "j1502_pair",
+     "label": "Closest known pair",
+     "value": 140,
+     "unit": "pc",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1038/nature13454"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "mass_msun",
+     "label": "Total mass in this scene",
+     "source": "mass_msun",
+     "unit": "Msun"
+    }
+   ],
+   "phases": [],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "No simple formula gives their paths, so the engine calculates them step by step."
+     ]
+    },
+    {
+     "heading": "What it is",
+     "items": [
+      "Three bodies pulling on each other move in a chaotic way.",
+      "In computer runs, a tight triple almost always ends with one escaping and two staying bound."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "Three feeding black holes have been identified inside one late-stage galaxy merger.",
+      "A 2014 study reported a triple system with a close pair, traced by twisted radio jets."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "The three black holes in SDSS J0849+1114 are not yet bound to each other."
+     ]
+    },
+    {
+     "heading": "What is modeled",
+     "items": [
+      "The three holes and close passes in this scene are a calculation."
+     ]
+    }
+   ],
+   "facts": [
+    "No simple formula predicts how a chaotic triple will end."
+   ],
+   "dates": [
+    {
+     "label": "A triple system with a close pair is reported",
+     "date": "2014"
+    },
+    {
+     "label": "Three feeding black holes are reported in SDSS J0849+1114",
+     "date": "2019"
+    }
+   ],
+   "sources": [
+    "doi:10.1038/nature13454",
+    "doi:10.1038/s41586-019-1833-8",
+    "doi:10.3847/1538-4357/ab3a9b"
+   ]
+  },
+  "scene-tidal": {
+   "title": "Star torn apart",
+   "subtitle": "Tidal disruption",
+   "summary": "A star passes too close and is stretched into a stream of gas.",
+   "confidence": "inferred",
+   "scene": "tidal-disruption",
+   "figures": [
+    {
+     "key": "qiz_bh",
+     "label": "AT2019qiz hole",
+     "value": 1000000,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1093/mnras/staa2824"
+     ]
+    },
+    {
+     "key": "qiz_star",
+     "label": "Star torn apart",
+     "value": 1,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1093/mnras/staa2824"
+     ]
+    },
+    {
+     "key": "qiz_dist",
+     "label": "Distance",
+     "value": 66,
+     "unit": "Mpc",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1093/mnras/staa2824"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "mass_msun",
+     "label": "Mass in this scene",
+     "source": "mass_msun",
+     "unit": "Msun"
+    },
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    },
+    {
+     "key": "sim_s",
+     "label": "Physical time covered",
+     "source": "sim_s",
+     "unit": "s"
+    },
+    {
+     "key": "time_rate",
+     "label": "Times faster than real",
+     "source": "time_rate",
+     "unit": "x"
+    }
+   ],
+   "phases": [],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "The hole's gravity stretches the star into a stream of gas, and part of it falls in."
+     ]
+    },
+    {
+     "heading": "What it is",
+     "items": [
+      "A tidal disruption: a massive black hole rips a star apart and swallows some of it."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "Galaxy centers suddenly flare in X-ray, ultraviolet and visible light, then fade.",
+      "These flares reveal black holes that are otherwise quiet."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "Whether the early light comes mainly from infalling gas or from colliding streams is debated."
+     ]
+    }
+   ],
+   "facts": [
+    "The ultraviolet and visible glow of the flare ASASSN-14li was about 35,000 K.",
+    "A 2021 review counted 56 tidal disruption events."
+   ],
+   "dates": [
+    {
+     "label": "First candidates found in ROSAT X-ray data",
+     "date": "1990s"
+    },
+    {
+     "label": "ASASSN-14li is found",
+     "date": "2014"
+    },
+    {
+     "label": "AT2019qiz, a very nearby event caught early",
+     "date": "2019"
+    }
+   ],
+   "sources": [
+    "doi:10.1093/mnras/staa2824",
+    "doi:10.1093/mnras/stv2486",
+    "doi:10.1146/annurev-astro-111720-030029"
+   ]
+  },
+  "scene-galaxy-zoom": {
+   "title": "Galaxy to black hole",
+   "subtitle": "A flight inward",
+   "summary": "A flight from a whole galaxy down to the black hole at its center.",
+   "confidence": "artistic",
+   "scene": "galaxy-zoom",
+   "figures": [
+    {
+     "key": "disk",
+     "label": "Star disk width",
+     "value": 100000,
+     "unit": "ly",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "cite:nasa-milky-way"
+     ]
+    },
+    {
+     "key": "center",
+     "label": "Sun to center",
+     "value": 8277,
+     "unit": "pc",
+     "confidence": "measured",
+     "plus": 9,
+     "minus": 9,
+     "cite": [
+      "doi:10.1051/0004-6361/202142465"
+     ]
+    },
+    {
+     "key": "sgra",
+     "label": "Central black hole",
+     "value": 4300000,
+     "unit": "Msun",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1051/0004-6361/202142465"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "The flight crosses very different scales in one move."
+     ]
+    },
+    {
+     "heading": "What it is",
+     "items": [
+      "The Milky Way is a barred spiral galaxy of about 100 billion stars."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "Stars near the center have been tracked for three decades.",
+      "Their orbits weigh the black hole at the middle."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "How supermassive black holes first formed is still uncertain.",
+      "Black hole mass tracks a galaxy's central bulge, but not its disk."
+     ]
+    },
+    {
+     "heading": "What is modeled",
+     "items": [
+      "The galaxy in the scene is a model, not a picture of one real galaxy."
+     ]
+    }
+   ],
+   "facts": [
+    "Almost every large galaxy has a supermassive black hole at its center."
+   ],
+   "dates": [
+    {
+     "label": "Nobel Prize for finding the heavy object at the galactic center",
+     "date": "2020"
+    },
+    {
+     "label": "Image of Sgr A* is published",
+     "date": "2022"
+    }
+   ],
+   "sources": [
+    "cite:nasa-milky-way",
+    "cite:nasa-types",
+    "cite:nobel-2020",
+    "doi:10.1051/0004-6361/202142465",
+    "doi:10.1146/annurev-astro-082708-101811",
+    "doi:10.3847/2041-8213/ac6674"
+   ]
+  },
+  "pulsar": {
+   "title": "Crab Pulsar",
+   "subtitle": "Pulsar and wind nebula",
+   "summary": "A city-sized neutron star lights a nebula 11 light-years wide.",
+   "confidence": "measured",
+   "scene": "pulsar",
+   "figures": [
+    {
+     "key": "spin_period",
+     "label": "One turn",
+     "value": 33.86,
+     "unit": "ms",
+     "confidence": "measured",
+     "cite": [
+      "cite:weisskopf-et-al-2000",
+      "cite:hester-2008"
+     ]
+    },
+    {
+     "key": "turns",
+     "label": "Spin rate",
+     "value": 30,
+     "unit": "Hz",
+     "confidence": "measured",
+     "qualifier": "about",
+     "cite": [
+      "cite:nasa-crab"
+     ]
+    },
+    {
+     "key": "field",
+     "label": "Magnetic field",
+     "value": 3800000000000.0,
+     "unit": "G",
+     "confidence": "measured",
+     "cite": [
+      "cite:weisskopf-et-al-2000",
+      "cite:hester-2008"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 2,
+     "unit": "kpc",
+     "confidence": "measured",
+     "qualifier": "about",
+     "cite": [
+      "cite:weisskopf-et-al-2000",
+      "cite:hester-2008"
+     ]
+    },
+    {
+     "key": "nebula",
+     "label": "Nebula long axis",
+     "value": 11,
+     "unit": "ly",
+     "confidence": "measured",
+     "qualifier": "about",
+     "cite": [
+      "cite:wikipedia-crab"
+     ]
+    },
+    {
+     "key": "born",
+     "label": "Supernova seen",
+     "value": 1054,
+     "unit": "year",
+     "confidence": "measured",
+     "cite": [
+      "cite:nasa-crab"
+     ]
+    },
+    {
+     "key": "mass",
+     "label": "Mass",
+     "unit": "Msun",
+     "confidence": "inferred",
+     "lo": 1,
+     "hi": 3,
+     "cite": [
+      "cite:nasa-neutron-stars"
+     ]
+    },
+    {
+     "key": "radius",
+     "label": "Typical radius",
+     "value": 10,
+     "unit": "km",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "cite:nasa-neutron-stars"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "The whole nebula",
+     "ids": ["nebula"],
+     "match": [
+      "the whole nebula"
+     ],
+     "items": [
+      "The blue glow is electrons circling in the magnetic field.",
+      "Gas of the dead star hangs around it in filaments."
+     ]
+    },
+    {
+     "title": "Supernova filaments",
+     "ids": ["filaments"],
+     "match": [
+      "supernova filaments"
+     ],
+     "items": [
+      "Red filaments are gas of the exploded star, shaped by the Rayleigh-Taylor instability."
+     ]
+    },
+    {
+     "title": "Torus and jets",
+     "ids": ["torus"],
+     "match": [
+      "torus and jets"
+     ],
+     "items": [
+      "Where the wind slows it glows as a ring, a torus and two jets."
+     ]
+    },
+    {
+     "title": "Striped wind",
+     "ids": ["wind"],
+     "match": [
+      "striped wind"
+     ],
+     "items": [
+      "The spin throws out a wind of particles and magnetic field, with an oblique current sheet."
+     ]
+    },
+    {
+     "title": "Lighthouse beams",
+     "ids": ["beams"],
+     "match": [
+      "lighthouse beams"
+     ],
+     "items": [
+      "The beams point along the magnetic poles.",
+      "The surface is seen through its own light bending, so more than half of it shows."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What it is",
+     "items": [
+      "What the supernova of 1054 left behind.",
+      "A star of about 1.4 solar masses, only about 20 km across."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "The pulsar seems to flash about 30 times a second as its beams sweep past.",
+      "Hubble sees bright wisps moving out from it at about half the speed of light."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The star is drawn with a radius of 12 km. The typical radius in the figures describes neutron stars in general.",
+      "Thirteen orders of magnitude between the pulsar and its nebula are folded into three.",
+      "One real turn takes 33.86 milliseconds. The time on screen depends on playback speed.",
+      "Distances are compressed."
+     ]
+    }
+   ],
+   "facts": [
+    "Chinese astronomers saw the explosion in 1054.",
+    "A teaspoon of the star outweighs a mountain.",
+    "The blue glow is electrons circling in the field."
+   ],
+   "dates": [
+    {
+     "label": "Supernova recorded",
+     "date": "1054"
+    },
+    {
+     "label": "John Bevis finds the nebula",
+     "date": "1731"
+    },
+    {
+     "label": "Pulsars are discovered",
+     "date": "1967"
+    }
+   ],
+   "sources": [
+    "cite:beloborodov-2002",
+    "cite:bogovalov-1999",
+    "cite:coroniti-1990",
+    "cite:hester-2008",
+    "cite:hester-et-al-1996",
+    "cite:nasa-crab",
+    "cite:nobel-1974",
+    "cite:weisskopf-et-al-2000",
+    "cite:nasa-neutron-stars"
+   ]
+  },
+  "magnetar": {
+   "title": "SGR 1806-20",
+   "subtitle": "Magnetar",
+   "summary": "A twisted magnetic field snaps: the giant flare of December 27, 2004.",
+   "confidence": "measured",
+   "scene": "magnetar",
+   "figures": [
+    {
+     "key": "spin_period",
+     "label": "One turn",
+     "value": 7.56,
+     "unit": "s",
+     "confidence": "measured",
+     "cite": [
+      "cite:hurley-et-al-2005",
+      "cite:palmer-et-al-2005"
+     ]
+    },
+    {
+     "key": "tail",
+     "label": "Flare tail",
+     "value": 380,
+     "unit": "s",
+     "confidence": "measured",
+     "qualifier": "about",
+     "cite": [
+      "cite:hurley-et-al-2005",
+      "cite:palmer-et-al-2005"
+     ]
+    },
+    {
+     "key": "mass",
+     "label": "Mass",
+     "unit": "Msun",
+     "confidence": "inferred",
+     "lo": 1,
+     "hi": 3,
+     "cite": [
+      "cite:nasa-neutron-stars"
+     ]
+    },
+    {
+     "key": "radius",
+     "label": "Typical radius",
+     "value": 10,
+     "unit": "km",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "cite:nasa-neutron-stars"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Field twisting up",
+     "ids": ["twisting"],
+     "match": [
+      "field twisting up"
+     ],
+     "items": [
+      "The crust shifts and the field above it twists."
+     ]
+    },
+    {
+     "title": "Crust under strain",
+     "ids": ["strain", "precursor", "short-flare"],
+     "match": [
+      "crust under strain"
+     ],
+     "items": [
+      "The crust is close to giving way."
+     ]
+    },
+    {
+     "title": "Giant flare",
+     "ids": ["flare"],
+     "match": [
+      "giant flare"
+     ],
+     "items": [
+      "The field breaks and reconnects.",
+      "A burst outshines the galaxy in gamma rays for a fifth of a second."
+     ]
+    },
+    {
+     "title": "Trapped fireball",
+     "ids": ["fireball"],
+     "match": [
+      "tail: trapped fireball"
+     ],
+     "items": [
+      "Hot plasma trapped on the field lines shines, seen once per turn.",
+      "The fireball is electrons and positrons."
+     ]
+    },
+    {
+     "title": "Quiet again",
+     "ids": ["quiet"],
+     "match": [
+      "quiet again"
+     ],
+     "items": [
+      "The fireball has radiated away."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What it is",
+     "items": [
+      "A neutron star with the strongest estimated field of any known magnetar.",
+      "Its first 0.2 seconds carried about 250,000 years of the Sun's light output."
+     ]
+    },
+    {
+     "heading": "On Earth",
+     "items": [
+      "The flare reached Earth on December 27, 2004.",
+      "It disturbed Earth's upper atmosphere."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "Spacecraft recorded a very bright first spike in a flare lasting about 380 seconds.",
+      "Its energy was about 100 times that of the two earlier giant flares."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "Some short gamma-ray bursts may be flares like this from other galaxies."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The star is drawn with a radius of 12 km. The typical radius in the figures describes neutron stars in general.",
+      "The tail is compressed in time. Playback speed also affects the apparent spin.",
+      "The spike's rise is slowed so that it does not flash.",
+      "Field lines and gamma rays are given visible colors."
+     ]
+    }
+   ],
+   "facts": [
+    "Only three giant flares are known nearby.",
+    "In its first 0.2 seconds, the flare gave off as much energy as the Sun does in about 250,000 years."
+   ],
+   "dates": [
+    {
+     "label": "Giant flare",
+     "date": "2004-12-27"
+    },
+    {
+     "label": "The flare is reported in Nature",
+     "date": "2005"
+    }
+   ],
+   "sources": [
+    "cite:hurley-et-al-2005",
+    "cite:palmer-et-al-2005",
+    "cite:thompson-and-duncan-1995",
+    "cite:thompson-lyutikov-and-kulkarni-2002",
+    "doi:10.1038/nature03519",
+    "doi:10.1038/nature03525",
+    "doi:10.1146/annurev-astro-081915-023329",
+    "cite:nasa-neutron-stars"
+   ]
+  },
+  "xray-binary": {
+   "title": "Cygnus X-1",
+   "subtitle": "X-ray binary",
+   "summary": "A blue supergiant's focused wind feeds a black hole of about 21 solar masses.",
+   "confidence": "inferred",
+   "scene": "xray-binary",
+   "figures": [
+    {
+     "key": "mass_bh",
+     "label": "Black hole",
+     "value": 21.2,
+     "unit": "Msun",
+     "confidence": "measured",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1126/science.abb3363"
+     ]
+    },
+    {
+     "key": "mass_star",
+     "label": "Companion star",
+     "value": 40.6,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "cite": [
+      "doi:10.1126/science.abb3363"
+     ]
+    },
+    {
+     "key": "separation",
+     "label": "Separation",
+     "value": 0.244,
+     "unit": "au",
+     "confidence": "inferred",
+     "cite": [
+      "doi:10.1126/science.abb3363"
+     ]
+    },
+    {
+     "key": "radius_star",
+     "label": "Star radius",
+     "value": 22.3,
+     "unit": "Rsun",
+     "confidence": "inferred",
+     "cite": [
+      "doi:10.1126/science.abb3363"
+     ]
+    },
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 5.6,
+     "unit": "d",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1126/science.abb3363"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 2.22,
+     "unit": "kpc",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1126/science.abb3363"
+     ]
+    },
+    {
+     "key": "inclination",
+     "label": "Orbit tilt",
+     "value": 27.5,
+     "unit": "deg",
+     "confidence": "inferred",
+     "cite": [
+      "doi:10.1126/science.abb3363"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Around the orbit",
+     "ids": ["orbit-day"],
+     "match": [
+      "day "
+     ],
+     "items": [
+      "The wind is denser toward the hole, and part of it streams into a disk."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "The shape of the Roche lobe and the path of the stream follow the measured separation and star size."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "Radio telescopes measured how the source shifts against the sky, which gives its distance.",
+      "With that distance, older light and motion data give the masses."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "How a star kept enough mass to leave such a heavy black hole constrains models of stellar winds."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The hole and its disk are drawn about 13,000 times too large against the star.",
+      "The stream is brighter than the wind."
+     ]
+    }
+   ],
+   "facts": [
+    "The 2021 distance made the black hole heavier than earlier measurements had found."
+   ],
+   "dates": [
+    {
+     "label": "An unseen heavy companion is found",
+     "date": "1972"
+    },
+    {
+     "label": "A new distance raises the mass to about 21 Suns",
+     "date": "2021"
+    }
+   ],
+   "sources": [
+    "doi:10.1086/160340",
+    "doi:10.1126/science.abb3363",
+    "ref-doi-10-1038-235037a0",
+    "ref-doi-10-1038-235271b0"
+   ]
+  },
+  "precessing-jets": {
+   "title": "SS 433",
+   "subtitle": "Microquasar",
+   "summary": "Two jets at 26% of light speed swing around and draw a corkscrew.",
+   "confidence": "disputed",
+   "scene": "precessing-jets",
+   "figures": [
+    {
+     "key": "jet_speed",
+     "label": "Jet speed",
+     "value": 0.26,
+     "unit": "c",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1146/annurev.aa.22.090184.002451",
+      "doi:10.1086/323380"
+     ]
+    },
+    {
+     "key": "precession",
+     "label": "One precession",
+     "value": 162.4,
+     "unit": "d",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1146/annurev.aa.22.090184.002451",
+      "doi:10.1086/323380"
+     ]
+    },
+    {
+     "key": "nodding",
+     "label": "Nodding period",
+     "value": 6.3,
+     "unit": "d",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1086/323380"
+     ]
+    },
+    {
+     "key": "cone",
+     "label": "Cone half angle",
+     "value": 20,
+     "unit": "deg",
+     "confidence": "inferred",
+     "cite": [
+      "doi:10.1146/annurev.aa.22.090184.002451",
+      "doi:10.1086/323380"
+     ]
+    },
+    {
+     "key": "axis",
+     "label": "Axis from line of sight",
+     "value": 78,
+     "unit": "deg",
+     "confidence": "inferred",
+     "cite": [
+      "doi:10.1146/annurev.aa.22.090184.002451",
+      "doi:10.1086/323380"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 5.5,
+     "unit": "kpc",
+     "confidence": "measured",
+     "cite": [
+      "ref-astro-ph-0410456"
+     ]
+    },
+    {
+     "key": "mass_bh",
+     "label": "Compact object",
+     "value": 8,
+     "unit": "Msun",
+     "confidence": "disputed",
+     "qualifier": "at least",
+     "cite": [
+      "ref-2506.01106"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Precession",
+     "ids": ["jet-day"],
+     "match": [
+      "day "
+     ],
+     "items": [
+      "Every blob flies straight; the pattern only looks curved.",
+      "Light travel time stretches the near jet, and that is included."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "A compact object fed by a companion star throws out two jets whose direction slowly swings."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "Lines in the spectrum shift toward red and blue as the jets swing.",
+      "Twenty years of these shifts, from 1979 to 1999, fix the swinging pattern.",
+      "The distance measurement uses the geometry of that swing and the difference in light travel time from the two jets."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The disk, the star and the W50 nebula are brought to one scale with the corkscrew.",
+      "The star is drawn circling too slowly."
+     ]
+    }
+   ],
+   "facts": [
+    "The jets move at about a quarter of the speed of light."
+   ],
+   "dates": [
+    {
+     "label": "Start of the long timing record of the moving lines",
+     "date": "1979"
+    },
+    {
+     "label": "Twenty years of timing are published",
+     "date": "2001"
+    }
+   ],
+   "sources": [
+    "doi:10.1086/183571",
+    "doi:10.1086/323380",
+    "doi:10.1146/annurev.aa.22.090184.002451"
+   ]
+  },
+  "colliding-winds": {
+   "title": "WR 104",
+   "subtitle": "Colliding-wind binary, no black hole",
+   "summary": "Two massive stars whose winds crash together and throw dust into a turning pinwheel.",
+   "confidence": "disputed",
+   "scene": "colliding-winds",
+   "figures": [
+    {
+     "key": "period",
+     "label": "One turn of the spiral",
+     "value": 241.5,
+     "unit": "d",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1086/527286"
+     ]
+    },
+    {
+     "key": "dust_speed",
+     "label": "Dust speed",
+     "value": 1220,
+     "unit": "km/s",
+     "confidence": "measured",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1086/527286"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 2.58,
+     "unit": "kpc",
+     "confidence": "disputed",
+     "cite": [
+      "doi:10.1051/0004-6361/201832817"
+     ]
+    },
+    {
+     "key": "view_tilt",
+     "label": "View from pole",
+     "value": 16,
+     "unit": "deg",
+     "confidence": "inferred",
+     "qualifier": "at most",
+     "cite": [
+      "doi:10.1086/527286"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Around the orbit",
+     "ids": ["wind-day"],
+     "match": [
+      "/241"
+     ],
+     "items": [
+      "The dust flies straight outward once it leaves the shock front. Because the stars keep circling, each new puff leaves in a new direction, and together they draw a pinwheel."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "The two bright balls are the stars. The one with wisps around it has the stronger wind.",
+      "The violet and white streaks are the shock front, curved around the star with the weaker wind.",
+      "The specks are dust carried outward in a spiral: pale where it has just formed, orange and brown farther out.",
+      "The colors are stand-ins: your eyes cannot see the infrared light of the dust or the X-rays of the hot gas."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "Sharp infrared images show a dust spiral that turns with the orbit.",
+      "The turning spiral shows that a pair of stars makes the dust."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "The opening angle of the spiral and where its dust forms are still being worked out."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The two stars are drawn too large and too far apart.",
+      "The winds themselves are not drawn, only the shock front and the dust."
+     ]
+    },
+    {
+     "heading": "What this is",
+     "items": [
+      "Two massive stars circle each other. There is no black hole here.",
+      "Each star blows a wind: a fast stream of gas pouring off its surface. In pairs like this the winds can reach about 3,000 km/s.",
+      "Where the two winds crash, a curved wall of squeezed gas forms: the shock front. Gas there can be heated to about 100 million K, and it glows in X-rays.",
+      "In the similar pair WR 140, radio telescopes have imaged the shock front as a bow-shaped arc that turns as the stars orbit.",
+      "WR 104 makes dust. As the stars circle, the dust streams away in a spiral, like water from a spinning lawn sprinkler. The spiral turns once every 241 days."
+     ]
+    }
+   ],
+   "facts": [
+    "Images have traced up to five turns of the spiral.",
+    "We see the system from nearly straight above its pole."
+   ],
+   "dates": [
+    {
+     "label": "The dust pinwheel is first imaged",
+     "date": "1999"
+    },
+    {
+     "label": "Five turns of the spiral are detected",
+     "date": "2018"
+    }
+   ],
+   "sources": [
+    "doi:10.1038/19033",
+    "doi:10.1051/0004-6361/201832817",
+    "doi:10.1086/527286",
+    "cite:russell-et-al-2014",
+    "doi:10.1038/18033",
+    "doi:10.1086/428494"
+   ]
+  },
+  "colliding-winds-wr-140": {
+   "title": "WR 140",
+   "subtitle": "Colliding-wind binary, no black hole",
+   "summary": "Two massive stars whose winds crash together and puff out a new shell of dust every 7.9 years.",
+   "confidence": "measured",
+   "scene": "colliding-winds",
+   "figures": [
+    {
+     "key": "period",
+     "label": "One orbit",
+     "value": 7.93,
+     "unit": "yr",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1038/s41550-022-01812-x",
+      "doi:10.1093/mnras/stab1181"
+     ]
+    },
+    {
+     "key": "ecc",
+     "label": "Orbit eccentricity",
+     "value": 0.9,
+     "unit": "",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1093/mnras/stab1181"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 1.518,
+     "unit": "kpc",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1093/mnras/stab1181"
+     ]
+    },
+    {
+     "key": "shells",
+     "label": "Nested dust shells",
+     "value": 17,
+     "unit": "",
+     "confidence": "measured",
+     "qualifier": "at least",
+     "cite": [
+      "doi:10.1038/s41550-022-01812-x"
+     ]
+    },
+    {
+     "key": "m_wr",
+     "label": "Wolf-Rayet star",
+     "value": 10.31,
+     "unit": "Msun",
+     "confidence": "measured",
+     "plus": 0.45,
+     "minus": 0.45,
+     "cite": [
+      "doi:10.1093/mnras/stab1181"
+     ]
+    },
+    {
+     "key": "m_o",
+     "label": "O star",
+     "value": 29.27,
+     "unit": "Msun",
+     "confidence": "measured",
+     "plus": 1.14,
+     "minus": 1.14,
+     "cite": [
+      "doi:10.1093/mnras/stab1181"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Around the orbit",
+     "ids": ["wind-year"],
+     "match": [
+      "/7.9"
+     ],
+     "items": [
+      "The dust leaves the shock front mainly around closest approach and flies straight outward, so each orbit leaves one more arc."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "The two bright balls are the stars. The one with wisps around it has the stronger wind.",
+      "The violet and white streaks are the shock front, curved around the star with the weaker wind.",
+      "The specks are dust carried outward in nested arcs: pale where it has just formed, orange and brown farther out.",
+      "The colors are stand-ins: your eyes cannot see the infrared light of the dust or the X-rays of the hot gas."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "Star speeds and sharp measurements of their positions give the orbit and both masses.",
+      "The JWST telescope imaged the nested shells in infrared light."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "What the dust is made of and how well it survives are being studied."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The two stars are drawn too large and too far apart.",
+      "The winds themselves are not drawn, only the shock front and the dust."
+     ]
+    },
+    {
+     "heading": "What this is",
+     "items": [
+      "Two massive stars circle each other. There is no black hole here.",
+      "Each star blows a wind: a fast stream of gas pouring off its surface. In pairs like this the winds can reach about 3,000 km/s.",
+      "Where the two winds crash, a curved wall of squeezed gas forms: the shock front. Gas there can be heated to about 100 million K, and it glows in X-rays.",
+      "Radio telescopes have imaged the shock front of WR 140 as a bow-shaped arc that turns as the stars orbit.",
+      "The orbit of WR 140 is long and narrow. Every 7.93 years, around the time the stars are closest, a new shell of dust forms.",
+      "The James Webb Space Telescope has seen at least 17 of these shells, one inside another."
+     ]
+    }
+   ],
+   "facts": [
+    "The shells were made over at least 130 years."
+   ],
+   "dates": [
+    {
+     "label": "New orbit and star masses are published",
+     "date": "2021"
+    },
+    {
+     "label": "JWST shows the nested shells",
+     "date": "2022"
+    }
+   ],
+   "sources": [
+    "cite:russell-et-al-2014",
+    "doi:10.1038/s41550-022-01812-x",
+    "doi:10.1086/428494",
+    "doi:10.1093/mnras/stab1181"
+   ]
+  },
+  "supernova-remnant": {
+   "title": "Cassiopeia A",
+   "subtitle": "Supernova remnant",
+   "summary": "The gas of a star that blew up about 350 years ago, as seen from Earth.",
+   "confidence": "measured",
+   "scene": "supernova-remnant",
+   "figures": [
+    {
+     "key": "age",
+     "label": "Age",
+     "value": 340,
+     "unit": "yr",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1086/175308"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 3.4,
+     "unit": "kpc",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1086/175308"
+     ]
+    },
+    {
+     "key": "outer_shock",
+     "label": "Outer shock radius",
+     "value": 2.5,
+     "unit": "pc",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1086/320250"
+     ]
+    },
+    {
+     "key": "reverse_shock",
+     "label": "Reverse shock radius",
+     "value": 1.7,
+     "unit": "pc",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1086/320250"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Flying through the shell",
+     "ids": ["remnant-year"],
+     "match": [
+      "year"
+     ],
+     "items": [
+      "The clock tracks the age of the expanding shell in years.",
+      "The bright ejecta sit in broken rings, the edges of large bubbles."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "Colors and features",
+     "items": [
+      "Green is oxygen, red is sulfur, gold is silicon, violet is iron.",
+      "The blue rim is the outer shock.",
+      "Two opposite fans of faster knots are the \"jets\"."
+     ]
+    },
+    {
+     "heading": "What is measured",
+     "items": [
+      "The ejecta fly apart freely and light up for some decades when the reverse shock meets them.",
+      "They are sorted by element, with iron outside silicon in places."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "X-ray telescopes map where each element is, from the energies it gives off."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "The year of the explosion is not confirmed; many experts think it was about 1680.",
+      "How the collapse turns into an explosion is still being studied."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "X-ray light is shown as visible color.",
+      "The gas is far brighter than to the eye.",
+      "The camera outruns light.",
+      "The neutron star in the middle is not drawn."
+     ]
+    }
+   ],
+   "facts": [
+    "The star began with about 16 times the Sun's mass.",
+    "The blast threw out about three Suns' worth of oxygen."
+   ],
+   "dates": [
+    {
+     "label": "Likely time of the explosion as seen from Earth, not confirmed",
+     "date": "1680"
+    },
+    {
+     "label": "Chandra begins observing the remnant",
+     "date": "1999"
+    }
+   ],
+   "sources": [
+    "cite:chandra-casa-2017",
+    "doi:10.1086/175308",
+    "doi:10.1086/312438",
+    "doi:10.1086/320250",
+    "doi:10.1126/science.1261949"
+   ]
+  },
+  "type-ia": {
+   "title": "Type Ia supernova",
+   "subtitle": "Thermonuclear supernova",
+   "summary": "A white dwarf takes gas from a companion until it detonates.",
+   "confidence": "inferred",
+   "scene": "type-ia",
+   "figures": [
+    {
+     "key": "wd_mass",
+     "label": "White dwarf",
+     "value": 1.4,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1086/152565"
+     ]
+    },
+    {
+     "key": "ejecta_speed",
+     "label": "Fastest ejecta",
+     "value": 20000,
+     "unit": "km/s",
+     "confidence": "inferred",
+     "qualifier": "up to",
+     "cite": [
+      "doi:10.1086/313392"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Accretion",
+     "ids": ["accretion"],
+     "match": [
+      "gas falls"
+     ],
+     "items": [
+      "Gas from the companion falls onto the white dwarf."
+     ]
+    },
+    {
+     "title": "Ignition",
+     "ids": ["ignition"],
+     "match": [
+      "carbon starts"
+     ],
+     "items": [
+      "Burning starts off center and turns into a detonation."
+     ]
+    },
+    {
+     "title": "After the detonation",
+     "ids": ["detonation"],
+     "match": [
+      "after detonation"
+     ],
+     "items": [
+      "The ejecta expand freely, layered iron, silicon and oxygen.",
+      "The companion strips a cone out of them, loses part of its envelope and survives."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "Why it matters",
+     "items": [
+      "Explosions like this made much of the iron around us."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "Whether most real events have such a companion or two white dwarfs is not settled.",
+      "No surviving companion has been confirmed."
+     ]
+    },
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "A white dwarf is the dense core left by a star like the Sun."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "The nearby supernova SN 2011fe gave especially useful clues about what exploded.",
+      "Distant explosions of this type showed that the universe's expansion is speeding up."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The white dwarf is drawn about 12 times too large.",
+      "Time runs slowly at first and then ever faster.",
+      "Colors stand for layers."
+     ]
+    }
+   ],
+   "facts": [
+    "A white dwarf cannot stay stable above about 1.4 times the Sun's mass."
+   ],
+   "dates": [
+    {
+     "label": "These supernovae show the expansion is speeding up",
+     "date": "1998"
+    },
+    {
+     "label": "Nobel Prize for that discovery",
+     "date": "2011"
+    }
+   ],
+   "sources": [
+    "cite:khokhlov-1991",
+    "cite:nasa-white-dwarfs",
+    "cite:nobel-2011",
+    "doi:10.1086/152565",
+    "doi:10.1086/300499",
+    "doi:10.1086/307221",
+    "doi:10.1086/313392",
+    "doi:10.1088/0004-637X/708/2/1025",
+    "doi:10.1093/mnras/sts402",
+    "doi:10.1146/annurev-astro-082812-141031"
+   ]
+  },
+  "wormhole": {
+   "title": "Wormhole (hypothetical)",
+   "subtitle": "Theoretical, not observed",
+   "summary": "A shortcut that general relativity allows on paper; none has ever been observed.",
+   "confidence": "inferred",
+   "scene": "wormhole",
+   "figures": [
+    {
+     "key": "throat",
+     "label": "Throat radius of the model",
+     "value": 1,
+     "unit": "km",
+     "confidence": "artistic",
+     "cite": [
+      "doi:10.1063/1.1666161",
+      "doi:10.1119/1.15620"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Approach",
+     "ids": ["throat-ahead"],
+     "match": [
+      "throat ahead"
+     ],
+     "items": [
+      "The sphere is the throat: it shows the sky at the other end, bent by curved space."
+     ]
+    },
+    {
+     "title": "In the throat",
+     "ids": ["throat"],
+     "match": [
+      "in the throat"
+     ],
+     "items": [
+      "You are passing through the throat."
+     ]
+    },
+    {
+     "title": "Far side",
+     "ids": ["far-out", "far-back"],
+     "match": [
+      "far side"
+     ],
+     "items": [
+      "You look back from the other end."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What it would need",
+     "items": [
+      "It would need matter with negative energy to stay open."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "It is known only as a solution of Einstein's equations.",
+      "A wormhole that could be crossed needs a throat with no horizon."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "No known material can hold such a throat open."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The two skies are invented.",
+      "The slow camera's own aberration is left out."
+     ]
+    }
+   ],
+   "facts": [
+    "Kip Thorne and Michael Morris used wormholes to teach general relativity."
+   ],
+   "dates": [
+    {
+     "label": "Ellis describes a drainhole model",
+     "date": "1973"
+    },
+    {
+     "label": "Morris and Thorne study wormholes that could be crossed",
+     "date": "1988"
+    }
+   ],
+   "sources": [
+    "doi:10.1063/1.1666161",
+    "doi:10.1119/1.15620"
+   ]
+  },
+  "birth-collapse": {
+   "title": "Black Hole Birth: Collapse",
+   "subtitle": "A massive star's iron core collapses",
+   "summary": "The core falls straight to a black hole, jets drill out and a supernova follows.",
+   "confidence": "inferred",
+   "scene": "birth-collapse",
+   "figures": [
+    {
+     "key": "breakout",
+     "label": "Jet breakout (model)",
+     "unit": "s",
+     "confidence": "inferred",
+     "lo": 5,
+     "hi": 10,
+     "cite": [
+      "doi:10.1086/307790"
+     ]
+    },
+    {
+     "key": "model_star",
+     "label": "Model helium star",
+     "value": 14,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "cite": [
+      "doi:10.1086/307790"
+     ]
+    },
+    {
+     "key": "vanished",
+     "label": "N6946-BH1 star",
+     "value": 25,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1093/mnras/stx816"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "The star",
+     "ids": ["star"],
+     "match": [
+      "star"
+     ],
+     "items": [
+      "A massive star near the end of its life."
+     ]
+    },
+    {
+     "title": "Core collapse",
+     "ids": ["collapsing"],
+     "match": [
+      "core collapse"
+     ],
+     "items": [
+      "The iron core gives way."
+     ]
+    },
+    {
+     "title": "Shock",
+     "ids": ["shock"],
+     "match": [
+      "shock"
+     ],
+     "items": [
+      "A shock moves out toward the surface."
+     ]
+    },
+    {
+     "title": "Breakout",
+     "ids": ["breakout"],
+     "match": [
+      "breakout"
+     ],
+     "items": [
+      "Twin jets drill out along the rotation axis: a long gamma-ray burst."
+     ]
+    },
+    {
+     "title": "Ejecta",
+     "ids": ["ejecta"],
+     "match": [
+      "ejecta"
+     ],
+     "items": [
+      "A broad-lined supernova follows. The ejecta are clumpy and filamentary."
+     ]
+    },
+    {
+     "title": "Horizon revealed",
+     "ids": ["horizon"],
+     "match": [
+      "horizon revealed"
+     ],
+     "items": [
+      "The new black hole comes into view."
+     ]
+    },
+    {
+     "title": "Fallback disk",
+     "ids": ["disk"],
+     "match": [
+      "fallback disk"
+     ],
+     "items": [
+      "Part of the star falls back into a disk around the new hole."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "The story shown",
+     "items": [
+      "This is the collapsar model.",
+      "It was seen as SN 1998bw with GRB 980425."
+     ]
+    },
+    {
+     "heading": "What is seen and what is worked out",
+     "items": [
+      "No one has watched this close up; the view is worked out from physics.",
+      "Astronomers detect the burst and the supernova from far away.",
+      "A black hole is the leading explanation for a long burst, but a magnetar may power some."
+     ]
+    },
+    {
+     "heading": "Another route",
+     "items": [
+      "A star may also simply fade and vanish, as the failed supernova N6946-BH1 did.",
+      "That route has nothing to watch, so it is not the one drawn."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "The supernova SN 1998bw appeared where and about when GRB 980425 was seen.",
+      "Most long gamma-ray bursts come with a large stellar explosion."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "Why only some collapsing stars make bursts is not settled; fast spin may be what matters."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "Lengths are compressed: a real progenitor is about 100,000 gravitational radii across, drawn here as 6.",
+      "Hours to days of evolution run in a minute and a half.",
+      "The jets are drawn as blue-white light."
+     ]
+    }
+   ],
+   "facts": [
+    "In computer models the jets take 5 to 10 seconds to punch through the star."
+   ],
+   "dates": [
+    {
+     "label": "SN 1998bw is linked with a gamma-ray burst",
+     "date": "1998"
+    },
+    {
+     "label": "N6946-BH1 has a weak outburst, then fades",
+     "date": "2009"
+    }
+   ],
+   "sources": [
+    "cite:adams-et-al-2017",
+    "cite:galama-et-al-1998",
+    "cite:woosley-1993",
+    "doi:10.1038/27150",
+    "doi:10.1086/172359",
+    "doi:10.1086/307790",
+    "doi:10.1093/mnras/stx816",
+    "doi:10.1111/j.1365-2966.2011.18280.x",
+    "doi:10.1146/annurev.astro.43.072103.150558"
+   ]
+  },
+  "birth-neutron": {
+   "title": "Black Hole Birth: Neutron Star Merger",
+   "subtitle": "Two neutron stars merge",
+   "summary": "Two neutron stars spiral together and merge; here the result collapses to a black hole.",
+   "confidence": "inferred",
+   "scene": "birth-neutron",
+   "figures": [
+    {
+     "key": "delay",
+     "label": "Gamma rays after the merger",
+     "value": 1.74,
+     "unit": "s",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.3847/2041-8213/aa920c"
+     ]
+    },
+    {
+     "key": "total",
+     "label": "Both stars together",
+     "value": 2.74,
+     "unit": "Msun",
+     "confidence": "measured",
+     "plus": 0.04,
+     "minus": 0.01,
+     "cite": [
+      "doi:10.1103/PhysRevLett.119.161101"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 40,
+     "unit": "Mpc",
+     "confidence": "measured",
+     "plus": 8,
+     "minus": 14,
+     "cite": [
+      "doi:10.1103/PhysRevLett.119.161101"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Inspiral",
+     "ids": ["inspiral"],
+     "match": [
+      "inspiral"
+     ],
+     "items": [
+      "The two stars spiral together."
+     ]
+    },
+    {
+     "title": "Tidal tails",
+     "ids": ["tails"],
+     "match": [
+      "tidal tails"
+     ],
+     "items": [
+      "They shed tails of gas."
+     ]
+    },
+    {
+     "title": "Hypermassive remnant",
+     "ids": ["hypermassive"],
+     "match": [
+      "hypermassive remnant"
+     ],
+     "items": [
+      "They merge into one heavy neutron star held up by its spin."
+     ]
+    },
+    {
+     "title": "Collapse",
+     "ids": ["collapse"],
+     "match": [
+      "collapse"
+     ],
+     "items": [
+      "The remnant collapses to a black hole."
+     ]
+    },
+    {
+     "title": "Jets",
+     "ids": ["jets"],
+     "match": [
+      "jets"
+     ],
+     "items": [
+      "A short pair of jets follows: GRB 170817A."
+     ]
+    },
+    {
+     "title": "Kilonova",
+     "ids": ["kilonova"],
+     "match": [
+      "kilonova"
+     ],
+     "items": [
+      "The ejecta glow: blue toward the poles, red in the orbital plane."
+     ]
+    },
+    {
+     "title": "Fallback disk",
+     "ids": ["disk"],
+     "match": [
+      "fallback disk"
+     ],
+     "items": [
+      "Gas that stayed bound forms a disk around the hole."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "The event behind it",
+     "items": [
+      "This is modeled on GW170817."
+     ]
+    },
+    {
+     "heading": "What is seen and what is worked out",
+     "items": [
+      "Astronomers recorded the gravitational waves, the gamma rays and the glow from far away.",
+      "The close view is worked out from physics; no one has observed it.",
+      "A black hole is likely for GW170817, but what was left has not been confirmed."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "Gravitational waves recorded the two stars spiraling in.",
+      "Gamma rays arrived 1.74 seconds after the merger.",
+      "Telescopes then found the glowing debris in the galaxy NGC 4993."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The neutron stars are close to true scale.",
+      "The spin period, magnetic loops and surface colors are exaggerated to be visible.",
+      "Hours to days of evolution run in a minute and a half.",
+      "The ejecta slow down so they stay in frame."
+     ]
+    }
+   ],
+   "facts": [
+    "The debris looked blue at first and turned redder over about ten days."
+   ],
+   "dates": [
+    {
+     "label": "GW170817 and its gamma-ray burst are observed",
+     "date": "2017-08-17"
+    }
+   ],
+   "sources": [
+    "cite:kasen-et-al-2017",
+    "cite:metzger-2019",
+    "doi:10.1103/PhysRevLett.119.161101",
+    "doi:10.3847/2041-8213/aa91c9",
+    "doi:10.3847/2041-8213/aa920c",
+    "doi:10.3847/2041-8213/aa9a35",
+    "doi:10.3847/2041-8213/aa9c84"
+   ]
+  },
+  "core-collapse": {
+   "title": "Core collapse supernova",
+   "subtitle": "Supernova, Type II, Ib or Ic",
+   "summary": "The iron core of a massive star falls in, bounces, and neutrinos drive the star apart.",
+   "confidence": "inferred",
+   "scene": "core-collapse",
+   "figures": [
+    {
+     "key": "min_mass",
+     "label": "Stars that end this way",
+     "value": 8,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "qualifier": "above about",
+     "cite": [
+      "doi:10.1038/nphys172"
+     ]
+    },
+    {
+     "key": "core_mass",
+     "label": "Iron core",
+     "value": 1.5,
+     "unit": "Msun",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1038/nphys172"
+     ]
+    },
+    {
+     "key": "silicon",
+     "label": "Silicon burning (15 solar mass star)",
+     "value": 18,
+     "unit": "d",
+     "confidence": "inferred",
+     "cite": [
+      "doi:10.1038/nphys172"
+     ]
+    },
+    {
+     "key": "shock_stall",
+     "label": "Shock stalls at",
+     "value": 150,
+     "unit": "km",
+     "confidence": "inferred",
+     "lo": 100,
+     "hi": 150,
+     "cite": [
+      "doi:10.1146/annurev-nucl-102711-094901"
+     ]
+    },
+    {
+     "key": "shock_day",
+     "label": "Shock to the surface of a red supergiant",
+     "value": 1,
+     "unit": "d",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1088/0004-637X/778/1/81"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "The star",
+     "ids": ["progenitor"],
+     "match": [
+      "star with hydrogen",
+      "no hydrogen left",
+      "no H, no helium"
+     ],
+     "items": [
+      "Shells of heavier and heavier elements surround an iron core the size of the Earth.",
+      "Type II still has its hydrogen, Ib lost it, Ic lost its helium too."
+     ]
+    },
+    {
+     "title": "Silicon burns",
+     "ids": ["silicon"],
+     "match": [
+      "silicon burns"
+     ],
+     "items": [
+      "The last fuel burns in the final weeks."
+     ]
+    },
+    {
+     "title": "Core falls in",
+     "ids": ["falling"],
+     "match": [
+      "core falls in"
+     ],
+     "items": [
+      "The core falls in within a second, at up to a quarter of the speed of light."
+     ]
+    },
+    {
+     "title": "Bounce",
+     "ids": ["bounce"],
+     "match": [
+      "core bounces"
+     ],
+     "items": [
+      "The core bounces at nuclear density."
+     ]
+    },
+    {
+     "title": "Neutrino heating",
+     "ids": ["heating"],
+     "match": [
+      "neutrinos heat"
+     ],
+     "items": [
+      "The shock stalls, and neutrinos push it on."
+     ]
+    },
+    {
+     "title": "Shock climbs",
+     "ids": ["rising"],
+     "match": [
+      "shock climbs"
+     ],
+     "items": [
+      "The shock climbs to the surface until the star flies apart."
+     ]
+    },
+    {
+     "title": "The explosion",
+     "ids": ["explosion"],
+     "match": [
+      "Type II,",
+      "Type Ib,",
+      "Type Ic,"
+     ],
+     "items": [
+      "The gas of the star flies apart."
+     ]
+    },
+    {
+     "title": "What is left",
+     "ids": ["relic-hole", "relic-star"],
+     "match": [
+      "left:"
+     ],
+     "items": [
+      "A neutron star or a black hole is left."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What is observed",
+     "items": [
+      "Red supergiants are seen to explode as Type II.",
+      "Broad-lined Ic come with long gamma-ray bursts.",
+      "Neutrinos and JWST lines point to a neutron star in SN 1987A."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "Which star leaves a black hole and which a neutron star is not settled."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "About two hours before SN 1987A was seen in light, three observatories caught its neutrinos.",
+      "Stars found in older images show which kinds of stars explode."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The shells are drawn far too thick: the iron core would be a speck.",
+      "One color stands for each element.",
+      "Neutrinos are drawn as sparks.",
+      "Time runs ever faster."
+     ]
+    }
+   ],
+   "facts": [
+    "SN 1987A was 160,000 light-years away, in the Large Magellanic Cloud."
+   ],
+   "dates": [
+    {
+     "label": "SN 1987A and its neutrinos are observed",
+     "date": "1987"
+    },
+    {
+     "label": "Webb finds evidence for a neutron star in SN 1987A",
+     "date": "2024"
+    }
+   ],
+   "sources": [
+    "cite:nasa-sn1987a",
+    "doi:10.1038/nphys172",
+    "doi:10.1088/0004-637X/778/1/81",
+    "doi:10.1126/science.adj5796",
+    "doi:10.1146/annurev-astro-082708-101737",
+    "doi:10.1146/annurev-nucl-102711-094901",
+    "doi:10.1155/2017/8929054"
+   ]
+  },
+  "grb": {
+   "title": "Gamma-ray burst",
+   "subtitle": "The brightest explosions known",
+   "summary": "Seen from far off: two narrow jets, from a collapsing star or from two merging neutron stars.",
+   "confidence": "inferred",
+   "scene": "grb",
+   "figures": [
+    {
+     "key": "long_jet",
+     "label": "Long burst jet angle",
+     "value": 7,
+     "unit": "deg",
+     "confidence": "inferred",
+     "lo": 4,
+     "hi": 10,
+     "qualifier": "mostly",
+     "cite": [
+      "doi:10.3847/0004-637X/818/1/18"
+     ]
+    },
+    {
+     "key": "short_jet",
+     "label": "Short burst jet angle",
+     "value": 6.1,
+     "unit": "deg",
+     "confidence": "inferred",
+     "plus": 9.3,
+     "minus": 3.2,
+     "cite": [
+      "cite:rouco-escorial-et-al-2023"
+     ]
+    },
+    {
+     "key": "long_beam",
+     "label": "Long bursts that miss us for each that points at us",
+     "value": 75,
+     "unit": "",
+     "confidence": "inferred",
+     "lo": 75,
+     "hi": 500,
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1086/423125",
+      "doi:10.1086/338119"
+     ]
+    },
+    {
+     "key": "short_beam",
+     "label": "Short bursts that miss us for each that points at us",
+     "value": 25,
+     "unit": "",
+     "confidence": "inferred",
+     "lo": 25,
+     "hi": 180,
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1088/0004-637X/815/2/102"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Stars spiral in",
+     "ids": ["spiral"],
+     "match": [
+      "neutron stars spiral in",
+      "short burst: two stars"
+     ],
+     "items": [
+      "Two neutron stars close on each other."
+     ],
+     "burst": "short"
+    },
+    {
+     "title": "Merger",
+     "ids": ["merge"],
+     "match": [
+      "they merge"
+     ],
+     "items": [
+      "They merge and collapse."
+     ],
+     "burst": "short"
+    },
+    {
+     "title": "A stripped star",
+     "ids": ["stripped"],
+     "match": [
+      "a stripped star",
+      "long burst: core falls"
+     ],
+     "items": [
+      "A star that lost its outer layers."
+     ],
+     "burst": "long"
+    },
+    {
+     "title": "Black hole forms",
+     "ids": ["formed"],
+     "match": [
+      "core becomes",
+      "long burst: a black hole"
+     ],
+     "items": [
+      "In this model the core becomes a black hole and a disk feeds two jets."
+     ],
+     "burst": "long"
+    },
+    {
+     "title": "Jets drill out",
+     "ids": ["drilling"],
+     "match": [
+      "jets drill out"
+     ],
+     "items": [
+      "The jets need about 10 seconds to drill out of the star."
+     ],
+     "burst": "long"
+    },
+    {
+     "title": "Gamma rays",
+     "ids": ["gamma-hit", "gamma-miss", "gamma-faint"],
+     "match": [
+      "gamma rays hit us",
+      "gamma rays miss us",
+      "faint gamma rays"
+     ],
+     "items": [
+      "Two narrow jets carry the gamma rays, so nearly all bursts miss us."
+     ]
+    },
+    {
+     "title": "Kilonova",
+     "ids": ["kilonova"],
+     "match": [
+      "kilonova"
+     ],
+     "items": [
+      "Debris of the merger glows, turning from blue to red in days."
+     ],
+     "burst": "short"
+    },
+    {
+     "title": "Afterglow",
+     "ids": ["late", "xray", "visible", "radio", "supernova"],
+     "match": [
+      "late afterglow",
+      "X-ray glow",
+      "visible glow",
+      "radio glow",
+      "supernova"
+     ],
+     "items": [
+      "The glow fades from X-rays through visible light to radio: blue, gold and red here."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "Two kinds",
+     "items": [
+      "Long bursts are thought to come from stripped stars whose core collapses.",
+      "Short bursts come from two neutron stars that merge.",
+      "The brightest burst recorded, GRB 221009A in 2022, was a long burst."
+     ]
+    },
+    {
+     "heading": "Is it the birth of a black hole?",
+     "items": [
+      "Often it may be, but not always.",
+      "In a long burst the engine is thought to be a new black hole, or possibly a magnetar, a fast-spinning, strongly magnetic neutron star.",
+      "Short bursts come from neutron stars that merge, and so do some long ones.",
+      "Most black hole births probably show no burst at all.",
+      "We see a burst only when a jet points our way."
+     ]
+    },
+    {
+     "heading": "How the view is calculated",
+     "items": [
+      "A random burst has an even direction over the sphere.",
+      "The jet is sharp-edged with a Lorentz factor of 100; real jets have soft edges."
+     ]
+    },
+    {
+     "heading": "What it is",
+     "items": [
+      "A short, intense flash of gamma rays, the most energetic kind of light.",
+      "Long bursts last more than about 2 seconds; short ones last less."
+     ]
+    },
+    {
+     "heading": "Open questions",
+     "items": [
+      "Not every exploding massive star makes a burst, and why is still studied."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "Blue, gold and red stand for X-rays, visible light and radio.",
+      "Jets are drawn visible from the side.",
+      "The bright flash is drawn even from the side, where a real one would be far fainter.",
+      "The bright flash is drawn even from the side, where a real one would be far fainter.",
+      "In a long burst, the star, supernova and jets are drawn together at different scales."
+     ]
+    }
+   ],
+   "facts": [
+    "A burst can give off more energy in seconds than the Sun will in its whole life."
+   ],
+   "dates": [
+    {
+     "label": "Bursts from space are first reported",
+     "date": "1973"
+    },
+    {
+     "label": "A burst is linked with supernova SN 1998bw",
+     "date": "1998"
+    },
+    {
+     "label": "A short burst is tied to two merging neutron stars",
+     "date": "2017"
+    }
+   ],
+   "sources": [
+    "cite:nasa-grb-basics",
+    "cite:nasa-hubble-grb",
+    "cite:rouco-escorial-et-al-2023",
+    "doi:10.1038/27150",
+    "doi:10.1038/340126a0",
+    "doi:10.1038/357472a0",
+    "doi:10.1038/s41586-022-05390-w",
+    "doi:10.1038/s41586-023-06759-1",
+    "doi:10.1086/172359",
+    "doi:10.1086/181225",
+    "doi:10.1086/307790",
+    "doi:10.1086/311269",
+    "doi:10.1086/338119",
+    "doi:10.1086/340991",
+    "doi:10.1086/423125",
+    "doi:10.1088/0004-637X/749/2/110",
+    "doi:10.1088/0004-637X/815/2/102",
+    "doi:10.1093/mnras/stx816",
+    "doi:10.1111/j.1365-2966.2011.18280.x",
+    "doi:10.1146/annurev.astro.43.072103.150558",
+    "doi:10.3847/0004-637X/818/1/18",
+    "doi:10.3847/2041-8213/aa920c",
+    "doi:10.3847/2041-8213/acc39c"
+   ],
+   "summaries": {
+    "short": "In this short burst, two neutron stars merge and launch narrow jets.",
+    "long": "In this long burst, a stripped star collapses and jets break through its outer layers."
+   }
+  },
+  "grb-221009a": {
+   "title": "GRB 221009A",
+   "subtitle": "Long gamma-ray burst",
+   "summary": "The brightest burst on record, October 9, 2022. We were inside its narrow jet.",
+   "confidence": "measured",
+   "scene": "grb",
+   "figures": [
+    {
+     "key": "redshift",
+     "label": "Redshift",
+     "value": 0.151,
+     "unit": "z",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.1051/0004-6361/202346146"
+     ]
+    },
+    {
+     "key": "lookback",
+     "label": "Light travel time",
+     "value": 1900000000.0,
+     "unit": "yr",
+     "confidence": "inferred",
+     "cite": [
+      "doi:10.1051/0004-6361/202346146"
+     ]
+    },
+    {
+     "key": "rarity",
+     "label": "Once in",
+     "value": 10000,
+     "unit": "yr",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.3847/2041-8213/acc39c"
+     ]
+    },
+    {
+     "key": "jet",
+     "label": "Jet half angle",
+     "value": 0.8,
+     "unit": "deg",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1126/science.adg9328"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "A stripped star",
+     "ids": ["stripped"],
+     "match": [
+      "a stripped star",
+      "long burst: core falls"
+     ],
+     "items": [
+      "A star that lost its outer layers."
+     ],
+     "burst": "long"
+    },
+    {
+     "title": "Black hole forms",
+     "ids": ["formed"],
+     "match": [
+      "core becomes",
+      "long burst: a black hole"
+     ],
+     "items": [
+      "In this model the core becomes a black hole and a disk feeds two jets."
+     ],
+     "burst": "long"
+    },
+    {
+     "title": "Jets drill out",
+     "ids": ["drilling"],
+     "match": [
+      "jets drill out"
+     ],
+     "items": [
+      "The jets need about 10 seconds to drill out of the star."
+     ],
+     "burst": "long"
+    },
+    {
+     "title": "Gamma rays",
+     "ids": ["gamma-hit", "gamma-miss", "gamma-faint"],
+     "match": [
+      "gamma rays hit us",
+      "gamma rays miss us",
+      "faint gamma rays"
+     ],
+     "items": [
+      "Two narrow jets carry the gamma rays, so nearly all bursts miss us."
+     ]
+    },
+    {
+     "title": "Afterglow",
+     "ids": ["late", "xray", "visible", "radio", "supernova"],
+     "match": [
+      "late afterglow",
+      "X-ray glow",
+      "visible glow",
+      "radio glow",
+      "supernova"
+     ],
+     "items": [
+      "The glow fades from X-rays through visible light to radio: blue, gold and red here."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What happened",
+     "items": [
+      "We looked into a jet less than two degrees wide.",
+      "The Webb telescope later found its supernova.",
+      "The animation illustrates the event. The redshift was measured. Light travel time, recurrence and jet angle are inferred."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "The fading afterglow's spectrum shows its host galaxy at redshift 0.151."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "Blue, gold and red stand for X-rays, visible light and radio.",
+      "Jets are drawn visible from the side.",
+      "In a long burst, the star, supernova and jets are drawn together at different scales."
+     ]
+    }
+   ],
+   "facts": [
+    "It was one of the nearest and also most energetic bursts seen so far."
+   ],
+   "dates": [
+    {
+     "label": "Burst seen",
+     "date": "2022-10-09"
+    }
+   ],
+   "sources": [
+    "doi:10.1051/0004-6361/202346146",
+    "doi:10.1126/science.adg9328",
+    "doi:10.3847/2041-8213/acc39c"
+   ],
+   "burst": "long"
+  },
+  "grb-170817a": {
+   "title": "GRB 170817A",
+   "subtitle": "Short burst, neutron star merger",
+   "summary": "Two neutron stars merged; gravitational waves came first, gamma rays 1.7 seconds later.",
+   "confidence": "measured",
+   "scene": "grb",
+   "figures": [
+    {
+     "key": "delay",
+     "label": "Gamma rays after the merger",
+     "value": 1.74,
+     "unit": "s",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.3847/2041-8213/aa920c"
+     ]
+    },
+    {
+     "key": "distance",
+     "label": "Distance",
+     "value": 130000000.0,
+     "unit": "ly",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.3847/2041-8213/aa920c"
+     ]
+    },
+    {
+     "key": "view",
+     "label": "Jet seen from the side at",
+     "value": 20,
+     "unit": "deg",
+     "confidence": "inferred",
+     "qualifier": "about",
+     "cite": [
+      "doi:10.1038/s41586-018-0486-3"
+     ]
+    },
+    {
+     "key": "peak",
+     "label": "Afterglow peak after",
+     "value": 155,
+     "unit": "d",
+     "confidence": "measured",
+     "cite": [
+      "doi:10.3847/1538-4357/ac1ffc"
+     ]
+    }
+   ],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "Stars spiral in",
+     "ids": ["spiral"],
+     "match": [
+      "neutron stars spiral in",
+      "short burst: two stars"
+     ],
+     "items": [
+      "Two neutron stars close on each other."
+     ],
+     "burst": "short"
+    },
+    {
+     "title": "Merger",
+     "ids": ["merge"],
+     "match": [
+      "they merge"
+     ],
+     "items": [
+      "They merge and collapse."
+     ],
+     "burst": "short"
+    },
+    {
+     "title": "Gamma rays",
+     "ids": ["gamma-hit", "gamma-miss", "gamma-faint"],
+     "match": [
+      "gamma rays hit us",
+      "gamma rays miss us",
+      "faint gamma rays"
+     ],
+     "items": [
+      "Two narrow jets carry the gamma rays, so nearly all bursts miss us."
+     ]
+    },
+    {
+     "title": "Kilonova",
+     "ids": ["kilonova"],
+     "match": [
+      "kilonova"
+     ],
+     "items": [
+      "Debris of the merger glows, turning from blue to red in days."
+     ],
+     "burst": "short"
+    },
+    {
+     "title": "Afterglow",
+     "ids": ["late", "xray", "visible", "radio", "supernova"],
+     "match": [
+      "late afterglow",
+      "X-ray glow",
+      "visible glow",
+      "radio glow",
+      "supernova"
+     ],
+     "items": [
+      "The glow fades from X-rays through visible light to radio: blue, gold and red here."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What happened",
+     "items": [
+      "The first burst ever tied to gravitational waves, in the galaxy NGC 4993.",
+      "We saw the jet from the side, 100 to a million times fainter than other bursts.",
+      "Its kilonova turned from blue to red in days.",
+      "The animation illustrates the event. The gamma-ray delay, distance and afterglow peak were measured. The viewing angle is inferred."
+     ]
+    },
+    {
+     "heading": "How it is known",
+     "items": [
+      "The burst and the gravitational waves came from the same place, 1.74 seconds apart.",
+      "The chance of that happening by accident is about 1 in 20 million."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "Blue, gold and red stand for X-rays, visible light and radio.",
+      "Jets are drawn visible from the side."
+     ]
+    }
+   ],
+   "facts": [
+    "It was far weaker than other bursts with a known distance."
+   ],
+   "dates": [
+    {
+     "label": "Merger detected",
+     "date": "2017-08-17"
+    }
+   ],
+   "sources": [
+    "doi:10.1038/nature24290",
+    "doi:10.1038/s41586-018-0486-3",
+    "doi:10.3847/1538-4357/ac1ffc",
+    "doi:10.3847/2041-8213/aa920c",
+    "doi:10.3847/2041-8213/aa9c84"
+   ],
+   "burst": "short"
+  },
+  "traveler": {
+   "title": "The Cosmic Ocean",
+   "subtitle": "A fictional journey",
+   "summary": "The film from the Credits page, played as a scene.",
+   "confidence": "artistic",
+   "scene": "traveler",
+   "figures": [],
+   "live": [],
+   "phases": [],
+   "sections": [
+    {
+     "heading": "What you see",
+     "items": [
+      "A small sail-shaped ship passes exploding stars, colliding winds and a quasar.",
+      "The credits of the app roll over the view."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The ship and its journey are invented.",
+      "The distances between the places shown are not to scale."
+     ]
+    },
+    {
+     "heading": "Controls",
+     "items": [
+      "The camera follows the film, so touch, zoom and flights do not move it."
+     ]
+    }
+   ],
+   "facts": [],
+   "dates": [],
+   "sources": []
+  },
+  "birth-and-burst": {
+   "title": "Birth and Burst",
+   "subtitle": "One event, seen twice",
+   "summary": "A massive star collapses to a black hole, shown up close beside the long gamma-ray burst it sends out, on one clock.",
+   "confidence": "inferred",
+   "scene": "birth-and-burst",
+   "figures": [],
+   "live": [],
+   "phases": [],
+   "sections": [
+    {
+     "heading": "What you see",
+     "items": [
+      "Up close: the star collapses, a black hole forms and two jets break out.",
+      "From far away, down the jet: a small star, two narrow jets and one bright flash."
+     ]
+    },
+    {
+     "heading": "What is seen and what is worked out",
+     "items": [
+      "This is one long gamma-ray burst, seen from two places on one clock.",
+      "The close view is worked out from physics; no one has observed it.",
+      "Only the flash and fading glow of the far view are like what astronomers detect; the jet shapes are drawn.",
+      "A new black hole is the leading explanation for the engine, but not the only one: a magnetar may power some bursts."
+     ]
+    },
+    {
+     "heading": "One clock",
+     "items": [
+      "The jets break out in the near view as the flash appears in the far one.",
+      "A distant observer receives it much later, because the light has to cross the space between."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The two views are drawn to different scales.",
+      "Slow steps are sped up and fast ones slowed down."
+     ]
+    }
+   ],
+   "facts": [],
+   "dates": [],
+   "sources": [
+    "cite:nasa-grb-basics",
+    "cite:nasa-hubble-grb",
+    "cite:rouco-escorial-et-al-2023",
+    "doi:10.1038/27150",
+    "doi:10.1086/172359",
+    "doi:10.1086/181225",
+    "doi:10.1086/307790",
+    "doi:10.1086/311269",
+    "doi:10.1086/338119",
+    "doi:10.1086/340991",
+    "doi:10.1086/423125",
+    "doi:10.1088/0004-637X/749/2/110",
+    "doi:10.1088/0004-637X/815/2/102",
+    "doi:10.1111/j.1365-2966.2011.18280.x",
+    "doi:10.1146/annurev.astro.43.072103.150558",
+    "doi:10.3847/0004-637X/818/1/18",
+    "doi:10.3847/2041-8213/aa920c",
+    "doi:10.3847/2041-8213/acc39c"
+   ]
+  },
+  "grb-far": {
+   "title": "Burst from Afar",
+   "subtitle": "A gamma-ray burst as observers see it",
+   "summary": "A short flash of gamma rays in a distant galaxy, then a glow that fades for days.",
+   "confidence": "inferred",
+   "scene": "grb-far",
+   "figures": [],
+   "live": [
+    {
+     "key": "phase",
+     "label": "Now showing",
+     "source": "shot",
+     "unit": ""
+    }
+   ],
+   "phases": [
+    {
+     "title": "A distant galaxy",
+     "ids": ["far-galaxy"],
+     "match": [
+      "a galaxy far away"
+     ],
+     "items": [
+      "A model galaxy before the burst."
+     ]
+    },
+    {
+     "title": "Gamma rays",
+     "ids": ["far-gamma"],
+     "match": [
+      "a gamma-ray flash",
+      "faint gamma rays reach us"
+     ],
+     "items": [
+      "A short flash of gamma rays reaches us from one point."
+     ]
+    },
+    {
+     "title": "The fading glow",
+     "ids": ["far-kilonova", "far-supernova", "far-late", "far-xray", "far-visible", "far-radio"],
+     "match": [
+      "kilonova",
+      "supernova",
+      "X-ray glow",
+      "visible glow",
+      "radio glow",
+      "late afterglow"
+     ],
+     "items": [
+      "Debris of a neutron star merger glows, turning red in days.",
+      "The exploding star brightens about two weeks after a long burst.",
+      "The glow fades from X-rays through visible light to radio: blue, gold and red here."
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "heading": "What you are seeing",
+     "items": [
+      "This is the burst from far away, the only way astronomers have seen one.",
+      "A telescope sees a point of light in a galaxy, not the star and not the jets.",
+      "For GRB 170817A, linked radio dishes did measure that point moving, the mark of a jet.",
+      "Long bursts sit in small, star-forming galaxies; short ones are often well away from the middle of theirs."
+     ]
+    },
+    {
+     "heading": "Is it the birth of a black hole?",
+     "items": [
+      "Often it may be, but not always.",
+      "A long burst may come from a collapsing star whose engine is a new black hole, or possibly a magnetar.",
+      "Short bursts come from neutron stars that merge, and so do some long ones.",
+      "Most black hole births probably show no burst at all.",
+      "We see a burst only when a jet points our way."
+     ]
+    },
+    {
+     "heading": "Artistic license",
+     "items": [
+      "The galaxies are models, not pictures of the real ones.",
+      "The jets are drawn far too large and from the side, though gamma rays reach only someone looking nearly down a jet.",
+      "The flash is drawn as one smooth pulse, and the fading is much slower than real.",
+      "Blue, gold and red stand for X-rays, visible light and radio."
+     ]
+    }
+   ],
+   "facts": [
+    "Long bursts last more than about 2 seconds; short ones last less."
+   ],
+   "dates": [
+    {
+     "label": "Bursts from space are first reported",
+     "date": "1973"
+    },
+    {
+     "label": "A burst is linked with supernova SN 1998bw",
+     "date": "1998"
+    },
+    {
+     "label": "A short burst is tied to two merging neutron stars",
+     "date": "2017"
+    }
+   ],
+   "sources": [
+    "cite:nasa-grb-basics",
+    "doi:10.1038/27150",
+    "doi:10.1038/340126a0",
+    "doi:10.1038/357472a0",
+    "doi:10.1038/nature04787",
+    "doi:10.1038/s41586-018-0486-3",
+    "doi:10.1038/s41586-022-05390-w",
+    "doi:10.1038/s41586-023-06759-1",
+    "doi:10.1086/172359",
+    "doi:10.1086/181225",
+    "doi:10.1086/186969",
+    "doi:10.1086/307790",
+    "doi:10.1086/311269",
+    "doi:10.1088/0004-637X/776/1/18",
+    "doi:10.1093/mnras/stx816",
+    "doi:10.1111/j.1365-2966.2011.18280.x",
+    "doi:10.1146/annurev.astro.43.072103.150558",
+    "doi:10.1155/2017/8929054",
+    "doi:10.3847/2041-8213/aa920c",
+    "doi:10.3847/2041-8213/acc39c"
+   ]
+  }
+ },
+ "sources": {
+  "cite:heasarc-isco": {
+   "authors": "M. F. Corcoran, NASA HEASARC",
+   "title": "ISCO Facto? (High Energy Astrophysics Picture of the Week)",
+   "url": "https://heasarc.gsfc.nasa.gov/docs/objects/heapow/archive/compact_objects/isco_rxte.html",
+   "verified": "web 2026-12-27"
+  },
+  "cite:nasa-hubble-glossary": {
+   "authors": "NASA",
+   "title": "Hubble Glossary",
+   "url": "https://science.nasa.gov/mission/hubble/multimedia/hubble-glossary/",
+   "verified": "web 2026-12-27"
+  },
+  "cite:iau-oae-supergiant": {
+   "authors": "IAU Office of Astronomy for Education",
+   "title": "Glossary term: Supergiant Star",
+   "url": "https://astro4edu.org/resources/glossary/term/347/",
+   "verified": "web 2026-12-27"
+  },
+  "cite:lco-absolute-magnitude": {
+   "authors": "Las Cumbres Observatory",
+   "title": "What is absolute magnitude?",
+   "url": "https://lco.global/spacebook/distance/what-absolute-magnitude/",
+   "verified": "web 2026-12-27"
+  },
+  "cite:imagine-dictionary-ad": {
+   "authors": "NASA Goddard",
+   "title": "Imagine the Universe! Dictionary, A-D",
+   "url": "https://imagine.gsfc.nasa.gov/resources/dict_ad.html",
+   "verified": "web 2026-12-27"
+  },
+  "cite:imagine-dictionary-ei": {
+   "authors": "NASA Goddard",
+   "title": "Imagine the Universe! Dictionary, E-I",
+   "url": "https://imagine.gsfc.nasa.gov/resources/dict_ei.html",
+   "verified": "web 2026-12-27"
+  },
+  "cite:imagine-dictionary-jp": {
+   "authors": "NASA Goddard",
+   "title": "Imagine the Universe! Dictionary, J-P",
+   "url": "https://imagine.gsfc.nasa.gov/resources/dict_jp.html",
+   "verified": "web 2026-12-27"
+  },
+  "cite:imagine-dictionary-qz": {
+   "authors": "NASA Goddard",
+   "title": "Imagine the Universe! Dictionary, Q-Z",
+   "url": "https://imagine.gsfc.nasa.gov/resources/dict_qz.html",
+   "verified": "web 2026-12-27"
+  },
+  "cite:nasa-black-holes": {
+   "authors": "NASA",
+   "title": "Black Holes",
+   "url": "https://science.nasa.gov/universe/black-holes/",
+   "verified": "web 2026-12-27"
+  },
+  "cite:ligo-interferometer": {
+   "authors": "LIGO Laboratory",
+   "title": "What is an Interferometer?",
+   "url": "https://www.ligo.caltech.edu/page/what-is-interferometer",
+   "verified": "web 2026-12-27"
+  },
+  "cite:imagine-xray-astronomy": {
+   "authors": "NASA Goddard",
+   "title": "Imagine the Universe! X-ray Astronomy",
+   "url": "https://imagine.gsfc.nasa.gov/science/toolbox/xray_astronomy1.html",
+   "verified": "web 2026-12-27"
+  },
+  "cite:nasa-moon-facts": {
+   "authors": "NASA",
+   "title": "Moon Facts",
+   "url": "https://science.nasa.gov/moon/facts/",
+   "verified": "web 2026-12-27"
+  },
+  "cite:nasa-sun-facts": {
+   "authors": "NASA",
+   "title": "Sun Facts",
+   "url": "https://science.nasa.gov/sun/facts/",
+   "verified": "web 2026-12-27"
+  },
+  "cite:nasa-neptune-facts": {
+   "authors": "NASA",
+   "title": "Neptune Facts",
+   "url": "https://science.nasa.gov/neptune/facts/",
+   "verified": "web 2026-12-27"
+  },
+  "cite:imagine-milky-way-size": {
+   "authors": "NASA Goddard",
+   "title": "Imagine the Universe! The Milky Way",
+   "url": "https://imagine.gsfc.nasa.gov/features/cosmic/milkyway_info.html",
+   "verified": "web 2026-12-27"
+  },
+  "cite:nasa-messier-31": {
+   "authors": "NASA",
+   "title": "Messier 31",
+   "url": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-31/",
+   "verified": "web 2026-12-27"
+  },
+  "cite:ivezic-et-al-2002": {
+   "authors": "Ivezic et al.",
+   "year": 2002,
+   "title": "Optical and radio properties of extragalactic sources observed by the FIRST and SDSS surveys",
+   "venue": "The Astronomical Journal",
+   "arxiv": "astro-ph/0202408",
+   "verified": "arxiv 2026-12-24"
+  },
+  "cite:adams-et-al-2017": {
+   "authors": "Adams et al.",
+   "year": 2017,
+   "doi": "10.1093/mnras/stx816"
+  },
+  "cite:beloborodov-2002": {
+   "authors": "Beloborodov",
+   "year": 2002,
+   "doi": "10.1086/339511"
+  },
+  "cite:bogovalov-1999": {
+   "authors": "Bogovalov",
+   "year": 1999,
+   "arxiv": "astro-ph/9907051"
+  },
+  "cite:coroniti-1990": {
+   "authors": "Coroniti",
+   "year": 1990,
+   "doi": "10.1086/168340"
+  },
+  "cite:galama-et-al-1998": {
+   "authors": "Galama et al.",
+   "year": 1998,
+   "doi": "10.1038/27150"
+  },
+  "cite:hester-2008": {
+   "authors": "Hester",
+   "year": 2008,
+   "doi": "10.1146/annurev.astro.45.051806.110608"
+  },
+  "cite:hester-et-al-1996": {
+   "authors": "Hester et al.",
+   "year": 1996,
+   "doi": "10.1086/176643"
+  },
+  "cite:hurley-et-al-2005": {
+   "authors": "Hurley et al.",
+   "year": 2005,
+   "doi": "10.1038/nature03519"
+  },
+  "cite:kasen-et-al-2017": {
+   "authors": "Kasen et al.",
+   "year": 2017,
+   "doi": "10.1038/nature24453"
+  },
+  "cite:khokhlov-1991": {
+   "authors": "Khokhlov",
+   "year": 1991,
+   "venue": "ui.adsabs.harvard.edu/abs/1991A%26A...245..114K"
+  },
+  "cite:metzger-2019": {
+   "authors": "Metzger",
+   "year": 2019,
+   "doi": "10.1007/s41114-019-0024-0"
+  },
+  "cite:palmer-et-al-2005": {
+   "authors": "Palmer et al.",
+   "year": 2005,
+   "doi": "10.1038/nature03525"
+  },
+  "cite:rouco-escorial-et-al-2023": {
+   "authors": "Rouco Escorial et al.",
+   "year": 2023,
+   "arxiv": "2210.05695"
+  },
+  "cite:thompson-and-duncan-1995": {
+   "authors": "Thompson and Duncan",
+   "year": 1995,
+   "doi": "10.1093/mnras/275.2.255"
+  },
+  "cite:thompson-lyutikov-and-kulkarni-2002": {
+   "authors": "Thompson, Lyutikov and Kulkarni",
+   "year": 2002,
+   "doi": "10.1086/340586"
+  },
+  "cite:weisskopf-et-al-2000": {
+   "authors": "Weisskopf et al.",
+   "year": 2000,
+   "doi": "10.1086/312733"
+  },
+  "cite:woosley-1993": {
+   "authors": "Woosley",
+   "year": 1993,
+   "doi": "10.1086/172359"
+  },
+  "doi:10.1038/nature24290": {
+   "authors": "Troja et al.",
+   "year": 2017,
+   "title": "The X-ray counterpart to the gravitational-wave event GW170817",
+   "venue": "Nature",
+   "doi": "10.1038/nature24290",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1038/nphys172": {
+   "authors": "Woosley & Janka",
+   "year": 2005,
+   "title": "The physics of core-collapse supernovae",
+   "venue": "Nature Physics",
+   "doi": "10.1038/nphys172",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1038/s41550-022-01812-x": {
+   "authors": "Lau et al.",
+   "year": 2022,
+   "title": "Nested dust shells around the Wolf–Rayet binary WR 140 observed with JWST",
+   "venue": "Nature Astronomy",
+   "doi": "10.1038/s41550-022-01812-x",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1038/s41586-018-0486-3": {
+   "authors": "Mooley et al.",
+   "year": 2018,
+   "title": "Superluminal motion of a relativistic jet in the neutron-star merger GW170817",
+   "venue": "Nature",
+   "doi": "10.1038/s41586-018-0486-3",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1051/0004-6361/201832817": {
+   "authors": "Soulain et al.",
+   "year": 2018,
+   "title": "SPHERE view of Wolf-Rayet 104",
+   "venue": "Astronomy &amp; Astrophysics",
+   "doi": "10.1051/0004-6361/201832817",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1051/0004-6361/202346146": {
+   "authors": "Malesani et al.",
+   "year": 2025,
+   "title": "The brightest GRB ever detected: GRB 221009A as a highly luminous event at z = 0.151",
+   "venue": "Astronomy &amp; Astrophysics",
+   "doi": "10.1051/0004-6361/202346146",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1063/1.1666161": {
+   "authors": "Ellis",
+   "year": 1973,
+   "title": "Ether flow through a drainhole: A particle model in general relativity",
+   "venue": "Journal of Mathematical Physics",
+   "doi": "10.1063/1.1666161",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/152565": {
+   "authors": "Whelan & Iben",
+   "year": 1973,
+   "title": "Binaries and Supernovae of Type I",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/152565",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/160340": {
+   "authors": "Friend & Castor",
+   "year": 1982,
+   "title": "Radiation-driven winds in X-ray binaries",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/160340",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/175308": {
+   "authors": "Reed et al.",
+   "year": 1995,
+   "title": "The Three-dimensional Structure of the Cassiopeia A Supernova Remnant. I. The Spherical Shell",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/175308",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/183571": {
+   "authors": "Hjellming & Johnston",
+   "year": 1981,
+   "title": "An analysis of the proper motions of SS 433 radio jets",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/183571",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/307790": {
+   "authors": "MacFadyen & Woosley",
+   "year": 1999,
+   "title": "Collapsars: Gamma‐Ray Bursts and Explosions in “Failed Supernovae”",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/307790",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/311269": {
+   "authors": "Sari et al.",
+   "year": 1998,
+   "title": "Spectra and Light Curves of Gamma-Ray Burst Afterglows",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/311269",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/312438": {
+   "authors": "Hughes et al.",
+   "year": 2000,
+   "title": "Nucleosynthesis and Mixing in Cassiopeia A",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/312438",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/313392": {
+   "authors": "Marietta et al.",
+   "year": 2000,
+   "title": "Type Ia Supernova Explosions in Binary Systems: The Impact on the Secondary Star and Its Consequences",
+   "venue": "The Astrophysical Journal Supplement Series",
+   "doi": "10.1086/313392",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/320250": {
+   "authors": "Gotthelf et al.",
+   "year": 2001,
+   "title": "Chandra Detection of the Forward and Reverse Shocks in Cassiopeia A",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/320250",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/323380": {
+   "authors": "Eikenberry et al.",
+   "year": 2001,
+   "title": "Twenty Years of Timing SS 433",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/323380",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/338119": {
+   "authors": "Frail et al.",
+   "year": 2001,
+   "title": "Beaming in Gamma-Ray Bursts: Evidence for a Standard Energy Reservoir",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/338119",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/340991": {
+   "authors": "Granot et al.",
+   "year": 2002,
+   "title": "Off-Axis Afterglow Emission from Jetted Gamma-Ray Bursts",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/340991",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/423125": {
+   "authors": "Guetta et al.",
+   "year": 2005,
+   "title": "The Luminosity and Angular Distributions of Long‐Duration Gamma‐Ray Bursts",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/423125",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1086/527286": {
+   "authors": "Tuthill et al.",
+   "year": 2008,
+   "title": "The Prototype Colliding‐Wind Pinwheel WR 104",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/527286",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1088/0004-637X/708/2/1025": {
+   "authors": "Kasen",
+   "year": 2010,
+   "title": "SEEING THE COLLISION OF A SUPERNOVA WITH ITS COMPANION STAR",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1088/0004-637X/708/2/1025",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1088/0004-637X/749/2/110": {
+   "authors": "Bromberg et al.",
+   "year": 2012,
+   "title": "AN OBSERVATIONAL IMPRINT OF THE COLLAPSAR MODEL OF LONG GAMMA-RAY BURSTS",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1088/0004-637X/749/2/110",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1088/0004-637X/778/1/81": {
+   "authors": "Kistler et al.",
+   "year": 2013,
+   "title": "TOMOGRAPHY OF MASSIVE STARS FROM CORE COLLAPSE TO SUPERNOVA SHOCK BREAKOUT",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1088/0004-637X/778/1/81",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1088/0004-637X/815/2/102": {
+   "authors": "Fong et al.",
+   "year": 2015,
+   "title": "A DECADE OF SHORT-DURATION GAMMA-RAY BURST BROADBAND AFTERGLOWS: ENERGETICS, CIRCUMBURST DENSITIES, AND JET OPENING ANGLES",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1088/0004-637X/815/2/102",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1093/mnras/stab1181": {
+   "authors": "Thomas et al.",
+   "year": 2021,
+   "title": "The orbit and stellar masses of the archetype colliding-wind binary WR 140",
+   "venue": "Monthly Notices of the Royal Astronomical Society",
+   "doi": "10.1093/mnras/stab1181",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1093/mnras/sts402": {
+   "authors": "Seitenzahl et al.",
+   "year": 2013,
+   "title": "Three-dimensional delayed-detonation models with nucleosynthesis for Type Ia supernovae",
+   "venue": "Monthly Notices of the Royal Astronomical Society",
+   "doi": "10.1093/mnras/sts402",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1119/1.15620": {
+   "authors": "Morris & Thorne",
+   "year": 1988,
+   "title": "Wormholes in spacetime and their use for interstellar travel: A tool for teaching general relativity",
+   "venue": "American Journal of Physics",
+   "doi": "10.1119/1.15620",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1126/science.1261949": {
+   "authors": "Milisavljevic & Fesen",
+   "year": 2015,
+   "title": "The bubble-like interior of the core-collapse supernova remnant Cassiopeia A",
+   "venue": "Science",
+   "doi": "10.1126/science.1261949",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1126/science.abb3363": {
+   "authors": "Miller-Jones et al.",
+   "year": 2021,
+   "title": "Cygnus X-1 contains a 21–solar mass black hole—Implications for massive star winds",
+   "venue": "Science",
+   "doi": "10.1126/science.abb3363",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1126/science.adg9328": {
+   "authors": "LHAASO Collaboration et al.",
+   "year": 2023,
+   "title": "A tera–electron volt afterglow from a narrow jet in an extremely bright gamma-ray burst",
+   "venue": "Science",
+   "doi": "10.1126/science.adg9328",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1126/science.adj5796": {
+   "authors": "Fransson et al.",
+   "year": 2024,
+   "title": "Emission lines due to ionizing radiation from a compact object in the remnant of Supernova 1987A",
+   "venue": "Science",
+   "doi": "10.1126/science.adj5796",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1146/annurev-astro-082708-101737": {
+   "authors": "Smartt",
+   "year": 2009,
+   "title": "Progenitors of Core-Collapse Supernovae",
+   "venue": "Annual Review of Astronomy and Astrophysics",
+   "doi": "10.1146/annurev-astro-082708-101737",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1146/annurev-nucl-102711-094901": {
+   "authors": "Janka",
+   "year": 2012,
+   "title": "Explosion Mechanisms of Core-Collapse Supernovae",
+   "venue": "Annual Review of Nuclear and Particle Science",
+   "doi": "10.1146/annurev-nucl-102711-094901",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1146/annurev.aa.22.090184.002451": {
+   "authors": "Margon",
+   "year": 1984,
+   "title": "Observations of SS 433",
+   "venue": "Annual Review of Astronomy and Astrophysics",
+   "doi": "10.1146/annurev.aa.22.090184.002451",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.1155/2017/8929054": {
+   "authors": "Cano et al.",
+   "year": 2017,
+   "title": "The Observer’s Guide to the Gamma-Ray Burst Supernova Connection",
+   "venue": "Advances in Astronomy",
+   "doi": "10.1155/2017/8929054",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.3847/0004-637X/818/1/18": {
+   "authors": "Goldstein et al.",
+   "year": 2016,
+   "title": "ESTIMATING LONG GRB JET OPENING ANGLES AND REST-FRAME ENERGETICS",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.3847/0004-637X/818/1/18",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.3847/1538-4357/ac1ffc": {
+   "authors": "Makhathini et al.",
+   "year": 2021,
+   "title": "The Panchromatic Afterglow of GW170817: The Full Uniform Data Set, Modeling, Comparison with Previous Results, and Implications",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.3847/1538-4357/ac1ffc",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.3847/2041-8213/aa920c": {
+   "authors": "Abbott et al.",
+   "year": 2017,
+   "title": "Gravitational Waves and Gamma-Rays from a Binary Neutron Star Merger: GW170817 and GRB 170817A",
+   "venue": "The Astrophysical Journal Letters",
+   "doi": "10.3847/2041-8213/aa920c",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.3847/2041-8213/aa9c84": {
+   "authors": "Villar et al.",
+   "year": 2017,
+   "title": "The Combined Ultraviolet, Optical, and Near-infrared Light Curves of the Kilonova Associated with the Binary Neutron Star Merger GW170817: Unified Data Set, Analytic Models, and Physical Implications",
+   "venue": "The Astrophysical Journal Letters",
+   "doi": "10.3847/2041-8213/aa9c84",
+   "verified": "crossref 2026-12-24"
+  },
+  "doi:10.3847/2041-8213/acc39c": {
+   "authors": "Burns et al.",
+   "year": 2023,
+   "title": "GRB 221009A: The BOAT",
+   "venue": "The Astrophysical Journal Letters",
+   "doi": "10.3847/2041-8213/acc39c",
+   "verified": "crossref 2026-12-24"
+  },
+  "cite:nasa-anatomy": {
+   "authors": "NASA",
+   "title": "Black Hole Anatomy",
+   "venue": "science.nasa.gov/universe/black-holes/anatomy/",
+   "verified": "web 2026-12-25"
+  },
+  "cite:nasa-types": {
+   "authors": "NASA",
+   "title": "Black Hole Types",
+   "venue": "science.nasa.gov/universe/black-holes/types/",
+   "verified": "web 2026-12-25"
+  },
+  "cite:nobel-2020": {
+   "authors": "Nobel Prize Outreach",
+   "title": "The Nobel Prize in Physics 2020, popular information",
+   "venue": "nobelprize.org/prizes/physics/2020/popular-information/",
+   "verified": "web 2026-12-25"
+  },
+  "cite:nobel-2017": {
+   "authors": "Nobel Prize Outreach",
+   "title": "The Nobel Prize in Physics 2017",
+   "venue": "nobelprize.org/prizes/physics/2017/summary/",
+   "verified": "web 2026-12-25"
+  },
+  "cite:nobel-2011": {
+   "authors": "Nobel Prize Outreach",
+   "title": "The Nobel Prize in Physics 2011",
+   "venue": "nobelprize.org/prizes/physics/2011/summary/",
+   "verified": "web 2026-12-25"
+  },
+  "cite:nobel-1974": {
+   "authors": "Nobel Prize Outreach",
+   "title": "The Nobel Prize in Physics 1974, press release",
+   "venue": "nobelprize.org/prizes/physics/1974/press-release/",
+   "verified": "web 2026-12-25"
+  },
+  "cite:nasa-milky-way": {
+   "authors": "NASA",
+   "title": "The Milky Way Galaxy",
+   "venue": "imagine.gsfc.nasa.gov/science/objects/milkyway1.html",
+   "verified": "web 2026-12-25"
+  },
+  "cite:wikipedia-crab": {
+   "authors": "Wikipedia",
+   "title": "Crab Nebula",
+   "url": "https://en.wikipedia.org/wiki/Crab_Nebula",
+   "verified": "web 2026-12-26"
+  },
+  "cite:nasa-crab": {
+   "authors": "NASA",
+   "title": "Messier 1",
+   "venue": "science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-1/",
+   "verified": "web 2026-12-25"
+  },
+  "cite:chandra-casa-2017": {
+   "authors": "Chandra X-ray Center",
+   "title": "Cassiopeia A",
+   "venue": "chandra.si.edu/photo/2017/casa_life/",
+   "verified": "web 2026-12-25"
+  },
+  "cite:nasa-sn1987a": {
+   "authors": "NASA",
+   "title": "Webb Finds Evidence for Neutron Star at Heart of Young Supernova Remnant",
+   "venue": "science.nasa.gov, 2024",
+   "url": "https://www.stsci.edu/contents/news-releases/2024/news-2024-112",
+   "verified": "web 2026-12-25"
+  },
+  "cite:nasa-hubble-grb": {
+   "authors": "NASA",
+   "title": "Hubble: Gamma-Ray Bursts",
+   "venue": "science.nasa.gov/mission/hubble/science/science-behind-the-discoveries/hubble-gamma-ray-bursts/",
+   "verified": "web 2026-12-25"
+  },
+  "cite:nasa-grb-basics": {
+   "authors": "NASA",
+   "title": "Gamma-ray Bursts",
+   "venue": "imagine.gsfc.nasa.gov/science/objects/bursts1.html",
+   "verified": "web 2026-12-25"
+  },
+  "cite:nasa-white-dwarfs": {
+   "authors": "NASA",
+   "title": "White Dwarf Stars",
+   "venue": "imagine.gsfc.nasa.gov/science/objects/dwarfs2.html",
+   "verified": "web 2026-12-25"
+  },
+  "doi:10.3847/2041-8213/ab0ec7": {
+   "authors": "EHT Collaboration",
+   "year": 2019,
+   "title": "First M87 Event Horizon Telescope Results. I. The Shadow of the Supermassive Black Hole",
+   "venue": "ApJ Letters",
+   "doi": "10.3847/2041-8213/ab0ec7",
+   "arxiv": "1906.11238",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.3847/2041-8213/ab1141": {
+   "authors": "EHT Collaboration",
+   "year": 2019,
+   "title": "First M87 Event Horizon Telescope Results. VI. The Shadow and Mass of the Central Black Hole",
+   "venue": "ApJ Letters",
+   "doi": "10.3847/2041-8213/ab1141",
+   "arxiv": "1906.11243",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.3847/2041-8213/ac6674": {
+   "authors": "EHT Collaboration",
+   "year": 2022,
+   "title": "First Sagittarius A* Event Horizon Telescope Results. I. The Shadow of the Supermassive Black Hole in the Center of the Milky Way",
+   "venue": "ApJ Letters",
+   "doi": "10.3847/2041-8213/ac6674",
+   "arxiv": "2311.08680",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1051/0004-6361/202142465": {
+   "authors": "GRAVITY Collaboration",
+   "year": 2022,
+   "title": "The mass distribution in the Galactic Centre from interferometric astrometry of multiple stellar orbits",
+   "venue": "Astronomy & Astrophysics",
+   "doi": "10.1051/0004-6361/202142465",
+   "arxiv": "2112.07478",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.3847/2041-8213/abd8c6": {
+   "authors": "Wang et al.",
+   "year": 2021,
+   "title": "A Luminous Quasar at Redshift 7.642",
+   "venue": "ApJ Letters",
+   "doi": "10.3847/2041-8213/abd8c6",
+   "arxiv": "2101.03179",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1038/nature06896": {
+   "authors": "Valtonen et al.",
+   "year": 2008,
+   "title": "A massive binary black-hole system in OJ287 and a test of general relativity",
+   "venue": "Nature",
+   "doi": "10.1038/nature06896",
+   "arxiv": "0809.1280",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1038/nature14143": {
+   "authors": "Graham et al.",
+   "year": 2015,
+   "title": "A possible close supermassive black-hole binary in a quasar with optical periodicity",
+   "venue": "Nature",
+   "doi": "10.1038/nature14143",
+   "arxiv": "1501.01375",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1103/PhysRevLett.116.061102": {
+   "authors": "LIGO and Virgo Collaborations",
+   "year": 2016,
+   "title": "Observation of Gravitational Waves from a Binary Black Hole Merger",
+   "venue": "Physical Review Letters",
+   "doi": "10.1103/PhysRevLett.116.061102",
+   "arxiv": "1602.03837",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1103/PhysRevLett.125.101102": {
+   "authors": "LIGO and Virgo Collaborations",
+   "year": 2020,
+   "title": "GW190521: A Binary Black Hole Merger with a Total Mass of 150 Msun",
+   "venue": "Physical Review Letters",
+   "doi": "10.1103/PhysRevLett.125.101102",
+   "arxiv": "2009.01075",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.3847/2041-8213/ae0c9c": {
+   "authors": "LIGO, Virgo and KAGRA Collaborations",
+   "year": 2025,
+   "title": "GW231123: a Binary Black Hole Merger with Total Mass 190-265 Msun",
+   "venue": "ApJ Letters",
+   "doi": "10.3847/2041-8213/ae0c9c",
+   "arxiv": "2507.08219",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1038/s41586-019-1833-8": {
+   "authors": "Stone & Leigh",
+   "year": 2019,
+   "title": "A statistical solution to the chaotic, non-hierarchical three-body problem",
+   "venue": "Nature",
+   "doi": "10.1038/s41586-019-1833-8",
+   "arxiv": "1909.05272",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1038/nature13454": {
+   "authors": "Deane et al.",
+   "year": 2014,
+   "title": "A close-pair binary in a distant triple supermassive black-hole system",
+   "venue": "Nature",
+   "doi": "10.1038/nature13454",
+   "arxiv": "1406.6365",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.3847/1538-4357/ab3a9b": {
+   "authors": "Pfeifle et al.",
+   "year": 2019,
+   "title": "A Triple AGN in a Mid-Infrared Selected Late Stage Galaxy Merger",
+   "venue": "ApJ",
+   "doi": "10.3847/1538-4357/ab3a9b",
+   "arxiv": "1908.01732",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1146/annurev-astro-111720-030029": {
+   "authors": "Gezari",
+   "year": 2021,
+   "title": "Tidal Disruption Events",
+   "venue": "Annual Review of Astronomy and Astrophysics",
+   "doi": "10.1146/annurev-astro-111720-030029",
+   "arxiv": "2104.14580",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1093/mnras/stv2486": {
+   "authors": "Holoien et al.",
+   "year": 2016,
+   "title": "Six months of multiwavelength follow-up of the tidal disruption candidate ASASSN-14li",
+   "venue": "MNRAS",
+   "doi": "10.1093/mnras/stv2486",
+   "arxiv": "1507.01598",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1093/mnras/staa2824": {
+   "authors": "Nicholl et al.",
+   "year": 2020,
+   "title": "An outflow powers the optical rise of the nearby, fast-evolving tidal disruption event AT2019qiz",
+   "venue": "MNRAS",
+   "doi": "10.1093/mnras/staa2824",
+   "arxiv": "2006.02454",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1146/annurev-astro-082708-101811": {
+   "authors": "Kormendy & Ho",
+   "year": 2013,
+   "title": "Coevolution (Or Not) of Supermassive Black Holes and Host Galaxies",
+   "venue": "Annual Review of Astronomy and Astrophysics",
+   "doi": "10.1146/annurev-astro-082708-101811",
+   "arxiv": "1304.7762",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1038/nature03519": {
+   "authors": "Hurley et al.",
+   "year": 2005,
+   "title": "An exceptionally bright flare from SGR 1806-20 and the origins of short-duration gamma-ray bursts",
+   "venue": "Nature",
+   "doi": "10.1038/nature03519",
+   "arxiv": "astro-ph/0502329",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1038/nature03525": {
+   "authors": "Palmer et al.",
+   "year": 2005,
+   "title": "Gamma-Ray Observations of a Giant Flare from The Magnetar SGR 1806-20",
+   "venue": "Nature",
+   "doi": "10.1038/nature03525",
+   "arxiv": "astro-ph/0503030",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1146/annurev-astro-081915-023329": {
+   "authors": "Kaspi & Beloborodov",
+   "year": 2017,
+   "title": "Magnetars",
+   "venue": "Annual Review of Astronomy and Astrophysics",
+   "doi": "10.1146/annurev-astro-081915-023329",
+   "arxiv": "1703.00068",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1038/19033": {
+   "authors": "Tuthill et al.",
+   "year": 1999,
+   "title": "A dusty pinwheel nebula around the massive star WR 104",
+   "venue": "Nature",
+   "doi": "10.1038/19033",
+   "arxiv": "astro-ph/9904092",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1086/300499": {
+   "authors": "Riess et al.",
+   "year": 1998,
+   "title": "Observational Evidence from Supernovae for an Accelerating Universe and a Cosmological Constant",
+   "venue": "The Astronomical Journal",
+   "doi": "10.1086/300499",
+   "arxiv": "astro-ph/9805201",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1086/307221": {
+   "authors": "Perlmutter et al.",
+   "year": 1999,
+   "title": "Measurements of Omega and Lambda from 42 High-Redshift Supernovae",
+   "venue": "ApJ",
+   "doi": "10.1086/307221",
+   "arxiv": "astro-ph/9812133",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1146/annurev-astro-082812-141031": {
+   "authors": "Maoz et al.",
+   "year": 2014,
+   "title": "Observational Clues to the Progenitors of Type Ia Supernovae",
+   "venue": "Annual Review of Astronomy and Astrophysics",
+   "doi": "10.1146/annurev-astro-082812-141031",
+   "arxiv": "1312.0628",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1093/mnras/stx816": {
+   "authors": "Adams et al.",
+   "year": 2017,
+   "title": "The search for failed supernovae with the Large Binocular Telescope: confirmation of a disappearing star",
+   "venue": "MNRAS",
+   "doi": "10.1093/mnras/stx816",
+   "arxiv": "1609.01283",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1038/27150": {
+   "authors": "Galama et al.",
+   "year": 1998,
+   "title": "Discovery of the peculiar supernova 1998bw in the error box of GRB980425",
+   "venue": "Nature",
+   "doi": "10.1038/27150",
+   "arxiv": "astro-ph/9806175",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1146/annurev.astro.43.072103.150558": {
+   "authors": "Woosley & Bloom",
+   "year": 2006,
+   "title": "The Supernova Gamma-Ray Burst Connection",
+   "venue": "Annual Review of Astronomy and Astrophysics",
+   "doi": "10.1146/annurev.astro.43.072103.150558",
+   "arxiv": "astro-ph/0609142",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1103/PhysRevLett.119.161101": {
+   "authors": "LIGO and Virgo Collaborations",
+   "year": 2017,
+   "title": "GW170817: Observation of Gravitational Waves from a Binary Neutron Star Inspiral",
+   "venue": "Physical Review Letters",
+   "doi": "10.1103/PhysRevLett.119.161101",
+   "arxiv": "1710.05832",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.3847/2041-8213/aa91c9": {
+   "authors": "LIGO, Virgo and partner teams",
+   "year": 2017,
+   "title": "Multi-messenger Observations of a Binary Neutron Star Merger",
+   "venue": "ApJ Letters",
+   "doi": "10.3847/2041-8213/aa91c9",
+   "arxiv": "1710.05833",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1086/181225": {
+   "authors": "Klebesadel et al.",
+   "year": 1973,
+   "title": "Observations of Gamma-Ray Bursts of Cosmic Origin",
+   "venue": "ApJ",
+   "doi": "10.1086/181225",
+   "verified": "crossref 2026-12-25"
+  },
+  "cite:russell-et-al-2014": {
+   "authors": "Russell et al.",
+   "year": 2014,
+   "title": "3D Hydrodynamic & Radiative Transfer Models of X-ray Emission from Colliding Wind Binaries",
+   "arxiv": "1405.4803",
+   "verified": "arxiv 2026-12-25"
+  },
+  "doi:10.1086/428494": {
+   "authors": "Dougherty et al.",
+   "year": 2005,
+   "title": "High-Resolution Radio Observations of the Colliding-Wind Binary WR 140",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/428494",
+   "arxiv": "astro-ph/0501391",
+   "verified": "crossref 2026-12-25"
+  },
+  "doi:10.1038/18033": {
+   "authors": "Tuthill et al.",
+   "year": 1999,
+   "title": "A dusty pinwheel nebula around the massive star WR 104",
+   "venue": "Nature",
+   "doi": "10.1038/18033",
+   "arxiv": "astro-ph/9904092",
+   "verified": "arxiv 2026-12-25"
+  },
+  "cite:nasa-neutron-stars": {
+   "authors": "NASA Goddard",
+   "title": "Imagine the Universe: Neutron Stars",
+   "url": "https://imagine.gsfc.nasa.gov/science/objects/neutron_stars1.html"
+  },
+  "doi:10.1086/172359": {
+   "authors": "Woosley",
+   "year": 1993,
+   "title": "Gamma-ray bursts from stellar mass accretion disks around black holes",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/172359",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/357472a0": {
+   "authors": "Usov",
+   "year": 1992,
+   "title": "Millisecond pulsars with extremely strong magnetic fields as a cosmological source of gamma-ray bursts",
+   "venue": "Nature",
+   "doi": "10.1038/357472a0",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1111/j.1365-2966.2011.18280.x": {
+   "authors": "Metzger et al.",
+   "year": 2011,
+   "title": "The protomagnetar model for gamma-ray bursts",
+   "venue": "Monthly Notices of the Royal Astronomical Society",
+   "doi": "10.1111/j.1365-2966.2011.18280.x",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/340126a0": {
+   "authors": "Eichler et al.",
+   "year": 1989,
+   "title": "Nucleosynthesis, neutrino bursts and gamma-rays from coalescing neutron stars",
+   "venue": "Nature",
+   "doi": "10.1038/340126a0",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/s41586-022-05390-w": {
+   "authors": "Rastinejad et al.",
+   "year": 2022,
+   "title": "A kilonova following a long-duration gamma-ray burst at 350 Mpc",
+   "venue": "Nature",
+   "doi": "10.1038/s41586-022-05390-w",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/s41586-023-06759-1": {
+   "authors": "Levan et al.",
+   "year": 2023,
+   "title": "Heavy-element production in a compact object merger observed by JWST",
+   "venue": "Nature",
+   "doi": "10.1038/s41586-023-06759-1",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/nature04787": {
+   "authors": "Fruchter et al.",
+   "year": 2006,
+   "title": "Long gamma-ray bursts and core-collapse supernovae have different environments",
+   "venue": "Nature",
+   "doi": "10.1038/nature04787",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1088/0004-637X/776/1/18": {
+   "authors": "Fong & Berger",
+   "year": 2013,
+   "title": "The locations of short gamma-ray bursts as evidence for compact object binary progenitors",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1088/0004-637X/776/1/18",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1086/186969": {
+   "authors": "Kouveliotou et al.",
+   "year": 1993,
+   "title": "Identification of two classes of gamma-ray bursts",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/186969",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.3847/2041-8213/aa9a35": {
+   "authors": "Abbott et al.",
+   "year": 2017,
+   "title": "Search for Post-merger Gravitational Waves from the Remnant of the Binary Neutron Star Merger GW170817",
+   "venue": "The Astrophysical Journal Letters",
+   "doi": "10.3847/2041-8213/aa9a35",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1086/147973": {
+   "authors": "Salpeter",
+   "year": 1964,
+   "title": "Accretion of Interstellar Matter by Massive Objects",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/147973",
+   "verified": "crossref 2026-12-26"
+  },
+  "cite:zeldovich-1964": {
+   "authors": "Zeldovich",
+   "title": "The fate of a star, and the liberation of gravitational energy in accretion (1964, Dokl. Akad. Nauk SSSR 155, 67)",
+   "venue": "www.mathnet.ru/eng/dan29259",
+   "verified": "web 2026-12-26"
+  },
+  "doi:10.1038/223690a0": {
+   "authors": "Lynden-Bell",
+   "year": 1969,
+   "title": "Galactic Nuclei as Collapsed Old Quasars",
+   "venue": "Nature",
+   "doi": "10.1038/223690a0",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1146/annurev.aa.22.090184.002351": {
+   "authors": "Rees",
+   "year": 1984,
+   "title": "Black Hole Models for Active Galactic Nuclei",
+   "venue": "Annual Review of Astronomy and Astrophysics",
+   "doi": "10.1146/annurev.aa.22.090184.002351",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/1971040a0": {
+   "authors": "Schmidt",
+   "year": 1963,
+   "title": "3C 273: A Star-Like Object with Large Red-Shift",
+   "venue": "Nature",
+   "doi": "10.1038/1971040a0",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/s41586-018-0731-9": {
+   "authors": "GRAVITY Collaboration",
+   "year": 2018,
+   "title": "Spatially resolved rotation of the broad-line region of a quasar at sub-parsec scale",
+   "venue": "Nature",
+   "doi": "10.1038/s41586-018-0731-9",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/nature01121": {
+   "authors": "Schodel et al.",
+   "year": 2002,
+   "title": "A star in a 15.2-year orbit around the supermassive black hole at the centre of the Milky Way",
+   "venue": "Nature",
+   "doi": "10.1038/nature01121",
+   "verified": "crossref 2026-12-26"
+  },
+  "cite:nasa-imagine-cyg-x1": {
+   "authors": "NASA",
+   "title": "More Information about Cygnus X-1",
+   "venue": "imagine.gsfc.nasa.gov/features/yba/CygX1_mass/cygX1_more.html",
+   "verified": "web 2026-12-26"
+  },
+  "cite:chandra-cyg-x1-2011": {
+   "authors": "NASA/CXC",
+   "title": "Chandra press release on Cygnus X-1, November 17, 2011",
+   "venue": "chandra.harvard.edu/press/11_releases/press_111711.html",
+   "verified": "web 2026-12-26"
+  },
+  "doi:10.1126/science.147.3656.394": {
+   "authors": "Bowyer et al.",
+   "year": 1965,
+   "title": "Cosmic X-ray Sources",
+   "venue": "Science",
+   "doi": "10.1126/science.147.3656.394",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/232246a0": {
+   "authors": "Braes & Miley",
+   "year": 1971,
+   "title": "Detection of Radio Emission from Cygnus X-1",
+   "venue": "Nature",
+   "doi": "10.1038/232246a0",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/235037a0": {
+   "authors": "Webster & Murdin",
+   "year": 1972,
+   "title": "Cygnus X-1: a Spectroscopic Binary with a Heavy Companion?",
+   "venue": "Nature",
+   "doi": "10.1038/235037a0",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/235271b0": {
+   "authors": "Bolton",
+   "year": 1972,
+   "title": "Identification of Cygnus X-1 with HDE 226868",
+   "venue": "Nature",
+   "doi": "10.1038/235271b0",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1086/153242": {
+   "authors": "Balick & Brown",
+   "year": 1974,
+   "title": "Intense sub-arcsecond structure in the galactic center",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/153242",
+   "verified": "crossref 2026-12-26"
+  },
+  "cite:nobel-2020-press": {
+   "authors": "Nobel Prize",
+   "title": "Press release: The Nobel Prize in Physics 2020",
+   "venue": "www.nobelprize.org/prizes/physics/2020/press-release/",
+   "verified": "web 2026-12-26"
+  },
+  "doi:10.1086/156077": {
+   "authors": "Sargent et al.",
+   "year": 1978,
+   "title": "Dynamical evidence for a central mass concentration in the galaxy M87",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/156077",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1086/187588": {
+   "authors": "Harms et al.",
+   "year": 1994,
+   "title": "HST FOS spectroscopy of M87: Evidence for a disk of ionized gas around a massive black hole",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/187588",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1086/182182": {
+   "authors": "Ulrich",
+   "year": 1976,
+   "title": "Optical spectrum and redshifts of a quasar of extremely high intrinsic luminosity: B2 1225+31",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/182182",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1093/mnras/stac3140": {
+   "authors": "El-Badry et al.",
+   "year": 2023,
+   "title": "A Sun-like star orbiting a black hole",
+   "venue": "Monthly Notices of the Royal Astronomical Society",
+   "doi": "10.1093/mnras/stac3140",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/355614a0": {
+   "authors": "Casares et al.",
+   "year": 1992,
+   "title": "A 6.5-day periodicity in the recurrent nova V404 Cygni implying the presence of a black hole",
+   "venue": "Nature",
+   "doi": "10.1038/355614a0",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/257656a0": {
+   "authors": "Elvis et al.",
+   "year": 1975,
+   "title": "Discovery of powerful transient X-ray source A0620-00 with Ariel V Sky Survey Experiment",
+   "venue": "Nature",
+   "doi": "10.1038/257656a0",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1086/164482": {
+   "authors": "McClintock & Remillard",
+   "year": 1986,
+   "title": "The black hole binary A0620-00",
+   "venue": "The Astrophysical Journal",
+   "doi": "10.1086/164482",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/371046a0": {
+   "authors": "Mirabel & Rodriguez",
+   "year": 1994,
+   "title": "A superluminal source in the Galaxy",
+   "venue": "Nature",
+   "doi": "10.1038/371046a0",
+   "verified": "crossref 2026-12-26"
+  },
+  "doi:10.1038/35107019": {
+   "authors": "Greiner et al.",
+   "year": 2001,
+   "title": "An unusually massive stellar black hole in the Galaxy",
+   "venue": "Nature",
+   "doi": "10.1038/35107019",
+   "verified": "crossref 2026-12-26"
+  }
+ },
+ "definitions": [
+  {
+   "id": "rs",
+   "group": "black-holes",
+   "term": "RS (Schwarzschild radius)",
+   "text": [
+    "RS is the Schwarzschild radius: the event horizon radius of a black hole that does not spin, for the mass in question."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-qz"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "event-horizon",
+   "group": "black-holes",
+   "term": "Event horizon",
+   "text": [
+    "The distance from a black hole within which nothing can escape.",
+    "Inside it, escaping would take a speed greater than the speed of light."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-ei",
+    "cite:nasa-anatomy"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "shadow",
+   "group": "black-holes",
+   "term": "Shadow",
+   "text": [
+    "The dark middle is the shadow: about 2.6 times as wide as the horizon of a hole that does not spin."
+   ],
+   "sources": [
+    "cite:nasa-anatomy"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "photon-sphere",
+   "group": "black-holes",
+   "term": "Photon sphere",
+   "text": [
+    "Light can circle close to the hole and form thin rings at the edge of the shadow."
+   ],
+   "sources": [
+    "cite:nasa-anatomy"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "accretion-disk",
+   "group": "black-holes",
+   "term": "Accretion disk",
+   "text": [
+    "A relatively flat sheet of gas and dust around a black hole or other massive object.",
+    "It is the main source of light from a black hole."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-ad",
+    "cite:nasa-anatomy"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "lensing",
+   "group": "black-holes",
+   "term": "Gravitational lensing",
+   "text": [
+    "A black hole's gravity warps space-time, so light follows a curved path.",
+    "That is why you see the far side of the disk above and below the shadow."
+   ],
+   "sources": [
+    "cite:nasa-anatomy"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "doppler-beaming",
+   "group": "black-holes",
+   "term": "Doppler beaming",
+   "text": [
+    "Light from the part of the disk turning toward us becomes brighter and bluer."
+   ],
+   "sources": [
+    "cite:nasa-anatomy"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "jets",
+   "group": "black-holes",
+   "term": "Jets",
+   "text": [
+    "Beams of particles that come in pairs, pointing in opposite directions.",
+    "Some matter heading toward a black hole is rerouted into them at close to the speed of light."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp",
+    "cite:nasa-anatomy"
+   ],
+   "match": [
+    "quasar",
+    "precessing-jets",
+    "grb"
+   ]
+  },
+  {
+   "id": "spin",
+   "group": "black-holes",
+   "term": "Spin",
+   "text": [
+    "All black holes spin.",
+    "A spinning hole has a smaller horizon than one of the same mass that does not spin."
+   ],
+   "sources": [
+    "cite:nasa-black-holes"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "spaghettification",
+   "group": "black-holes",
+   "term": "Spaghettification",
+   "text": [
+    "What happens to matter that gets too close to a black hole: it is squeezed from the sides and stretched lengthwise, like a noodle."
+   ],
+   "sources": [
+    "cite:nasa-black-holes"
+   ],
+   "match": [
+    "tidal-disruption"
+   ]
+  },
+  {
+   "id": "singularity",
+   "group": "black-holes",
+   "term": "Singularity",
+   "text": [
+    "A term for the center of a black hole, where the curvature of space-time is greatest.",
+    "General relativity predicts infinite density there; what really happens is not known."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-qz",
+    "cite:nasa-anatomy"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "time-dilation",
+   "group": "black-holes",
+   "term": "Time dilation",
+   "text": [
+    "The time between two events measures longer to an observer outside the frame of reference in which they happen."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-qz"
+   ]
+  },
+  {
+   "id": "x-ray-binary",
+   "group": "black-holes",
+   "term": "X-ray binary",
+   "text": [
+    "A black hole pulls gas off a companion star into a disk that heats up enough to produce X-rays."
+   ],
+   "sources": [
+    "cite:nasa-types"
+   ],
+   "match": [
+    "xray-binary"
+   ]
+  },
+  {
+   "id": "quasar",
+   "group": "black-holes",
+   "term": "Quasar",
+   "text": [
+    "An enormously bright object, very far away, which emits massive amounts of energy."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-qz"
+   ],
+   "match": [
+    "quasar"
+   ]
+  },
+  {
+   "id": "gravitational-waves",
+   "group": "black-holes",
+   "term": "Gravitational waves",
+   "text": [
+    "Ripples in space-time caused by the motion of objects in the universe."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-ei"
+   ],
+   "match": [
+    "merger",
+    "binary",
+    "birth-neutron"
+   ]
+  },
+  {
+   "id": "solar-mass",
+   "group": "astronomy",
+   "term": "Solar mass",
+   "text": [
+    "A unit of mass equal to the mass of the Sun."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-qz"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "redshift",
+   "group": "astronomy",
+   "term": "Redshift",
+   "text": [
+    "A shift of the light from an object toward longer wavelengths."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-qz"
+   ],
+   "match": [
+    "quasar",
+    "grb"
+   ]
+  },
+  {
+   "id": "spectrum",
+   "group": "astronomy",
+   "term": "Spectrum",
+   "text": [
+    "A plot of the intensity of light at different frequencies: how its light is spread over wavelengths."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-qz"
+   ]
+  },
+  {
+   "id": "accretion",
+   "group": "astronomy",
+   "term": "Accretion",
+   "text": [
+    "The gathering of dust and gas onto larger bodies such as stars, planets and moons."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-ad"
+   ]
+  },
+  {
+   "id": "binary-star",
+   "group": "astronomy",
+   "term": "Binary star",
+   "text": [
+    "Two stars that orbit around a common center of mass."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-ad"
+   ],
+   "match": [
+    "colliding-winds",
+    "xray-binary",
+    "type-ia"
+   ]
+  },
+  {
+   "id": "supernova",
+   "group": "astronomy",
+   "term": "Supernova",
+   "text": [
+    "The explosion that ends the life of a massive star: a sharp rise in brightness followed by a gradual fading."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-qz"
+   ],
+   "match": [
+    "core-collapse",
+    "supernova-remnant",
+    "type-ia",
+    "birth-collapse"
+   ]
+  },
+  {
+   "id": "white-dwarf",
+   "group": "astronomy",
+   "term": "White dwarf",
+   "text": [
+    "A star that has used up most or all of its nuclear fuel and has collapsed to a very small size."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-qz"
+   ],
+   "match": [
+    "type-ia"
+   ]
+  },
+  {
+   "id": "neutron-star",
+   "group": "astronomy",
+   "term": "Neutron star",
+   "text": [
+    "The imploded core of a massive star, produced by a supernova explosion.",
+    "Its mass is typically 1.4 times that of the Sun."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ],
+   "match": [
+    "pulsar",
+    "magnetar",
+    "birth-neutron",
+    "core-collapse"
+   ]
+  },
+  {
+   "id": "pulsar",
+   "group": "astronomy",
+   "term": "Pulsar",
+   "text": [
+    "A rotating neutron star that generates regular pulses of radiation."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ],
+   "match": [
+    "pulsar"
+   ]
+  },
+  {
+   "id": "magnetar",
+   "group": "astronomy",
+   "term": "Magnetar",
+   "text": [
+    "A neutron star whose magnetic field is about 1,000 times stronger than a typical neutron star's."
+   ],
+   "sources": [
+    "cite:nasa-neutron-stars"
+   ],
+   "match": [
+    "magnetar"
+   ]
+  },
+  {
+   "id": "nebula",
+   "group": "astronomy",
+   "term": "Nebula",
+   "text": [
+    "A diffuse mass of interstellar dust and gas."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ],
+   "match": [
+    "pulsar",
+    "supernova-remnant"
+   ]
+  },
+  {
+   "id": "galaxy",
+   "group": "astronomy",
+   "term": "Galaxy",
+   "text": [
+    "A system of gas and a large number of stars, usually more than a million."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-ei"
+   ],
+   "match": [
+    "galaxy-zoom",
+    "quasar"
+   ]
+  },
+  {
+   "id": "active-galactic-nucleus",
+   "group": "astronomy",
+   "term": "Active galactic nucleus",
+   "text": [
+    "Galaxies with active nuclei pour out far more energy from their centers than ordinary galaxies do."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-ad"
+   ],
+   "match": [
+    "quasar",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "x-ray-astronomy",
+   "group": "astronomy",
+   "term": "X-ray astronomy",
+   "text": [
+    "The study of astronomical objects by their X-rays.",
+    "Earth's atmosphere absorbs most X-rays, so the detectors have to be flown above it."
+   ],
+   "sources": [
+    "cite:imagine-xray-astronomy"
+   ],
+   "match": [
+    "xray-binary"
+   ]
+  },
+  {
+   "id": "interferometry",
+   "group": "astronomy",
+   "term": "Interferometry",
+   "text": [
+    "An interferometer merges light from different paths to form an interference pattern.",
+    "Measuring the pattern reveals changes too small to measure any other way."
+   ],
+   "sources": [
+    "cite:ligo-interferometer"
+   ]
+  },
+  {
+   "id": "gravitational-wave-detector",
+   "group": "astronomy",
+   "term": "Gravitational-wave detector",
+   "text": [
+    "LIGO splits a laser beam down two perpendicular arms and recombines it.",
+    "A passing gravitational wave changes the lengths of the arms, and some light leaks out."
+   ],
+   "sources": [
+    "cite:ligo-interferometer"
+   ],
+   "match": [
+    "merger",
+    "birth-neutron"
+   ]
+  },
+  {
+   "id": "parallax",
+   "group": "astronomy",
+   "term": "Parallax",
+   "text": [
+    "The apparent motion of a nearby object against a more distant background as the observer moves. It gives the distances of nearby stars."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ]
+  },
+  {
+   "id": "apparent-magnitude",
+   "group": "astronomy",
+   "term": "Apparent magnitude",
+   "text": [
+    "A scale of how bright a body in the sky looks: brighter bodies have smaller numbers.",
+    "One magnitude less means 2.512 times brighter."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ]
+  },
+  {
+   "id": "light-second",
+   "group": "distances",
+   "term": "Light-second",
+   "text": [
+    "The distance light travels in one second: about 300,000 kilometers."
+   ],
+   "textImperial": [
+    "The distance light travels in one second, at 671 million miles per hour."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ]
+  },
+  {
+   "id": "light-minute",
+   "group": "distances",
+   "term": "Light-minute",
+   "text": [
+    "The distance light travels in one minute."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ]
+  },
+  {
+   "id": "light-hour",
+   "group": "distances",
+   "term": "Light-hour",
+   "text": [
+    "The distance light travels in one hour.",
+    "Sunlight takes 4 hours to reach Neptune."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp",
+    "cite:nasa-neptune-facts"
+   ]
+  },
+  {
+   "id": "light-day",
+   "group": "distances",
+   "term": "Light-day",
+   "text": [
+    "The distance light travels in one day."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ]
+  },
+  {
+   "id": "light-year",
+   "group": "distances",
+   "term": "Light-year",
+   "text": [
+    "The distance light travels in a year: about 9.46 trillion kilometers."
+   ],
+   "textImperial": [
+    "The distance light travels in a year: about 5.88 trillion miles."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "astronomical-unit",
+   "group": "distances",
+   "term": "Astronomical unit (AU)",
+   "text": [
+    "The average distance from Earth to the Sun: about 150 million kilometers."
+   ],
+   "textImperial": [
+    "The average distance from Earth to the Sun: about 93 million miles."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-ad",
+    "cite:nasa-sun-facts"
+   ]
+  },
+  {
+   "id": "parsec",
+   "group": "distances",
+   "term": "Parsec",
+   "text": [
+    "The distance at which an object has a parallax of one arc second.",
+    "It equals 3.26 light-years."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "kiloparsec",
+   "group": "distances",
+   "term": "Kiloparsec (kpc)",
+   "text": [
+    "1,000 parsecs."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ]
+  },
+  {
+   "id": "megaparsec",
+   "group": "distances",
+   "term": "Megaparsec (Mpc)",
+   "text": [
+    "A million parsecs."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ]
+  },
+  {
+   "id": "gigaparsec",
+   "group": "distances",
+   "term": "Gigaparsec (Gpc)",
+   "text": [
+    "A billion parsecs."
+   ],
+   "sources": [
+    "cite:imagine-dictionary-jp"
+   ]
+  },
+  {
+   "id": "moon",
+   "group": "distances",
+   "term": "To the Moon",
+   "text": [
+    "The Moon is an average of 384,400 kilometers away."
+   ],
+   "textImperial": [
+    "The Moon is an average of 238,855 miles away."
+   ],
+   "sources": [
+    "cite:nasa-moon-facts"
+   ]
+  },
+  {
+   "id": "sun",
+   "group": "distances",
+   "term": "To the Sun",
+   "text": [
+    "The Sun is about 150 million kilometers from Earth."
+   ],
+   "textImperial": [
+    "The Sun is about 93 million miles from Earth."
+   ],
+   "sources": [
+    "cite:nasa-sun-facts"
+   ]
+  },
+  {
+   "id": "neptune",
+   "group": "distances",
+   "term": "To Neptune",
+   "text": [
+    "Neptune is about 4.5 billion kilometers from the Sun, 30 times as far as Earth. Sunlight takes 4 hours to get there."
+   ],
+   "textImperial": [
+    "Neptune is about 2.8 billion miles from the Sun, 30 times as far as Earth. Sunlight takes 4 hours to get there."
+   ],
+   "sources": [
+    "cite:nasa-neptune-facts"
+   ]
+  },
+  {
+   "id": "nearest-star",
+   "group": "distances",
+   "term": "The nearest star",
+   "text": [
+    "Proxima Centauri, the closest star after the Sun, is 4.24 light-years away."
+   ],
+   "sources": [
+    "cite:nasa-sun-facts"
+   ]
+  },
+  {
+   "id": "milky-way",
+   "group": "distances",
+   "term": "Across the Milky Way",
+   "text": [
+    "Our galaxy is about 100,000 light-years across."
+   ],
+   "sources": [
+    "cite:imagine-milky-way-size"
+   ],
+   "match": [
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "andromeda",
+   "group": "distances",
+   "term": "To Andromeda",
+   "text": [
+    "The Andromeda galaxy is 2.5 million light-years away."
+   ],
+   "sources": [
+    "cite:nasa-messier-31"
+   ],
+   "match": [
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "isco",
+   "group": "black-holes",
+   "term": "Innermost stable circular orbit (ISCO)",
+   "text": [
+    "Closer in than this orbit, matter cannot keep a stable circular orbit, so it marks the inner edge of the disk.",
+    "For a hole that does not spin it is 3 RS from the center; around a spinning hole it can come closer to the horizon."
+   ],
+   "sources": [
+    "cite:heasarc-isco"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "gravitational-redshift",
+   "group": "astronomy",
+   "term": "Gravitational redshift",
+   "text": [
+    "Light that climbs away from a very massive object is reddened."
+   ],
+   "sources": [
+    "cite:nasa-hubble-glossary"
+   ],
+   "match": [
+    "single",
+    "quasar",
+    "binary",
+    "merger",
+    "three-body",
+    "tidal-disruption",
+    "xray-binary",
+    "galaxy-zoom"
+   ]
+  },
+  {
+   "id": "supergiant",
+   "group": "astronomy",
+   "term": "Supergiant",
+   "text": [
+    "One of the largest and most luminous stars, some of them hundreds of times as wide as the Sun."
+   ],
+   "sources": [
+    "cite:iau-oae-supergiant"
+   ],
+   "match": [
+    "xray-binary"
+   ]
+  },
+  {
+   "id": "absolute-magnitude",
+   "group": "astronomy",
+   "term": "Absolute magnitude",
+   "text": [
+    "The apparent magnitude an object would have if it were 10 parsecs away, so that brightnesses can be compared."
+   ],
+   "sources": [
+    "cite:lco-absolute-magnitude"
+   ]
+  }
+ ],
+ "lookBack": {
+  "text": "The light you would see from {object} left it about {years} years ago.",
+  "maxMegaparsecs": 100
+ }
+}

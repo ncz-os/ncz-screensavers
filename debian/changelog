@@ -1,3 +1,161 @@
+ncz-screensavers (0.8.53+ncz1) unstable; urgency=medium
+
+  * One Linux version for apt and the website download.
+  * Black Hole: 20 scenes and 279 presets, with the color-coded thermal
+    palette; the thermal disk keeps its brightness.
+  * Hyper and liquid savers start at a random moment.
+  * NCZ Screensavers: Neon Gravity is now Neon Infall.
+
+ -- Jason Perlow <jperlow@gmail.com>  Thu, 31 Dec 2026 19:00:00 -0500
+
+ncz-screensavers (0.8.52+ncz1) unstable; urgency=medium
+
+  * Black Hole: every view axis moves the picture.
+  * Black Hole: the build 21 engine and settings: one style and color table per
+    scene, corrected teaching text and masses, Stylized colors in the voxel
+    view, and the Ember, Frost and Lilac palettes in shuffle.
+
+ -- Jason Perlow <jperlow@gmail.com>  Wed, 30 Dec 2026 20:30:00 -0500
+
+ncz-screensavers (0.8.51+ncz2) unstable; urgency=medium
+
+  * Aurora Lake (Polar Night): a lake that mirrors the mountains and the
+    aurora; snow no longer blown out.
+  * New savers: Ephemeris, Leviathan, Neon Space War and Megacity.
+  * Megacity: clear nights are a little brighter.
+  * Apt carries these changes on the released line as 0.8.46+ncz3.
+
+ -- Jason Perlow <jperlow@gmail.com>  Thu, 31 Dec 2026 10:00:00 -0500
+
+ncz-screensavers (0.8.51+ncz1) unstable; urgency=medium
+
+  * Black Hole: merge the 0.8.50 line (scenes, tours, data screens, readout
+    styles, Randomize) with the packaged Linux line.
+  * Black Hole: the Linux data page shows the apps' Info content in large type.
+  * Black Hole: the settings window has the new tabbed layout.
+  * Black Hole: the Windows 0.1.40 sources are included.
+
+ -- Jason Perlow <jperlow@gmail.com>  Mon, 28 Dec 2026 12:00:00 -0500
+
+ncz-screensavers (0.8.51) unstable; urgency=medium
+
+  * Black Hole 0.1.16: an interactive window on Windows.
+
+ -- Jason Perlow <jperlow@gmail.com>  Fri, 25 Dec 2026 18:30:00 -0500
+
+ncz-screensavers (0.8.50) unstable; urgency=medium
+
+  * Black Hole: the voxel view flies the ray marcher's camera, so both views
+    state the same distance, inclination, redshift and path.
+  * Black Hole: every catalog object has its own default look.
+  * Black Hole: a Randomize button in the settings.
+
+ -- Jason Perlow <jperlow@gmail.com>  Fri, 25 Dec 2026 03:00:00 -0500
+
+ncz-screensavers (0.8.49) unstable; urgency=medium
+
+  * Black Hole: the quasar always has jets, held in frame.
+  * Black Hole: the autotour visibly moves.
+  * Black Hole: the way out of the wormhole is plain.
+  * Black Hole: voxel and ray views state the same spin, inner edge and disk
+    clock.
+  * Black Hole: a host can ask where the scene's event cycle stands.
+
+ -- Jason Perlow <jperlow@gmail.com>  Fri, 25 Dec 2026 02:00:00 -0500
+
+ncz-screensavers (0.8.48) unstable; urgency=medium
+
+  * Black Hole: the long gamma-ray burst camera stays outside the star, and
+    its status line names it a collapsar.
+  * Black Hole: the burst gas is rebuilt when the kind of star or burst
+    changes within one run.
+
+ -- Jason Perlow <jperlow@gmail.com>  Fri, 25 Dec 2026 01:00:00 -0500
+
+ncz-screensavers (0.8.47) unstable; urgency=medium
+
+  * Black Hole: where the voxel engine cannot draw and the ray marcher is
+    still being built, show a star field and a short note, then switch. The
+    older cube view appears only with the voxel setting.
+
+ -- Jason Perlow <jperlow@gmail.com>  Thu, 24 Dec 2026 23:45:00 -0500
+
+ncz-screensavers (0.8.46+ncz1) unstable; urgency=medium
+
+  * Aurora, Digital Rain, Kaleidoscope, Oscilloscope and Plasma start again:
+    the audio uniforms they use are declared.
+  * The idle screen saver starts when the desktop's screen lock is off.
+  * Black Hole: the single black hole shown in place of the wormhole loads its
+    own settings, so it no longer stays dark on first launch.
+
+ -- Jason Perlow <jperlow@gmail.com>  Sat, 26 Dec 2026 18:30:00 -0500
+
+ncz-screensavers (0.8.46) unstable; urgency=medium
+
+  * Black Hole: captions, facts, scale labels and the web address use the
+    title's stroke type; a caption no longer repeats the title's name.
+
+ -- Jason Perlow <jperlow@gmail.com>  Thu, 24 Dec 2026 22:00:00 -0500
+
+ncz-screensavers (0.8.45+ncz1) unstable; urgency=medium
+
+  * Rebuild of 0.8.45 against the pinned Debian base snapshot
+    20261220T144540Z. No source change.
+
+ -- Jason Perlow <jperlow@gmail.com>  Fri, 25 Dec 2026 23:00:00 -0500
+
+ncz-screensavers (0.8.45) unstable; urgency=medium
+
+  * Black Hole 0.1.15 release candidate: twelve more scenes, autotour, voxel
+    stars, readout styles and data screens.
+  * The voxel engine is the default. The ray marcher is compiled only in the
+    background, and nothing draws with it before it is ready.
+  * Fixes for the settings page, the scale reference, flash reduction and the
+    automatic quasar.
+
+ -- Jason Perlow <jperlow@gmail.com>  Thu, 24 Dec 2026 19:30:00 -0500
+
+ncz-screensavers (0.8.44) unstable; urgency=medium
+
+  * Black Hole: several errors in the models and the on-screen wording are
+    corrected.
+  * macOS, Linux and Windows: the screen shown while graphics are prepared
+    is titled Scene Compiler.
+  * Black Hole: the ten flight plans have their own names (Long Swing, Ring
+    Crossing, Over the Pole, Deep Dive, Grand Arrival, High Pass, Fast and
+    Far, Slow Capture, Polar Skim, Sun Diver) with a one line description
+    each. Saved settings and presets with the earlier values still work.
+  * Black Hole on Windows and Linux: when the ray marcher is not built yet,
+    the voxel engine draws at once, for every GPU and every engine setting,
+    without a compile screen. The ray marcher is built by a separate low
+    priority process that keeps running after the saver is dismissed; a
+    later start uses it.
+  * Black Hole on Windows: the installer no longer compiles shaders.
+    /WARMCACHE is accepted and does nothing.
+  * Black Hole: the Linux packages keep the built ray marcher per user
+    instead of relying on the graphics driver's cache alone.
+  * Console screen saver: the saver now uses the same font as the console it
+    replaces. On a high-density screen it no longer covers only about half
+    of the width in a small font.
+  * Black Hole: --warm-cache=all, --warm-cache=light, --warm-cache=lite and
+    --warm-cache=<scene list> prepare every shipped scene variant in a
+    hidden window with the splash off. --warm-cache keeps its single-program
+    meaning. A malformed scene list or a name the saver does not ship is
+    refused with exit 2.
+
+ -- Jason Perlow <jperlow@gmail.com>  Thu, 24 Dec 2026 16:00:00 -0500
+
+ncz-screensavers (0.8.43) unstable; urgency=medium
+
+  * Black Hole: a machine that gets hot now moves to the voxel engine after 15
+    seconds, also when the lower limits have already begun to cool it.
+  * Black Hole: computer models known to run hot stay on the voxel engine under
+    auto and alternate. Asking for ray marching by name still works.
+  * Black Hole: Arm Mali graphics, including Mali-G720, use the voxel engine
+    by default. A named engine setting still wins.
+
+ -- Jason Perlow <jperlow@gmail.com>  Thu, 24 Dec 2026 12:30:00 -0500
+
 ncz-screensavers (0.8.42) unstable; urgency=medium
 
   * Black Hole: the text on screen is finished public text, lines break
@@ -996,20 +1154,6 @@ ncz-screensavers (0.7.0) unstable; urgency=medium
   * Password-only test harness transport.
 
  -- Jason Perlow <jperlow@gmail.com>  Tue, 29 Sep 2026 17:30:00 -0400
-
-ncz-screensavers (0.6.0) unstable; urgency=medium
-
-  * Classics on the shader engine: voronoi, gravitywell, hexstrut, cubestorm,
-    crackberg, cityflow, noof, geodesic and gibson are native GLES3 programs
-    (src/classics_shader); binary names are unchanged. The GL1 emulation
-    layer, the legacy binaries and any gl4es routing are gone from the ship
-    set (no glBegin/glVertex/glu symbols in any shipped binary).
-  * Real 4K measurements on a Sky1 machine (output scale 1.75): the Mali
-    1080-line render cap stays; render-hints.tsv regenerated at that point.
-  * Test-only NCZ_TEST_SURFACE_SIZE knob; eval tools use password auth only.
-  * debian/copyright: stanzas for the ported classics.
-
- -- Jason Perlow <jperlow@gmail.com>  Wed, 30 Sep 2026 03:00:00 +0000
 
 ncz-screensavers (0.6.0) unstable; urgency=medium
 

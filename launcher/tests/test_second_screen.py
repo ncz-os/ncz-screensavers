@@ -54,9 +54,22 @@ class Plan(unittest.TestCase):
         )
         self.assertEqual(ns.second_screen_plan(TWO, {"second-screen": "off"}), [])
 
-    def test_single_screen_is_untouched(self):
-        self.assertEqual(ns.second_screen_plan(TWO[:1], {"second-screen": "data"}), [])
+    def test_single_screen_gets_the_page_over_the_picture(self):
+        self.assertEqual(ns.second_screen_plan(TWO[:1], {"second-screen": "data"}), [(TWO[0]["name"], "overlay")])
         self.assertEqual(ns.second_screen_plan([], {"second-screen": "data"}), [])
+        for mode in ("mirror", "scene", "off"):
+            self.assertEqual(ns.second_screen_plan(TWO[:1], {"second-screen": mode}), [])
+
+    def test_data_screen_off_means_no_data_page(self):
+        for outputs in (TWO, TWO[:1]):
+            self.assertEqual(ns.second_screen_plan(outputs, {"second-screen": "data"}, data_page=False), [])
+        # the other modes are about pictures, not the data page
+        self.assertEqual(
+            ns.second_screen_plan(TWO, {"second-screen": "mirror"}, data_page=False),
+            [("DP-1", "scene"), ("DP-2", "mirror")],
+        )
+        self.assertTrue(ns.data_page_wanted({}))
+        self.assertFalse(ns.data_page_wanted({"NCZ_BLACKHOLE_DATA_SCREEN": "false"}))
 
     def test_three_screens(self):
         outs = TWO + [{"name": "DP-3", "x": 3840, "y": 0, "w": 1920, "h": 1080}]

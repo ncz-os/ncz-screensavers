@@ -18,7 +18,7 @@ Ten colour models, selected with the `palette` option and listed in
 | `whitehole` | Icy teal and steel blue, with cyan and magenta fringing at the bright disk edges. |
 | `eht` | Event Horizon Telescope false colour: an orange crescent. |
 | `psychedelic` | Flowing rainbow bands that cycle through the spectrum. |
-| `synthwave` | Indigo, magenta and hot pink with a cyan-white core. |
+| `synthwave` | Cyan rim, violet and hot magenta into sunset orange and gold. |
 | `cygnus` | The NCZ-OS 26.10 palette: magenta and cyan on violet-black. |
 
 Related options:

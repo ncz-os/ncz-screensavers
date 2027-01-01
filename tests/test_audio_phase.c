@@ -656,7 +656,7 @@ static void test_shaders(void) {
     static const char *decls[] = {
         "src/fractasia/fractasia_data.c",
         "src/xst_core.c",
-        "src/gles3_hyprsaver.c",
+        "src/hyprsaver_prepare.h",
     };
     for (size_t i = 0; i < sizeof decls / sizeof decls[0]; i++) {
         char *d = slurp(decls[i]);

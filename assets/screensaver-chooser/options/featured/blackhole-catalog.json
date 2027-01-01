@@ -1,0 +1,1944 @@
+{
+ "version": 1,
+ "scenes": {
+  "single": [
+   "stellar",
+   "supermassive",
+   "exotic"
+  ],
+  "quasar": [
+   "supermassive"
+  ],
+  "binary": [
+   "supermassive",
+   "exotic"
+  ],
+  "merger": [
+   "gravitational-wave"
+  ],
+  "tidal-disruption": [
+   "tidal-disruption"
+  ],
+  "grb": [
+   "gamma-ray-burst"
+  ],
+  "grb-far": [],
+  "colliding-winds": [
+   "massive-stars"
+  ],
+  "precessing-jets": [
+   "stellar"
+  ],
+  "xray-binary": [
+   "stellar"
+  ],
+  "pulsar": [
+   "neutron-star"
+  ],
+  "magnetar": [
+   "neutron-star"
+  ],
+  "three-body": [],
+  "galaxy-zoom": [],
+  "type-ia": [],
+  "supernova-remnant": [],
+  "core-collapse": [],
+  "wormhole": [],
+  "birth-collapse": [],
+  "birth-neutron": []
+ },
+ "optionScenes": {
+  "supernova-type": [
+   "core-collapse"
+  ],
+  "grb-view": [
+   "grb"
+  ],
+  "grb-kind": [
+   "grb",
+   "grb-far"
+  ],
+  "grb-burst": [
+   "grb",
+   "grb-far",
+   "birth-collapse",
+   "birth-neutron"
+  ],
+  "quasar-glare": [
+   "quasar"
+  ],
+  "galaxy-object": [
+   "galaxy-zoom"
+  ],
+  "zoom-mode": [
+   "galaxy-zoom"
+  ],
+  "scene-quality": [
+   "binary",
+   "merger",
+   "three-body"
+  ],
+  "mass-ratio": [
+   "binary",
+   "merger"
+  ],
+  "separation": [
+   "binary",
+   "merger",
+   "three-body"
+  ],
+  "scene-cycle": [
+   "merger",
+   "tidal-disruption",
+   "galaxy-zoom"
+  ],
+  "ripples": [
+   "binary",
+   "merger"
+  ]
+ },
+ "objects": [
+  {
+   "id": "1a-1742-289",
+   "name": "1A 1742-289",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "1A 1742-289: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "1e-1740",
+   "name": "1E 1740.7-2942",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "1E 1740.7-2942: a probable black hole near the Galaxy's center with twin radio jets."
+  },
+  {
+   "id": "hlx-1",
+   "name": "2XMM J011028.1-460421",
+   "type": "exotic",
+   "scene": "single",
+   "fact": "A flaring X-ray source in another galaxy, likely a black hole of thousands of suns, though its mass is still uncertain."
+  },
+  {
+   "id": "3a-1524-617",
+   "name": "3A 1524-617",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "3A 1524-617: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "3c-273",
+   "name": "3C 273",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "3C 273 was the first quasar identified."
+  },
+  {
+   "id": "3c-279",
+   "name": "3C 279",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "3C 279 aims its jet almost straight at us, so blobs seem to move faster than light."
+  },
+  {
+   "id": "3xmm-j2150",
+   "name": "3XMM J215022.4-055108",
+   "type": "tidal-disruption",
+   "scene": "tidal-disruption",
+   "fact": "An off-center star cluster lit up when a black hole of tens of thousands of suns fed."
+  },
+  {
+   "id": "47-tuc-imbh",
+   "name": "47 Tucanae central black hole",
+   "type": "exotic",
+   "scene": "single",
+   "fact": "47 Tucanae's black hole: one claim says 2,300 suns, star motions say under 578."
+  },
+  {
+   "id": "4c-37-11",
+   "name": "4C +37.11",
+   "type": "supermassive",
+   "scene": "binary",
+   "fact": "4C +37.11 holds two black hole cores about 24 light-years apart, slowly orbiting over an estimated 30,000 years."
+  },
+  {
+   "id": "4u-1543",
+   "name": "4U 1543-47",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "4U 1543-47: a black hole of about 8 to 10 Suns orbiting a hot A-type star about every 27 hours."
+  },
+  {
+   "id": "4u-1630-472",
+   "name": "4U 1630-472",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "4U 1630-472: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "4u-1755-338",
+   "name": "4U 1755-338",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "4U 1755-338: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "4u-1957-115",
+   "name": "4U 1957+115",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "4U 1957+115: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "a0620-00",
+   "name": "A0620-00",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "A0620-00: a black hole of about 6.6 Suns roughly 3,457 light-years away, among the closest known."
+  },
+  {
+   "id": "abell-1201-bcg",
+   "name": "Abell 1201 central galaxy",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "Abell 1201: a lensed background galaxy bends near a black hole of roughly 33 billion suns."
+  },
+  {
+   "id": "abell-2261-bcg",
+   "name": "Abell 2261 central galaxy",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "Abell 2261's huge flat core hints at a 10 billion sun black hole no one has found."
+  },
+  {
+   "id": "ansky",
+   "name": "Ansky",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "Ansky woke up in 2019 and now flashes in X-rays every few days; its black hole is estimated at about a million suns."
+  },
+  {
+   "id": "apm-08279",
+   "name": "APM 08279+5255",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "APM 08279+5255, a lensed quasar 12 billion years back; light echoes suggest about 10 billion suns."
+  },
+  {
+   "id": "asassn-14li",
+   "name": "ASASSN-14li",
+   "type": "tidal-disruption",
+   "scene": "tidal-disruption",
+   "fact": "ASASSN-14li: a nearby torn-apart star whose X-rays flickered every 131 seconds."
+  },
+  {
+   "id": "at-2019wey",
+   "name": "AT 2019wey",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "AT 2019wey: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "at2018hyz",
+   "name": "AT2018hyz",
+   "type": "tidal-disruption",
+   "scene": "tidal-disruption",
+   "fact": "AT2018hyz: a torn star built a disk fast, then launched a radio outflow two years later."
+  },
+  {
+   "id": "at2019dsg",
+   "name": "AT2019dsg",
+   "type": "tidal-disruption",
+   "scene": "tidal-disruption",
+   "fact": "AT2019dsg: a shredded star that may have sent a high-energy neutrino our way."
+  },
+  {
+   "id": "at2022cmc",
+   "name": "AT2022cmc",
+   "type": "tidal-disruption",
+   "scene": "tidal-disruption",
+   "fact": "A star torn apart by a distant giant black hole launched a jet pointed nearly at Earth, seen from redshift about 1.2."
+  },
+  {
+   "id": "ceers-1019",
+   "name": "CEERS 1019",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "CEERS 1019 at redshift 8.7 holds a black hole of about 9 million suns, feeding fast."
+  },
+  {
+   "id": "cen-x-2",
+   "name": "Cen X-2",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Cen X-2: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "centaurus-a",
+   "name": "Centaurus A",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "Centaurus A, about 12 million light-years away, holds a black hole of roughly 55 million suns behind its dust lane."
+  },
+  {
+   "id": "cid-947",
+   "name": "CID-947",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "CID-947's black hole, about 7 billion suns, weighs roughly a tenth of its whole galaxy."
+  },
+  {
+   "id": "circinus-nucleus",
+   "name": "Circinus galaxy nucleus",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "Circinus hides a 1.7 million sun black hole in a warped, edge-on disk of water masers."
+  },
+  {
+   "id": "cl-cam",
+   "name": "Cl Cam",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Cl Cam: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "colliding-winds-wr-140",
+   "name": "Colliding winds (WR 140)",
+   "type": "massive-stars",
+   "scene": "colliding-winds",
+   "fact": "Two massive stars, no black hole."
+  },
+  {
+   "id": "cosmic-horseshoe",
+   "name": "Cosmic Horseshoe lens galaxy",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "The Cosmic Horseshoe's galaxy bends starlight into a ring and hides about 36 billion suns."
+  },
+  {
+   "id": "cxou-j132527",
+   "name": "CXOU J132527.6-430023",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "In Centaurus A, a brief X-ray flare that may mark a black hole feeding on a hidden companion."
+  },
+  {
+   "id": "cxou-j174805-0-244643",
+   "name": "CXOU J174805.0-244643",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "CXOU J174805.0-244643: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "cygnus-a",
+   "name": "Cygnus A",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "Cygnus A, a famous radio galaxy, blows two giant lobes from a black hole of about 2.5 billion suns."
+  },
+  {
+   "id": "cygnus-x-1",
+   "name": "Cygnus X-1",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "A stellar black hole with a hot accretion disk and a faint jet."
+  },
+  {
+   "id": "cyg-x3",
+   "name": "Cygnus X-3",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Cygnus X-3: a compact object, black hole or neutron star, buried in the wind of a Wolf-Rayet star."
+  },
+  {
+   "id": "exo-1846-031",
+   "name": "EXO 1846-031",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "EXO 1846-031: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "gaia-bh1",
+   "name": "Gaia BH1",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH1: a quiet black hole of about 8.7 Suns, 1,560 light-years away, betrayed only by the Sun-like star circling it."
+  },
+  {
+   "id": "gaia-bh10",
+   "name": "Gaia BH10",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH10: a dormant black hole of about 8.9 Suns, 7,430 light-years away, orbited by a hot subdwarf every 5.0 years."
+  },
+  {
+   "id": "gaia-bh11",
+   "name": "Gaia BH11",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH11: a dormant black hole of about 7.9 Suns, 3,720 light-years away, orbited by an orange dwarf every 164.1 days."
+  },
+  {
+   "id": "gaia-bh12",
+   "name": "Gaia BH12",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH12: a dormant black hole of about 9.4 Suns, 1,790 light-years away, orbited by a Sun-like star every 4.9 years."
+  },
+  {
+   "id": "gaia-bh13",
+   "name": "Gaia BH13",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH13: a dormant black hole of about 6.0 Suns, 7,030 light-years away, orbited by a star every 3.1 years."
+  },
+  {
+   "id": "gaia-bh14",
+   "name": "Gaia BH14",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH14: a dormant black hole of about 9.7 Suns, 5,880 light-years away, orbited by a star every 3.4 years."
+  },
+  {
+   "id": "gaia-bh15",
+   "name": "Gaia BH15",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH15: a dormant black hole of about 37.4 Suns, 8,840 light-years away, orbited by a red giant every 7.2 years."
+  },
+  {
+   "id": "gaia-bh16",
+   "name": "Gaia BH16",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH16: a dormant black hole of about 7.6 Suns, 2,640 light-years away, orbited by an orange dwarf every 2.5 years."
+  },
+  {
+   "id": "gaia-bh17",
+   "name": "Gaia BH17",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH17: a dormant black hole of about 7.8 Suns, 2,550 light-years away, orbited by a star every 21.6 days."
+  },
+  {
+   "id": "gaia-bh18",
+   "name": "Gaia BH18",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH18: a dormant black hole of about 17.2 Suns, 3,620 light-years away, orbited by a Sun-like star every 5.2 years."
+  },
+  {
+   "id": "gaia-bh19",
+   "name": "Gaia BH19",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH19: a dormant black hole of about 7.0 Suns, 3,970 light-years away, orbited by an orange dwarf every 622.0 days."
+  },
+  {
+   "id": "gaia-bh2",
+   "name": "Gaia BH2",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH2: an unseen black hole of about 9 Suns tugging a red giant around a 3.5-year orbit."
+  },
+  {
+   "id": "gaia-bh20",
+   "name": "Gaia BH20",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH20: a dormant black hole of about 7.8 Suns, 3,920 light-years away, orbited by an orange dwarf every 586.0 days."
+  },
+  {
+   "id": "gaia-bh21",
+   "name": "Gaia BH21",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH21: a dormant black hole of about 10.2 Suns, 649 light-years away, orbited by a white dwarf every 172.8 days."
+  },
+  {
+   "id": "gaia-bh22",
+   "name": "Gaia BH22",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH22: a dormant black hole of about 12.1 Suns, 3,120 light-years away, orbited by an orange dwarf every 104.2 days."
+  },
+  {
+   "id": "gaia-bh23",
+   "name": "Gaia BH23",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH23: a dormant black hole of about 7.5 Suns, 4,470 light-years away, orbited by an orange dwarf every 5.9 years."
+  },
+  {
+   "id": "gaia-bh24",
+   "name": "Gaia BH24",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH24: a dormant black hole of about 9.2 Suns, 4,910 light-years away, orbited by a Sun-like star every 5.8 years."
+  },
+  {
+   "id": "gaia-bh25",
+   "name": "Gaia BH25",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH25: a dormant black hole of about 7.4 Suns, 4,730 light-years away, orbited by an orange dwarf every 3.8 years."
+  },
+  {
+   "id": "gaia-bh26",
+   "name": "Gaia BH26",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH26: a dormant black hole of about 8.1 Suns, 960 light-years away, orbited by an orange dwarf every 5.4 years."
+  },
+  {
+   "id": "gaia-bh27",
+   "name": "Gaia BH27",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH27 is an unconfirmed black hole candidate with a white dwarf."
+  },
+  {
+   "id": "gaia-bh3",
+   "name": "Gaia BH3",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH3: a dormant black hole of about 31 Suns, 1,900 light-years away, with an ancient star on a 12-year orbit."
+  },
+  {
+   "id": "gaia-bh4",
+   "name": "Gaia BH4",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH4: a dormant black hole of about 8.9 Suns, 2,460 light-years away, orbited by a Sun-like star every 1.9 days."
+  },
+  {
+   "id": "gaia-bh5",
+   "name": "Gaia BH5",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH5: a dormant black hole of about 12.8 Suns, 4,630 light-years away, orbited by a red dwarf every 3.2 years."
+  },
+  {
+   "id": "gaia-bh6",
+   "name": "Gaia BH6",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH6: a dormant black hole of about 9.8 Suns, 2,610 light-years away, orbited by a hot subdwarf every 8.1 years."
+  },
+  {
+   "id": "gaia-bh7",
+   "name": "Gaia BH7",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH7: a dormant black hole of about 14.3 Suns, 6,910 light-years away, orbited by a Sun-like star every 5.0 years."
+  },
+  {
+   "id": "gaia-bh8",
+   "name": "Gaia BH8",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH8: a dormant black hole of about 11.0 Suns, 4,970 light-years away, orbited by a Sun-like star every 5.0 years."
+  },
+  {
+   "id": "gaia-bh9",
+   "name": "Gaia BH9",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia BH9: a dormant black hole of about 10.2 Suns, 8,580 light-years away, orbited by an orange dwarf every 3.7 years."
+  },
+  {
+   "id": "gaia18ajz",
+   "name": "Gaia18ajz",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Gaia18ajz: a candidate lone black hole of about 5 Suns, 1.14 kpc (3,718 light-years) away, found only by microlensing."
+  },
+  {
+   "id": "ghz9",
+   "name": "GHZ9",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "GHZ9, seen about 470 million years after the Big Bang, may host a black hole estimated at tens of millions of suns."
+  },
+  {
+   "id": "gn-z11",
+   "name": "GN-z11",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "GN-z11 at redshift 10.6 may hold a 1.6 million sun black hole feeding very fast."
+  },
+  {
+   "id": "grb-170817a",
+   "name": "GRB 170817A",
+   "type": "gamma-ray-burst",
+   "scene": "grb",
+   "fact": "Two neutron stars merge, seen 20 degrees off the jet: gamma rays 1.7 seconds later, a kilonova from blue to red, a late afterglow."
+  },
+  {
+   "id": "grb-221009a",
+   "name": "GRB 221009A",
+   "type": "gamma-ray-burst",
+   "scene": "grb",
+   "fact": "The brightest gamma-ray burst on record, seen from inside its jet: a swell of light, then an afterglow that cools from blue to red."
+  },
+  {
+   "id": "gro-j0422",
+   "name": "GRO J0422+32",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GRO J0422+32: possibly one of the lightest black holes known, about 3 to 4 Suns, though estimates vary."
+  },
+  {
+   "id": "gro-j1655",
+   "name": "GRO J1655-40",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GRO J1655-40: a black hole of about 6 Suns whose 1994 jets may or may not have looked faster than light, depending on its distance."
+  },
+  {
+   "id": "gro-j1719",
+   "name": "GRO J1719-24",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GRO J1719-24: a black hole of about 6 Suns, its orbit recently measured at 6.7 hours."
+  },
+  {
+   "id": "grs-1009",
+   "name": "GRS 1009-45",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GRS 1009-45: a black hole of at least 4 Suns, 12,000 light-years away, circled by a K dwarf every 6.8 hours."
+  },
+  {
+   "id": "grs-1124",
+   "name": "GRS 1124-683",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Nova Muscae 1991: a black hole of about 11 Suns whose 1991 outburst lasted eight months."
+  },
+  {
+   "id": "grs-1730-312",
+   "name": "GRS 1730-312",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GRS 1730-312: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "grs-1737-31",
+   "name": "GRS 1737-31",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GRS 1737-31: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "grs-1739-278",
+   "name": "GRS 1739-278",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GRS 1739-278: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "grs-1758-258",
+   "name": "GRS 1758-258",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GRS 1758-258: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "grs-1915",
+   "name": "GRS 1915+105",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GRS 1915+105: a black hole of about 12 Suns, 28,000 light-years away, that fires blobs which seem to outrun light."
+  },
+  {
+   "id": "gs-1354",
+   "name": "GS 1354-64",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GS 1354-64: a black hole confirmed by its companion's orbital motion, which repeats every 2.5 days."
+  },
+  {
+   "id": "gs-1734-275",
+   "name": "GS 1734-275",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GS 1734-275: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "gs-2000",
+   "name": "GS 2000+25",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GS 2000+25: a black hole of roughly 5.5 to 9 Suns stripping a small orange star."
+  },
+  {
+   "id": "gw150914",
+   "name": "GW150914",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "A gas-free illustration of a black hole inspiral, merger and ringdown."
+  },
+  {
+   "id": "gw151226",
+   "name": "GW151226",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "A lighter pair, about 14 and 8 suns, whose signal chirped for about a second and hinted that at least one hole was spinning."
+  },
+  {
+   "id": "gw170104",
+   "name": "GW170104",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "Two black holes of about 31 and 20 suns merged about a gigaparsec away; their spins were probably not both aligned."
+  },
+  {
+   "id": "gw170608",
+   "name": "GW170608",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "One of the lightest black hole pairs seen merging, about 11 and 8 suns, similar to black holes found in our own galaxy."
+  },
+  {
+   "id": "gw170814",
+   "name": "GW170814",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "Black holes of about 30.5 and 25.3 suns merged in the first such event seen by three detectors."
+  },
+  {
+   "id": "gw190412",
+   "name": "GW190412",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "A lopsided pair: a black hole of about 30 suns swallowed one of about 8, and the signal carried extra higher harmonics."
+  },
+  {
+   "id": "gw190521",
+   "name": "GW190521",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "A brief burst from black holes of an estimated 85 and 66 suns that formed a hole of about 140 suns; the masses depend on the model used."
+  },
+  {
+   "id": "gw190814",
+   "name": "GW190814",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "Objects of about 23.2 and 2.59 suns merged."
+  },
+  {
+   "id": "gw230529",
+   "name": "GW230529_181500",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "Objects of about 3.6 and 1.4 suns merged, probably a low-mass black hole and a neutron star."
+  },
+  {
+   "id": "gw230814",
+   "name": "GW230814",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "Black holes of about 34 and 30 suns merged in one of the loudest signals yet heard."
+  },
+  {
+   "id": "gw231123",
+   "name": "GW231123",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "Two likely fast-spinning black holes of about 137 and 101 suns merged."
+  },
+  {
+   "id": "gw250114",
+   "name": "GW250114",
+   "type": "gravitational-wave",
+   "scene": "merger",
+   "fact": "Black holes of about 34 and 32 suns merged."
+  },
+  {
+   "id": "gx-339-4",
+   "name": "GX 339-4",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "GX 339-4: a black hole of uncertain mass (about 2 to 10 Suns) that cycles through outbursts every few years."
+  },
+  {
+   "id": "h1705-250",
+   "name": "H 1705-250",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "H 1705-250: a black hole of roughly 5 to 8 Suns, 28,000 light-years away, circled by a K dwarf every 12.5 hours."
+  },
+  {
+   "id": "h-1743-322",
+   "name": "H 1743-322",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "H 1743-322: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "h1821-643",
+   "name": "H1821+643",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "H1821+643, a quasar inside a galaxy cluster, has a black hole of billions of suns spinning at a moderate rate."
+  },
+  {
+   "id": "hercules-a",
+   "name": "Hercules A",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "Hercules A's jets drove a shock through its cluster; the black hole behind them has not been weighed."
+  },
+  {
+   "id": "holm-15a",
+   "name": "Holm 15A",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "Holm 15A's black hole was weighed by its stars at about 22 billion suns, among the heaviest measured."
+  },
+  {
+   "id": "ic10-x1",
+   "name": "IC 10 X-1",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IC 10 X-1: a black hole orbiting a Wolf-Rayet star; its once-famous 30-solar-mass estimate is no longer trusted."
+  },
+  {
+   "id": "ic-1101",
+   "name": "IC 1101",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "IC 1101 is one of the largest galaxies known; its black hole has never been weighed, only inferred."
+  },
+  {
+   "id": "igr-j11321-5311",
+   "name": "IGR J11321-5311",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IGR J11321-5311: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "igr-j17091",
+   "name": "IGR J17091-3624",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IGR J17091-3624: a likely black hole whose X-rays pulse in a steady 'heartbeat' rhythm."
+  },
+  {
+   "id": "igr-j17098-3628",
+   "name": "IGR J17098-3628",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IGR J17098-3628: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "igr-j17177-3656",
+   "name": "IGR J17177-3656",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IGR J17177-3656: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "igr-j17285-2922",
+   "name": "IGR J17285-2922",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IGR J17285-2922: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "igr-j17451-3022",
+   "name": "IGR J17451-3022",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IGR J17451-3022: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "igr-j17454-2919",
+   "name": "IGR J17454-2919",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IGR J17454-2919: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "igr-j17497-2821",
+   "name": "IGR J17497-2821",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IGR J17497-2821: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "igr-j18175-1530",
+   "name": "IGR J18175-1530",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IGR J18175-1530: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "igr-j18539-0727",
+   "name": "IGR J18539+0727",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "IGR J18539+0727: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "irs-13e",
+   "name": "IRS 13E",
+   "type": "exotic",
+   "scene": "single",
+   "fact": "IRS 13E, a tight clump of hot stars near our central black hole, may hide a small one."
+  },
+  {
+   "id": "j0313-1806",
+   "name": "J0313-1806",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "J0313-1806: already 1.6 billion suns heavy 670 million years after the Big Bang."
+  },
+  {
+   "id": "ks-1739-304",
+   "name": "KS 1739-304",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "KS 1739-304: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "lb-1",
+   "name": "LB-1",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "LB-1 appears to pair a stripped star with a Be star."
+  },
+  {
+   "id": "lmc-x1",
+   "name": "LMC X-1",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "LMC X-1: a black hole of about 11 Suns in a neighboring galaxy, feeding on a giant star every 3.9 days."
+  },
+  {
+   "id": "lmc-x3",
+   "name": "LMC X-3",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "LMC X-3: a black hole of about 7 Suns in the Large Magellanic Cloud, spinning slowly by current estimates."
+  },
+  {
+   "id": "m31-star",
+   "name": "M31*",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "Andromeda's black hole, about 140 million suns, is ringed by a tiny disk of young blue stars."
+  },
+  {
+   "id": "m33-x7",
+   "name": "M33 X-7",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "M33 X-7: an eclipsing black hole in another galaxy, recently re-estimated at about 11 Suns instead of 16."
+  },
+  {
+   "id": "m60-ucd1",
+   "name": "M60-UCD1",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "M60-UCD1, a tiny galaxy perhaps stripped from a bigger one, seems to hold a black hole of about 21 million suns."
+  },
+  {
+   "id": "m81-star",
+   "name": "M81*",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "M81*, a nearby quiet nucleus of about 80 million suns with a small jet that wobbles."
+  },
+  {
+   "id": "m82-x1",
+   "name": "M82 X-1",
+   "type": "exotic",
+   "scene": "single",
+   "fact": "X-ray flickers from a source in galaxy M82 suggest a black hole of about 400 suns, if the timing scales as assumed."
+  },
+  {
+   "id": "m84",
+   "name": "M84",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "M84's black hole, about 850 million suns, weighed from a small spinning gas disk."
+  },
+  {
+   "id": "m87-star",
+   "name": "M87*",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "An M87-inspired radio crescent and jet, at a nominal 17 degrees from the disk normal."
+  },
+  {
+   "id": "magnetar",
+   "name": "Magnetar giant flare",
+   "type": "neutron-star",
+   "scene": "magnetar",
+   "fact": "The most magnetic kind of star."
+  },
+  {
+   "id": "mrk-421",
+   "name": "Markarian 421",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "Markarian 421 aims its jet almost at Earth; its black hole is estimated at a few hundred million suns."
+  },
+  {
+   "id": "maxi-j0637-430",
+   "name": "MAXI J0637-430",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J0637-430: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1305",
+   "name": "MAXI J1305-704",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1305-704: a black hole of about 9 Suns, 24,000 light-years away, circled by an early K star every 9.5 hours."
+  },
+  {
+   "id": "maxi-j1348-630",
+   "name": "MAXI J1348-630",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1348-630: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1535-571",
+   "name": "MAXI J1535-571",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1535-571: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1543-564",
+   "name": "MAXI J1543-564",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1543-564: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1631-479",
+   "name": "MAXI J1631-479",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1631-479: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1659",
+   "name": "MAXI J1659-152",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1659-152: a black hole of roughly 3 to 7.5 Suns with a companion whipping around every 2.4 hours."
+  },
+  {
+   "id": "maxi-j1727-203",
+   "name": "MAXI J1727-203",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1727-203: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1744-294",
+   "name": "MAXI J1744-294",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1744-294: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1803-298",
+   "name": "MAXI J1803-298",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1803-298: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1810-222",
+   "name": "MAXI J1810-222",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1810-222: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1813-095",
+   "name": "MAXI J1813-095",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1813-095: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1820",
+   "name": "MAXI J1820+070",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1820+070: a black hole of about 6 to 9 Suns that flared brightly in 2018, roughly 9,700 light-years away."
+  },
+  {
+   "id": "maxi-j1828-249",
+   "name": "MAXI J1828-249",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1828-249: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1836-194",
+   "name": "MAXI J1836-194",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1836-194: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "maxi-j1848-015",
+   "name": "MAXI J1848-015",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MAXI J1848-015: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "g1-imbh",
+   "name": "Mayall II = G1",
+   "type": "exotic",
+   "scene": "single",
+   "fact": "A giant star cluster in Andromeda might hide a black hole of about 20,000 suns, but other studies dispute it."
+  },
+  {
+   "id": "m32",
+   "name": "Messier 32",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "M32, Andromeda's small companion, holds a black hole of about 2.5 million suns, weighed by its stars."
+  },
+  {
+   "id": "ms0735",
+   "name": "MS 0735.6+7421",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "MS 0735 holds bubbles each about 650,000 light-years wide, carved by its black hole's jets."
+  },
+  {
+   "id": "mwc-656",
+   "name": "MWC 656",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "MWC 656 was called the first Be star with a black hole; newer spectra point to a hot star of about 1.5 Suns instead."
+  },
+  {
+   "id": "ngc-1068",
+   "name": "NGC 1068",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "NGC 1068's black hole, about 8 million suns, is hidden behind a thick dusty ring imaged in infrared."
+  },
+  {
+   "id": "ngc-1275",
+   "name": "NGC 1275",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "Perseus A's black hole, very roughly a billion suns, blows bubbles in the hot gas of its cluster."
+  },
+  {
+   "id": "ngc-1277",
+   "name": "NGC 1277",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "NGC 1277's black hole was once called overweight; later measurements disagree, from about 1 to 17 billion suns."
+  },
+  {
+   "id": "ngc-1600",
+   "name": "NGC 1600",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "NGC 1600, a fairly isolated galaxy, hosts a black hole of about 17 billion suns."
+  },
+  {
+   "id": "ngc300-x1",
+   "name": "NGC 300 X-1",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "NGC 300 X-1: a black hole of perhaps 17 Suns orbiting a Wolf-Rayet star in another galaxy; mass still uncertain."
+  },
+  {
+   "id": "ngc-3115",
+   "name": "NGC 3115",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "NGC 3115's black hole, about 890 million suns, is where X-rays first traced inflow."
+  },
+  {
+   "id": "ngc-3201-bh1",
+   "name": "NGC 3201 BH1",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "NGC 3201 BH1: at least 4.5 suns, unseen, swinging a sun-like star every 167 days."
+  },
+  {
+   "id": "ngc-3201-bh2",
+   "name": "NGC 3201 BH2",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "NGC 3201 BH2: at least 7.7 suns, unseen, whipping a small star round every 2.2 days."
+  },
+  {
+   "id": "ngc-3842",
+   "name": "NGC 3842",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "NGC 3842's black hole, about 10 billion suns, outweighs what its galaxy's stars predict."
+  },
+  {
+   "id": "ngc-4151",
+   "name": "NGC 4151",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "NGC 4151, a bright active galaxy, has a black hole of a few tens of millions of suns by several methods."
+  },
+  {
+   "id": "ngc-4258",
+   "name": "NGC 4258",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "M106's black hole, about 40 million suns, is weighed by a thin disk of natural masers that also anchors cosmic distances."
+  },
+  {
+   "id": "ngc-4261",
+   "name": "NGC 4261",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "NGC 4261 shows a dark dust disk around a black hole of about 1.7 billion suns, feeding two radio jets."
+  },
+  {
+   "id": "ngc-4395",
+   "name": "NGC 4395 nucleus",
+   "type": "exotic",
+   "scene": "single",
+   "fact": "NGC 4395's small active black hole: 10 thousand or 400 thousand suns? Still argued."
+  },
+  {
+   "id": "ngc-4649",
+   "name": "NGC 4649",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "M60 in Virgo holds a black hole of about 4.7 billion suns, weighed by its stars."
+  },
+  {
+   "id": "ngc-4889",
+   "name": "NGC 4889",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "NGC 4889 in the Coma cluster hides a quiet black hole of roughly 20 billion suns, with a wide error bar."
+  },
+  {
+   "id": "ngc-6166",
+   "name": "NGC 6166",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "NGC 6166 rules the Abell 2199 cluster, but its black hole's mass is unsettled."
+  },
+  {
+   "id": "ngc-6240",
+   "name": "NGC 6240",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "NGC 6240 is two galaxies merging, with two active black holes less than a few thousand light-years apart."
+  },
+  {
+   "id": "ngc205-imbh",
+   "name": "Nuclear BH in NGC 205",
+   "type": "exotic",
+   "scene": "single",
+   "fact": "The core of Andromeda's small companion M110 may hold a black hole of a few thousand suns; the evidence is still weak."
+  },
+  {
+   "id": "ogle-2011-blg-0462",
+   "name": "OGLE-2011-BLG-0462",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "OGLE-2011-BLG-0462: a lone black hole of about 6 to 8 Suns, found only by how it bent a distant star's light."
+  },
+  {
+   "id": "oj-287",
+   "name": "OJ 287",
+   "type": "supermassive",
+   "scene": "binary",
+   "fact": "OJ 287 flares about every 12 years; one model sees two black holes in orbit, but their masses are disputed."
+  },
+  {
+   "id": "omega-cen-imbh",
+   "name": "Omega Centauri IMBH",
+   "type": "exotic",
+   "scene": "single",
+   "fact": "Seven stars racing near the heart of Omega Centauri suggest a black hole of at least 8,200 suns sits there unseen."
+  },
+  {
+   "id": "pg1302-102",
+   "name": "PG 1302-102",
+   "type": "exotic",
+   "scene": "binary",
+   "fact": "A quasar that seemed to brighten every five years, possibly two giant black holes in a tight orbit; newer data cast doubt."
+  },
+  {
+   "id": "phoenix-a",
+   "name": "Phoenix A",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "An active galaxy nucleus in the Phoenix cluster."
+  },
+  {
+   "id": "poniuaena",
+   "name": "Poniuaena",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "Poniua'ena: a quasar seen 700 million years after the Big Bang, with a black hole of about 1.5 billion suns."
+  },
+  {
+   "id": "precessing-jets",
+   "name": "Precessing jets (SS 433)",
+   "type": "stellar",
+   "scene": "precessing-jets",
+   "fact": "Two jets at 26% of light speed swing around every 162 days and draw a giant corkscrew inside the W50 nebula."
+  },
+  {
+   "id": "ps1-10jh",
+   "name": "PS1-10jh",
+   "type": "tidal-disruption",
+   "scene": "tidal-disruption",
+   "fact": "PS1-10jh: a black hole of about 2 million suns stripped a helium-rich star core."
+  },
+  {
+   "id": "pulsar",
+   "name": "Pulsar and its nebula",
+   "type": "neutron-star",
+   "scene": "pulsar",
+   "fact": "A flight through the glowing filaments of a dead star's nebula, past the ring, torus and jets of its wind, down to a spinning neutron star with two sweeping beams, and back out."
+  },
+  {
+   "id": "s5-0014-81",
+   "name": "S5 0014+81",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "S5 0014+81 is a distant blazar."
+  },
+  {
+   "id": "sagittarius-a-star",
+   "name": "Sagittarius A*",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "An approx. 4.297 million solar mass model of the Milky Way’s central black hole."
+  },
+  {
+   "id": "sax-j1711-6-3808",
+   "name": "SAX J1711.6-3808",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "SAX J1711.6-3808: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "j0100-2802",
+   "name": "SDSS J0100+2802",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "J0100+2802: a very bright quasar with about 10 billion suns less than 1 billion years in."
+  },
+  {
+   "id": "j1148-5251",
+   "name": "SDSS J1148+5251",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "J1148+5251: a redshift 6.4 quasar with about 3 billion suns, shining near its limit."
+  },
+  {
+   "id": "sdss-j1201-30",
+   "name": "SDSS J120136.02+300305.5",
+   "type": "tidal-disruption",
+   "scene": "tidal-disruption",
+   "fact": "A flare in a quiet galaxy is consistent with a star torn apart."
+  },
+  {
+   "id": "sdss-j1502-1115",
+   "name": "SDSS J1502+1115",
+   "type": "exotic",
+   "scene": "binary",
+   "fact": "Two merging galaxies each host an active black hole; a claimed third, very close companion may be just jet hotspots."
+  },
+  {
+   "id": "slx-1746-331",
+   "name": "SLX 1746-331",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "SLX 1746-331: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "j0529-4351",
+   "name": "SMSS J052915.80-435152.0",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "J0529-4351, the brightest quasar known: a black hole of about 17 billion suns, estimated to gain about a sun per day."
+  },
+  {
+   "id": "smss-j2157",
+   "name": "SMSS J215728.21-360215.1",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "J2157-3602, a brilliant early quasar, holds an estimated 34 billion suns of black hole."
+  },
+  {
+   "id": "sn-1997d",
+   "name": "SN 1997D",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "SN 1997D: a faint supernova that may have left a black hole behind; none has been seen directly."
+  },
+  {
+   "id": "m104",
+   "name": "Sombrero Galaxy",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "The Sombrero Galaxy's bright bulge hides a black hole of about 660 million suns, weighed by its stars."
+  },
+  {
+   "id": "ss-433",
+   "name": "SS 433",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "SS 433: a probable black hole firing twin jets at about a quarter of light speed, wobbling in a 162-day corkscrew."
+  },
+  {
+   "id": "swift-j1357-2-0933",
+   "name": "Swift J1357.2-0933",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1357.2-0933: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j151857-0-572147",
+   "name": "Swift J151857.0-572147",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J151857.0-572147: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j1539-2-6227",
+   "name": "Swift J1539.2-6227",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1539.2-6227: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j1644",
+   "name": "Swift J1644+57",
+   "type": "tidal-disruption",
+   "scene": "tidal-disruption",
+   "fact": "Swift J1644+57: a shredded star fed a dormant black hole that fired a jet at us."
+  },
+  {
+   "id": "swift-j1658-2-4242",
+   "name": "Swift J1658.2-4242",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1658.2-4242: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j1713-4-4219",
+   "name": "Swift J1713.4-4219",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1713.4-4219: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j1727-8-1613",
+   "name": "Swift J1727.8-1613",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1727.8-1613: a black hole confirmed by its companion's orbit, at least 3.1 times the mass of the Sun."
+  },
+  {
+   "id": "swift-j1728-9-3613",
+   "name": "Swift J1728.9-3613",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1728.9-3613: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j1729-5-3223",
+   "name": "Swift J1729.5-3223",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1729.5-3223: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j174510-8-262411",
+   "name": "Swift J174510.8-262411",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J174510.8-262411: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j174540-2-290005",
+   "name": "Swift J174540.2-290005",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J174540.2-290005: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j1753-5-0127",
+   "name": "Swift J1753.5-0127",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1753.5-0127: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j1753-7-2544",
+   "name": "Swift J1753.7-2544",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1753.7-2544: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j1842-5-1124",
+   "name": "Swift J1842.5-1124",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1842.5-1124: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "swift-j1910-2-0546",
+   "name": "Swift J1910.2-0546",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "Swift J1910.2-0546: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "tde-first-context",
+   "name": "Tidal disruption",
+   "type": "tidal-disruption",
+   "scene": "tidal-disruption",
+   "fact": "In 1988 Martin Rees predicted that stars wandering too close to giant black holes would be torn apart and briefly light up."
+  },
+  {
+   "id": "ton-618",
+   "name": "TON 618",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "A giant feeding quasar."
+  },
+  {
+   "id": "uhz1",
+   "name": "UHZ1",
+   "type": "supermassive",
+   "scene": "single",
+   "fact": "UHZ1, seen about 470 million years after the Big Bang, may hold an early black hole; the X-ray detection is disputed."
+  },
+  {
+   "id": "ulas-j1120",
+   "name": "ULAS J1120+0641",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "ULAS J1120+0641 shines from 770 million years after the Big Bang, powered by about 1.5 to 2 billion suns."
+  },
+  {
+   "id": "ulas-j1342",
+   "name": "ULAS J1342+0928",
+   "type": "supermassive",
+   "scene": "quasar",
+   "fact": "ULAS J1342+0928: about 780 million suns, 690 million years after the Big Bang."
+  },
+  {
+   "id": "v404-cyg",
+   "name": "V404 Cygni",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "V404 Cygni: a black hole of about 9 Suns whose 2015 outburst sent jets swinging in new directions within minutes."
+  },
+  {
+   "id": "v4641-sgr",
+   "name": "V4641 Sgr",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "V4641 Sgr: a black hole of about 6.4 Suns paired with a hot blue giant star."
+  },
+  {
+   "id": "vfts-243",
+   "name": "VFTS 243",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "VFTS 243: a quiet black hole of about 10 suns circling a hot young star in the LMC."
+  },
+  {
+   "id": "w49b",
+   "name": "W49B",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "W49B: a young supernova remnant that may hide a black hole, or may have come from a white dwarf explosion."
+  },
+  {
+   "id": "xray-binary",
+   "name": "X-ray binary (Cygnus X-1)",
+   "type": "stellar",
+   "scene": "xray-binary",
+   "fact": "A blue supergiant, pulled into a teardrop, feeds a black hole through a gas stream and its wind."
+  },
+  {
+   "id": "xte-j1118",
+   "name": "XTE J1118+480",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1118+480: a black hole of roughly 7 to 8.5 Suns circled by a small star every 4 hours."
+  },
+  {
+   "id": "xte-j1550",
+   "name": "XTE J1550-564",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1550-564: a black hole of about 9 Suns with a small companion on a 37-hour orbit."
+  },
+  {
+   "id": "xte-j1637-498",
+   "name": "XTE J1637-498",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1637-498: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1650",
+   "name": "XTE J1650-500",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1650-500: a black hole of perhaps 4 to 7 Suns with a companion on a 7.7-hour orbit."
+  },
+  {
+   "id": "xte-j1652-453",
+   "name": "XTE J1652-453",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1652-453: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1719-291",
+   "name": "XTE J1719-291",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1719-291: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1720-318",
+   "name": "XTE J1720-318",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1720-318: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1726-476",
+   "name": "XTE J1726-476",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1726-476: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1748-288",
+   "name": "XTE J1748-288",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1748-288: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1752-223",
+   "name": "XTE J1752-223",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1752-223: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1755-324",
+   "name": "XTE J1755-324",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1755-324: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1812-182",
+   "name": "XTE J1812-182",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1812-182: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1817-330",
+   "name": "XTE J1817-330",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1817-330: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1818-245",
+   "name": "XTE J1818-245",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1818-245: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1856",
+   "name": "XTE J1856+053",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1856+053: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1859",
+   "name": "XTE J1859+226",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1859+226: a black hole of about 8 Suns, 41,000 light-years away, circled by a K dwarf every 6.6 hours."
+  },
+  {
+   "id": "xte-j1901",
+   "name": "XTE J1901+014",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1901+014: an X-ray binary that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j1908",
+   "name": "XTE J1908+094",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J1908+094: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  },
+  {
+   "id": "xte-j2012",
+   "name": "XTE J2012+381",
+   "type": "stellar",
+   "scene": "single",
+   "fact": "XTE J2012+381: an X-ray transient that is a candidate black hole, with no measured mass yet."
+  }
+ ],
+ "styles": [
+  {
+   "id": "christmas",
+   "name": "Christmas"
+  },
+  {
+   "id": "cinematic-disk",
+   "name": "Cinematic disk"
+  },
+  {
+   "id": "cinematic",
+   "name": "Cinematic post"
+  },
+  {
+   "id": "cygnus",
+   "name": "Cygnus"
+  },
+  {
+   "id": "dark-lens",
+   "name": "Dark lens"
+  },
+  {
+   "id": "diwali",
+   "name": "Diwali"
+  },
+  {
+   "id": "easter",
+   "name": "Easter"
+  },
+  {
+   "id": "ember",
+   "name": "Ember"
+  },
+  {
+   "id": "enhanced",
+   "name": "Enhanced (director camera)"
+  },
+  {
+   "id": "frost",
+   "name": "Frost"
+  },
+  {
+   "id": "halloween",
+   "name": "Halloween"
+  },
+  {
+   "id": "hanukkah",
+   "name": "Hanukkah"
+  },
+  {
+   "id": "independence",
+   "name": "Independence Day"
+  },
+  {
+   "id": "kerr",
+   "name": "Kerr (spinning)"
+  },
+  {
+   "id": "lilac",
+   "name": "Lilac"
+  },
+  {
+   "id": "lunarnew",
+   "name": "Lunar New Year"
+  },
+  {
+   "id": "m87-jet",
+   "name": "M87 Jet"
+  },
+  {
+   "id": "microquasar",
+   "name": "Microquasar (Cygnus X-1)"
+  },
+  {
+   "id": "no-doppler",
+   "name": "No Doppler"
+  },
+  {
+   "id": "pride",
+   "name": "Pride"
+  },
+  {
+   "id": "psychedelic",
+   "name": "Psychedelic"
+  },
+  {
+   "id": "riaf",
+   "name": "Radiatively inefficient flow"
+  },
+  {
+   "id": "schwarzschild",
+   "name": "Schwarzschild (non-spinning)"
+  },
+  {
+   "id": "stpatrick",
+   "name": "St. Patrick's Day"
+  },
+  {
+   "id": "sweep",
+   "name": "Inclination sweep"
+  },
+  {
+   "id": "swirl",
+   "name": "Galactic swirl"
+  },
+  {
+   "id": "thanksgiving",
+   "name": "Thanksgiving"
+  },
+  {
+   "id": "thick-torus",
+   "name": "Thick torus"
+  },
+  {
+   "id": "thin-disk-relativistic",
+   "name": "Thin disk (relativistic)"
+  },
+  {
+   "id": "valentine",
+   "name": "Valentine"
+  },
+  {
+   "id": "winter",
+   "name": "Winter"
+  }
+ ],
+ "scaleTours": [
+  {
+   "id": "sagittarius-a-star",
+   "name": "Sagittarius A*"
+  },
+  {
+   "id": "cygnus-x-1",
+   "name": "Cygnus X-1"
+  },
+  {
+   "id": "gaia-bh1",
+   "name": "Gaia BH1"
+  },
+  {
+   "id": "m87-star",
+   "name": "M87*"
+  }
+ ],
+ "heavyweights": [
+  {
+   "id": "ton-618",
+   "billions": 66.1,
+   "confidence": "disputed",
+   "method": "gas"
+  },
+  {
+   "id": "cosmic-horseshoe",
+   "billions": 36.3,
+   "confidence": "model-dependent",
+   "method": "lensing"
+  },
+  {
+   "id": "smss-j2157",
+   "billions": 34.0,
+   "confidence": "estimated",
+   "method": "gas"
+  },
+  {
+   "id": "abell-1201-bcg",
+   "billions": 32.7,
+   "confidence": "model-dependent",
+   "method": "lensing"
+  },
+  {
+   "id": "holm-15a",
+   "billions": 21.6,
+   "confidence": "measured",
+   "method": "stars"
+  },
+  {
+   "id": "ngc-4889",
+   "billions": 21.0,
+   "confidence": "measured",
+   "method": "stars"
+  },
+  {
+   "id": "4c-37-11",
+   "billions": 20.0,
+   "confidence": "estimated",
+   "method": "binary",
+   "upTo": 36.0
+  },
+  {
+   "id": "oj-287",
+   "billions": 18.3,
+   "confidence": "disputed",
+   "method": "binary"
+  },
+  {
+   "id": "j0529-4351",
+   "billions": 17.4,
+   "confidence": "estimated",
+   "method": "gas"
+  },
+  {
+   "id": "ngc-1600",
+   "billions": 17.0,
+   "confidence": "measured",
+   "method": "stars"
+  },
+  {
+   "id": "abell-2261-bcg",
+   "billions": 10.0,
+   "confidence": "candidate",
+   "method": "core"
+  },
+  {
+   "id": "apm-08279",
+   "billions": 10.0,
+   "confidence": "estimated",
+   "method": "echo"
+  },
+  {
+   "id": "j0100-2802",
+   "billions": 10.0,
+   "confidence": "estimated",
+   "method": "gas"
+  }
+ ]
+}

@@ -26,7 +26,7 @@ under the meson build dir or a fresh temp dir, never into the source tree.
 Variant space (values read from the shipped binary's own --help):
 
   * scenes      --scene=single,binary,merger,tidal-disruption,galaxy-zoom,
-                three-body,quasar,random
+                three-body,quasar,pulsar,magnetar,random
   * palettes    --palette=<24 named palettes>
   * quality     --quality=auto,low,medium,high,ultra
   * data role   --screen-role=scene,data

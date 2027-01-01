@@ -91,8 +91,8 @@ static int caption_fits(const bh_object *o, int font, int w, int h)
 int main(int argc, char **argv)
 {
     BH_CHECK(argc == 2);
-    BH_CHECK(NGEN == 188);
-    BH_CHECK(NGEN + NHAND == 194);
+    BH_CHECK(NGEN == 218);
+    BH_CHECK(NGEN + NHAND == 224);
     test_unique_ids();
     BH_CHECK(bh_object_find("lb-1") && bh_object_find("gaia-bh27"));
     int seen[NGEN];

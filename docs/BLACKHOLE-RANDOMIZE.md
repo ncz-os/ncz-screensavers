@@ -1,6 +1,6 @@
 # Black Hole "Randomize everything"
 
-Project request: *"with black hole can we have a 'randomize
+Operator request (2026-10-05): *"with black hole can we have a 'randomize
 everything' option which includes the scene type"*.
 
 `blackhole_gles3` gains a `randomize` option (enum `off` | `look` |
@@ -27,6 +27,28 @@ both the roll and the per-launch shader randomness (the `seed` option), using
 the named-stream hash that `xshadertoy` already uses for `iSeed`
 (`xst_core.c`: `xst_stream(seed, "<name>")`), so each draw is keyed by option
 name and adding options never shifts the others.
+
+## What changes between visits to a scene
+
+Besides the rolled options, each scene draws some choices from the launch seed
+(`bhv_look` in `src/blackhole_scenes.h`), so a new roll or a new random-scene
+visit changes them and `--seed` reproduces them. All are presentation, not
+measurements. `NCZ_BLACKHOLE_LOOK="path,color,event,shape"` pins them for
+captures and tests.
+
+| scene | camera path | other choices |
+|---|---|---|
+| wormhole | straight in; circling and looking aside; lingering in the throat | far sky: star-forming cloud, globular cluster, ringed gas giant, field of galaxies |
+| pulsar | dive from outside; down the spin axis; edge-on by the beams | 3 false-color sets; 3 drawn angles between magnetic and spin axes |
+| magnetar | strained patch side; over the pole; low and close | 3 color sets; 3 magnetic axis angles; before the giant flare nothing, one precursor or three short bursts |
+| X-ray binary, precessing jets, colliding winds | as framed before; high; low and close | |
+| supernova remnant | through the shell; from high above; out from inside | |
+| Type Ia | three-quarter; from above the orbit; edge-on from the companion's side | |
+
+Magnetars do emit short bursts (Woods and Thompson 2006,
+arXiv:astro-ph/0406133), and a precursor was recorded 142 s before the 2004
+giant flare of SGR 1806-20 (Hurley et al. 2005, doi:10.1038/nature03519). The
+times and strengths drawn are a model.
 
 ## When it re-rolls
 
@@ -60,7 +82,7 @@ jet knots, heavy debris infall, a rich seeded background) is what gets rolled.
 
 ## Composition envelope (2026-11-14)
 
-The 2026-11-14 live-vs-capture investigation on test laptop A (evidence:
+The 2026-11-14 live-vs-capture investigation on laptop-c (evidence:
 `~/ops/lieutenant-ncz/evidence-bh-live-offcenter-20261114/PARITY-VERDICT-20261114.md`)
 proved the same-seed live path matches the offline `--capture` path exactly —
 but also showed that under the shipped `randomize: 'everything'` default a
@@ -141,7 +163,7 @@ and checks 30 000 seeded rolls.
 | `beaming` | 0–2 | 0.50–1.60 | 0.50–1.60 | 0.50–1.60 | keeps both the bright and dim side visible |
 | `star-density` | 0–3 | 0.40–1.00 | 0.50–1.40 | 0.50–1.80 | weak default is halved; cap keeps the star loop bounded |
 | `nebula` | 0–2 | 0.00–0.60 | 0.20–1.20 | 0.20–1.50 | weak halves it, and it is a full-screen fill |
-| `jet` | 0–2 | 0.40–1.00 | 0.40–1.00 | 0.40–1.00 | always-on jets; a rolled jet is drawn at 60% so it stays in the background |
+| `jet` | 0–2 | 0.40–1.00 | 0.40–1.00 | 0.40–1.00 | always-on jets (operator 2026-09-25); a rolled jet is drawn at 60% so it stays in the background |
 | `hot-sector` | 0–1 | 0.05–0.45 | 0.05–0.45 | 0.05–0.45 | stylized disk feature only |
 | `temperature` | 0.3–1.6 | 0.70–1.30 | 0.70–1.30 | 0.70–1.30 | colour shift, harmless to brightness |
 | `rotation-speed` | 0–3 | 0.40–1.60 | 0.40–1.60 | 0.40–1.60 | motion, no cost |

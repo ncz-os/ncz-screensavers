@@ -17,61 +17,117 @@
 #define BLACKHOLE_SCENES_H
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include "blackhole_tidal.h"
+#include "bh_birth.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
 
-#define BH_SCENES "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,random"
-enum { BH_SC_SINGLE, BH_SC_BINARY, BH_SC_MERGER, BH_SC_TDE, BH_SC_GALAXY, BH_SC_THREE, BH_SC_QUASAR, BH_SC_COUNT };
+/* Scene registry. A scene's index is stored in take-home codes (bh_code.h) and
+ * in the engine's carried state, so new scenes go at the END. A new scene needs
+ * an entry in: BH_SCENES, the enum, bh_object_class(), bh_scene_id() and the
+ * per-scene tables below. tests/test_bh_scene_table.c checks them. */
+#define BH_SCENES "single,binary,merger,tidal-disruption,galaxy-zoom,three-body,quasar,pulsar,magnetar,xray-binary,precessing-jets,colliding-winds,supernova-remnant,type-ia,wormhole,birth-collapse,birth-neutron,core-collapse,grb,grb-far,random"
+enum {
+    BH_SC_SINGLE, BH_SC_BINARY, BH_SC_MERGER, BH_SC_TDE, BH_SC_GALAXY, BH_SC_THREE,
+    BH_SC_QUASAR, BH_SC_PULSAR, BH_SC_MAGNETAR, BH_SC_XRAY, BH_SC_JETS, BH_SC_WINDS,
+    BH_SC_REMNANT, BH_SC_TYPE_IA, BH_SC_WORMHOLE, BH_SC_BIRTH, BH_SC_BIRTH_NS,
+    BH_SC_COLLAPSE, BH_SC_GRB, BH_SC_GRB_FAR, BH_SC_COUNT
+};
 
 /* Keep the telemetry lookup sized to the scene enum. Quasar used to read a
  * seventh pointer from a six-entry array (often the adjacent GLSL source). */
 static const char *bh_object_class(int scene) {
     static const char *const names[BH_SC_COUNT] = {
-        [BH_SC_SINGLE] = "", [BH_SC_BINARY] = "binary",
-        [BH_SC_MERGER] = "merger", [BH_SC_TDE] = "tde",
-        [BH_SC_GALAXY] = "galaxy", [BH_SC_THREE] = "three-body",
-        [BH_SC_QUASAR] = "quasar"
+        [BH_SC_SINGLE] = "", [BH_SC_BINARY] = "binary", [BH_SC_MERGER] = "merger",
+        [BH_SC_TDE] = "tde", [BH_SC_GALAXY] = "galaxy", [BH_SC_THREE] = "three-body",
+        [BH_SC_QUASAR] = "quasar", [BH_SC_PULSAR] = "pulsar", [BH_SC_MAGNETAR] = "magnetar",
+        [BH_SC_XRAY] = "x-ray binary", [BH_SC_JETS] = "microquasar",
+        [BH_SC_WINDS] = "wind binary", [BH_SC_REMNANT] = "remnant",
+        [BH_SC_TYPE_IA] = "supernova", [BH_SC_WORMHOLE] = "hypothetical",
+        [BH_SC_BIRTH] = "birth", [BH_SC_BIRTH_NS] = "birth",
+        [BH_SC_COLLAPSE] = "supernova", [BH_SC_GRB] = "gamma-ray burst",
+        [BH_SC_GRB_FAR] = "gamma-ray burst"
     };
     return scene >= 0 && scene < BH_SC_COUNT && names[scene] ? names[scene] : "";
 }
 
 static int bh_scene_id(const char *n) {
-    static const char *t[] = {"single", "binary", "merger", "tidal-disruption", "galaxy-zoom", "three-body", "quasar"};
+    static const char *const t[BH_SC_COUNT] = {
+        [BH_SC_SINGLE] = "single", [BH_SC_BINARY] = "binary", [BH_SC_MERGER] = "merger",
+        [BH_SC_TDE] = "tidal-disruption", [BH_SC_GALAXY] = "galaxy-zoom",
+        [BH_SC_THREE] = "three-body", [BH_SC_QUASAR] = "quasar", [BH_SC_PULSAR] = "pulsar",
+        [BH_SC_MAGNETAR] = "magnetar", [BH_SC_XRAY] = "xray-binary",
+        [BH_SC_JETS] = "precessing-jets", [BH_SC_WINDS] = "colliding-winds",
+        [BH_SC_REMNANT] = "supernova-remnant", [BH_SC_TYPE_IA] = "type-ia",
+        [BH_SC_WORMHOLE] = "wormhole",
+        [BH_SC_BIRTH] = "birth-collapse", [BH_SC_BIRTH_NS] = "birth-neutron",
+        [BH_SC_COLLAPSE] = "core-collapse", [BH_SC_GRB] = "grb",
+        [BH_SC_GRB_FAR] = "grb-far"
+    };
     for (int i = 0; i < BH_SC_COUNT; i++)
-        if (!strcmp(n, t[i])) return i;
+        if (t[i] && !strcmp(n, t[i])) return i;
     return 0;
 }
 
 /* Scenes whose subject is wider than one hole at the origin: several holes,
  * or a star on its way past one. */
+static inline int bh_scene_birth(int scene) {
+    return scene == BH_SC_BIRTH || scene == BH_SC_BIRTH_NS;
+}
 static inline int bh_scene_group(int scene) {
     return scene == BH_SC_BINARY || scene == BH_SC_MERGER || scene == BH_SC_THREE ||
            scene == BH_SC_TDE;
 }
 
+/* Which engine can draw each scene: the ray marcher, the cells (voxel) engine,
+ * or both. A scene with one engine shows it whatever --render asks, or falls
+ * back to the single black hole. */
+enum { BH_ENGINE_RAY = 1, BH_ENGINE_CELLS = 2, BH_ENGINE_BOTH = BH_ENGINE_RAY | BH_ENGINE_CELLS };
+static inline int bh_scene_engines(int scene) {
+    static const unsigned char engines[BH_SC_COUNT] = {
+        [BH_SC_SINGLE] = BH_ENGINE_BOTH, [BH_SC_BINARY] = BH_ENGINE_BOTH, [BH_SC_MERGER] = BH_ENGINE_BOTH,
+        [BH_SC_TDE] = BH_ENGINE_BOTH, [BH_SC_GALAXY] = BH_ENGINE_BOTH, [BH_SC_THREE] = BH_ENGINE_BOTH,
+        [BH_SC_QUASAR] = BH_ENGINE_BOTH, [BH_SC_PULSAR] = BH_ENGINE_CELLS, [BH_SC_MAGNETAR] = BH_ENGINE_CELLS,
+        [BH_SC_XRAY] = BH_ENGINE_CELLS, [BH_SC_JETS] = BH_ENGINE_CELLS, [BH_SC_WINDS] = BH_ENGINE_CELLS,
+        [BH_SC_REMNANT] = BH_ENGINE_CELLS, [BH_SC_TYPE_IA] = BH_ENGINE_CELLS, [BH_SC_WORMHOLE] = BH_ENGINE_RAY,
+        [BH_SC_BIRTH] = BH_ENGINE_BOTH, [BH_SC_BIRTH_NS] = BH_ENGINE_BOTH,
+        [BH_SC_COLLAPSE] = BH_ENGINE_CELLS, [BH_SC_GRB] = BH_ENGINE_CELLS,
+        [BH_SC_GRB_FAR] = BH_ENGINE_CELLS
+    };
+    return scene >= 0 && scene < BH_SC_COUNT ? engines[scene] : BH_ENGINE_BOTH;
+}
+
 /* Default cycle length (s) of the scenes that restart; 0 = continuous. */
-static const double BH_SC_CYCLE[BH_SC_COUNT] = {0, 0, 75, 110, 80, 0, 0};
+static const double BH_SC_CYCLE[BH_SC_COUNT] = {0, 0, 75, 110, 80, 0, 0, 100, 100, 0, 0, 0, 120, 92, 110,
+    BH_BIRTH_CYCLE, BH_BIRTH_NS_CYCLE, 118, 112, 96};
 /* Default camera path (flyby type) when --flyby=auto, and distance range. */
-static const int BH_SC_FLY[BH_SC_COUNT] = {0, 1, 2, 2, 2, 7, 1};
-static const double BH_SC_DMIN[BH_SC_COUNT] = {0, 26, 28, 20, 14, 24, 30};
-static const double BH_SC_DMAX[BH_SC_COUNT] = {0, 34, 36, 27, 20, 32, 40};
+static const int BH_SC_FLY[BH_SC_COUNT] = {0, 1, 2, 2, 2, 7, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1};
+static const double BH_SC_DMIN[BH_SC_COUNT] = {0, 26, 28, 20, 14, 24, 30, 30, 27, 0, 0, 0, 30, 30, 30, 40, 28, 30, 30, 30};
+static const double BH_SC_DMAX[BH_SC_COUNT] = {0, 34, 36, 27, 20, 32, 40, 40, 35, 0, 0, 0, 40, 40, 40, 46, 36, 40, 40, 40};
 /* Field-of-view zoom (telephoto) and default orbit-plane inclination (radians,
  * used when --inclination is automatic) per scene. The quasar is seen from
  * 11 degrees above the disk plane through a long lens: low enough that neither
  * jet hides behind the disk and the far side arches over the shadow. */
-static const float BH_SC_ZOOM[BH_SC_COUNT] = {1, 1.35f, 1.35f, 1, 1, 1.3f, 2.2f};
-static const float BH_SC_INCL[BH_SC_COUNT] = {-1, 0.5f, 0.5f, 0.6f, 0.72f, 0.45f, 0.19f};
+static const float BH_SC_ZOOM[BH_SC_COUNT] = {1, 1.35f, 1.35f, 1, 1, 1.3f, 1.25f, 1, 1, 1, 1, 1, 1, 1, 1.25f, 1, 1.35f, 1, 1, 1};
+/* The quasar's ray-marched jets end at this length (r_s), inside the frame:
+ * they are what tells it apart from a plain black hole. */
+#define BH_QUASAR_JET_LEN 22.f
+static const float BH_SC_INCL[BH_SC_COUNT] = {-1, 0.5f, 0.5f, 0.6f, 0.72f, 0.45f, 0.19f, 0.4f, 0.4f, -1, -1, -1, 0.3f, 0.3f, 0.3f, 0.42f, 0.5f, 0.3f, 0.3f, 0.3f};
 
+#include "bh_truescale.h"
 typedef struct {
     int scene;      /* BH_SC_* */
     int light;      /* 1 = light (thin-lens) mode for weak GPUs */
     double gal_near; /* optional mass-selected closing distance */
     double gal_hold; /* zoom: camera distance of the nucleus's own scene, 0 = none */
     double cycle;   /* seconds per cycle for restarting scenes */
+    int gal_true;     /* galaxy zoom: true size (bh_truescale.h) */
+    const BhtsTarget *dive; /* the hole that dive goes to; set with gal_true */
+    double gal_focal; /* its focal length over the shorter side of the picture, 0: not yet known */
     float q;        /* mass ratio option, 0 = per launch/cycle random */
     float sep;      /* separation option, 0 = default */
     float ripples;  /* gravitational-wave ripple strength */
@@ -80,6 +136,13 @@ typedef struct {
     double body_scale; /* bhi_body_scale(mass) for the tidal stream; 0 = legacy (scale-bodies=off or unset) */
     int tidal_regime;
     float remnant_fraction; /* catalog final / initial total, zero for generic mergers */
+    int grb_burst;  /* BH_BIRTH_FLASH_*: how bright the birth scenes' one flash may get */
+    int grb_steady; /* the long burst stays down its jet: it stands beside the birth */
+    /* bh_exotic_collapse.h; settled at start, 0 = the plain default */
+    int sn_type;    /* BHCL_II, BHCL_IB, BHCL_IC */
+    int grb_kind;   /* BHCL_LONG, BHCL_SHORT */
+    int grb_view;   /* BHCL_RANDOM_VIEW, BHCL_AIMED */
+    int grb_event;  /* BHCL_EVENT_*: a real burst */
 } BhSceneCfg;
 
 /* Everything the shader needs for one frame. */
@@ -108,6 +171,17 @@ static uint32_t bhs_hash(uint32_t a, uint32_t b) {
 /* uniform 0..1 from (seed, cycle, slot) */
 static float bhs_u(uint32_t seed, long k, int slot) {
     return (float)(bhs_hash(bhs_hash(seed, (uint32_t)k), (uint32_t)slot) >> 8) / 16777216.f;
+}
+/* What changes between visits to a scene. Each axis is drawn from the launch
+ * seed, so Randomize re-rolls it and --seed reproduces it. These are choices of
+ * presentation (camera, colors, invented skies), not measured properties.
+ * NCZ_BLACKHOLE_LOOK="path,color,event,shape" pins the axes, for captures. */
+enum { BHV_PATH, BHV_COLOR, BHV_EVENT, BHV_SHAPE };
+static inline int bhv_look(uint32_t seed, int axis, int n) {
+    const char *e = getenv("NCZ_BLACKHOLE_LOOK");
+    for (int i = 0; e && i < axis; i++) e = strchr(e, ',') ? strchr(e, ',') + 1 : NULL;
+    if (e && *e >= '0' && *e <= '9' && (!e[1] || e[1] == ',')) return (*e - '0') % n; /* one digit */
+    return (int)(bhs_u(seed, 0, 760 + axis) * (float)n) % n;
 }
 static double bhs_sstep(double a, double b, double x) {
     double t = (x - a) / (b - a);
@@ -149,6 +223,45 @@ static inline double bhs_galaxy_turn(double ts) {
 static inline double bh_three_period(const BhSceneCfg *c) {
     return 48.0 * pow((c->sep > 0 ? c->sep : 11.f) / 11.0, 1.5);
 }
+
+/* A birth timeline in the frame's slots.
+ *   holes[0..7]  the two neutron stars: position, radius (0 = none)
+ *   fx[3]        r_s of the lensing mass and horizon (0 = none yet)
+ *   tde          collapse: star radius, surface opacity, shock, ejecta radius
+ *                neutron:  merged star's long and short equatorial semi-axes, its heat, ejecta radius
+ *   tde2         flash, jet strength, jet head distance, ejecta brightness
+ *   tde3         collapse progress | orbital phase, ejecta age (s), disk outer radius, disk brightness
+ *   tidal        fallback streams | tidal stretch, ejecta opacity, tail length (rad), contact heat
+ *   scn          spin angles of the two stars, merged star's polar semi-axis, kilonova red age */
+static void bh_birth_frame(const BhBirth *b, int neutron, float q, float phase0, BhSceneFrame *f) {
+    f->fade = (float)b->fade;
+    f->gw2[0] = (float)b->t;
+    f->holes[3] = 0.f;
+    f->fx[3] = (float)b->hole;
+    f->tde[3] = (float)b->ejecta;
+    f->tde2[0] = (float)b->flash; f->tde2[1] = (float)b->jet;
+    f->tde2[2] = (float)b->jet_head; f->tde2[3] = (float)b->ejecta_bright;
+    f->tde3[1] = (float)b->ejecta_age; f->tde3[2] = (float)b->disk_outer; f->tde3[3] = (float)b->disk_bright;
+    f->tidal[1] = (float)b->ejecta_opacity;
+    if (!neutron) {
+        f->tde[0] = (float)b->star_r; f->tde[1] = (float)b->surface; f->tde[2] = (float)b->shock;
+        f->tde3[0] = (float)b->collapse;
+        f->tidal[0] = (float)b->fallback;
+        return;
+    }
+    float phi = phase0 + (float)fmod(b->phase_angle, 2 * M_PI), cs = cosf(phi), sn = sinf(phi);
+    float r1 = (float)b->sep * q / (1.f + q), r2 = (float)b->sep / (1.f + q);
+    float h[8] = {-r1 * cs, -r1 * sn, 0, (float)b->ns_r, r2 * cs, r2 * sn, 0, (float)b->ns_r * (1.f + .08f * (1.f - q))};
+    memcpy(f->holes, h, sizeof h);
+    f->tde[0] = (float)b->remnant[0]; f->tde[1] = (float)b->remnant[1]; f->tde[2] = (float)b->remnant_heat;
+    f->tde3[0] = phi;
+    f->tidal[0] = (float)b->stretch; f->tidal[2] = (float)b->tail; f->tidal[3] = (float)b->contact;
+    f->scn[0] = (float)fmod(b->spin[0], 2 * M_PI); f->scn[1] = (float)fmod(b->spin[1], 2 * M_PI);
+    f->scn[2] = (float)b->remnant[2]; f->scn[3] = (float)b->red;
+    f->fx[0] = (float)b->fallback;
+}
+/* The wormhole's camera (bh_exotic_bursts.h). */
+static inline void bhb_wormhole_frame(const BhSceneCfg *c, double ts, BhSceneFrame *f);
 
 /* Fill f for scene time t (seconds, already scaled by --speed). */
 static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
@@ -299,8 +412,8 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
             int capture = regime == BH_TIDAL_CAPTURE;
             double ratio = c->tidal_ratio;
             /* Keep the encounter in frame while preserving its physical beta.
-             * Near the Hills limit the pericenter stays outside the horizon. */
-            double physical_rp = capture ? 1. : fmax(1.01, ratio / 2.2);
+             * Near the limit the pericenter stays outside the capture orbit. */
+            double physical_rp = capture ? 1. : fmax(BH_TIDAL_CAPTURE_RS + .01, ratio / 2.2);
             double beta = ratio / physical_rp;
             rp = capture ? 1.f : (float)fmax(physical_rp < 2. ? 1.1 : 2.5,
                                              fmin(14., pow(physical_rp, .42) * 2.2));
@@ -360,6 +473,16 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
         f->zoom[1] = (float)(0.10 + 0.90 * nearv);
         f->zoom[2] = (float)nearv;
         f->zoom[3] = 1.f;
+        if (c->gal_true) { /* the width of the view leads; nothing is shrunk */
+            double V = bhts_view_at(c->dive, t, T), F = c->gal_focal > 0. ? c->gal_focal : .5;
+            f->zoom[0] = (float)bhts_hole_distance(c->dive, V, F);
+            /* how the galaxy looks follows its own distance, as before */
+            double Dg = 26000. * V / c->dive->step[0].view_m;
+            nearv = bhs_sstep(log(4000.0), log(60.0), log(Dg));
+            f->zoom[1] = (float)(0.10 + 0.90 * nearv);
+            f->zoom[2] = (float)nearv;
+            f->zoom[3] = (float)bhts_fade(V, 250. * BHTS_LY, 2000. * BHTS_LY);
+        }
         f->gal[0] = (float)(2 + (bhs_u(sd, k, 7) < 0.25f ? 1 : 0) + (bhs_u(sd, k, 8) < 0.1f ? 1 : 0));
         f->gal[1] = 0.22f + 0.2f * bhs_u(sd, k, 9);
         f->gal[2] = 1800.f+2400.f*bhs_u(sd,k,14);
@@ -370,10 +493,27 @@ static void bh_scene_frame(const BhSceneCfg *c, double t, BhSceneFrame *f) {
         f->gal2[3] = bhs_u(sd, k, 13);
         break;
     }
+    case BH_SC_BIRTH: case BH_SC_BIRTH_NS: {
+        /* The timeline is bh_birth.h's; this only lays it out in the frame.
+         * Both engines read the same slots (see bh_birth_frame). */
+        BhBirth b;
+        bh_birth(c->scene == BH_SC_BIRTH_NS ? BH_BIRTH_NEUTRON : BH_BIRTH_COLLAPSE, ts, T,
+                 c->grb_burst, c->sep, &b);
+        bh_birth_frame(&b, c->scene == BH_SC_BIRTH_NS, c->q > 0 ? c->q : 0.8f + 0.2f * bhs_u(sd, k, 1),
+                       6.2831853f * bhs_u(sd, k, 3), f);
+        break;
+    }
+    case BH_SC_COLLAPSE: case BH_SC_GRB: case BH_SC_GRB_FAR:
+        f->scn[0] = (float)k; /* which cycle: each burst points its own way */
+        break;
+    case BH_SC_WORMHOLE:
+        bhb_wormhole_frame(c, ts, f);
+        break;
     default:
         break;
     }
 }
+#include "bh_exotic_bursts.h"
 /* Debris sprites of the tidal-disruption scene. body_scale is bhi_body_scale(mass)
  * (the same value the scene frame's stream uses); <= 0 (scale-bodies=off or unset)
  * reproduces the legacy count and radius exactly. */

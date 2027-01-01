@@ -140,8 +140,12 @@ int main(int argc, char **argv) {
     panel_order work = {0}, mach = {0};
     int previous = 0;
     cell *grid = calloc((size_t)cols * rows, sizeof *grid);
-    cell *shown = calloc((size_t)cols * rows, sizeof *shown);
-    if (!grid || !shown) return 1;
+    cell *shown = grid ? calloc((size_t)cols * rows, sizeof *shown) : NULL;
+    if (!grid || !shown) {
+        free(grid);
+        free(shown);
+        return 1;
+    }
     printf("\033[?25l\033[0m\033[H\033[J");
     double start = now();
     struct pollfd input = {.fd = STDIN_FILENO, .events = POLLIN};

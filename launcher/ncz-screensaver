@@ -267,9 +267,25 @@ def migrate_ids(values):
             values[key] = [RENAMED_IDS.get(i, i) for i in values[key]]
     if isinstance(values.get("hack-options"), dict):
         values["hack-options"] = {
-            RENAMED_IDS.get(k, k): v for k, v in values["hack-options"].items()
+            RENAMED_IDS.get(k, k): migrate_palette(v)
+            for k, v in values["hack-options"].items()
         }
     return values
+
+
+def migrate_palette(options):
+    """Stored Black Hole options with the retired "seasonal" setting read into
+    Palette: a palette name replaced the palette, "auto" asked for holiday colors
+    where no palette was chosen, "off" says nothing."""
+    if not isinstance(options, dict) or "seasonal" not in options:
+        return options
+    out = dict(options)
+    seasonal = str(out.pop("seasonal"))
+    if seasonal == "auto":
+        out.setdefault("palette", "holidays")
+    elif seasonal and seasonal != "off":
+        out["palette"] = seasonal
+    return out
 
 
 def gvariant_text(value):
@@ -2259,7 +2275,26 @@ def build_child_env(
         intensity = 0.5
     env["NCZ_AUDIO_INTENSITY"] = f"{min(max(intensity, 0.0), 1.0):.3f}"
     env["NCZ_SCREENSAVER_ACTIVE"] = "1"
+    if desktop_animations_off():
+        env.setdefault("NCZ_REDUCE_MOTION", "1")
     return env
+
+
+def desktop_animations_off() -> bool:
+    """The desktop's "reduce motion" choice: its animations are switched off."""
+    if not shutil.which("gsettings"):
+        return False
+    try:
+        proc = subprocess.run(
+            ["gsettings", "get", "org.gnome.desktop.interface", "enable-animations"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env=gsettings_env(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.returncode == 0 and proc.stdout.strip() == "false"
 
 
 # --------------------------------------------------------------------------
@@ -2431,12 +2466,15 @@ def choose_primary(outputs, configured=""):
     return outputs[0]
 
 
-def second_screen_plan(outputs, settings):
-    """[(output name, role)] with the primary first; a single entry (or none) means
-    nothing changes. role is scene, data or mirror."""
+def second_screen_plan(outputs, settings, data_page=True):
+    """[(output name, role)] with the primary first; an empty list means nothing
+    changes. role is scene, data, mirror, or overlay (one output: the scene with
+    the data page over it). data_page is the data-screen option."""
     mode = str(settings.get("second-screen", "data"))
-    if mode == "off" or len(outputs) < 2:
+    if mode == "off" or not outputs or (mode == "data" and not data_page):
         return []
+    if len(outputs) < 2:
+        return [(outputs[0]["name"], "overlay")] if mode == "data" else []
     primary = choose_primary(outputs, str(settings.get("primary-output", "")))
     plan = [(primary["name"], "scene")]
     role = {"data": "data", "mirror": "mirror", "scene": "scene"}[mode]
@@ -2448,6 +2486,25 @@ def second_screen_plan(outputs, settings):
 
 def is_blackhole(hack_id):
     return str(hack_id).startswith("blackhole")
+
+
+def data_page_wanted(env):
+    """The data-screen option as resolved for this child (default on)."""
+    return env.get("NCZ_BLACKHOLE_DATA_SCREEN", "true") != "false"
+
+
+def forget_definitions(session, env):
+    """Drop what the engine kept for a finished session beside its state file
+    (see bhd_state_path): definitions already shown and the saved frames."""
+    if not session:
+        return
+    for var, sub in (("NCZ_SESSION_DIR", ""), ("XDG_RUNTIME_DIR", "ncz-saver"), ("TMPDIR", "ncz-saver")):
+        if env.get(var):
+            folder = Path(env[var]) / sub
+            for path in [folder / f"bh-{session}.state.defs", *folder.glob(f"bh-{session}.state.*.jpg")]:
+                with contextlib.suppress(OSError):
+                    path.unlink()
+            return
 
 
 
@@ -2711,6 +2768,8 @@ class HiveRestricted(PermissionError):
 
 
 class Supervisor:
+    bh_session = ""   # one Black Hole data session per saver session, across restarts
+
     def __init__(self, args, settings, catalog):
         self.args = args
         self.settings = settings
@@ -2795,10 +2854,12 @@ class Supervisor:
         finally:
             logf.close()
 
-    def second_screen_env(self, hack_id, base_env, name, role, session, seed, mirror=False, dual=False):
+    @staticmethod
+    def second_screen_env(hack_id, base_env, name, role, session, seed, mirror=False, dual=False):
         env = dict(base_env)
         env["NCZ_OUTPUT"] = name
         env["NCZ_BLACKHOLE_SESSION"] = session
+        env["NCZ_BLACKHOLE_DATA_OVERLAY"] = "true" if role == "overlay" else "false"
         if role == "data":
             env["NCZ_BLACKHOLE_SCREEN_ROLE"] = "data"
         elif dual:
@@ -2819,14 +2880,16 @@ class Supervisor:
         )
         plan = []
         if is_blackhole(hack_id):
-            plan = second_screen_plan(list_outputs(binary, env), self.settings)
+            plan = second_screen_plan(list_outputs(binary, env), self.settings, data_page_wanted(env))
         if plan:
-            session = f"{os.getpid():x}{int(time.time()):x}"
+            session = self.bh_session or f"{os.getpid():x}{int(time.time()):x}"
+            self.bh_session = session
             seed = random.randint(1, 2**31 - 1)
             log(f"{hack_id}: second screen {self.settings.get('second-screen')}: " + ", ".join(f"{n}={r}" for n, r in plan))
             mirror = self.settings.get("second-screen") == "mirror"
             dual = any(r == "data" for _, r in plan[1:])
-            env = self.second_screen_env(hack_id, env, plan[0][0], "scene", session, seed, mirror, dual)
+            role = "overlay" if plan[0][1] == "overlay" else "scene"
+            env = self.second_screen_env(hack_id, env, plan[0][0], role, session, seed, mirror, dual)
         if not software and self.hive_guard.restricted():
             raise HiveRestricted
         child = self.spawn(binary, env)
@@ -3040,6 +3103,7 @@ class Supervisor:
             return 0
         finally:
             self.stop_child()
+            forget_definitions(self.bh_session, os.environ)
             self.hive_guard.close()
             with contextlib.suppress(OSError):
                 (self.rt / "state.json").unlink()
@@ -3434,12 +3498,44 @@ def need_schema(hack_id):
     return {r["name"]: r for r in rows}
 
 
+def unlisted_scenes(hack_id):
+    """Black Hole scenes this computer cannot show yet, so no list offers them.
+
+    The wormhole has no voxel view: it appears once the saver has built its ray
+    tracer on this GPU and left the marker. A saved choice stays valid."""
+    if short_name(hack_id) != "blackhole":
+        return set()
+    base = os.environ.get("XDG_CACHE_HOME", "")
+    if not base.startswith("/"):
+        base = os.path.join(os.path.expanduser("~"), ".cache")
+    if os.path.exists(os.path.join(base, "ncz-os", "blackhole", "wormhole.ready")):
+        return set()
+    return {"wormhole"}
+
+
+def listed_row(hack_id, row):
+    """An option row without the scenes (or their presets) that cannot show."""
+    hidden = unlisted_scenes(hack_id)
+    if hidden and row["name"] in ("scene", "preset"):
+        row = {**row, "choices": [c for c in row["choices"] if c not in hidden]}
+    return row
+
+
+def listed_presets(hack_id):
+    hidden = unlisted_scenes(hack_id)
+    return [
+        p
+        for p in load_presets(hack_id)
+        if p["id"] not in hidden and p["scene"] not in hidden
+    ]
+
+
 def cmd_list_options(args):
     settings, _ = load_settings()
     stored = stored_options(settings).get(args.hack, {})
     rows = []
     for r in need_schema(args.hack).values():
-        row = dict(r)
+        row = dict(listed_row(args.hack, r))
         row["value"] = blackhole_palette_alias(row, stored.get(r["name"], r["default"]))
         rows.append(row)
     if args.json:
@@ -3456,7 +3552,7 @@ def options_document(hack, settings):
     stored = stored_options(settings).get(hack, {})
     rows = []
     for r in load_option_schema(hack):
-        row = dict(r)
+        row = dict(listed_row(hack, r))
         row["value"] = blackhole_palette_alias(row, stored.get(r["name"], r["default"]))
         row["level"] = option_level(r)
         rows.append(row)
@@ -3464,7 +3560,7 @@ def options_document(hack, settings):
         "schema_version": 1,
         "hack": hack,
         "options": rows,
-        "presets": load_presets(hack),
+        "presets": listed_presets(hack),
         "preset_option": "preset" if any(r["name"] == "preset" for r in rows) else None,
         "seed_option": "seed" if any(r["name"] == "seed" for r in rows) else None,
     }

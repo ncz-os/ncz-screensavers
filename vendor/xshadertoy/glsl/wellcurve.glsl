@@ -23,7 +23,7 @@
 // Cost: steps (40 / 52 / 68) x (masses) softened-potential evaluations per pixel
 // plus 7 bisections and one more sheet sample for the colour.
 //
-// Original work (2026-09-30), MIT.
+// Original work (LEAD 27, 2026-09-30), Apache-2.0.
 
 //@saver id=wellcurve version=2 family=dark director=100
 //@palette-native bg=#04050d body=#3ab7ff accent=#ff5fa8 accent2=#a37bff

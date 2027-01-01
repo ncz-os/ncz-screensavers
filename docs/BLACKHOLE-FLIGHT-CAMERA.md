@@ -154,7 +154,7 @@ Three local hashed depth slabs supply sparse particles. Points are fixed in
 world cells; camera motion produces parallax. Streak half-length is
 `.035*min(speed,2)` rs, with zero intensity at rest and distance attenuation.
 This is a bounded three-cell-per-ray approximation, not a general particle
-simulation. Temporal popping and star readability still need operator review.
+simulation. Temporal popping and star readability still need maintainer review.
 
 The iris uses a distance brightness proxy `clamp((r/18)^.8,.24,1.15)` with
 `E_new=target+(E_old-target)*exp(-dt/tau)`: tau=1.5 s darkening, 7 s recovery.

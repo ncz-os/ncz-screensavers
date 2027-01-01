@@ -33,16 +33,16 @@ static void check(const char *name, int ok) {
  * be shown. */
 static const char *JOBS =
     "{\"jobs\":["
-    "{\"id\":\"01a28fad-1111\",\"repo\":\"ncz-screensavers\",\"branch\":\"hv/la-a\","
+    "{\"id\":\"01a28fad-1111\",\"repo\":\"ncz-screensavers\",\"branch\":\"wt/la-a\","
     "\"model\":\"deepseek\",\"status\":\"running\",\"host\":\"workshop-a\","
     "\"elapsed_s\":95,\"description\":\"SECRET free text never shown\"},"
-    "{\"id\":\"01a28fbc-2222\",\"repo\":\"hive-orchestrator\",\"branch\":\"hv/la-b\","
+    "{\"id\":\"01a28fbc-2222\",\"repo\":\"sample-dispatcher\",\"branch\":\"wt/la-b\","
     "\"model\":\"deepseek\",\"status\":\"running\",\"host\":\"workshop-a\","
     "\"elapsed_s\":600,\"description\":\"another description\"},"
     "{\"id\":\"01a28fc1-3333\",\"repo\":\"hive-bus\",\"branch\":\"main\","
     "\"model\":\"deepseek\",\"status\":\"running\",\"host\":\"other-host\","
     "\"elapsed_s\":10},"
-    "{\"id\":\"01a28ab0-4444\",\"repo\":\"ncz-screensavers\",\"branch\":\"hv/la-fix\","
+    "{\"id\":\"01a28ab0-4444\",\"repo\":\"ncz-screensavers\",\"branch\":\"wt/la-fix\","
     "\"model\":\"deepseek\",\"status\":\"done\",\"host\":\"workshop-a\"},"
     "{\"id\":\"01a28aa1-5555\",\"repo\":\"hive-bus\",\"branch\":\"main\","
     "\"model\":\"deepseek\",\"status\":\"failed\",\"host\":\"workshop-a\"}"
@@ -276,7 +276,7 @@ int main(void) {
     check("two running jobs on this host", s.njobs == 2);
     check("job 1 fields", !strcmp(s.jobs[0].short_id, "01a28fad") &&
                           !strcmp(s.jobs[0].repo, "ncz-screensavers") &&
-                          !strcmp(s.jobs[0].branch, "hv/la-a") &&
+                          !strcmp(s.jobs[0].branch, "wt/la-a") &&
                           !strcmp(s.jobs[0].model, "deepseek") &&
                           s.jobs[0].elapsed_s == 95);
     check("job 2 fields", !strcmp(s.jobs[1].short_id, "01a28fbc") &&
@@ -328,7 +328,7 @@ int main(void) {
             shown |= strstr(row, "SECRET") != NULL;
             if (b->q != HH_Q_DONE) continue;
             complete |= strstr(row, "+ done") && strstr(row, "01a28ab0") &&
-                        strstr(row, "ncz-screensavers") && strstr(row, "hv/la-fix");
+                        strstr(row, "ncz-screensavers") && strstr(row, "wt/la-fix");
             failure |= strstr(row, "! FAILED") && strstr(row, "01a28aa1") &&
                        strstr(row, "hive-bus") && strstr(row, "main");
         }
@@ -422,7 +422,7 @@ int main(void) {
      * list holds many records per host. */
     const char *live =
         "{\"jobs\":[{\"id\":\"01a29e37-fe1d\",\"repo\":\"ncz-screensavers\","
-        "\"head_branch\":\"hv/la-c\",\"base_branch\":\"main\",\"claimed_model\":\"m3\","
+        "\"head_branch\":\"wt/la-c\",\"base_branch\":\"main\",\"claimed_model\":\"m3\","
         "\"status\":\"claimed\","
         "\"claimed_by\":\"urn:agent:zeroclaw:workshop-a:2e53a26f-d060-4dce-ae99-7e38e8c59abc\"}]}";
     hive_snapshot lv;
@@ -431,7 +431,7 @@ int main(void) {
     check("live shape parses", hive_bus_parse_jobs(&lv, live, strlen(live)) == 1);
     check("live job is attributed to this host", lv.njobs == 1 && lv.jobs_total == 1);
     check("live branch and model",
-          lv.njobs == 1 && !strcmp(lv.jobs[0].branch, "hv/la-c") &&
+          lv.njobs == 1 && !strcmp(lv.jobs[0].branch, "wt/la-c") &&
           !strcmp(lv.jobs[0].model, "m3"));
     const char *epoch =
         "[{\"id\":\"e\",\"status\":\"claimed\",\"claimed_at\":1000000000.52,"

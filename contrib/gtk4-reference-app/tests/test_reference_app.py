@@ -361,7 +361,7 @@ def test_pool_mapping_and_labels(harness, stored, shown):
 
 def test_class_summary_and_gpu_choices(harness):
     d = harness(WEAK_LIST, gpus=[DISPLAY_GPU, NVIDIA_GPU])
-    # Per-GPU verdict (UX requirement, operator 2026-09-30): GPU0/panel is Weak,
+    # Per-GPU verdict (UX requirement, maintainer 2026-09-30): GPU0/panel is Weak,
     # GPU1/offload is Strong. Each row carries the calibration score.
     assert d["gpu_class_summary"] == (
         "GPU0 (Weak) (46.5 ms on the calibration test), "
@@ -380,7 +380,7 @@ def test_class_summary_and_gpu_choices(harness):
 
 
 def test_class_summary_single_gpu(harness):
-    """Single-GPU hosts (e.g. .66 with a Mali-G720) show 'GPU0 (...)' alone
+    """Single-GPU hosts (e.g. an Arm board with a Mali-G720) show 'GPU0 (...)' alone
     and explain why PRIME offload is unavailable."""
     d = harness(WEAK_LIST, gpus=[DISPLAY_GPU])
     assert d["gpu_class_summary"] == ("GPU0 (Weak) (46.5 ms on the calibration test)")

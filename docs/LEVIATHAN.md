@@ -6,11 +6,11 @@ A chaptered flight to, across and into a vessel too large to take in, through a 
 - Shader: `vendor/xshadertoy/glsl/leviathan.glsl`. It keeps the Shadertoy `mainImage` convention, so the headless smoke tester still renders it with default options.
 - Options: `src/leviathan_opts.h` (option group `xshadertoy_leviathan`, the launcher short name, so the key file is `~/.config/ncz-screensavers/xshadertoy_leviathan.conf`; env `NCZ_LEVIATHAN_*`). Schemas are `assets/screensaver-chooser/options/xshadertoy_leviathan.tsv` (canonical; the launcher looks schemas up by short name) and `xshadertoy_leviathan.json` (derived, via `tools/schema-tsv-to-json.py`). Presets are in `assets/screensaver-chooser/options/presets/xshadertoy_leviathan/` (where the launcher lists scenes).
 - Tests: `leviathan-schema-in-sync`, `leviathan-schema-json-in-sync`, `leviathan-preset-precedence`, `leviathan-randomize`.
-- Not in `ncz_ship_bins` or `hacks.tsv`: the operator decides.
+- Not in `ncz_ship_bins` or `hacks.tsv`: the user decides.
 
 ## Why v2 (2026-09-29)
 
-The operator's verdict on v1: "it might be leviathan but it is not convincing as being a flight through a gigantic spaceship / 2001 space odyssey ending". A Fable consult diagnosed the causes:
+Verdict on v1: "it might be leviathan but it is not convincing as being a flight through a gigantic spaceship / 2001 space odyssey ending". Diagnosed causes:
 
 - Scale-free primitives: glowing sphere shells in fog read as rings.
 - One octave of detail.
@@ -72,7 +72,7 @@ Each chapter re-seeds everything except the star field: hull proportions, landma
 
 ## Options, presets, randomization
 
-These follow the operator rule for new savers: simulations with variable settings and randomization.
+These follow the maintainer rule for new savers: simulations with variable settings and randomization.
 
 - **Options** (env `NCZ_LEVIATHAN_*`, `--option=value`, the key file, `--preset`): `hull`, `landmark`, `palette` (warm, cool, sodium, white, or harmonic: a colourway generated per chapter that the gate follows), `aperture-side`, `planet` (none included), `interior`, `chapter-length`, `arc-scale`, `gate-hue`, `gate-intensity`, `star-density`, `randomize`, `quality`, `seed`.
 - **Automatic values.** Every enum defaults to `auto`, drawn per chapter from the run seed.
@@ -123,6 +123,6 @@ v2's frame budget removes the cause. Measured SIGTERM-to-exit: 52-118 ms on ever
 
 ## Unproven
 
-- The human blind test: the brief asks for two people who have not read it. That has not been run. A proxy has: two fresh model sessions (Sonnet, Haiku) with no brief and no file names were shown both t=20 s frames unlabeled and asked "what is this?". New frame: "a space station or ring structure in orbit above a blue-and-white planet" (high confidence) and "space station ... orbiting above a planet with atmosphere" (high). Old frame: "glowing purple rings and bubbles ... abstract bokeh or screensaver pattern" (high) and "glowing neon concentric rings and spheres floating in dark space" (high). By the brief's pass rule (ship / station / spacecraft) the proxy passes; people may still differ.
+- The human blind test: the brief asks for two people who have not read it. That has not been run. A proxy has: two viewers with no brief and no file names (automated stand-ins) were shown both t=20 s frames unlabeled and asked "what is this?". New frame: "a space station or ring structure in orbit above a blue-and-white planet" (high confidence) and "space station ... orbiting above a planet with atmosphere" (high). Old frame: "glowing purple rings and bubbles ... abstract bokeh or screensaver pattern" (high) and "glowing neon concentric rings and spheres floating in dark space" (high). By the brief's pass rule (ship / station / spacecraft) the proxy passes; people may still differ.
 - Navi14 timing.
 - UHD 630 at native 1080p runs the hull pass at 16 fps. This is inside the rule, since the weak default is scale 0.5, but a weak machine forced to native will stutter there.

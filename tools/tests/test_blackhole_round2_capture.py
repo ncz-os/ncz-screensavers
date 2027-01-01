@@ -802,7 +802,7 @@ def test_infall_preset_resolution():
         assert float(preset["mass"]) == mass
         assert float(preset["eht-distance"]) == distance
         assert preset["eht-look"] == "false"
-        # Operator decision 2026-12-03: the telescope blur is off by default
+        # Maintainer decision 2026-12-03: the telescope blur is off by default
         # for both named holes; set eht-beam=20 (or eht-look=true) for it.
         assert preset["eht-beam"] == "0"
         assert preset["infall"] == "off"

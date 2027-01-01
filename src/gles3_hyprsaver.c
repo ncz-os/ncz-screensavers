@@ -616,7 +616,7 @@ hyprsaver_draw(ModeInfo *mi) {
     if (st->loc_u_resolution  >= 0) glUniform2f(st->loc_u_resolution,  (float)w, (float)h);
     if (st->loc_u_mouse       >= 0) glUniform2f(st->loc_u_mouse,       (float)w * 0.5f, (float)h * 0.5f);
     if (st->loc_u_frame       >= 0) glUniform1i(st->loc_u_frame,       (int)st->frame);
-    /* Scaling uniforms — fixed defaults; the operator's brief says
+    /* Scaling uniforms — fixed defaults; the maintainer's brief says
      * "headless/screensaver context has no real value" for these. */
     if (st->loc_u_alpha       >= 0) glUniform1f(st->loc_u_alpha,       1.0f);
     if (st->loc_u_speed_scale >= 0) glUniform1f(st->loc_u_speed_scale, 1.0f);

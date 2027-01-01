@@ -17,7 +17,7 @@ The scene is the exception. A preset that shows another scene than the one you c
 
 The measurements below predate the current physics changes. See [physics status](BLACKHOLE-PHYSICS-STATUS.md) for the validated quantities.
 
-The `measured=` line in `sagittarius-a-star.conf` and `m87-star.conf` predates the beam and infall changes; it is left as recorded rather than re-measured. The EHT telescope blur (`eht-beam`) is off by default in both presets (operator decision, 2026-12-03); set `eht-beam=20` or turn on the `eht-look` toggle for the telescope-resolution look.
+The `measured=` line in `sagittarius-a-star.conf` and `m87-star.conf` predates the beam and infall changes; it is left as recorded rather than re-measured. The EHT telescope blur (`eht-beam`) is off by default in both presets (maintainer decision, 2026-12-03); set `eht-beam=20` or turn on the `eht-look` toggle for the telescope-resolution look.
 
 ## Accuracy labels
 

@@ -592,7 +592,7 @@ settings are unpinned.
 ## EHT beam
 
 The EHT palette uses false color. The telescope blur is OFF by default for
-M87* and Sagittarius A* (operator decision, 2026-12-03): both presets ship
+M87* and Sagittarius A* (maintainer decision, 2026-12-03): both presets ship
 `eht-beam=0` and leave the new `eht-look` toggle at `false`, so they keep the
 sharp ray-traced image. Turn on `eht-look` for the 20 µas Gaussian beam, or
 set the advanced `eht-beam` to another width. Effective FWHM = `eht-beam` when
@@ -713,7 +713,7 @@ off-grid disk samples give maximum phase error 4.565e-5 radians and relative
 radius error 1.372e-4. Thus the earlier proposed 1e-5 / 1e-4 thresholds are not
 claimed. A 8192-to-16384-ray face-on framebuffer fixture changes higher-order
 luma integral by 0.091%, below its 0.5% gate. Hardware frame time on Mali-G720,
-full-image convergence and the operator's visual assessment are not measured.
+full-image convergence and the user's visual assessment are not measured.
 
 Telemetry is drawn once after display conversion. Captures average scene
 radiance first, then composite a premultiplied glyph layer; untouched pixels
@@ -841,7 +841,7 @@ HUD DEL is a diagnostic lozenge; classic retains its original blank DEL.
 
 The larger grid improves the drawings, but integer sampling cannot supply
 14–16px HUD caps at 1080p: 1x is 10px and 2x is 20px. The smaller choice
-keeps the HUD compact; operator approval of that size remains necessary.
+keeps the HUD compact; maintainer approval of that size remains necessary.
 HUD rounds the target cell height (16 * short-side / 1080) to the closest
 integer scale; classic retains floor scaling. Both have a one-cell floor.
 Portrait uses the short side to avoid inflated text. Sampling is nearest,

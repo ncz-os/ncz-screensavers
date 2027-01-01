@@ -102,7 +102,7 @@ an isolated config with no dconf. `NCZ_SCREENSAVER_DIRS` overrides the binary se
 `NCZ_SCREENSAVER_CATALOG` the catalog. `ncz-screensaver-idled --dry-run` prints the notification
 plan without acting.
 
-## 3. Out of scope (per operator)
+## 3. Out of scope (per user)
 GPU probing/fidelity tiers, wayshade, ISO builds, kernel changes.
 
 ## 4. As built and verified (2026-09-29)

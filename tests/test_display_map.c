@@ -27,7 +27,7 @@ int main(void)
     CHECK(!ncz_disp_parse_rect("1,2,3,4,5", &r));
     CHECK(!ncz_disp_parse_rect("a,b,c,d", &r));
 
-    /* STUDIO layout: two 3840x2160 displays side by side (points, top-left origin). */
+    /* A desktop layout: two 3840x2160 displays side by side (points, top-left origin). */
     ncz_disp_rect d2[2] = { { 0, 0, 1920, 1080 }, { 1920, 0, 1920, 1080 } };
     ncz_disp_rect w;
     w = (ncz_disp_rect){ 1920, 0, 1920, 1080 };

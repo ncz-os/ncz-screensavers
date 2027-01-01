@@ -102,7 +102,7 @@ export NCZ_PRESET_DIR="$PRESETS"
 # NOTE: XDG_CONFIG_HOME is deliberately NOT exported in this shell. dconf
 # locates its user database under $XDG_CONFIG_HOME, so overriding it here would
 # make `gsettings` read (and restore into) an empty database instead of the
-# operator's. The saver gets the empty test config only via ENV_PREFIX below.
+# user's. The saver gets the empty test config only via ENV_PREFIX below.
 ENV_PREFIX="XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR WAYLAND_DISPLAY=$WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS XDG_CONFIG_HOME=$ROOT/config NCZ_PRESET_DIR=$NCZ_PRESET_DIR"
 for name in __EGL_VENDOR_LIBRARY_FILENAMES VK_DRIVER_FILES WLR_DRM_NO_MODIFIERS \
             WLR_DRM_DEVICES NCZ_GPU_BACKEND MESA_SHADER_CACHE_DIR; do

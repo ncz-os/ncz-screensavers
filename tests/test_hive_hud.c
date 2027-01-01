@@ -38,9 +38,9 @@ static void fixture(hh_fields *f) {
     f->completed = 41;
     f->njobs = 4;
     const char *ids[4] = {"01a28fad", "01a28fbc", "01a28fc1", "01a28fd0"};
-    const char *repos[4] = {"ncz-screensavers", "ncz-screensavers", "hive-orchestrator", "hive-bus"};
-    const char *branches[4] = {"hv/la-hive-saver-20261219", "hv/la-hive-saver-20261219",
-                               "hv/la-queue-fix", "main"};
+    const char *repos[4] = {"ncz-screensavers", "ncz-screensavers", "sample-dispatcher", "hive-bus"};
+    const char *branches[4] = {"wt/la-hive-saver-20261219", "wt/la-hive-saver-20261219",
+                               "wt/la-queue-fix", "main"};
     const char *models[4] = {"deepseek", "deepseek", "deepseek", "deepseek"};
     long el[4] = {0, 95, 600, 3725};
     for (int i = 0; i < 4; i++) {
@@ -104,7 +104,7 @@ static void check_frame(int w, int h) {
     snprintf(name, sizeof name, "%dx%d holds every section", w, h);
     check(name, all);
     snprintf(name, sizeof name, "%dx%d job row fields", w, h);
-    check(name, ROW(find(&l, HH_Q_JOBS), "running", "ncz-screensavers", "hv/la-hive-saver",
+    check(name, ROW(find(&l, HH_Q_JOBS), "running", "ncz-screensavers", "wt/la-hive-saver",
                     "deepseek", "1:35") > 0);
 }
 
@@ -127,17 +127,17 @@ static void check_sections(void) {
     memset(&f, 0, sizeof f);
     f.claimed = 3;
     f.njobs = f.jobs_total = 1;
-    set_job(&f.jobs[0], "claimed", "workshop-a", "etlantis", "hv/io-lift", "m3", 95, -1);
+    set_job(&f.jobs[0], "claimed", "workshop-a", "pipeline", "wt/io-lift", "m3", 95, -1);
     f.jobs[0].local = 1;
     f.nothers = 2;
-    set_job(&f.others[0], "running", "lab", "mnemos", "main", "vendor/big-550b", 11100, -1);
+    set_job(&f.others[0], "running", "lab", "memory", "main", "vendor/big-550b", 11100, -1);
     set_job(&f.others[1], "claimed", "", "", "", "", -1, -1);
     f.ndone = 4;
-    set_job(&f.done[0], "failed", "lab", "installer", "hv/dup", "m3", -1, 8);
-    set_job(&f.done[1], "done", "workshop-a", "fleet", "hv/b", "m3", -1, 340);
+    set_job(&f.done[0], "failed", "lab", "installer", "wt/dup", "m3", -1, 8);
+    set_job(&f.done[1], "done", "workshop-a", "fleet", "wt/b", "m3", -1, 340);
     f.done[1].local = 1;
-    set_job(&f.done[2], "canceled", "", "fleet", "hv/c", "", -1, 7300);
-    set_job(&f.done[3], "done", "lab", "fleet", "hv/d", "m3", -1, -1);
+    set_job(&f.done[2], "canceled", "", "fleet", "wt/c", "", -1, 7300);
+    set_job(&f.done[3], "done", "lab", "fleet", "wt/d", "m3", -1, -1);
     check("sections: layout builds", hh_layout_build(&l, &f, 1920, 1080) == 0);
     const hh_block *run = find(&l, HH_Q_JOBS), *done = find(&l, HH_Q_DONE);
     check("working now counts fleet and local rows",
@@ -145,15 +145,15 @@ static void check_sections(void) {
     check("both lists have column headings", ROW(run, "Job ID", "Host", "Repo", "Branch", "Model", "Elapsed") == 1 &&
           ROW(done, "Job ID", "Ended") == 1);
     check("local first, marked and bright",
-          ROW(run, "> * claimed", "workshop-a", "etlantis", "hv/io-lift", "m3", "1:35") == 3 &&
+          ROW(run, "> * claimed", "workshop-a", "pipeline", "wt/io-lift", "m3", "1:35") == 3 &&
           run->line_alpha[3] > run->line_alpha[4] && hh_line_ink(run, 3) == HH_INK_JOB);
-    check("other host, including model prefix", ROW(run, "* running", "lab", "mnemos", "main",
+    check("other host, including model prefix", ROW(run, "* running", "lab", "memory", "main",
           "vendor/big-550b", "3h05m") == 4 && !strchr(run->lines[4], '>'));
     check("missing cells are blank", run && run->line_count == 6 &&
           strspn(run->lines[5], " *claimed") == strlen(run->lines[5]));
     check("heading counts failures", ROW(done, "RECENTLY FINISHED", "Failed", "1") == 0);
     check("failure has symbol, word and ink",
-          ROW(done, "! FAILED", "lab", "installer", "hv/dup", "m3", "8s ago") == 3 &&
+          ROW(done, "! FAILED", "lab", "installer", "wt/dup", "m3", "8s ago") == 3 &&
           done->line_ink[3] == HH_INK_FAIL);
     check("finished local stands out",
           ROW(done, "> + done", "workshop-a", "5m ago") == 4 && done->line_ink[4] == HH_INK_JOB);
@@ -163,7 +163,7 @@ static void check_sections(void) {
     hh_layout_build(&l, &f, 1920, 1080);
     done = find(&l, HH_Q_DONE);
     check("unknown end time omitted, on the second page",
-          ROW(done, "Page 2/2") == 0 && ROW(done, "+ done", "hv/d") == 3 &&
+          ROW(done, "Page 2/2") == 0 && ROW(done, "+ done", "wt/d") == 3 &&
           !strstr(done->lines[3], "ago"));
     f.t = 0;
     f.njobs = f.jobs_total = 0;
@@ -340,7 +340,7 @@ static void check_bounds(void) {
         snprintf(f.jobs[i].repo, sizeof f.jobs[i].repo, "%s",
                  "a-repository-name-that-is-long");
         snprintf(f.jobs[i].branch, sizeof f.jobs[i].branch, "%s",
-                 "hv/a-branch-name-that-is-long-enough-to-truncate");
+                 "wt/a-branch-name-that-is-long-enough-to-truncate");
         snprintf(f.jobs[i].model, sizeof f.jobs[i].model, "%s", "a-model-name-that-is-long");
         snprintf(f.jobs[i].status, sizeof f.jobs[i].status, "%s", "running");
         f.jobs[i].elapsed_s = 100000 + i;
@@ -495,7 +495,7 @@ static void dashboard(int w, int h) {
     for (int i = 0; i < 2 * HH_JOB_LINES; i++) {
         hh_job *j = i < HH_JOB_LINES ? &f.jobs[i] : &f.others[i - HH_JOB_LINES];
         set_job(j, "running", "workshop-a", "ncz-screensavers-long-name",
-                "hv/very-long-name-keep-this-prefix-and-tail-cut-off-only",
+                "wt/very-long-name-keep-this-prefix-and-tail-cut-off-only",
                 "basement-reviewer", 121, -1);
         snprintf(j->short_id, sizeof j->short_id, "job%03d", i);
     }
@@ -541,9 +541,9 @@ static void dashboard(int w, int h) {
         }
         for (int k = 3; k < run->line_count; k++) {
             const char *s = run->lines[k];
-            names &= strstr(s, "ncz-screensavers") && strstr(s, "hv/very-long") &&
+            names &= strstr(s, "ncz-screensavers") && strstr(s, "wt/very-long") &&
                      strstr(s, "basement-reviewer") && strchr(s, '~') &&
-                     column(s, "hv/") == column(jobs->lines[1], "Branch") &&
+                     column(s, "wt/") == column(jobs->lines[1], "Branch") &&
                      column(s, "basement") == column(jobs->lines[1], "Model");
         }
         if (frame == 3000) {
@@ -591,7 +591,7 @@ static void dashboard(int w, int h) {
     const hh_block *one = find(&l, HH_Q_JOBS);
     check("missing fields and shorter lists never reflow other fields",
           one && jobs && !strstr(one->lines[3], "job000") &&
-          column(one->lines[3], "hv/") == column(jobs->lines[3], "hv/") &&
+          column(one->lines[3], "wt/") == column(jobs->lines[3], "wt/") &&
           find(&l, HH_Q_MACHINE)->y == find(&base, HH_Q_MACHINE)->y);
 }
 

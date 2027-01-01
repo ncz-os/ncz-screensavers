@@ -170,7 +170,7 @@ static double chapter_len(MsGoo *g, int mode) {
 static int next_mode(MsGoo *g, int m) {
     float r = frandg(g, 0, 1);
     /* Mostly realistic lamps over a long run: leaving a show returns to the
-     * lamp, and leaving a lamp rarely steps into a show (operator, 2026-10-10). */
+     * lamp, and leaving a lamp rarely steps into a show (maintainer, 2026-10-10). */
     if (is_show(m)) return r < 0.80f ? MS_VIEW_INSIDE : (r < 0.95f ? MS_VIEW_GLASS : MS_VIEW_FIELD);
     if (r < 0.12f) return r < 0.08f ? MS_VIEW_SHOW : MS_VIEW_BUTTERFLY;
     if (m == MS_VIEW_INSIDE) return r < 0.8f ? MS_VIEW_GLASS : MS_VIEW_FIELD;
@@ -219,7 +219,7 @@ MsGoo *ms_goo_create(uint32_t seed, const MsGooConfig *cfg, int palette_fixed) {
         g->pool[2] = p2 * 6.2831853f;       /* wave/cap phase */
         g->heat_r = (p0 - 0.5f) * 0.30f;    /* hot spot x: +-0.15 */
     }
-    /* The radial world (amber-glow) is the operator's liked hot-centre look and
+    /* The radial world (amber-glow) is the maintainer's liked hot-centre look and
      * its realism gate is sensitive to the liquid geometry: keep it exactly as
      * it was, and draw only the tank/dish/drift lamps from the seed. */
     if (g->cfg.world == MS_WORLD_RADIAL) {
@@ -228,7 +228,7 @@ MsGoo *ms_goo_create(uint32_t seed, const MsGooConfig *cfg, int palette_fixed) {
     }
     float r0 = frandg(g, 0, 1);
     /* Favour the realistic lamp views: INSIDE is the clear majority and the
-     * light shows are rare (operator, 2026-10-10). Reach any view with --view=. */
+     * light shows are rare (maintainer, 2026-10-10). Reach any view with --view=. */
     g->modeA = g->cfg.view >= 0 ? g->cfg.view
                                 : (r0 < 0.78f ? MS_VIEW_INSIDE : (r0 < 0.94f ? MS_VIEW_GLASS : MS_VIEW_SHOW));
     g->modeB = -1;

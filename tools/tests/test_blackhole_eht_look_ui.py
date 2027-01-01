@@ -2,7 +2,7 @@
 """The `eht-look` toggle must be a real, persisted on/off control in every UI.
 
 Black Hole's telescope blur is off by default for Sagittarius A* and M87*
-(operator decision, 2026-12-03) and is a user-facing boolean. The three
+(maintainer decision, 2026-12-03) and is a user-facing boolean. The three
 settings UIs are all data-driven off the one option document, so this test
 pins the whole chain:
 

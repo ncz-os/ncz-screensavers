@@ -1159,7 +1159,7 @@ static void init_magmasimplex(ModeInfo *m){
   s->clear_liquid = wp->clear;
 
   /* Emitter offset: a different hot spot per seed, bounded so the lamp stays
-   * centred (operator, 2026-10-05: two seeds must never start the same). Not
+   * centred (maintainer, 2026-10-05: two seeds must never start the same). Not
    * taken from the rnd() stream, so the other per-launch draws are unchanged. */
   s->emitter_x = -0.12f + 0.24f * (float)((s->seed * 2654435761u >> 9 & 0xffffu) / 65535.0f);
   s->emitter_y = -0.85f;

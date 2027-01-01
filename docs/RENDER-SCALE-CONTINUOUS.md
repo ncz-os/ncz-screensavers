@@ -158,7 +158,7 @@ Each applied change prints one line, so a run can be replayed:
 
 `NCZ_STATS_TRACE=1` adds a per-frame `[trace]` line (frame index, inter-frame
 interval), the raw input of the controller. Hardware traces on the test hosts
-are collected by the orchestrator; this document makes no frame-time claim of
+are collected separately; this document makes no frame-time claim of
 its own. Historical render-size measurements are in
 `RENDER-SCALE-MEASUREMENTS.md`.
 

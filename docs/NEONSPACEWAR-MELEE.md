@@ -3,7 +3,7 @@
 Melee is neonspacewar's default mode: self-playing battles between original
 alien races, each with its own ship, weapon and special ability, around a
 planet whose gravity bends every shot. `mode=classic` keeps the original
-rock field. Melee is not in `ncz_ship_bins`; it ships only when the operator
+rock field. Melee is not in `ncz_ship_bins`; it ships only when the user
 approves it.
 
 ## What is on screen

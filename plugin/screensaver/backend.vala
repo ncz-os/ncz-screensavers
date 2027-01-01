@@ -192,7 +192,7 @@ public interface ScreensaverBackend : Object {
     // Kept for the legacy single-display-GPU summary; new code should prefer gpu_verdict_label.
     public abstract string gpu_class_label { owned get; }
     // Per-GPU verdict, e.g. "GPU0 (Weak), GPU1 (Strong)" — UX requirement,
-    // operator 2026-09-30. Falls back to gpu_class_label when the launcher
+    // maintainer 2026-09-30. Falls back to gpu_class_label when the launcher
     // does not expose the per-GPU verdict (older than 0.7.11).
     public abstract string gpu_verdict_label { owned get; }
     // Plain-English description of the PRIME render-offload policy, including

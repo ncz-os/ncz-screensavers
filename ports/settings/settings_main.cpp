@@ -1303,6 +1303,4 @@ int main(int, char **)
     SDL_Quit();
     return 0;
 }
-#else
-#include "settings_panel_win32.inc"
 #endif /* NCZ_SETTINGS_PANEL */

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """magmasimplex scenes: the renamed Flowerchild set and its old-id aliases.
 
-The operator named the Flowerchild scenes on 2026-10-05; the earlier
+The maintainer named the Flowerchild scenes on 2026-10-05; the earlier
 `butterfly-*` ids must keep resolving (saved settings), through `.conf` alias
 files that the schema tool generates and the binary's plain `<id>.conf` lookup
 finds. These tests need no binary: they check the tool's table and the files
@@ -129,7 +129,7 @@ def test_dendrite_presets_and_mask_sizes():
     assert mod.SCENES["avalon"][2]["dendrites"] == "ink"
     assert mod.SCENES["inkwell"][2]["projector-mask"] == "dish"
     # fillmore now uses the style's new large default (key omitted); the old
-    # small dish is fillmore-small at the operator's recorded 0.47.
+    # small dish is fillmore-small at the maintainer's recorded 0.47.
     assert "projector-mask-size" not in mod.SCENES["fillmore"][2]
     assert mod.SCENES["fillmore-small"][2]["projector-mask-size"] == "0.47"
     assert mod.scene("fillmore-small")[3] == "weak"

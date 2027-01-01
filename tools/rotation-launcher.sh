@@ -8,7 +8,7 @@
 #
 # The pool IS the existing build/*_demo set + the shader list from
 # tools/hyprsaver-wrap.sh --list. One selection per invocation; the caller
-# (operator / manager) is expected to invoke repeatedly across the rotation
+# (user / manager) is expected to invoke repeatedly across the rotation
 # interval and to SIGTERM / SIGKILL the running binary when it's time to
 # advance the slot, like the existing run-all.sh test harness does.
 #
@@ -28,7 +28,7 @@
 #   The launcher does NOT launch the binary; the caller is responsible for
 #   either exec'ing one of the form arguments or invoking the matching
 #   tools/hyprsaver-wrap.sh. This separation makes the script composable
-#   with whatever rotation policy the operator wants.
+#   with whatever rotation policy the maintainer wants.
 #
 # Examples:
 #   bash tools/rotation-launcher.sh --random

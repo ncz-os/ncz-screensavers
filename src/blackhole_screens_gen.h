@@ -2346,7 +2346,7 @@ static const bh_screen_figure bh_screen_figures_192[] = {
     {"1-SUN HORIZON WIDTH", "about 5.9 km [inferred]"},
 };
 static const bh_screen_page bh_screen_pages_193[] = {
-    {"WHAT YOU ARE SEEING", "- No simple formula gives their paths, so the engine calculates them step by step."},
+    {"WHAT YOU ARE SEEING", "- No simple formula gives these paths. The picture follows a curve fitted to the known figure-eight solution and does not compute their gravity."},
     {"WHAT IT IS", "- Three bodies pulling on each other move in a chaotic way.\n- In computer runs, a tight triple almost always ends with one escaping and two staying bound."},
     {"HOW IT IS KNOWN", "- Three feeding black holes have been identified inside one late-stage galaxy merger.\n- A 2014 study reported a triple system with a close pair, traced by twisted radio jets."},
     {"OPEN QUESTIONS", "- The three black holes in SDSS J0849+1114 are not yet bound to each other."},

@@ -396,7 +396,7 @@ def short_renderer(name: str) -> str:
 def class_summary(status: dict | None, gpus: list[dict] | None) -> str:
     """Text for the 'Graphics chips' row from status/gpus JSON.
 
-    Per-GPU verdict (UX requirement, operator 2026-09-30): the panel GPU is
+    Per-GPU verdict (UX requirement, maintainer 2026-09-30): the panel GPU is
     GPU0 and any offload candidates are GPU1..N. The plain class name from
     the cache (`status.gpu_class`) is only used as a fallback when the
     launcher did not include the per-GPU verdict (older builds).
@@ -1381,7 +1381,7 @@ class ScreensaverWindow(_AdwApplicationWindow):  # type: ignore[misc,valid-type]
         # policy. Created once; the subtitle is refreshed in _load_status.
         # Hidden only when the launcher is older than 0.7.11 and has no
         # explanation. Current launchers explain single-GPU layouts.
-        # UX requirement, operator 2026-09-30.
+        # UX requirement, maintainer 2026-09-30.
         self._prime_row = Adw.ActionRow.new()
         self._prime_row.set_title("PRIME render offload")
         self._prime_row.set_visible(False)

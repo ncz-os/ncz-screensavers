@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """tools/magmasimplex-realism-gates.py on synthetic frames.
 
-Two frames are drawn: a "candy" one with the defects the operator rejected
+Two frames are drawn: a "candy" one with the defects the maintainer rejected
 (glossy point highlights on identical hard-edged ellipses, an even white
 speckle, ring-outlined bubbles, wax darker than the liquid) and a "lamp" one
 with soft-edged, irregular, luminous blobs and a clean liquid. The gates must

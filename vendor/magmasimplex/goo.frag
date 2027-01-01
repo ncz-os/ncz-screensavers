@@ -3,7 +3,7 @@
 // goo.frag -- magmasimplex "sixties": wax in a glowing liquid, seen from
 // inside the lamp, with the eye against the glass, or as a liquid light show.
 //
-// Ground truth is the operator's reference photographs of real lamps
+// Ground truth is the maintainer's reference photographs of real lamps
 // (docs/MAGMASIMPLEX-60S.md): the LIQUID carries the colour -- saturated,
 // glowing, brightest over the bulb, dark toward the top and the edges -- and
 // the WAX is a milky, nearly opaque, matte material in a complementary colour,
@@ -87,7 +87,7 @@ uniform vec4  u_warp;
 // 1.9 -> 1.4x; refraction off (x = 0) -> 0, a flat matte goo (weak GPUs).
 uniform vec4  u_optic;
 // Seeded emitter x: the hot spot the liquid glows around sits over a different
-// column per seed (operator, 2026-10-05, Lava presets), so the lamp's bright
+// column per seed (maintainer, 2026-10-05, Lava presets), so the lamp's bright
 // region is not in the same place every run.
 uniform float u_heat_x;
 
@@ -240,7 +240,7 @@ void field(int l, vec2 p, out float F, out vec2 G, out float T, out float H, out
         // made thick columns serrated).
         float ph = h * len / (3.5 * r0) * 6.2831 + float(k) * 2.1;
         // Uneven spacing and size (a regular chain of beads read as a string
-        // of pearls, not wax: operator photo IMG_8240).
+        // of pearls, not wax: reference photo IMG_8240).
         ph += 1.3 * sin(ph * 0.31 + float(k));
         float amp = 0.14 + 0.12 * hash12(vec2(floor(ph / 6.2831), float(k) + 0.5));
         float lobe = B.z * smoothstep(0.012, 0.035, r0);
@@ -309,7 +309,7 @@ vec3 pits(vec2 u, float sc) {
     vec2 d = f - ctr;
     float x = length(d) / rr;
     // Sparse: one cell in nine. Denser pits tiled the pool with an even
-    // speckle (operator photo IMG_8240).
+    // speckle (reference photo IMG_8240).
     if (h.x > 0.89 || x >= 1.0) return vec3(0.0);
     // Bowl: the slope faces inward, the rim catches a little light.
     return vec3(d / rr * 0.9, (1.0 - x * x));
@@ -325,7 +325,7 @@ vec3 liquidAt(vec2 q, vec2 p, float t) {
     // Dark, cooler far side (purple-brown room tones creep in at the top).
     col += vec3(0.03, 0.008, 0.035) * (1.0 - g);
     // Convection currents: faint rising sheets of warmer, brighter liquid. The
-    // plume pattern is seed-offset too (operator, 2026-10-05: the lamp's heat
+    // plume pattern is seed-offset too (maintainer, 2026-10-05: the lamp's heat
     // plume looked the same for every seed), bounded so the lamp still reads.
     float cv = fbm(vec2(q.x * 2.6 + 0.4 * sin(q.y * 1.7 + t * 0.03), q.y * 0.9 - t * 0.035) + u_pattern.xy * 0.22,
                    u_quality > 0.5 ? 3 : 2);
@@ -405,7 +405,7 @@ vec3 waxOver(vec3 behind, vec2 q, vec2 p, float cover, float F, vec2 G, float T,
     // Pits only in patches, and only on wax that has cooled (the references
     // show smooth bodies; a pitted skin where the wax sat cold). The earlier
     // second pit scale and the "cold wrinkle" stripes (which drew a comb of
-    // hatching on the cap, operator photo IMG_8240) are gone.
+    // hatching on the cap, reference photo IMG_8240) are gone.
     float cav = 0.0;
     if (detail > 0.2) {
         // ...and only on thick wax: pits on a thin strand drew it as a
@@ -434,7 +434,7 @@ vec3 waxOver(vec3 behind, vec2 q, vec2 p, float cover, float F, vec2 G, float T,
     // 1 bleached it to cream in the tonemapper); thin edge: the dye.
     vec3 core = mix(sqrt(W0), u_bulb, 0.08 + 0.08 * transl);
     vec3 Wc = mix(W0 * 0.95, core, smoothstep(0.0, 0.5, th));
-    // Shading (operator, 2026-10-05: flat fills did not read as wax):
+    // Shading (maintainer, 2026-10-05: flat fills did not read as wax):
     //  - the dome: lit from below, the under side brighter, the top dimmer;
     //  - thickness: the thin band inside the edge glows with transmitted
     //    bulb light, saturated (subsurface), the thick core is calmer;
@@ -506,7 +506,7 @@ vec3 renderInside(vec2 p, float t) {
         if (l == 1) col += u_bulb * light * 0.25 * plumeMotes(q, 18.0, 0.35, t, 0.10, 0.02 * u_look.z);
     }
     // A rare, out-of-focus bubble drifting past the eye: a soft disc, no ring
-    // (the ring-outlined bubbles read as drawn circles, operator photo IMG_8237).
+    // (the ring-outlined bubbles read as drawn circles, reference photo IMG_8237).
     vec2 qn = layerMap(p, u_cam[2], 1.0);
     vec2 g = qn * 5.0 + vec2(0.0, -t * 0.09);
     vec2 c = floor(g), f = fract(g) - 0.5;
@@ -621,7 +621,7 @@ float sat(vec3 c) {
 
 vec3 showInk(vec2 r, float t, int oct) {
     // Seed-dependent domain offset and warp flow: the ink field is different
-    // every seed instead of a fixed marbling (the operator saw the same
+    // every seed instead of a fixed marbling (it was the same
     // layout at different palettes before this).
     r += u_pattern.xy;
     vec2 flow = u_warp.yz;
@@ -716,7 +716,7 @@ vec3 renderShow(vec2 p, float t) {
 }
 
 // ---- Flowerchild (view=butterfly): a 1960s overhead-projector liquid light show, taken from
-// the operator's reference footage (docs/MAGMASIMPLEX-REALISM.md,
+// the maintainer's reference footage (docs/MAGMASIMPLEX-REALISM.md,
 // "Butterfly"): full-saturation dye fields that bloom and merge, oil droplets
 // with dark rims from tiny to large (the big ones ringed), lacy fingering
 // where two dyes meet, a slow breathing of the colour phase, bloom from the
@@ -966,7 +966,7 @@ vec3 renderButterfly(vec2 p, float t) {
     float e1 = (F - ISO) / fw;
     r *= 0.5;
     // Seed-dependent domain offset and warp flow: every seed lays the dye
-    // bands out differently (the operator's repeat-layout complaint).
+    // bands out differently (the maintainer's repeat-layout complaint).
     r += u_pattern.xy;
     vec2 flow = u_warp.yz;
     int oct = u_quality > 0.5 ? 4 : 3;

@@ -3,7 +3,7 @@
  *
  * Provenance, in table order (sources and method in
  * docs/research/magmasimplex-palette-sources.md, not packaged):
- *   photos        the operator's four reference photographs plus five
+ *   photos        the maintainer's four reference photographs plus five
  *                 sixties pairings (linear, set by eye);
  *   footage       medians of masked pixels in frames of reference videos
  *                 (analysis only);
@@ -88,7 +88,7 @@ static const MsPaletteDef PALS[] = {
     {"easter", "Easter", "modern", "holiday", {40, 160, 210}, {255, 235, 120}, {255, 140, 190}, S},
     {"hanukkah", "Hanukkah", "modern", "holiday", {90, 165, 240}, {240, 188, 45}, {250, 250, 252}, S},
     {"christmas", "Christmas", "modern", "holiday", {10, 100, 50}, {225, 25, 35}, {250, 200, 60}, S},
-    /* light-show: dye sets for the Flowerchild view (view=butterfly), taken from the operator's
+    /* light-show: dye sets for the Flowerchild view (view=butterfly), taken from the user's
      * reference footage of a 1960s overhead-projector liquid light show
      * (2026-10-05; the footage itself is not in the repository): liquid is
      * the dye field, wax and secondary the two inks dropped into it. */
@@ -105,7 +105,7 @@ static const MsPaletteDef PALS[] = {
     {"show-fillmore-splat", "white-hot/red+magenta", "1960s", "light-show", {250, 242, 225}, {225, 20, 30}, {250, 60, 150}, S},
     {"show-fillmore-red", "deep-red/pink+red", "1960s", "light-show", {130, 8, 18}, {255, 70, 110}, {190, 15, 35}, S | MS_PAL_DARK},
     /* a cooler, electronic set: electric blue field, silver and teal inks */
-    /* the "Swinging London" set (moods named by the operator, 2026-10-05) */
+    /* the "Swinging London" set (moods named by the maintainer, 2026-10-05) */
     {"show-technicolor", "green/magenta+orange", "1960s", "light-show", {30, 190, 90}, {230, 30, 170}, {255, 140, 20}, S},
     {"show-ufo", "dark-violet/white+lavender", "1960s", "light-show", {40, 10, 70}, {245, 245, 255}, {170, 140, 230}, S | MS_PAL_DARK},
     {"show-middle-earth", "deep-green/teal+moss", "1960s", "light-show", {10, 60, 35}, {0, 170, 150}, {110, 160, 40}, S | MS_PAL_DARK},
@@ -328,7 +328,7 @@ static void finish(MsPalette *o) {
          * only near the bulb (v2 made it an opaque beige field). */
         /* Darker than v2's 0.42/0.32/0.20: in the reference footage the wax
          * glows against a dim room, and an opaque beige field read as a
-         * tinted liquid (operator photo IMG_8240). */
+         * tinted liquid (maintainer photo IMG_8240). */
         o->liquid[0] = 0.26f; o->liquid[1] = 0.19f; o->liquid[2] = 0.11f;
     } else {
         float m = maxc(o->liquid);

@@ -740,7 +740,7 @@ def main(argv: list[str] | None = None) -> int:
         "platform_note": (
             "SPIR-V is cross-compiled to MSL for macOS and iOS on Linux. "
             "MSL cannot be compiled to metallib here (no xcrun metal on Linux); "
-            "the orchestrator runs xcrun metal on a Mac."
+            "run xcrun metal on a Mac."
         ),
         "counts": {
             "variants": n_variants,
@@ -790,7 +790,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{n_stage_rows} pass**",
         "",
         "MSL cannot be compiled to metallib on Linux (no `xcrun metal`); "
-        "the orchestrator runs that step on a Mac.",
+        "run that step on a Mac.",
         "",
         "`screen-role/data` is a non-shader variant (the data role builds no "
         "scene shaders; it draws a CPU panel).",

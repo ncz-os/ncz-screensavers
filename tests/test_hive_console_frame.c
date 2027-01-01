@@ -70,7 +70,7 @@ static void fixture(hh_fields *f, int busy) {
         j->local = i < f->njobs;
         strcpy(j->host, j->local ? "workshop-a" : "remote-builder-23");
         strcpy(j->repo, "ncz-screensavers");
-        strcpy(j->branch, "hv/rework-the-console-and-test-very-long-branches");
+        strcpy(j->branch, "wt/rework-the-console-and-test-very-long-branches");
         strcpy(j->model, "vendor/deepseek-flash");
         strcpy(j->status, i < f->claimed ? "running" : i == f->claimed + 1 ? "canceled" : "failed");
         j->elapsed_s = j->ended_ago_s = 95;
@@ -171,7 +171,7 @@ static void run(int w, int h) {
           FIND("active") >= 0 && FIND("134") >= 0 && FIND("555") >= 0 &&
           FIND("STALE") >= 0 && FIND("jobs unreachable") >= 0 && FIND("! HOLD") >= 0);
     check("outcomes, age and ticker details", FIND("! FAILED") >= 0 &&
-          FIND("1m ago") >= 0 && FIND("ab120128") >= 0 && FIND("hv/") >= 0);
+          FIND("1m ago") >= 0 && FIND("ab120128") >= 0 && FIND("wt/") >= 0);
     int offline = FIND("OFFLINE"), held = FIND("cooling"), used = FIND("cd340000");
     check("seats with their state, job and an alarm for the one offline",
           FIND("02 SEATS") >= 0 && FIND("seat-00") >= 0 && used >= 0 && grid[used].color == 11 &&
@@ -192,7 +192,7 @@ static void run(int w, int h) {
           FIND("ab120064") < 0 && repo >= 0 && model >= 0 && age >= 0);
     f.t = 12.5;
     compose(grid, w, h, &f);
-    check("long values stay still until paging", FIND("hv/") >= 0 && FIND("~") >= 0 &&
+    check("long values stay still until paging", FIND("wt/") >= 0 && FIND("~") >= 0 &&
           FIND("ab120000") == job && FIND("deep") == model);
     f.t = 14.99;
     f.njobs = f.jobs_total = 1;

@@ -3,6 +3,10 @@ Copyright 2026 Jason Perlow and contributors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
+The Linux version is fully open source. For the macOS, Windows, iOS and Android
+ports, the engine and visualizations in this repository are open source; the
+apps' user interface is not, and is not part of this repository.
+
 The Apache-2.0 grant covers the original NCZ-authored code in this
 repository: the Wayland/EGL/GLES3 harness, the launcher, the idle timer, the
 Singularity plugin, the development tools and tests, and the original

@@ -1,6 +1,6 @@
 /* test_magmasimplex_opts.c - the refraction optics options (2026-10-10).
  *
- * The operator asked for the hardcoded "oil lenses bend the bands" refraction
+ * The maintainer asked for the hardcoded "oil lenses bend the bands" refraction
  * to be exposed as two real, seeded options. This headless gate checks:
  *   - the schema/source exposes "refraction" (bool, default true) and
  *     "ior" (float, default 1.5, range 1.0..1.9);

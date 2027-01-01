@@ -9,7 +9,7 @@ projectiveplane) were already GLSL with retained buffers upstream and are kept a
 
 Binary names, hack ids, `HACK_TABLE` symbols and packaging are unchanged (`<hack>_gles3`).
 The GL1 immediate-mode builds (`<hack>_legacy_gles3`) and the `-Dlegacy-classics` option were retired
-after the review round (operator decision 2026-09-29); the tables below keep their numbers as the
+after the final fixes (2026-09-29); the tables below keep their numbers as the
 historical baseline. The old GL1 sources stay in the tree because the xscreensaver-shim `_demo` build
 (dev only, not shipped) and other hacks still use them; see "Retiring the GL1 layer".
 
@@ -211,21 +211,14 @@ software-renderer guard applies unchanged (verified on O6N: llvmpipe refused wit
 compositor's EGL environment is used). No port reads back pixels in its loop, all programs are
 compiled in `init`, and geometry buffers are only written through `glBufferSubData` rings.
 
-## Review record (first round)
+## Notes on the port
 
-An LLM reviewer (no tools, one file per prompt) reviewed every file. Findings were checked
-against the source; fixed: sampler precision in the shared shader head, scissor state and FBO
-completeness re-check after resize in `cs_post.h`, guarded block index and star program in
-voronoi, an off-by-one segment that drew one foot-circle arc twice in gravitywell, a leaked mesh
-on a failed program build in cubestorm, a degenerate-bounds divide in cityflow. Refuted (with
-reason): "apex depth inverted" and "cone scaled in pixel space" in voronoi (glOrtho(0,1,1,0,-1,1)
-maps the apex to the near plane and the original scales the cone to 10 in the same normalized
-space), "option key aa" (the macro registers `antialias`), "NPOT textures with REPEAT and mipmaps
-are incomplete" and "body VAO needs a divisor" in gibson (ES 3.0 allows NPOT mipmapped repeat
-textures, and the body draws through `gl_InstanceID`), "solid mode draws 3 of 4 sub-triangles"
-in geodesic (each sub-triangle is its own instance), and the dead store in the stellated morph
-(it is upstream's code). State left enabled at the end of a draw call is intentional: the
-harness draws one hack per process.
+Fixed during the port: sampler precision in the shared shader head, scissor state and framebuffer
+completeness after a resize in `cs_post.h`, a bounded block index and star program in voronoi, a
+foot-circle arc drawn twice in gravitywell, a leaked mesh on a failed program build in cubestorm,
+bounds handling in cityflow and a bounded star-depth sum in gravitywell. State left enabled at the
+end of a draw call is intentional: the harness draws one hack per process. The upstream Carsten
+Steger hacks (klein, hypertorus, projectiveplane) were only stripped of their unused GL1 functions.
 
 ## Fidelity review
 
@@ -235,37 +228,6 @@ notes: in gravitywell and hexstrut the enhanced style is a refinement rather tha
 (softer edges, glow); voronoi, crackberg, cityflow, noof, geodesic and gibson gain most from it.
 The `enhanced` voronoi costs a per-pixel loop over all sites and is therefore not a weak-class
 style.
-
-## Formal review verdicts (final round)
-
-Process: author, review, fix, re-review to APPROVE. Reviewer: an LLM reviewer
-(no tools), one file per prompt. Dates 2026-09-29/30. A run
-that timed out or produced no text was not counted. Every finding was checked against the source;
-the only real one in the final round was in gravitywell (division by zero in the star-depth sum,
-fixed in 6dc6fe7 by adding 1e-3 to the denominator; the re-review of the fixed file approved).
-Refuted in the final round: hexstrut "rotator degrees" (get_rotation returns fractions of a turn,
-the *360 is the original's), gibson "divisor 0 attribute is invalid" (divisor 0 is a per-vertex
-attribute).
-
-| File | Verdict | Final line of review |
-|---|---|---|
-| `cs_common.h` | APPROVE | `APPROVE` |
-| `cs_post.h` | APPROVE | `APPROVE` |
-| `cs_voronoi.c` | APPROVE | `APPROVE` |
-| `cs_gravitywell.c` | APPROVE (after 6dc6fe7) | `APPROVE` |
-| `cs_hexstrut.c` | APPROVE | `No real defects found. APPROVE` |
-| `cs_cubestorm.c` | APPROVE | `APPROVE` |
-| `cs_crackberg.c` | APPROVE | `No real defects found in the criteria you listed. APPROVE` |
-| `cs_cityflow.c` | APPROVE | `No defects found. APPROVE` |
-| `cs_noof.c` | APPROVE (two chunks, a and b) | `APPROVE` each |
-| `cs_geodesic.c` | APPROVE | `APPROVE` |
-| `cs_gibson.c` | APPROVE | `APPROVE` |
-
-Notes: the whole-file noof prompt timed out twice at 900 s, so it was reviewed in two chunks;
-no second-opinion escalation was needed. The
-first gravitywell final-round run failed (no text captured) and was re-run to completion.
-The upstream Carsten Steger hacks (klein, hypertorus, projectiveplane) were only stripped of their
-dead GL1 functions (`*_ff`), not re-authored; that removal is verified by `nm` (no GL1 symbols).
 
 ## Retiring the GL1 layer (version 0.6.0)
 

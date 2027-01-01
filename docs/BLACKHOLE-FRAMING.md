@@ -2,7 +2,7 @@
 
 ## Why
 
-Operator finding: a playlist preset that starts from a super far out zoom wastes
+Maintainer finding: a playlist preset that starts from a super far out zoom wastes
 its first seconds on a speck. From **frame 1** the hole's shadow should cover
 about a **quarter of the frame height** (`BFW_MIN_SHADOW_FRAC` = 0.25), and no
 approach to that framing may run longer than **5 s**

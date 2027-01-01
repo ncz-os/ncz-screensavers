@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* test_bh_framing.c - the opening camera of every shipped Black Hole preset.
  *
- * The operator finding: a playlist preset must not start from a super far out
+ * The maintainer finding: a playlist preset must not start from a super far out
  * zoom. From the first frame the hole's shadow has to cover about a quarter
  * of the frame height (BFW_MIN_SHADOW_FRAC), and no approach to that framing
  * may take longer than BFW_MAX_APPROACH_S. A preset with a deliberate dolly

@@ -76,7 +76,10 @@ def test_port_addendum_links_the_canonical_acceptance_gates():
 
 def withheld(rel):
     """True for a path the public tree leaves out (tools/public-exclude.txt)."""
-    entries = [ln.strip() for ln in (ROOT / "tools/public-exclude.txt").read_text().splitlines()]
+    listing = ROOT / "tools/public-exclude.txt"
+    if not listing.exists():  # the published tree has no list: withheld is absent
+        return not (ROOT / rel).exists()
+    entries = [ln.strip() for ln in listing.read_text().splitlines()]
     return any(rel == e or (e.endswith("/") and rel.startswith(e))
                for e in entries if e and not e.startswith("#"))
 

@@ -117,7 +117,7 @@ SHIP_COUNT=$(awk '
     END { print n + 0 }
 ' "$ROOT/meson.build")
 if [ "$SHIP_COUNT" -lt 74 ]; then
-    # 74 is the operator-ratified minimum after 0.8.5 added magmasimplex to the
+    # 74 is the maintainer-ratified minimum after 0.8.5 added magmasimplex to the
     # 73-entry Cygnus 0.8.2 cohort (itself 79 minus universeball, gravitywell,
     # gridwave, iridescence, stratus and the duplicate neongravity-0). The
     # 2026-10-05 neongravity supersession then swapped the shipped third-party

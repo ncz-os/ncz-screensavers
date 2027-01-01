@@ -8,7 +8,7 @@ One 1920x1080 JPG per scene, named `black-hole-<scene>.jpg`, for the nine scenes
 
 ## Host
 
-Use a Linux laptop or desktop with a real Wayland session and a GPU, logged in as the desktop user with the screen unlocked. The engine needs a Wayland socket; there is no usable offscreen path. A headless compositor (cage) also works. Do not use the orchestrator Mac: it takes over the displays and the GPU. The 0.1.10 captures used laptop-b (4K panel, RTX 2060).
+Use a Linux laptop or desktop with a real Wayland session and a GPU, logged in as the desktop user with the screen unlocked. The engine needs a Wayland socket; there is no usable offscreen path. A headless compositor (cage) also works. Do not use a Mac you are working on: it takes over the displays and the GPU. The 0.1.10 captures used laptop-b (4K panel, RTX 2060).
 
 ## Before you start
 

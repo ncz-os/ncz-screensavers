@@ -89,7 +89,7 @@ declares(const char *code, const char *qualifier, const char *name) {
  * verbatim. The vendored .frag is treated as an unprocessed source
  * body; we prepend a generated preamble before compile.
  *
- * Algorithm (from the operator's brief):
+ * Algorithm (from the maintainer's brief):
  *   1. Split raw source into header (leading #version / precision
  *      lines, including the blank line that usually follows) and body
  *      (the rest). If no #version header, default to

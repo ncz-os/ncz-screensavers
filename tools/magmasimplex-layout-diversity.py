@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """magmasimplex-layout-diversity.py - does the pattern change with the seed?
 
-The operator (2026-10-05) saw the same Flowerchild marbling and the same Lava
+The maintainer (2026-10-05) saw the same Flowerchild marbling and the same Lava
 arrangement at different palettes: the seed changed colour, not layout. This
 tool measures layout, not colour:
 

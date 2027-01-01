@@ -68,7 +68,7 @@ never modified and stays byte-identical to what the engine hands
 `glShaderSource`.  This is a glslang engine constraint, not a shader defect.
 
 The MSL is **not** compiled to metallib here: there is no `xcrun metal` on
-Linux.  The orchestrator runs that step on a Mac.  This gate stops at
+Linux.  Run that step on a Mac.  This gate stops at
 translation and records the MSL size per stage.
 
 `screen-role/data` is a **non-shader variant**: the data role builds no scene

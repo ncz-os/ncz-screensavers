@@ -4,7 +4,7 @@ Status: draft for review, 2026-12-08. Nothing here is implemented yet.
 
 ## 1. Why
 
-Operator requirement (2026-12-08): the screensaver must have real educational value, not be only an
+Maintainer requirement (2026-12-08): the screensaver must have real educational value, not be only an
 interesting toy. Scientists, researchers, educators and students may read it. Different objects must
 look different, and what the HUD says must be defensible.
 

@@ -16,7 +16,7 @@
  * hardest part of the design. Without it, a piece that hit a warm
  * cache mid-session would jump tiers and the user would notice the
  * visual change. With it, the tier chosen in the first minute is the
- * tier for the session. This matches the operator's intent: the
+ * tier for the session. This matches the user's intent: the
  * ladder is for the showpiece moment, not a knob the user sees move.
  *
  * Override handling: forced tiers skip measurement entirely and the
@@ -337,7 +337,7 @@ void ncz_gpu_tier_init(void) {
     g_state.current.forced      = g_state.forced;
     g_state.initialised = 1;
 
-    /* One-shot [diag] log so the operator can attribute captures. */
+    /* One-shot [diag] log so the user can attribute captures. */
     ncz_log_diag("gpu_tier init override=%s tier=%s scalar=%.2f reason=%s",
                  env && *env ? env : "auto",
                  g_state.current.name,

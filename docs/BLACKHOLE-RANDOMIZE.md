@@ -1,6 +1,6 @@
 # Black Hole "Randomize everything"
 
-Operator request (2026-10-05): *"with black hole can we have a 'randomize
+Maintainer request (2026-10-05): *"with black hole can we have a 'randomize
 everything' option which includes the scene type"*.
 
 `blackhole_gles3` gains a `randomize` option (enum `off` | `look` |
@@ -163,7 +163,7 @@ and checks 30 000 seeded rolls.
 | `beaming` | 0–2 | 0.50–1.60 | 0.50–1.60 | 0.50–1.60 | keeps both the bright and dim side visible |
 | `star-density` | 0–3 | 0.40–1.00 | 0.50–1.40 | 0.50–1.80 | weak default is halved; cap keeps the star loop bounded |
 | `nebula` | 0–2 | 0.00–0.60 | 0.20–1.20 | 0.20–1.50 | weak halves it, and it is a full-screen fill |
-| `jet` | 0–2 | 0.40–1.00 | 0.40–1.00 | 0.40–1.00 | always-on jets (operator 2026-09-25); a rolled jet is drawn at 60% so it stays in the background |
+| `jet` | 0–2 | 0.40–1.00 | 0.40–1.00 | 0.40–1.00 | always-on jets (maintainer 2026-09-25); a rolled jet is drawn at 60% so it stays in the background |
 | `hot-sector` | 0–1 | 0.05–0.45 | 0.05–0.45 | 0.05–0.45 | stylized disk feature only |
 | `temperature` | 0.3–1.6 | 0.70–1.30 | 0.70–1.30 | 0.70–1.30 | colour shift, harmless to brightness |
 | `rotation-speed` | 0–3 | 0.40–1.60 | 0.40–1.60 | 0.40–1.60 | motion, no cost |

@@ -3,12 +3,12 @@
 """magmasimplex-frame-gates.py - image gates on frames the harness dumped
 (NCZ_FRAME_DUMP / NCZ_FRAME_DUMP_EVERY), for docs/MAGMASIMPLEX-60S.md.
 
-  flat   (every frame): the operator's complaint was a flat, single-colour
+  flat   (every frame): the maintainer's complaint was a flat, single-colour
          background. FAIL when more than 25 % of 32x32 tiles are flat (luminance
          standard deviation under 1.5/255 inside the tile AND tile mean within
          3/255 of all its neighbours), or when the frame's p5-p95 luminance
          spread is under 25/255.
-  smooth (mean over frames): the operator's actual complaint, a smooth low-
+  smooth (mean over frames): the maintainer's actual complaint, a smooth low-
          contrast field. FAIL when more than 25 % of 32x32 tiles have a
          luminance standard deviation under 3/255. Measured: the previous goo
          engine 0.49; the sixties views 0.03-0.08.

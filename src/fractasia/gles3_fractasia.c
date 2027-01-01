@@ -602,7 +602,7 @@ static int fract_pick_family(FractState *f) {
 /* Each family has a parameter block (vec4) that's constant for the    */
 /* family cycle. The block is filled at cycle start, written once per  */
 /* frame as a uniform. The math is on the GPU; this is just the        */
-/* orchestrator.                                                       */
+/* entry point.                                                        */
 /* ------------------------------------------------------------------- */
 
 static void fract_fill_params(FractState *f, int fid, float out_params[4]) {

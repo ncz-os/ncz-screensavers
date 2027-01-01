@@ -151,7 +151,7 @@ static void bud(MsGooSim *s) {
                            : (st->kind == 1 ? frand(s, 14.f, 22.f) : (s->few ? frand(s, 3.f, 5.f) : frand(s, 5.f, 9.f)));
         st->base = warming ? frand(s, 0.6f, 0.75f) : (st->kind == 1 ? frand(s, 0.45f, 0.6f) : frand(s, 0.35f, 0.5f));
         /* Knobbly, but not a chain of pearls: strong, even lobes read as beads
-         * on a string (operator photo IMG_8240); the shader also staggers them. */
+         * on a string (maintainer photo IMG_8240); the shader also staggers them. */
         st->lobes = warming ? frand(s, 0.45f, 0.7f) : frand(s, 0.3f, 0.55f);
         st->T = 0.8f;
         break;
@@ -169,7 +169,7 @@ static void strands_step(MsGooSim *s, float dt) {
             /* Viscous thread: the radius falls linearly to the break, and as
              * it thins it beads (Rayleigh-Plateau), then snaps. */
             /* Few separate masses showing: let go soon (the neck is look,
-             * the gate is the operator's requirement). */
+             * the gate is the maintainer's requirement). */
             /* Eased, so the neck thins over a moment rather than jumping. */
             if (s->few && st->life > st->age + 1.5f) st->life = fmaxf(st->age + 1.5f, st->life - 4.f * dt);
             float f = 1.f - st->age / st->life;

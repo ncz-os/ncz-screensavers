@@ -26,7 +26,7 @@ or Julia variant (c static or c = z on entry).
   the cardioid boundary, always connected).
 - View extents:
   - Mandelbrot: x ∈ [-2.5, 1.0], y ∈ [-1.25, 1.25].
-  - Julia: x ∈ [-1.6, 1.6], y ∈ [-1.6, 1.6] (default — the operator
+  - Julia: x ∈ [-1.6, 1.6], y ∈ [-1.6, 1.6] (default — the user
     may zoom inside the connection domain).
 - Slow parameter animation: c traces a cardioid at radius 0.7885 in
   the Julia case (same path the existing `hyprsaver_julia.frag`

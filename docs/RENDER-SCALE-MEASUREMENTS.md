@@ -6,7 +6,7 @@ An earlier version of this document (package 0.4.0) measured on O6N and said tha
 
 ## Method
 
-Host MS-R1, package 0.5.3 binaries (unpacked, not installed) plus the test knob `NCZ_TEST_SURFACE_SIZE`, 72 shader hacks (Black Hole, 35 hyprsaver, 36 xshadertoy), each run 12 s under `timeout` with `--render-scale-mode=fixed`, under the host lock, in the operator's session. fps is the steady-state frame count over the last 7 s; p95 is the 95th percentile frame interval in ms (the `[stats]` line). Three operating points:
+Host MS-R1, package 0.5.3 binaries (unpacked, not installed) plus the test knob `NCZ_TEST_SURFACE_SIZE`, 72 shader hacks (Black Hole, 35 hyprsaver, 36 xshadertoy), each run 12 s under `timeout` with `--render-scale-mode=fixed`, under the host lock, in the user's session. fps is the steady-state frame count over the last 7 s; p95 is the 95th percentile frame interval in ms (the `[stats]` line). Three operating points:
 
 | Point | Surface | Render size at scale 1 | How |
 |---|---|---|---|

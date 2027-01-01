@@ -316,7 +316,7 @@ const float u_disk_emission=0.;
 #else
 uniform float u_disk_emission;
 #endif
-// Per-launch VISUAL VARIANCE (operator, 2026-10-29: "can we also get more random
+// Per-launch VISUAL VARIANCE (maintainer, 2026-10-29: "can we also get more random
 // variance in the accretion disc and the shadow/event horizon"). Set once in
 // main() from u_seed; every launch differs in the disk's texture contrast and
 // filament scale, and in the photon ring's brightness and thickness, instead of
@@ -740,7 +740,7 @@ vec3 spectralStar(float bv){
  mix(vec3(1.),vec3(1.,.32,.10),clamp((bv-.45)/1.55,0.,1.));
 }
 // Star placement hashes. hash21 (fract(p*const) then a dot-product fold) leaves lattice correlations between the
-// independent jitter lookups, which showed up as rows/columns of identical dots ("old Atari" look, operator 2026-11-08).
+// independent jitter lookups, which showed up as rows/columns of identical dots ("old Atari" look, maintainer 2026-11-08).
 float sh1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec2 sh2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 // One star layer on an equal-angle cube-map grid of K x K cells per face. dens = probability a cell holds a star;
@@ -2481,7 +2481,7 @@ bool compSeg(vec3 a,vec3 b,inout vec3 color,inout float trans){
     float s=(g_cR0-r)/r01,sc=clamp(s,0.,1.);
     float edge=smoothstep(-.02,.07,s)*(1.-smoothstep(.97,1.06,s));
     // One unbroken stream with brightness waves running down it: separate
-    // beads read as artifacts (operator, 2026-12-25).
+    // beads read as artifacts (maintainer, 2026-12-25).
     float flow=sc*23.-u_time*2.4;
     float beadGain=.86+.09*sin(flow)+.05*sin(flow*2.73+1.3);
     float w=g_cRs*mix(.15,.045,sc);
@@ -3103,7 +3103,7 @@ vec3 tdeStarColor(){
  return tdeStarColorLegacy();
 }
 vec3 tdeStarColorLegacy(){
- // Operator, 2026-10-29: "the star is white, really should be variable color
+ // Maintainer, 2026-10-29: "the star is white, really should be variable color
  // and size". This used to be a fixed warm white (1,.86,.62), and tdeStar()
  // then applied a 3x gain that clipped every channel to 1.0 anyway -- the star
  // could not be anything BUT white. The temperature is now drawn per launch
@@ -5495,7 +5495,7 @@ void main(){
   float t=u_time*u_orbit_rate*u_path_o_count;
   // MONOTONIC ONE-WAY SWEEP (2026-10-29). This used to be phase=sin(t), so the
   // camera flew in and then retraced the same path backwards, forever, on a
-  // fixed period -- the "very static view" an operator reported. A flyby is a
+  // fixed period -- the "very static view" a user reported. A flyby is a
   // single pass: parameterise by a sawtooth in time.
   float _fInf=acos(clamp(-1./max(u_orbit_e,1.0001),-1.,1.));   // asymptote anomaly
   float _sweep=2.*_fInf*.92;                                   // stay inside the asymptotes
@@ -5609,7 +5609,7 @@ void main(){
 #if BH_SCENE==2
  g_skyBandZ=forward.z;
 #endif
- // --- PROBE MOTION (operator, 2026-10-29) ---------------------------------
+ // --- PROBE MOTION (maintainer, 2026-10-29) ---------------------------------
  // "there needs to be more movement, as if the black hole is being observed by
  // a moving space probe (aka Voyager 2 classic flyby of Saturn/Jupiter)".
  // The director and the legacy paths can both park the eye, and a parked eye
@@ -5657,7 +5657,7 @@ void main(){
  //   u_view_geom.y = sky position angle
  // Only the view ray is built in the observer basis and converted to world;
  // every scene vector remains in world space.
- // --- subject size invariant (operator rule, 2026-10-28) -------------------
+ // --- subject size invariant (maintainer rule, 2026-10-28) -------------------
  // "The camera director can zoom in and zoom out for variance, but it must
  // always be in view." Aim alone (below) keeps the SHADOW inside the box but
  // says nothing about its SIZE: at a far enough eye the hole is a dot, and at
@@ -5665,8 +5665,8 @@ void main(){
  // eye distance is clamped before the basis is built, using the same apparent
  // radius model the tracking tests assert:
  //     r = 1.3 * M * u_radius / d      (fraction of frame height)
- // and the operator's band, now 5% .. 25% (a 40% radius let the shadow fill 80% of
- // the frame, which reads as an empty dark view -- operator screenshot 2026-10-28). Variance inside the band is untouched,
+ // and the maintainer's band, now 5% .. 25% (a 40% radius let the shadow fill 80% of
+ // the frame, which reads as an empty dark view -- maintainer screenshot 2026-10-28). Variance inside the band is untouched,
  // which leaves a 13x zoom range for the director to play with.
  vec3 focus=vec3(0.);
  float focusMass=0.;
@@ -5773,12 +5773,12 @@ void main(){
  // percentage point for the small nonlinear arrival distortion above.
  // The aim box used to be 12% of the frame, which let a dramatic pass park the
  // hole a quarter of the way in from the edge (measured on the Voyager flight
- // plans, 2026-10-29: Neptune 0.66, New Horizons 0.55). The operator's rule is
+ // plans, 2026-10-29: Neptune 0.66, New Horizons 0.55). The maintainer's rule is
  // that the camera always turns toward the hole the way a probe turns toward
  // its target, so the box is tightened to ~4%: composition may breathe, the
  // subject may not leave the middle.
  float safe=0.075/max(u_radius,1e-4);
- // MOTION FLOOR (operator rule, 2026-10-28: "we should never produce
+ // MOTION FLOOR (maintainer rule, 2026-10-28: "we should never produce
  // visualizations with static looking views, they should always be moving").
  // A scene whose path and director both park the composition, with the disk
  // edge-on or its emission gated low, renders a still that reads as a broken

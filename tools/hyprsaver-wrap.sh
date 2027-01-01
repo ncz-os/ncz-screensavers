@@ -50,7 +50,7 @@
 # Environment requirements on the running compositor session:
 #   WAYLAND_DISPLAY         a Wayland socket (set by the session)
 #   XDG_RUNTIME_DIR         runtime dir (set by the session, /run/user/UID)
-#   EGL/GLES libs reachable -- Mali on the O6N; labwc on .66.
+#   EGL/GLES libs reachable -- the vendor Mali stack under labwc on Arm.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -63,7 +63,7 @@ HYPRSAVER_BIN="${HYPRSAVER_BIN:-$REPO_ROOT/build/hyprsaver/hyprsaver}"
 PIDDIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 PIDFILE="$PIDDIR/hyprsaver.pid"
 
-# Operator commands
+# User commands
 if [ "${1:-}" = "--quit" ]; then
     if [ -x "$HYPRSAVER_BIN" ]; then
         "$HYPRSAVER_BIN" --quit 2>/dev/null || true

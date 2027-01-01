@@ -1558,7 +1558,7 @@ static void bh_view_geom(State*s,double t,float*incl,float*pa){
  * init_blackhole() draws the per-launch set once, when the process starts. A
  * screensaver process lives for hours, so --duration restarted the flyby with a
  * new phase but kept the SAME inclination, disk spin axis, eccentricity and
- * approach: every five minutes the same shot came back. (Operator, 2026-10-29:
+ * approach: every five minutes the same shot came back. (Maintainer, 2026-10-29:
  * "improve randomness, such as the inclination of the black holes/discs,
  * approach and trajectory paths, camera view and pans".)
  *
@@ -1702,7 +1702,7 @@ static void bh_apply_overrides(State*s){
 /* The sky and palette part of the launch draw, v[7..20], shared by the ray
  * marcher and the cells so that a seed gives both the same colors. */
 static void bh_draw_style(State*s,uint32_t *z){
- // u_jet: the operator observed 0.000 in one launch. Cause: 58% of launches
+ // u_jet: the maintainer observed 0.000 in one launch. Cause: 58% of launches
  // drew jet=0 (jet disabled). That made the jet feature effectively dead
  // even though the shader supports it. Always draw a positive jet; the
  // intensity range still spans "faint plume" (0.15) to "bright jet" (0.95)
@@ -1711,7 +1711,7 @@ static void bh_draw_style(State*s,uint32_t *z){
  s->v[8]=rnd(z,.55,1.25);
  s->v[9]=(float)((*z>>8)%4);
  // 0..5: five named palettes + psychedelic (5). ~1/6 chance of psychedelic
- // each launch, with the operator-requested "restrained" ultraviolet kept as
+ // each launch, with the maintainer-requested "restrained" ultraviolet kept as
  // palette 3 so that branch of the random draw still produces a classical
  // look.
  s->v[10]=(float)((*z>>16)%6);
@@ -7174,7 +7174,7 @@ static void init_blackhole(ModeInfo*m){
  //                                                1..3 the period spans
  //                                                ~7.9..44.9s
  //   u_jet              0.15..0.95   uniform     FIXED: was 58% chance of 0
- //                                                (operator observed 0.000);
+ //                                                (maintainer observed 0.000);
  //                                                now always-on with varied
  //                                                intensity. The shader
  //                                                branches on u_jet>0 so

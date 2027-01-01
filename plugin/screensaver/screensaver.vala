@@ -1471,7 +1471,7 @@ public class ScreensaverSettings : Gtk.Box {
         // targets. The title is "Graphics chips" (plural) so the per-GPU verdict
         // ("GPU0 (Weak), GPU1 (Strong)") reads naturally for hybrid-graphics hosts;
         // a single-GPU host shows "GPU0 (Strong)" etc. (UX requirement,
-        // operator 2026-09-30).
+        // maintainer 2026-09-30).
         class_info_row = new ActionRow ("Graphics chips", backend.gpu_verdict_label);
         var again = new Button.with_label ("Measure again");
         again.valign = Align.CENTER;
@@ -2246,7 +2246,7 @@ public class ScreensaverSettings : Gtk.Box {
         // reference app's pattern (see _prime_row in
         // contrib/gtk4-reference-app/ncz-screensaver-settings). The launcher
         // explains unsupported single-GPU layouts too; older launchers may
-        // omit the field. (UX requirement, operator 2026-09-30.)
+        // omit the field. (UX requirement, maintainer 2026-09-30.)
         prime_info_row = new ActionRow ("PRIME render offload", "");
         prime_info_row.valign = Align.START;
         prime_info_row.visible = false;

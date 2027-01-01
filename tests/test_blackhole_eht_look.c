@@ -3,7 +3,7 @@
  * blur toggle): its table row, the effective-beam precedence and the two
  * presets that ship the blur off.
  *
- * The telescope blur is OFF by default for the named holes (operator
+ * The telescope blur is OFF by default for the named holes (maintainer
  * decision, 2026-12-03) and is a user-facing on/off toggle:
  *
  *   effective FWHM = eht-beam            when eht-beam > 0 (explicit value or

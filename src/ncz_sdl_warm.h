@@ -269,7 +269,7 @@ static inline int ncz_sdl_warm_arg(NczWarmArgs *args, NczWarmMode *mode, const c
 }
 
 /* The line a warm-up run ends with. The engine prints its own [diag] lines for
- * each program; this is the summary the operator reads (and
+ * each program; this is the summary the user reads (and
  * tests/test_blackhole_program_cache.py checks). */
 static inline void ncz_warm_report(int built, int cached, int failed)
 {

@@ -9679,7 +9679,7 @@ static const bhi_live bhi_live_194[] = {
     {"Times faster than real", "time_rate", "x"},
 };
 static const char *const bhi_items_1448[] = {
-    "No simple formula gives their paths, so the engine calculates them step by step.",
+    "No simple formula gives these paths. The picture follows a curve fitted to the known figure-eight solution and does not compute their gravity.",
 };
 static const char *const bhi_items_1449[] = {
     "Three bodies pulling on each other move in a chaotic way.",
@@ -12821,7 +12821,7 @@ static const bhi_picture bhi_pictures[] = {
     {"binary", "", "learn/learn-binary.jpg", "Here each black hole is surrounded by glowing gas, so this view looks far brighter than a merger in empty space."},
     {"merger", "inspiral|coalescence", "learn/learn-merger-pair.jpg", "Two black holes merging in empty space give off no light. What you see around them is a background galaxy, added for illustration, its light bent by their gravity. Its color is chosen for viewing, not measured."},
     {"merger", "ringdown", "learn/learn-merger-after.jpg", "Two black holes merging in empty space give off no light. What you see around them is a background galaxy, added for illustration, its light bent by their gravity. Its color is chosen for viewing, not measured."},
-    {"three-body", "", "learn/learn-three-body.jpg", "No simple formula gives their paths, so the engine calculates them step by step."},
+    {"three-body", "", "learn/learn-three-body.jpg", "No simple formula gives these paths. The picture follows a curve fitted to the known figure-eight solution and does not compute their gravity."},
     {"tidal-disruption", "", "learn/learn-tidal-stream.jpg", "The hole's gravity stretches the star into a stream of gas, and part of it falls in."},
     {"galaxy-zoom", "", "learn/learn-galaxy-far.jpg", "The flight crosses very different scales in one move."},
     {"galaxy-zoom", "", "learn/learn-galaxy-near.jpg", "The flight crosses very different scales in one move."},

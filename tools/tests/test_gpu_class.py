@@ -518,7 +518,7 @@ def test_sky1_mali_gpu_is_classified_mid_end_to_end(env, monkeypatch):
     """End-to-end regression for the test host: with the Sky1 sysfs layout,
     the launcher's GPU class detection returns 'mid' (the calibrated class
     on the real hardware) — never 'weak'. This is the central guarantee of
-    the operator's policy: never demote a real GPU to weak.
+    the maintainer's policy: never demote a real GPU to weak.
     """
     for i, slot in enumerate(
         ("CIXH5010:00", "CIXH5010:01", "CIXH5010:02", "CIXH5010:03")
@@ -627,7 +627,7 @@ def test_sky1_cmd_gpus_text_format(env, monkeypatch, capsys):
     """`ncz-screensaver gpus` (text) must print a single line whose
     columns match the user-visible format: role, vendor, driver,
     class, score. The fix removes the three spurious 'weak' lines on the test host.
-    The format also carries the GPU0/GPU1 index column for the UX (operator
+    The format also carries the GPU0/GPU1 index column for the UX (user
     2026-09-30) so users see which GPU the verdict is about.
     """
     _build_sky1_sysfs(env)
@@ -825,7 +825,7 @@ def test_sky1_live_capture_cmd_gpus_json(env, monkeypatch, capsys):
     # cmd_gpus does not invoke the calibrator, so ms is null until a
     # `calibrate` has populated the cache. The renderer string, however,
     # is now populated from the sysfs /gpuinfo file on a bound platform
-    # GPU device, so even before the calibrator's first run the operator
+    # GPU device, so even before the calibrator's first run the user
     # sees the live model name. After a calibrate, ms is also populated
     # (see test_sky1_live_capture_cmd_gpus_json_after_calibrate).
     assert g["ms"] is None
@@ -969,7 +969,7 @@ def test_sky1_live_capture_cmd_gpus_text_shows_gpuinfo_renderer(
     """Pin the user-visible text output of `ncz-screensaver gpus` on
     a fresh .66 boot: the renderer column must show the parsed gpuinfo
     ('Mali-G720-Immortalis') instead of the legacy empty string, so the
-    operator can see the GPU name without running the calibrator."""
+    user can see the GPU name without running the calibrator."""
     _build_sky1_live_sysfs(env)
     settings, _ = env.load_settings()
     monkeypatch.setattr(env, "load_settings", lambda: (settings, True))
@@ -987,7 +987,7 @@ def test_sky1_live_capture_cmd_gpus_text_shows_gpuinfo_renderer(
         f"should drive the table fallback to 'mid' on the live layout."
     )
     # The line will say 'no score' (no ms) because no calibrator has run.
-    # The class column (parts[4]) must say 'mid', which is the operator-
+    # The class column (parts[4]) must say 'mid', which is the user-
     # visible promise: a fresh boot does not show 'weak'.
     assert "no score" in text[0]  # confirms the no-calibrator path was hit
 
@@ -1032,7 +1032,7 @@ def test_sky1_stale_071_cache_does_not_demote_display_gpu_to_weak(
     something stable across driver renames (e.g. PCI_SLOT_NAME) would
     pull in the stale 'weak' entry and the user would once again sit
     at a desktop where the screensaver pool is restricted to weak-only
-    hacks — exactly the failure the operator reported.
+    hacks — exactly the failure the user reported.
 
     This test pins the contract that the stale 0.7.1 cache file is
     harmless: even with the exact stale contents observed on the test host at
@@ -1120,7 +1120,7 @@ def test_sky1_live_capture_cmd_doctor_pool_class_mid(env, monkeypatch, capsys):
     # is not nvidia/amdgpu). This is the live reality; the fix does NOT
     # change gpu_topology() — it only changes the GPU list and the class
     # resolver. A regression that maps "integrated" to "weak" in the
-    # gpu_class.display slot is exactly the operator's complaint.
+    # gpu_class.display slot is exactly the maintainer's complaint.
     assert doc["gpu"]["display_class"] == "integrated"
     assert doc["gpu"]["nvidia_offload"] is False
     # gpus list: one entry, the Mali, marked display=True. The four
@@ -1146,14 +1146,14 @@ def test_sky1_live_capture_cmd_doctor_pool_class_mid(env, monkeypatch, capsys):
     ]
     # gpu_info summary added in this dispatch: a single platform GPU
     # device, with a parsed gpuinfo file present. This is the field the
-    # operator looks at to confirm the /sys/.../gpuinfo path is wired
+    # user looks at to confirm the /sys/.../gpuinfo path is wired
     # through on the test host layout.
     assert doc["gpu_info"] == {
         "display_gpu_present": True,
         "platform_gpu_devices": 1,
         "any_gpuinfo_present": True,
     }
-    # gpu_class.display.class=mid. This is the field the operator sees;
+    # gpu_class.display.class=mid. This is the field the user sees;
     # on a fresh install with no cache, the topology fallback still
     # resolves to mid because the Mali is in MID_DRIVERS. After a
     # calibration, the cache drives it.
@@ -1218,7 +1218,7 @@ def test_sky1_live_capture_cmd_pool_includes_mid_tier_hacks(env, monkeypatch, ca
     assert "hyprsaver_light_gles3" in out["ids"]
     assert "light_gles3" in out["ids"]
     assert out["count"] == 3
-    # And the explanation text mentions "needs strong" — the operator-
+    # And the explanation text mentions "needs strong" — the user-
     # visible reason the heavy hack is not in the pool.
     assert "strong" in out["excluded"]["heavy_gles3"]
 
@@ -1419,9 +1419,9 @@ def test_sky1_class_from_topology_falls_back_to_gpuinfo_when_driver_unknown(env)
 
 
 def test_sky1_doctor_reports_gpuinfo_used_flag(env, monkeypatch, capsys):
-    """Operator-visible: cmd_doctor surfaces a gpuinfo_used=True flag on
+    """User-visible: cmd_doctor surfaces a gpuinfo_used=True flag on
     every GPU in `doc['gpus']` whose gpuinfo is parsed, plus a
-    `doc['gpu_info']` summary that tells the operator whether ANY platform
+    `doc['gpu_info']` summary that tells the user whether ANY platform
     GPU device reported a gpuinfo string on this host. The shipped 0.7.1
     binary on the test host had no such fields; the user could not tell whether
     the gpuinfo path was active without reading /sys themselves."""
@@ -1444,7 +1444,7 @@ def test_sky1_doctor_reports_gpuinfo_used_flag(env, monkeypatch, capsys):
 def test_sky1_doctor_gpuinfo_absent_when_sysfs_has_no_gpuinfo(env, monkeypatch, capsys):
     """When no platform GPU device exposes a gpuinfo file, the doctor
     report surfaces gpuinfo_used=False on every GPU and the summary
-    says any_gpuinfo_present=False. The operator can distinguish
+    says any_gpuinfo_present=False. The user can distinguish
     'gpuinfo path is wired but the file is missing' from 'gpuinfo path
     is not wired at all'."""
     # Build a single-soc layout (single GPU, no gpuinfo file).
@@ -1652,7 +1652,7 @@ def test_cache_refreshes_when_kernel_changes(env, monkeypatch):
     # must reuse the cache (no recalibration).
     monkeypatch.setenv("FAKE_EXIT", "2")
     assert env.gpu_class(S, None)["ms"] == 9.94
-    # Operator upgrades the kernel: live release is now 7.2.9-sky1-ncz. The fake
+    # User upgrades the kernel: live release is now 7.2.9-sky1-ncz. The fake
     # calibrator would still try to print 9.94, but the kernel change forces a
     # real re-bench, so we have to clear FAKE_EXIT and feed a different FAKE_MS.
     monkeypatch.setattr(env, "_kernel_release", lambda: "7.2.9-sky1-ncz")
@@ -1717,7 +1717,7 @@ def test_stale_kernel_cache_entry_marks_source_as_calibration(env, monkeypatch):
 
 def test_diagnostics_surfaces_running_kernel_release(env, monkeypatch):
     """The doctor report must include the running kernel release string so an
-    operator looking at the JSON can correlate a class change with a kernel
+    user looking at the JSON can correlate a class change with a kernel
     upgrade without having to ssh in a second time. Without this surface the
     "why did the class change?" question needs a second command and a manual
     join against the host's `uname -r`.
@@ -2193,9 +2193,9 @@ def test_calibration_happens_inside_the_supervisor_after_state_exists(env, monke
 
 
 # ----------------------------------------------------------------------------
-# Pass-13: pinning the operator-reported scenario verbatim
+# Pass-13: pinning the user-reported scenario verbatim
 # ----------------------------------------------------------------------------
-# The operator's complaint (2026-09-30, after the previous passes had merged
+# The maintainer's complaint (2026-09-30, after the previous passes had merged
 # their fixes into the source tree) was that
 #   $ ncz-screensaver gpus
 # still reported "weak" for every card on the test host (the SoC test host / Sky1 /
@@ -2338,7 +2338,7 @@ def test_sky1_pass13_cmd_gpus_reports_mid_against_live_capture(
     assert row[2] == "other"
     assert row[3] == "mali"
     assert row[4] == "mid", (
-        f"GPU classified as {row[4]!r} not 'mid' -- the operator sees "
+        f"GPU classified as {row[4]!r} not 'mid' -- the user sees "
         f"this exact string in the launcher. The fix must surface the "
         f"Mali-G720-Immortalis as 'mid'."
     )
@@ -2375,7 +2375,7 @@ def test_sky1_pass13_cmd_gpus_json_reports_only_mali_mid(env, monkeypatch, capsy
     The shipped ncz-screensavers 0.7.1 emits four entries (one mid from
     the cache hit, three weak from the topology fallback). The fixed
     source emits one. The settings UI consumes this JSON; a regression
-    here is exactly what the operator sees on the desktop.
+    here is exactly what the user sees on the desktop.
     """
     _build_sky1_pass13_sysfs(env)
     seed_cache(
@@ -2503,7 +2503,7 @@ def test_sky1_pass13_cmd_status_reports_mid(env, monkeypatch, capsys):
 
     This is what the idle daemon and the GTK settings UI poll. The
     shipped ncz-screensavers 0.7.1 reports gpu_class=weak here, which
-    is the operator's complaint at the topmost level.
+    is the maintainer's complaint at the topmost level.
     """
     _build_sky1_pass13_sysfs(env)
     seed_cache(
@@ -2716,7 +2716,7 @@ def test_sky1_r18_cmd_status_reports_mid_with_this_dispatches_capture(
 ):
     """Pin the user-visible cmd_status --json output captured by this
     dispatch (r18, 2026-09-30T11:50Z): gpu_class=mid, ms=14.71,
-    source=calibration. This is the second live pin on the operator's
+    source=calibration. This is the second live pin on the user's
     primary complaint -- the GPU verdict in the launcher's status row.
 
     Compared to SKY1_PASS13_CAPTURE (ms=9.88), the ms differs because
@@ -2763,7 +2763,7 @@ def test_sky1_r18_class_from_ms_keeps_14_71_in_mid_band(env):
     pushes 14.71 to `weak` would fail this test.
 
     The ms threshold constants are in launcher/ncz-screensaver lines
-    124-125. They are operator policy, not implementation detail.
+    124-125. They are maintainer policy, not implementation detail.
     """
     assert 8.0 <= SKY1_R18_CAPTURE["ms"] < 20.0, (
         f"the live ms {SKY1_R18_CAPTURE['ms']} is outside "
@@ -2812,7 +2812,7 @@ def test_sky1_r15_cont_cmd_status_reports_mid_with_this_dispatches_capture(
     dispatch (continuation, 2026-09-30T15:53Z): gpu_class=mid, ms=11.93,
     source=calibration.
 
-    This is the THIRD independent live pin on the operator's primary
+    This is the THIRD independent live pin on the user's primary
     complaint (the GPU verdict in the launcher's status row). The other
     two are SKY1_PASS13_CAPTURE (ms=9.88, 0.7.10 calibrator) and
     SKY1_R18_CAPTURE (ms=14.71, post-hardening). All three classify as
@@ -2882,7 +2882,7 @@ def test_sky1_r15_cont_cmd_gpus_text_unchanged(env, monkeypatch, capsys):
     """Pin the user-visible `ncz-screensaver gpus` text output against
     the live sysfs layout. The exact text format
     `soc-CIXH5000_00 display  other   mali     mid    11.9 ms` is what
-    the operator sees in a shell; a regression that changes the column
+    the user sees in a shell; a regression that changes the column
     order, drops a field, or demotes the verdict fails this test.
 
     The `11.9` is the truncated ms (Python's default float repr rounds
@@ -2901,8 +2901,8 @@ def test_sky1_r15_cont_cmd_gpus_text_unchanged(env, monkeypatch, capsys):
     rc = env.cmd_gpus(type("A", (), {"json": False})())
     assert rc == 0
     out = capsys.readouterr().out
-    # The exact text format the operator sees. Format columns and order
-    # are operator contract.
+    # The exact text format the user sees. Format columns and order
+    # are user contract.
     assert "soc-CIXH5000_00" in out, (
         f"cmd_gpus text output missing the Mali id. Got: {out!r}"
     )
@@ -3013,14 +3013,14 @@ def test_sky1_r15_cont_adversarial_topology_partial_dict_for_mali(env):
 
 
 # ---------------------------------------------------------------------------
-# SKY1_R20_CONT_CAPTURE — 2026-09-30T12:33Z (this dispatch, the operator
+# SKY1_R20_CONT_CAPTURE — 2026-09-30T12:33Z (this dispatch, the user
 # continuation). This is the FOURTH independent live ms pin on the test host.
 #
 # Captured live from
 #   /tmp/ncz-screensaver-validate-r20-2026-09-30T1232Z (md5
 #   e7e77d4cc7cf0294902086149486096e, byte-for-byte identical to this
 #   branch's launcher/ncz-screensaver at HEAD f365279) on the test host
-#   after a /usr/bin/python3 launcher stop (operator policy: do not
+#   after a /usr/bin/python3 launcher stop (maintainer policy: do not
 #   reboot, reinstall or change system config on the test host; the running hack
 #   was stopped only briefly to allow the calibrator to write the cache,
 #   then immediately restarted).
@@ -3084,7 +3084,7 @@ def test_sky1_r20_cont_cmd_status_reports_mid_with_this_dispatches_capture(
     dispatch (r20-cont, 2026-09-30T16:39Z): gpu_class=mid, ms=9.89,
     source=calibration.
 
-    This is the FOURTH independent live pin on the operator's primary
+    This is the FOURTH independent live pin on the user's primary
     complaint (the GPU verdict in the launcher's status row). A
     regression that flips the threshold band (e.g. raises
     CLASS_WEAK_MS below 9.89) would now fail FOUR independent pins
@@ -3128,7 +3128,7 @@ def test_sky1_r20_cont_cmd_gpus_reports_mid_against_live_capture(
 ):
     """Pin the user-visible `ncz-screensaver gpus` text output
     against the live sysfs layout + live cache. The exact
-    text format is what the operator reads on a shell.
+    text format is what the user reads on a shell.
     """
     _build_sky1_pass13_sysfs(env)
     seed_cache(
@@ -3306,7 +3306,7 @@ def test_sky1_r20_cont_all_four_live_ms_pins_classify_as_mid(env):
 
 
 # ---- per-GPU verdict and PRIME offload explanation -----------------------------------
-# UX requirement (operator 2026-09-30, verbatim): "in the UX where it reports
+# UX requirement (maintainer 2026-09-30, verbatim): "in the UX where it reports
 # 'weak' detected, it needs to be able to say 'GPU0 (weak), GPU1 (strong)' and it
 # needs text to describe the PRIME offload if the configuration is
 # supported/detected." The fixtures below use the live detection strings and
@@ -3741,7 +3741,7 @@ def test_prime_offload_fragments_are_translatable_format_strings(env):
     the {panel} / {targets} runtime values into the translated template at
     render time.
 
-    Pinned by operator UX requirement 2026-09-30 ("strings must be
+    Pinned by maintainer UX requirement 2026-09-30 ("strings must be
     translatable like existing UI strings") and the adversarial review
     round that flagged the previous f-string concatenation as not
     translation-ready.
@@ -3772,7 +3772,7 @@ def test_prime_offload_fragments_are_translatable_format_strings(env):
 def test_prime_offload_explanation_pure_single_soc_does_not_reference_a_second_gpu(env):
     """Defense-in-depth on the no-offload path: a single-GPU explanation
     must NEVER mention a second GPU, a switcheroo entry, or DRI_PRIME — the
-    settings UX shows this verbatim and the operator would notice a stale
+    settings UX shows this verbatim and the user would notice a stale
     reference to a non-existent device."""
     _single_soc_seed(env)
     text = env.prime_offload_explanation(S)

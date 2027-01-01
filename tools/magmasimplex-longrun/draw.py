@@ -10,10 +10,10 @@ Emits a single TSV row (no tabs inside any field) describing the slice:
 `cmd` is the exact `env KEY=VALUE ... <binary>` command line that starts the
 slice, so run-slice.sh can reproduce the look bit for bit.
 
-Categories (operator review 2026-10-04/05, docs/MAGMASIMPLEX-REALISM.md):
+Categories (maintainer review 2026-10-04/05, docs/MAGMASIMPLEX-REALISM.md):
   lamp       the lamp-faithful looks: views inside/field/glass, materials
              milky/translucent, glitter as the palette says (85 %), few motes;
-  show       the ink light show (view=show), the "tie-dye" the operator kept;
+  show       the ink light show (view=show), the "tie-dye" the maintainer kept;
   flowerchild  the overhead-projector dye show (view=butterfly; "Flowerchild");
   candy      the glossy jelly look: opt-in only, 0 % unless --candy-pct.
 The category weights are arguments (defaults 70/15/15/0). Within a category,
@@ -82,7 +82,7 @@ class Rng:
 
 
 # Safe ranges the simulation's own randomize/blob gate uses, from
-# docs/MAGMASIMPLEX-60S.md; motes narrowed after the operator review (a real
+# docs/MAGMASIMPLEX-60S.md; motes narrowed after the maintainer review (a real
 # lamp has almost none).
 SAFE = {
     "texture": (0.6, 1.4),

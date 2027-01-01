@@ -87,6 +87,14 @@ form, plus every release before 0.8.10.
 The sections below, down to 0.1.16, are the Windows test builds and release
 candidates.
 
+## Black Hole 0.1.44 (test build, Windows) (2026-12-31)
+
+- The thermal disk keeps the brightness of the blackbody color it replaces; it
+  had come out darker in the Ray engine.
+- The distant gamma-ray burst scene is named Burst from Afar (it read "Grb
+  far"), with corrected translations of that name.
+- The three black holes sheet says that their paths are a fitted curve.
+
 ## Black Hole 0.1.43 (test build, Windows) (2026-12-31)
 
 - Manual flight: W A S D, Q and E, the arrow keys, a game controller or two
@@ -798,7 +806,7 @@ candidates.
   restarts keep the window mode; Help menu with support and privacy links.
 - Mac App Store edition (NCZ Black Hole): the same app, sandboxed, with its
   own screen saver mode that starts it after an idle time you choose.
-- Minimum hardware is a mid-range GPU or iGPU (operator decision, 2026-12-13).
+- Minimum hardware is a mid-range GPU or iGPU (maintainer decision, 2026-12-13).
   Low-end integrated graphics such as Intel Iris Xe can render it but are
   slow and are not a supported target.
 - Windows: the first run of each scene compiles shaders for about 10 to 14
@@ -1330,9 +1338,8 @@ plugin shipped alongside is `ncz-screensavers-plugin 0.3.20`.
 * Off-screen renderer: a GBM EGL platform fallback lets the lock-hosted saver
   animate on GPUs whose drivers lack the surfaceless platform (Arm Mali
   proprietary driver). Mesa drivers keep the surfaceless path.
-* Hardening of the off-screen renderer after review: explicit thermal failure
-  paths, overflow-checked readback sizes, allocate-before-free on resize and a
-  GBM teardown invariant.
+* The off-screen renderer validates thermal readings and readback sizes and
+  bounds resource use on resize and teardown.
 * `ncz-screensaver-feed --print-policy` prints the compiled-in policy
   (`lock_fps=8 render_div=2 freeze=always freeze_after_s=15` plus the battery
   frame rate) so an installed system can be verified.

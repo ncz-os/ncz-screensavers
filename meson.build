@@ -22,7 +22,7 @@ project(
 fs = import('fs')
 
 # ---------------------------------------------------------------------------
-# Ship set (operator-ratified 2026-09-29) — the ONLY executables that are
+# Ship set (maintainer-ratified 2026-09-29) — the ONLY executables that are
 # installed into the ncz-screensavers package. Everything else in this file
 # builds for development/validation only (install: false).
 # ---------------------------------------------------------------------------
@@ -769,11 +769,15 @@ if pytest.found()
     # launcher / meson test names it cites. Pure source reads; no GPU.
     # The flightplan menu offers exactly the flight plan ids (pure source read).
     # Every sound choice in the apps says what it is (pure source reads).
-    test('bh-sound-guide',
-        pytest,
-        args: ['-q', files('tools/tests/test_bh_sound_guide.py')],
-        timeout: 60,
-        is_parallel: false)
+    if fs.exists('tools/tests/test_bh_sound_guide.py')
+        test('bh-sound-guide',
+            pytest,
+            args: ['-q', files('tools/tests/test_bh_sound_guide.py')],
+            timeout: 60,
+            is_parallel: false)
+    else
+        message('not in this tree, test skipped: tools/tests/test_bh_sound_guide.py')
+    endif
     test('bh-merger-disk',
         pytest,
         args: ['-q', files('tools/tests/test_bh_merger_disk.py')],
@@ -1235,7 +1239,7 @@ neonspacewar_exe = executable(
 )
 
 
-# rss-sdl2 family REMOVED 2026-09-26 -- all 13 targets cut after operator
+# rss-sdl2 family REMOVED 2026-09-26 -- all 13 targets cut after user
 # visual judgement on real hardware: 1 of 5 reviewed was worth keeping, and
 # that one (fireworks) is better rebuilt as a shader. See
 # docs/superpowers/specs/2026-09-26-afterimage-design.md.
@@ -1967,11 +1971,15 @@ test('blackhole-catalog-export', find_program('python3'),
 # The Xcode String Catalog generator: merges the export's strings.json with
 # the UI chrome keys into Localizable.xcstrings (sorted keys, sourceLanguage
 # en, version 1.0); a key in both inputs exits 2.
-test('blackhole-xcstrings', find_program('python3'),
-     args: [files('tools/tests/test_bh_xcstrings_gen.py')],
-     env: ['NCZ_BH_CATALOG_EXPORT=' + bh_catalog_export.full_path()],
-     timeout: 120,
-     is_parallel: false)
+if fs.exists('tools/tests/test_bh_xcstrings_gen.py')
+    test('blackhole-xcstrings', find_program('python3'),
+         args: [files('tools/tests/test_bh_xcstrings_gen.py')],
+         env: ['NCZ_BH_CATALOG_EXPORT=' + bh_catalog_export.full_path()],
+         timeout: 120,
+         is_parallel: false)
+else
+    message('not in this tree, test skipped: tools/tests/test_bh_xcstrings_gen.py')
+endif
 
 # Graphical Hive dashboard geometry, paging and motion without a GL context.
 test_hive_hud = executable(
@@ -2323,7 +2331,7 @@ test('blackhole-native-overlay', test_blackhole_overlay_native)
 
 test('blackhole-bipolar-opts', test_blackhole_bipolar)
 # magmasimplex goo: several distinct wax masses at 20/60/120/300 s and never
-# fewer than two, over 240 seeded runs (the operator's blob gate).
+# fewer than two, over 240 seeded runs (the maintainer's blob gate).
 test_magmasimplex_goo = executable(
     'test_magmasimplex_goo',
     files(['tests/test_magmasimplex_goo.c', 'src/magmasimplex_goo_sim.c']),
@@ -2356,7 +2364,7 @@ test_ncz_audio_bus = executable(
 )
 # magmasimplex variety: the light-show pattern parameters and the initial
 # wax-body layout are reproducible for one seed and clearly different across
-# seeds (the operator's repeat-layout complaint, 2026-10-05).
+# seeds (the maintainer's repeat-layout complaint, 2026-10-05).
 test_magmasimplex_variety = executable(
     'test_magmasimplex_variety',
     files(['tests/test_magmasimplex_variety.c', 'src/magmasimplex_goo_sim.c', 'src/magmasimplex_pattern.c']),

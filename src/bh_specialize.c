@@ -38,10 +38,10 @@ static char g_bhs_fail[4][96];
 static int g_bhs_fail_n;
 
 int bhsp_renderer_allows(const char *renderer) {
-    /* The operator whitelist (NCZ_BH_RENDERER=<substring>) wins over
+    /* The user whitelist (NCZ_BH_RENDERER=<substring>) wins over
      * everything: the evidence measured the win on ANGLE-over-Metal, Mesa
      * and ANGLE-over-D3D11, and this extends it to any renderer the
-     * operator has seen pass the self-check. */
+     * user has seen pass the self-check. */
     const char *w = getenv("NCZ_BH_RENDERER");
     if (w && *w && str_has(renderer, w)) return 1;
     /* Software rasterisers: folding the constants risks numerics and the

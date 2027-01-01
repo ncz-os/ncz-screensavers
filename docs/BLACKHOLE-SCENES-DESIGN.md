@@ -78,7 +78,7 @@ The tidal disruption and galaxy scenes use the single-hole Binet integrator in b
 
 **Camera.** With `--flyby=auto` each scene uses the director (below) within its own distance range: binary uses orbit at 26 to 34 r_s, merger uses slow-orbit at 28 to 36, TDE uses slow-orbit at 20 to 27, and three-body uses drift at 24 to 32. The multi-hole scenes also use a narrower field of view. The galaxy zoom owns its camera: it starts high above the disk and sinks toward the plane as it dives. Every flyby type and palette works with every scene.
 
-**Defaults are the original look.** Everything below is opt-in, as a whole with `--style=enhanced` or one option at a time (an option set explicitly always wins). The operator reviews each against the original in an A/B sheet before any becomes a default.
+**Defaults are the original look.** Everything below is opt-in, as a whole with `--style=enhanced` or one option at a time (an option set explicitly always wins). The maintainer reviews each against the original in an A/B sheet before any becomes a default.
 - `--tonemap=luminance` compresses luminance and keeps the hue, so saturated hot regions stay colored with a pale core. `classic` (default) is the original per-channel curve.
 - `--disk-structure`: hot spots riding Keplerian orbits and a two-armed spiral density wave.
 - `--photon-ring`: a thin, pixel-filtered ring just outside the shadow.

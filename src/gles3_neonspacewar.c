@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* gles3_neonspacewar.c — self-playing neon vector rock-shooter.
  *
- * Working name: GenXRockCade (operator-controlled placeholder; rename
+ * Working name: GenXRockCade (user-controlled placeholder; rename
  * at the top of this file if it changes). The screensaver plays itself
  * forever: a ship in a wrapping playfield, drifting rocks that split
  * when shot, all rendered as glowing neon vector lines.
@@ -11,7 +11,7 @@
  * (lines / trail / composite), loaded at runtime from the source
  * tree or from /usr/share/ncz-screensavers/shaders/ (installed
  * via meson install_data). The shader install is mandatory per
- * the operator's "ships broken when cwd is /" precedent (f58ae3a).
+ * the user's "ships broken when cwd is /" precedent (f58ae3a).
  *
  * Per-launch randomisation (ship colour scheme, palette, rock
  * density, starting wave, AI aggression) is seeded from
